@@ -7,11 +7,9 @@
 
 ## Commands
 
-*(Note: All commands below are **unverified / planned** in `docs/TechDesign-PhotoStudio-MVP.md` — the repository has not been scaffolded yet.)*
-
-- `npm run db:migrate -w apps/api` — Runs sequential `.sql` migrations (`apps/api/src/db/migrations/001_init.sql`) via the custom `pg` migration runner (`apps/api` uses `node-postgres` `pg.Pool`, **not** Prisma).
-- `SMS_PROVIDER_MODE=mock npm run dev` — Runs local Vite (`apps/web`) + Express (`apps/api`) dev servers using `MockConsoleProvider` so 6-digit SMS OTPs print to the terminal instead of spending live Semaphore/Twilio credits.
-- `SMS_PROVIDER_MODE=mock npm test` — Runs unit and Supertest API integration tests without triggering external SMS requests.
+- `npm run db:migrate -w apps/server` — Runs sequential `.sql` migrations (`apps/server/src/db/migrations/001_init.sql`) via the custom `pg` migration runner (`apps/server` uses `node-postgres` `pg.Pool`, **not** Prisma). Requires a valid `.env` `DATABASE_URL`.
+- `SMS_PROVIDER_MODE=mock npm run dev` (or `$env:SMS_PROVIDER_MODE='mock'; npm run dev` in PowerShell) — Runs local Vite (`apps/client`, `:5173` or next free port) + Express (`apps/server`, `:4000`) dev servers using `MockConsoleProvider`.
+- `SMS_PROVIDER_MODE=mock npm test` — Runs unit, React Testing Library, and Supertest integration tests across workspaces without external SMS requests.
 
 ## Read first — when relevant
 
@@ -26,13 +24,14 @@ Read only the documents needed for the task. Current progress belongs in `MEMORY
 
 ## Gotchas
 
-- **No ORM (`pg.Pool` parameterized SQL only):** `apps/api` uses `node-postgres` (`pg.Pool`) with raw `.sql` migrations (`001_init.sql`). Always use `$1, $2, ...` placeholders and `withTransaction(client => ...)` for multi-statement quota/photo updates—never string interpolation.
+- **No ORM (`pg.Pool` parameterized SQL only):** `apps/server` uses `node-postgres` (`pg.Pool`) with raw `.sql` migrations (`001_init.sql`). Always use `$1, $2, ...` placeholders and `withTransaction(client => ...)` for multi-statement quota/photo updates—never string interpolation.
+- **Plain JavaScript (ESM) + Joi validation (no TypeScript):** All workspaces (`packages/shared`, `apps/server`, `apps/client`) run plain `.js`/`.jsx` ESM without `tsc` or `typecheck`. Validate external payloads, environment variables, and shared API schemas using `joi`.
 - **`BIGINT` JSON serialization in `pg`:** PostgreSQL `BIGINT` columns (`users.storage_used_bytes`, `users.storage_quota_bytes`) are returned as strings by `pg`. Always convert them with `Number(...)` in the repository/DTO layer (`photos.size_bytes` and `edited_bytes` are 32-bit `INTEGER`).
 - **Pending upload & overwrite quota math:** `POST /api/photos/presign-batch` must include active `status = 'pending'` uploads (`created_at > NOW() - INTERVAL '15 minutes'`) when checking the `5 GB` (`5,368,709,120` bytes) user cap. When saving an edit in `"overwrite"` mode, update `users.storage_used_bytes` by the delta (`newEditedBytes - oldPhoto.edited_bytes`), never by adding the full size again. System thumbnails are excluded from quota.
 - **Prebuilt `sharp` does not decode `HEIC/HEIF`:** Standard prebuilt `sharp` binaries omit `libheif`. When magic-byte validation detects `image/heic` or `image/heif`, decode via `heic-convert` into a JPEG/PNG buffer before passing to `sharp`.
 - **Canvas CORS tainting with Cloudflare R2:** Every client `Image` / Konva image loader fetching presigned R2 URLs must set `img.crossOrigin = "anonymous"` (paired with R2 bucket CORS) or `<canvas>.toBlob()` / `getImageData()` will throw a security error during export and Target-KB compression.
 - **Never buffer batch `.zip` exports in memory:** On `POST /api/exports/zip`, stream R2 objects sequentially (concurrency `1–2`) through `sharp().rotate().keepMetadata(false)` (when `stripExif=true`) into `archiver('zip', { zlib: { level: 1 } })` to avoid OOM crashes on Render's starter RAM tier.
-- **Same-origin `/api/*` proxy required on Render:** Because `.onrender.com` is on the Public Suffix List, `photostudio-web` (Render Static Site) must proxy `/api/* -> https://photostudio-api.onrender.com/api/:splat` before `/* -> /index.html` so `HttpOnly; Secure; SameSite=Lax` cookies work across browser requests.
+- **Same-origin `/api/*` proxy required on Render:** Because `.onrender.com` is on the Public Suffix List, `photostudio-client` (Render Static Site) must proxy `/api/* -> https://photostudio-server.onrender.com/api/:splat` before `/* -> /index.html` so `HttpOnly; Secure; SameSite=Lax` cookies work across browser requests.
 - **Optional `SEMAPHORE_SENDER_NAME` fallback:** If `SEMAPHORE_SENDER_NAME` is blank or unset, `SemaphoreProvider` must omit `sendername` from the request payload so Semaphore defaults to its shared `SEMAPHORE` sender ID while custom Sender ID approval is pending.
 
 ## Protected areas

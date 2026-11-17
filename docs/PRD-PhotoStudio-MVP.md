@@ -264,7 +264,7 @@ Users who capture event photos, organize personal memories, create quick social 
 - **Budget:** Free tier + pay-as-you-go SMS, Cloudflare R2, and Render starter services.
 - **Timeline:** 4–8 weeks MVP.
 - **Resources:** Solo developer / small team building with AI coding assistance.
-- **Technical:** PERN stack — React (Vite + TypeScript) PWA + Express.js/Node.js + PostgreSQL (`pg` Pool) + HTML5 Canvas/WebGL/WASM + `sharp`/`heic-convert`/streaming `archiver` ZIP; Semaphore (`+63`) & Twilio (E.164); `20 MB`/image (`25` batch), `5 GB`/user quota.
+- **Technical:** PERN stack — React (Vite + JavaScript ESM) PWA + Express.js/Node.js + PostgreSQL (`pg` Pool) + Joi validation + HTML5 Canvas/WebGL/WASM + `sharp`/`heic-convert`/streaming `archiver` ZIP; Semaphore (`+63`) & Twilio (E.164); `20 MB`/image (`25` batch), `5 GB`/user quota.
 - **Compliance:** Must handle mobile phone numbers and personal photos responsibly (Philippine Data Privacy Act / GDPR considerations).
 
 ### Assumptions
@@ -318,7 +318,7 @@ Users who capture event photos, organize personal memories, create quick social 
 - Stage: prd
 - App name: PhotoStudio
 - User level: B  (A = vibe coder, B = developer, C = in-between)
-- Target platform: Responsive Web App / PWA (React + Vite + TypeScript + Express.js/Node.js + PostgreSQL)
+- Target platform: Responsive Web App / PWA (React + Vite + JavaScript ESM + Express.js/Node.js + PostgreSQL)
 - Budget: Free tier + pay-as-you-go SMS, Cloudflare R2, and Render (exact ceiling TBD)
 - Timeline: 4-8 weeks MVP (exact launch date TBD)
 - AI in product scope: no

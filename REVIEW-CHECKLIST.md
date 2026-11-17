@@ -8,13 +8,13 @@ Do not mark work complete until the relevant checks pass.
 - [ ] No unrelated files were rewritten.
 - [ ] No secrets, tokens (`SESSION_SECRET`, `OTP_SECRET`, `R2_SECRET_ACCESS_KEY`, `SEMAPHORE_API_KEY`, `TWILIO_AUTH_TOKEN`), private logs, or production exports were exposed.
 - [ ] Protected actions, if taken, were covered by the user's authorization as defined in `AGENTS.md`.
-- [ ] Tests/typecheck/build passed or failures are explained.
+- [ ] Lint, tests, and build passed or failures are explained.
 - [ ] UI changes were checked in desktop (`1280×800`) and mobile (`390×844`) viewports when applicable.
 
 ## Security & PhotoStudio Domain Checks
 
 - [ ] Dependencies audited (`npm audit` or equivalent) — no unaddressed high-severity findings.
-- [ ] All user input is validated and sanitized at the boundary with Zod (forms, API payloads, URL params, E.164 phone numbers).
+- [ ] All user input is validated and sanitized at the boundary with Joi (forms, API payloads, URL params, E.164 phone numbers).
 - [ ] All SQL queries use parameterized `$1, $2` placeholders via `pg.Pool` (zero string interpolation); multi-step quota/photo writes use `withTransaction`.
 - [ ] Auth-protected routes (`/api/photos`, `/api/albums`, `/api/exports`, `/api/shares`) were tested while logged out and with a pre-2FA `preAuthToken` (must return `401`).
 - [ ] SMS OTP rules enforced: 5-min expiry, 60s resend cooldown (max 5/hr), 15-min lockout after 5 consecutive failures, `HMAC-SHA256` code hashing.

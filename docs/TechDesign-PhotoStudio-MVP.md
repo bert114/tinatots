@@ -24,7 +24,7 @@ graph TB
 
     subgraph "Application Layer (Express.js + Node.js on Render Web Service)"
         B1[Auth & 2FA Controller - Argon2id, Sessions, Rate Limit]
-        B2[Photo/Album/Share API - Zod + pg Pool SQL]
+        B2[Photo/Album/Share API - Joi + pg Pool SQL]
         B3[Media & Export Worker - heic-convert + sharp + archiver ZIP]
         B4[SmsService Adapter]
     end
@@ -51,7 +51,7 @@ graph TB
 #### 1. Application Architecture & Hosting: PERN on Render vs. Alternatives
 | Option | Pros | Cons | Verdict |
 |--------|------|------|---------|
-| **PERN on Render** (React Vite Static Site + Express Web Service + Render PostgreSQL) | Persistent Node runtime handles `sharp`/`heic-convert` processing and multi-file streaming `.zip` without serverless timeouts; unified TypeScript codebase; free static hosting with `/api/*` proxy rewrite | Render Web Service free tier spins down on inactivity (cold-start latency); local disk is ephemeral so external object storage is mandatory; free Postgres expires after trial window | **Recommended** |
+| **PERN on Render** (React Vite Static Site + Express Web Service + Render PostgreSQL) | Persistent Node runtime handles `sharp`/`heic-convert` processing and multi-file streaming `.zip` without serverless timeouts; unified plain JavaScript (ESM) codebase with Joi validation; free static hosting with `/api/*` proxy rewrite | Render Web Service free tier spins down on inactivity (cold-start latency); local disk is ephemeral so external object storage is mandatory; free Postgres expires after trial window | **Recommended** |
 | Serverless Frontend/API + Separate Worker Host | Fast edge static delivery | Splits backend logic across two hosts; serverless functions hit payload/timeout limits on `25 × 20 MB` ZIP exports | Rejected (higher operational split) |
 | Single VPS (Docker Compose) | Full OS control; predictable monthly flat rate | Manual SSL, OS patching, PostgreSQL backups, and zero-downtime deploy setup slow down MVP launch | Rejected (more DevOps overhead) |
 
@@ -91,7 +91,7 @@ graph TB
 #### 5. Database & Data Access: Render Managed PostgreSQL + `node-postgres` (`pg` Pool) vs. Alternatives
 | Option | Pros | Cons | Verdict |
 |--------|------|------|---------|
-| **Render Managed PostgreSQL + `node-postgres` (`pg` Pool) + Raw SQL Migrations** | Zero ORM binary/engine memory overhead on Render; direct control over composite indexes, `COALESCE` cover-photo subqueries, `FILTER` aggregates, and `BEGIN`/`COMMIT` transactions; pairs cleanly with Zod/TypeScript row types | Requires writing parameterized SQL queries (`$1, $2`) and maintaining `.sql` migration files | **Recommended** |
+| **Render Managed PostgreSQL + `node-postgres` (`pg` Pool) + Raw SQL Migrations** | Zero ORM binary/engine memory overhead on Render; direct control over composite indexes, `COALESCE` cover-photo subqueries, `FILTER` aggregates, and `BEGIN`/`COMMIT` transactions; pairs cleanly with Joi boundary validation | Requires writing parameterized SQL queries (`$1, $2`) and maintaining `.sql` migration files | **Recommended** |
 | Prisma ORM | Auto-generated client types | Heavy Rust query engine footprint on starter RAM; `BigInt` JSON serialization quirks; less direct control over complex SQL expressions | Rejected (unnecessary ORM overhead) |
 | Drizzle ORM | Lightweight SQL-like query builder | Extra abstraction layer over straightforward parameterized SQL queries | Rejected (prefer direct `pg` Pool) |
 
@@ -109,26 +109,26 @@ graph TB
 
 ### Tech Stack Summary
 
-#### Frontend (`apps/web`)
-- **Framework:** React 19 + Vite + TypeScript + `vite-plugin-pwa`
+#### Frontend (`apps/client`)
+- **Framework:** React 19 + Vite + JavaScript (ESM/JSX) + `vite-plugin-pwa`
 - **Routing & Data Fetching:** React Router v7 + TanStack Query
 - **Styling & UI:** Tailwind CSS + `shadcn/ui` + Lucide icons (`WCAG 2.1 AA` focus/contrast compliance)
 - **Canvas, Filters & Compression:** `react-konva` (`konva`) + Canvas/WebGL filter pipeline + `@jsquash/jpeg` & `@jsquash/webp` in a Web Worker + `emoji-mart` (or local categorized Unicode emoji dataset)
 - **State Management:** Zustand (editor layers, undo/redo history, upload queue)
-- **Testing:** Vitest + React Testing Library + Playwright (E2E)
+- **Testing:** Vitest + React Testing Library + Playwright (E.164/E2E)
 
-#### Backend (`apps/api`)
-- **Runtime & Framework:** Node.js (LTS 22) + Express.js + TypeScript
-- **Database & Validation:** PostgreSQL + `pg` (`pg.Pool` parameterized SQL + sequential `.sql` migration runner) + Zod
+#### Backend (`apps/server`)
+- **Runtime & Framework:** Node.js (LTS 22+) + Express.js + JavaScript (ESM)
+- **Database & Validation:** PostgreSQL + `pg` (`pg.Pool` parameterized SQL + sequential `.sql` migration runner) + Joi (`joi`)
 - **Auth & Security:** `argon2` (`Argon2id`), Node `crypto` (`HMAC-SHA256` OTPs/tokens), `helmet`, `cors`, `express-rate-limit`, `cookie-parser`, `libphonenumber-js` (E.164 validation)
 - **Media & Export Processing:** `sharp` (thumbnails, EXIF parsing & verified GPS stripping), `heic-convert` (`.heic/.heif` decode fallback before `sharp`, since prebuilt `sharp` binaries exclude `libheif`), `archiver` (streaming `.zip`), `@aws-sdk/client-s3` + `@aws-sdk/s3-request-presigner` (Cloudflare R2)
 - **SMS Adapter:** Custom `SmsService` (`SemaphoreProvider` + `TwilioProvider` + `MockConsoleProvider` for dev/CI)
 - **Testing:** Vitest + Supertest
 
 #### Infrastructure & DevOps
-- **Hosting:** Render (Static Site for `apps/web` with `/api/*` proxy rewrite, Web Service for `apps/api`, Managed PostgreSQL in Singapore)
+- **Hosting:** Render (Static Site for `apps/client` with `/api/*` proxy rewrite, Web Service for `apps/server`, Managed PostgreSQL in Singapore)
 - **Storage:** Cloudflare R2 (private bucket + CORS policy + short-lived presigned URLs)
-- **CI/CD & Repo:** GitHub Flow + GitHub Actions (lint, typecheck, unit/integration tests, Playwright smoke, build check)
+- **CI/CD & Repo:** GitHub Flow + GitHub Actions (lint, unit/integration tests, Playwright smoke, client Vite build check)
 - **Monitoring:** Sentry (frontend + Express error tracking) + structured JSON logs (`pino`)
 
 ### AI/LLM Integration
@@ -142,11 +142,11 @@ graph TB
 
 ```text
 photostudio/
-├── package.json                  # npm workspaces root scripts (dev, test, typecheck, lint, build)
+├── package.json                  # npm workspaces root scripts (dev, test, lint, build)
 ├── render.yaml                   # Render Blueprint (Static Site, Web Service, Managed Postgres)
 ├── .github/workflows/ci.yml      # GitHub Actions CI pipeline
 ├── apps/
-│   ├── web/                      # React + Vite + TypeScript PWA
+│   ├── client/                   # React + Vite + JavaScript (ESM/JSX) PWA
 │   │   ├── public/
 │   │   ├── src/
 │   │   │   ├── app/              # Router, AuthProvider, QueryClient, PWA registration
@@ -161,17 +161,16 @@ photostudio/
 │   │   │   │   ├── export/       # Target-KB preview modal, Batch ZIP progress, ShareLink modal
 │   │   │   │   └── share/        # Public / PIN-gated ShareView page
 │   │   │   ├── workers/
-│   │   │   │   └── compress.worker.ts   # Web Worker running @jsquash binary-search KB compression
+│   │   │   │   └── compress.worker.js   # Web Worker running @jsquash binary-search KB compression
 │   │   │   ├── lib/              # apiClient, konvaSerializer, exifClient, webShare, quotaHelpers
-│   │   │   ├── stores/           # Zustand editor history & upload queue stores
-│   │   │   └── types/
-│   │   └── vite.config.ts        # Vite + vite-plugin-pwa config
-│   └── api/                      # Express.js + Node.js + pg Pool backend
+│   │   │   └── stores/           # Zustand editor history & upload queue stores
+│   │   └── vite.config.js        # Vite + vite-plugin-pwa config
+│   └── server/                   # Express.js + Node.js + pg Pool backend (ESM JS)
 │       └── src/
-│           ├── config/           # env validation (Zod), R2 client, cors, security config
+│           ├── config/           # env validation (Joi), R2 client, cors, security config
 │           ├── db/
-│           │   ├── pool.ts       # pg.Pool singleton, query helper & withTransaction(client => ...)
-│           │   ├── migrate.ts    # SQL migration runner tracking schema_migrations table
+│           │   ├── pool.js       # pg.Pool singleton, query helper & withTransaction(client => ...)
+│           │   ├── migrate.js    # SQL migration runner tracking schema_migrations table
 │           │   ├── migrations/
 │           │   │   └── 001_init.sql  # Core PostgreSQL DDL schema & indexes
 │           │   └── repositories/ # Parameterized SQL data-access modules (users, photos, albums, etc.)
@@ -185,16 +184,16 @@ photostudio/
 │           │   ├── zip/          # Streaming archiver pipeline for batch/album ZIP
 │           │   └── cleanup/      # 30-day Trash expiration & 1-hr pending-upload GC sweeper
 │           ├── utils/            # pino logger, crypto helpers, E.164 phone parser
-│           └── server.ts         # Express app & graceful pool shutdown
+│           └── server.js         # Express app & graceful pool shutdown
 └── packages/
-    └── shared/                   # Shared TypeScript types & Zod schemas (EditProject JSON, API DTOs)
+    └── shared/                   # Shared constants & Joi schemas (EditProject JSON, API DTOs)
 ```
 
-### Database Connection Pool & Transaction Helper (`apps/api/src/db/pool.ts`)
+### Database Connection Pool & Transaction Helper (`apps/server/src/db/pool.js`)
 
-```typescript
-import { Pool, PoolClient, QueryResult, QueryResultRow } from 'pg';
-import { env } from '../config/env';
+```javascript
+import { Pool } from 'pg';
+import { env } from '../config/env.js';
 
 export const pool = new Pool({
   connectionString: env.DATABASE_URL,
@@ -204,16 +203,11 @@ export const pool = new Pool({
   ssl: env.NODE_ENV === 'production' ? { rejectUnauthorized: false } : false,
 });
 
-export async function query<T QueryResultRow="any" extends>(
-  text: string,
-  params?: unknown[]
-): Promise<QueryResult<T>> {
-  return pool.query<T>(text, params);
+export async function query(text, params) {
+  return pool.query(text, params);
 }
 
-export async function withTransaction<T>(
-  fn: (client: PoolClient) => Promise<T>
-): Promise<T> {
+export async function withTransaction(fn) {
   const client = await pool.connect();
   try {
     await client.query('BEGIN');
@@ -229,12 +223,12 @@ export async function withTransaction<T>(
 }
 ```
 
-### Database Schema (`apps/api/src/db/migrations/001_init.sql`)
+### Database Schema (`apps/server/src/db/migrations/001_init.sql`)
 
 All `size_bytes` and `edited_bytes` columns on `photos` use `INTEGER` (since max upload size is `20 MB` = `20,971,520` bytes, well within 32-bit `INTEGER`). Per-user quota totals (`storage_used_bytes` and `storage_quota_bytes` = `5,368,709,120` bytes for `5 GB`) use `BIGINT` in PostgreSQL and are converted via `Number(row.storage_used_bytes)` in the User DTO mapper so `res.json()` never encounters raw `BigInt` serialization issues.
 
 ```sql
--- apps/api/src/db/migrations/001_init.sql
+-- apps/server/src/db/migrations/001_init.sql
 
 CREATE TABLE IF NOT EXISTS users (
   id TEXT PRIMARY KEY,
@@ -389,7 +383,7 @@ GET  /api/auth/me                    # Return current user + quota usage (storag
 - **Unified `SmsService` Adapter:**
   - Normalize phone numbers with `libphonenumber-js` to strict E.164 format (`+639...`, `+1...`).
   - Route `+63` numbers to **Semaphore** (`POST https://api.semaphore.co/api/v4/messages` or OTP endpoint) and non-`+63` numbers to **Twilio** (with automatic fallback configuration option if primary provider returns 5xx).
-  - **Optional `SEMAPHORE_SENDER_NAME` Fallback:** `SEMAPHORE_SENDER_NAME` is optional in the Zod environment schema. If omitted or blank during local testing/beta while telco Sender ID approval is pending, `SemaphoreProvider` omits the `sendername` body parameter so Semaphore defaults to its shared `SEMAPHORE` sender ID without blocking live `+63` OTP delivery.
+  - **Optional `SEMAPHORE_SENDER_NAME` Fallback:** `SEMAPHORE_SENDER_NAME` is optional in the Joi environment schema. If omitted or blank during local testing/beta while telco Sender ID approval is pending, `SemaphoreProvider` omits the `sendername` body parameter so Semaphore defaults to its shared `SEMAPHORE` sender ID without blocking live `+63` OTP delivery.
 - **Brute-Force & Anti-Pumping Safeguards:**
   - Generate 6-digit OTP via `crypto.randomInt(100000, 1000000)` and store only `HMAC-SHA256(otp, OTP_SECRET)` in `otp_challenges.code_hash`.
   - Enforce `expires_at = NOW() + INTERVAL '5 minutes'`, `resendCooldown = 60s`, `maxResends = 5/hour`.
@@ -428,7 +422,7 @@ DELETE /api/photos/:id/permanent    # Delete R2 objects + DB row inside pg trans
    - Verifies `(Number(storage_used_bytes) + Number(pending_bytes) + batchTotalBytes) <= Number(storage_quota_bytes)` (`5 GB`), inserts `photos` rows in `status = 'pending'`, and returns presigned R2 `PUT` URLs.
 2. **Post-Upload Verification & HEIC Decoding (`POST /api/photos/:id/complete`):**
    - Express streams the uploaded object from R2 and verifies real file magic bytes (`file-type`), rejecting polyglot/invalid files.
-   - **HEIC Decoding Without Custom `libvips` Builds:** Because standard prebuilt `sharp` binaries on Node exclude `libheif` due to patent licensing, if the verified magic bytes are `image/heic` or `image/heif`, `apps/api` decodes the buffer first using `heic-convert` (or `libheif-js` WASM) into a standard JPEG/PNG buffer before passing it to `sharp` (or accepts client-side `heic2any` conversion prior to upload).
+   - **HEIC Decoding Without Custom `libvips` Builds:** Because standard prebuilt `sharp` binaries on Node exclude `libheif` due to patent licensing, if the verified magic bytes are `image/heic` or `image/heif`, `apps/server` decodes the buffer first using `heic-convert` (or `libheif-js` WASM) into a standard JPEG/PNG buffer before passing it to `sharp` (or accepts client-side `heic2any` conversion prior to upload).
    - Extracts sanitized EXIF fields into `exif_json`, generates a progressive WebP thumbnail (`~400px` wide) for `< 1s` gallery loads, and commits `status = 'ready'` + increments `users.storage_used_bytes` atomically inside `withTransaction(client => ...)`.
 3. **30-Day Trash & Pending Upload Auto-Purge:**
    - Scheduled cleanup job purges (a) trashed photos where `trashed_at < NOW() - INTERVAL '30 days'` (deleting R2 objects and decrementing `storage_used_bytes` inside a `pg` transaction), and (b) abandoned `status = 'pending'` records where `created_at < NOW() - INTERVAL '1 hour'` (deleting any partial R2 objects).
@@ -512,7 +506,7 @@ GET  /api/public/shares/:token/media/:photoId # Stream signed/EXIF-stripped imag
 ## Security Implementation
 
 ### Authentication, Authorization & Session Security
-- **Same-Origin Cookie Delivery on Render (`SameSite=Lax`):** Because `.onrender.com` is on the Public Suffix List, browsers treat separate `.onrender.com` subdomains as cross-site. To ensure `HttpOnly; Secure; SameSite=Lax` session cookies work reliably on all XHR/`fetch` requests without third-party cookie blocking, `photostudio-web` (Render Static Site) configures a proxy rewrite rule `/api/* -> https://photostudio-api.onrender.com/api/:splat` before the `/* -> /index.html` SPA fallback. All browser API calls use relative `/api/...` paths on the same origin.
+- **Same-Origin Cookie Delivery on Render (`SameSite=Lax`):** Because `.onrender.com` is on the Public Suffix List, browsers treat separate `.onrender.com` subdomains as cross-site. To ensure `HttpOnly; Secure; SameSite=Lax` session cookies work reliably on all XHR/`fetch` requests without third-party cookie blocking, `photostudio-client` (Render Static Site) configures a proxy rewrite rule `/api/* -> https://photostudio-server.onrender.com/api/:splat` before the `/* -> /index.html` SPA fallback. All browser API calls use relative `/api/...` paths on the same origin.
 - **Pre-Auth State:** Password login returns a narrow, scoped `preAuthToken` (`purpose: "2fa_pending"`) that can only call `/api/auth/otp/verify` and `/api/auth/otp/resend`—never photo/album routes.
 - **Route Guards:** Every private endpoint enforces `req.user.id === resource.user_id`; `share_links` public endpoints validate `revoked_at IS NULL`, `expires_at > NOW()`, optional Argon2id PIN verification, and `allow_download` enforcement.
 - **Logged-Out Guard Testing:** Automated Supertest integration tests assert `401 Unauthorized` on all `/api/photos`, `/api/albums`, `/api/exports`, and `/api/shares` routes without valid 2FA-verified cookies.
@@ -543,21 +537,20 @@ GET  /api/public/shares/:token/media/:photoId # Stream signed/EXIF-stripped imag
 
 ### AI-Assisted Development Strategy
 - **Primary Tool:** **Google Antigravity** with repo-owned `AGENTS.md` and `docs/` context.
-- **Execution Loop:** Plan feature against `PRD-PhotoStudio-MVP.md` → implement scoped slice in `packages/shared`, `apps/api`, and `apps/web` → run typecheck, Vitest, and Playwright verification before committing.
+- **Execution Loop:** Plan feature against `PRD-PhotoStudio-MVP.md` → implement scoped slice in `packages/shared`, `apps/server`, and `apps/client` → run ESLint, Vitest, and Playwright verification before committing.
 
 ### Git Workflow
 - **GitHub Flow:** Short-lived feature branches (`feat/auth-sms-2fa`, `feat/studio-kb-compress`) off `main` with PR checks required before merge; conventional commit messages (`feat:`, `fix:`, `chore:`, `test:`).
 
 ### Pre-Commit Hooks & CI/CD Pipeline
-- **Local Pre-Commit (Husky + lint-staged):** Run ESLint + Prettier + TypeScript typecheck on staged files.
+- **Local Pre-Commit (Husky + lint-staged):** Run ESLint + Prettier on staged files.
 - **CI (GitHub Actions on PR & `main`):**
   1. Install dependencies (`npm ci`)
-  2. `npm run typecheck` (`apps/web`, `apps/api`, `packages/shared`)
-  3. `npm run lint`
-  4. `npm run db:migrate -w apps/api` + `npm test` (Vitest unit + Supertest API tests against ephemeral test Postgres)
-  5. `npm run build`
-  6. Run Playwright E2E smoke tests (`SmsService` mocked via `MockConsoleProvider` in CI)
-- **CD (Render Auto-Deploy):** Merging to `main` after passing CI triggers Render Blueprint auto-deploy for `apps/web` (Static Site) and `apps/api` (Web Service with `npm run db:migrate -w apps/api` pre-deploy command).
+  2. `npm run lint` (`apps/client`, `apps/server`, `packages/shared`)
+  3. `npm run db:migrate -w apps/server` + `npm test` (Vitest unit + Supertest server tests against ephemeral test Postgres)
+  4. `npm run build`
+  5. Run Playwright E2E smoke tests (`SmsService` mocked via `MockConsoleProvider` in CI)
+- **CD (Render Auto-Deploy):** Merging to `main` after passing CI triggers Render Blueprint auto-deploy for `apps/client` (Static Site) and `apps/server` (Web Service with `npm run db:migrate -w apps/server` pre-deploy command).
 
 ---
 
@@ -580,30 +573,30 @@ GET  /api/public/shares/:token/media/:photoId # Stream signed/EXIF-stripped imag
 
 ### Render Infrastructure Blueprint (`render.yaml`)
 Provisioned via a Render Blueprint (`render.yaml`) in the **Singapore** region (`singapore` on Render):
-1. **`photostudio-web` (Static Site):**
-   - Builds `apps/web` (`npm run build -w apps/web`) and publishes `apps/web/dist`.
+1. **`photostudio-client` (Static Site):**
+   - Builds `apps/client` (`npm run build -w apps/client`) and publishes `apps/client/dist`.
    - Configures route rules in exact order:
-     1. Proxy Rewrite: `/api/*` $\rightarrow$ `https://photostudio-api.onrender.com/api/:splat` (ensures same-origin `/api` requests and `SameSite=Lax` cookie compatibility).
+     1. Proxy Rewrite: `/api/*` $\rightarrow$ `https://photostudio-server.onrender.com/api/:splat` (ensures same-origin `/api` requests and `SameSite=Lax` cookie compatibility).
      2. SPA Fallback Rewrite: `/*` $\rightarrow$ `/index.html`.
-2. **`photostudio-api` (Web Service — Node.js):**
-   - Builds `packages/shared` + `apps/api`, runs `npm run db:migrate -w apps/api` as pre-deploy command, starts `node apps/api/dist/server.js`, and exposes `/api/health`.
+2. **`photostudio-server` (Web Service — Node.js):**
+   - Installs root workspace dependencies, runs `npm run db:migrate -w apps/server` as pre-deploy command, starts `node apps/server/src/server.js`, and exposes `/api/health`.
 3. **`photostudio-db` (Render Managed PostgreSQL):**
-   - Private internal connection string injected into `photostudio-api` (`DATABASE_URL`).
+   - Private internal connection string injected into `photostudio-server` (`DATABASE_URL`).
 
 ### Environment Configuration
 | Variable | Service | Required | Purpose |
 |----------|---------|----------|---------|
-| `NODE_ENV`, `PORT` | `api` | Yes | Runtime mode and HTTP bind port |
-| `DATABASE_URL` | `api` | Yes | Render Managed PostgreSQL connection string for `pg.Pool` |
-| `APP_ORIGIN` | `api` | Yes | Whitelisted frontend origin for CORS & share URLs |
-| `SESSION_SECRET`, `OTP_SECRET` | `api` | Yes | High-entropy secrets for cookies & HMAC-SHA256 OTP hashes |
-| `R2_ACCOUNT_ID`, `R2_ACCESS_KEY_ID`, `R2_SECRET_ACCESS_KEY`, `R2_BUCKET` | `api` | Yes | Cloudflare R2 S3-compatible credentials |
-| `SMS_PROVIDER_MODE` | `api` | Yes | `live` or `mock` (dev/CI) |
-| `SEMAPHORE_API_KEY` | `api` | Yes (in live mode) | Philippines `+63` SMS OTP provider API key |
-| `SEMAPHORE_SENDER_NAME` | `api` | Optional | Custom Semaphore Sender ID; if blank/omitted, defaults to shared `SEMAPHORE` sender ID |
-| `TWILIO_ACCOUNT_SID`, `TWILIO_AUTH_TOKEN`, `TWILIO_FROM_NUMBER` | `api` | Yes (in live mode) | Global E.164 SMS OTP provider |
-| `SENTRY_DSN` | `api`, `web` | Optional | Error tracking |
-| `VITE_API_URL` | `web` | Optional | Defaults to `/api` (same-origin proxy); overridable for local dev |
+| `NODE_ENV`, `PORT` | `server` | Yes | Runtime mode and HTTP bind port |
+| `DATABASE_URL` | `server` | Yes | Render Managed PostgreSQL connection string for `pg.Pool` |
+| `APP_ORIGIN` | `server` | Yes | Whitelisted frontend origin for CORS & share URLs |
+| `SESSION_SECRET`, `OTP_SECRET` | `server` | Yes | High-entropy secrets for cookies & HMAC-SHA256 OTP hashes |
+| `R2_ACCOUNT_ID`, `R2_ACCESS_KEY_ID`, `R2_SECRET_ACCESS_KEY`, `R2_BUCKET` | `server` | Yes | Cloudflare R2 S3-compatible credentials |
+| `SMS_PROVIDER_MODE` | `server` | Yes | `live` or `mock` (dev/CI) |
+| `SEMAPHORE_API_KEY` | `server` | Yes (in live mode) | Philippines `+63` SMS OTP provider API key |
+| `SEMAPHORE_SENDER_NAME` | `server` | Optional | Custom Semaphore Sender ID; if blank/omitted, defaults to shared `SEMAPHORE` sender ID |
+| `TWILIO_ACCOUNT_SID`, `TWILIO_AUTH_TOKEN`, `TWILIO_FROM_NUMBER` | `server` | Yes (in live mode) | Global E.164 SMS OTP provider |
+| `SENTRY_DSN` | `server`, `client` | Optional | Error tracking |
+| `VITE_API_URL` | `client` | Optional | Defaults to `/api` (same-origin proxy); overridable for local dev |
 
 ---
 
@@ -634,7 +627,7 @@ Provisioned via a Render Blueprint (`render.yaml`) in the **Singapore** region (
 | Risk | Probability | Impact | Mitigation |
 |------|------------|--------|------------|
 | **SMS pumping / toll fraud drains Semaphore/Twilio credits** | Medium | High | Strict IP + phone rate limits, 60s resend cooldown, 5/hr resend cap, 15-min lockout after 5 bad OTPs, geo-allowlist in Twilio, optional Cloudflare Turnstile on signup |
-| **Render free-tier Web Service cold starts & Postgres expiration** | High | Medium | Move `photostudio-api` and `photostudio-db` to Render Starter tiers (or Neon/Supabase Postgres) before external beta |
+| **Render free-tier Web Service cold starts & Postgres expiration** | High | Medium | Move `photostudio-server` and `photostudio-db` to Render Starter tiers (or Neon/Supabase Postgres) before external beta |
 | **Out-of-memory crash during `25 × 20 MB` batch `.zip` export** | Medium | High | Stream R2 → `sharp` → `archiver` with concurrency `1–2` and `zlib level: 1`; never buffer full files or ZIPs in memory |
 | **iOS Safari PWA quirks (`getUserMedia`, `HEIC`, `Web Share`)** | High | Medium | Feature-detect `navigator.canShare({ files })` with link/clipboard/download fallbacks; decode `HEIC` via `heic-convert` + `sharp`; test WebKit camera orientation early |
 | **Target-KB quality floor exceeded on very small KB targets (e.g., `50 KB` on 12 MP photo)** | Medium | Medium | Implement opt-in progressive dimension downscaling fallback (`0.85x`) after quality floor is hit; show clear side-by-side preview before save/download |
@@ -666,8 +659,8 @@ Provisioned via a Render Blueprint (`render.yaml`) in the **Singapore** region (
 
 ## Documentation Requirements
 
-- [ ] OpenAPI / REST contract or typed `packages/shared` endpoint documentation
-- [ ] PostgreSQL DDL & migration notes (`apps/api/src/db/migrations/001_init.sql`)
+- [ ] OpenAPI / REST contract or Joi `packages/shared` endpoint documentation
+- [ ] PostgreSQL DDL & migration notes (`apps/server/src/db/migrations/001_init.sql`)
 - [ ] Render + Cloudflare R2 (including CORS policy) + Semaphore/Twilio environment runbook
 - [ ] Security & privacy policy notes (EXIF GPS stripping, 2FA recovery, Philippine DPA / GDPR data deletion)
 
@@ -682,14 +675,14 @@ Provisioned via a Render Blueprint (`render.yaml`) in the **Singapore** region (
 - Stage: techdesign
 - App name: PhotoStudio
 - User level: B  (A = vibe coder, B = developer, C = in-between)
-- Target platform: Responsive Web App / PWA (React + Vite + TypeScript)
+- Target platform: Responsive Web App / PWA (React + Vite + JavaScript ESM)
 - Budget: Free tier + pay-as-you-go SMS (Semaphore/Twilio), Cloudflare R2, and Render (exact ceiling TBD)
 - Timeline: 4-8 weeks MVP (exact launch date TBD)
 - AI in product scope: no
-- Chosen stack: PERN — React 19 + Vite + TypeScript PWA + Tailwind CSS + shadcn/ui + react-konva + @jsquash/* WASM + Zustand (Render Static Site with /api/* proxy rewrite) | Node.js + Express.js + TypeScript + node-postgres (pg Pool + raw SQL migrations) + sharp + heic-convert + archiver + SmsService (Render Web Service, Singapore) | Render Managed PostgreSQL | Cloudflare R2 object storage (with CORS)
+- Chosen stack: PERN — React 19 + Vite + JavaScript (ESM/JSX) PWA + Tailwind CSS + shadcn/ui + react-konva + @jsquash/* WASM + Zustand (Render Static Site with /api/* proxy rewrite) | Node.js + Express.js + JavaScript (ESM) + Joi + node-postgres (pg Pool + raw SQL migrations) + sharp + heic-convert + archiver + SmsService (Render Web Service, Singapore) | Render Managed PostgreSQL | Cloudflare R2 object storage (with CORS)
 - AI coding tool: Google Antigravity
-- Constraints: Hybrid client Canvas/WebGL/WASM + Express/Node sharp, heic-convert & streaming ZIP; Semaphore (+63, optional SEMAPHORE_SENDER_NAME fallback) and Twilio (E.164) behind SmsService adapter; 20 MB/image (25 batch max); 5 GB/user quota (originals + edits + active pending + 30-day Trash, excluding thumbnails); <1s thumbnails; 60 fps canvas; 1-3s KB compression (<=15 MB); Argon2id + HMAC-SHA256 OTP + signed URLs + EXIF GPS stripping; WCAG 2.1 AA; Render ephemeral disk requires R2 storage
-- Decisions: User level B; PERN modular monolith architecture (React Vite PWA + Express.js persistent server + PostgreSQL with pg Pool + Cloudflare R2); Render hosting in Singapore with /api/* Static Site proxy rewrite for SameSite=Lax cookies; Cloudflare R2 with CORS policy + crossOrigin=anonymous canvas loading; node-postgres (pg Pool) with parameterized SQL and 001_init.sql migration (no Prisma); heic-convert fallback before sharp; react-konva + @jsquash/* WASM worker; custom HTTP-only session auth + SmsService; GitHub Flow + GitHub Actions + Vitest + Playwright; P0 core vs P1/P2 deferred per PRD
+- Constraints: Hybrid client Canvas/WebGL/WASM + Express/Node sharp, heic-convert & streaming ZIP; Semaphore (+63, optional SEMAPHORE_SENDER_NAME fallback) and Twilio (E.164) behind SmsService adapter; 20 MB/image (25 batch max); 5 GB/user quota (originals + edits + active pending + 30-day Trash, excluding thumbnails); <1s thumbnails; 60 fps canvas; 1-3s KB compression (<=15 MB); Argon2id + HMAC-SHA256 OTP + signed URLs + EXIF GPS stripping; WCAG 2.1 AA; Render ephemeral disk requires R2 storage; plain JavaScript ESM + Joi validation (no TypeScript)
+- Decisions: User level B; PERN modular monolith architecture (apps/client React Vite PWA + apps/server Express.js persistent server + PostgreSQL with pg Pool + Cloudflare R2) in plain JS + Joi; Render hosting in Singapore with /api/* Static Site proxy rewrite for SameSite=Lax cookies; Cloudflare R2 with CORS policy + crossOrigin=anonymous canvas loading; node-postgres (pg Pool) with parameterized SQL and 001_init.sql migration (no Prisma); heic-convert fallback before sharp; react-konva + @jsquash/* WASM worker; custom HTTP-only session auth + SmsService; GitHub Flow + GitHub Actions + Vitest + Playwright; P0 core vs P1/P2 deferred per PRD
 - Open questions: Exact monthly Render/SMS cost ceiling; exact beta launch date; Philippine Data Privacy Act / GDPR compliance scope
 - Research status: baseline architecture & vendor parameters established
 - Source files: docs/PRD-PhotoStudio-MVP.md → docs/TechDesign-PhotoStudio-MVP.md
@@ -701,8 +694,8 @@ Provisioned via a Render Blueprint (`render.yaml`) in the **Singapore** region (
   "documentType": "techdesign",
   "appName": "PhotoStudio",
   "stack": {
-    "frontend": "React + Vite + TypeScript PWA (react-konva, @jsquash/* WASM, Zustand)",
-    "backend": "Node.js + Express.js + TypeScript (pg Pool, sharp, heic-convert, archiver, SmsService)",
+    "frontend": "React + Vite + JavaScript (ESM/JSX) PWA (react-konva, @jsquash/* WASM, Zustand, Joi)",
+    "backend": "Node.js + Express.js + JavaScript (ESM) (Joi, pg Pool, sharp, heic-convert, archiver, SmsService)",
     "database": "PostgreSQL (Render Managed) + node-postgres (pg Pool & SQL migrations)",
     "auth": "Custom HTTP-only sessions + Argon2id + SMS 2FA (Semaphore + Twilio)",
     "styling": "Tailwind CSS + shadcn/ui",
@@ -713,7 +706,7 @@ Provisioned via a Render Blueprint (`render.yaml`) in the **Singapore** region (
     "setup": "npm install",
     "dev": "npm run dev",
     "test": "npm test",
-    "typecheck": "npm run typecheck",
+    "typecheck": "",
     "lint": "npm run lint",
     "build": "npm run build"
   },

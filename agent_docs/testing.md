@@ -2,23 +2,20 @@
 
 ## Required Before Completion
 
-- [ ] Relevant unit and API integration tests pass.
-- [ ] Typecheck (`npm run typecheck`) and build (`npm run build`) pass across `packages/shared`, `apps/api`, and `apps/web`.
+- [ ] Relevant unit and server integration tests pass.
+- [ ] Lint (`npm run lint`) and client build (`npm run build`) pass.
 - [ ] User-visible changes are checked in a browser (`1280×800` desktop and `390×844` mobile viewports) when applicable.
 - [ ] No tests were skipped or weakened without human approval.
 - [ ] Evidence (commands run and actual output) is reported in the final response.
 
 ## Commands
 
-*(All commands below are **planned / unverified** until Phase 1 scaffolding is completed.)*
-
-- All unit & API tests: `SMS_PROVIDER_MODE=mock npm test`
+- All unit & server tests: `SMS_PROVIDER_MODE=mock npm test` *(PowerShell: `$env:SMS_PROVIDER_MODE='mock'; npm test`; verified)*
 - Single test file: `npx vitest run <path-to-test-file>`
-- Database migration (test/local): `npm run db:migrate -w apps/api`
-- Typecheck: `npm run typecheck`
-- Lint/format: `npm run lint`
-- Build: `npm run build`
-- Browser/E2E check: `npx playwright test`
+- Database migration (test/local): `npm run db:migrate -w apps/server` *(requires `.env` `DATABASE_URL`)*
+- Lint/format: `npm run lint` *(verified)*
+- Build: `npm run build` *(verified)*
+- Browser/E2E check: `npx playwright test` *(planned — not yet configured)*
 
 ## What To Test
 
