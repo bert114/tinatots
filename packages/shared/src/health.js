@@ -6,7 +6,7 @@ export const healthResponseSchema = Joi.object({
   service: Joi.string().valid('photostudio-server').required(),
   database: Joi.string().valid('connected', 'disconnected').required(),
   migrationsApplied: Joi.number().integer().min(0).required(),
-  smsProviderMode: Joi.string().valid('mock', 'live').required(),
+  authProvider: Joi.string().valid('clerk').required(),
   timestamp: Joi.string().isoDate().required(),
 });
 

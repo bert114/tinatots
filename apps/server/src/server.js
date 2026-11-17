@@ -7,7 +7,7 @@ const app = createApp();
 
 const server = app.listen(env.PORT, () => {
   logger.info(
-    { port: env.PORT, env: env.NODE_ENV, smsProviderMode: env.SMS_PROVIDER_MODE },
+    { port: env.PORT, env: env.NODE_ENV, authProvider: 'clerk' },
     'PhotoStudio server listening'
   );
 });

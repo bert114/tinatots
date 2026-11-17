@@ -8,8 +8,8 @@
 ## Commands
 
 - `npm run db:migrate -w apps/server` — Runs sequential `.sql` migrations (`apps/server/src/db/migrations/001_init.sql`) via the custom `pg` migration runner (`apps/server` uses `node-postgres` `pg.Pool`, **not** Prisma). Requires a valid `.env` `DATABASE_URL`.
-- `SMS_PROVIDER_MODE=mock npm run dev` (or `$env:SMS_PROVIDER_MODE='mock'; npm run dev` in PowerShell) — Runs local Vite (`apps/client`, `:5173` or next free port) + Express (`apps/server`, `:4000`) dev servers using `MockConsoleProvider`.
-- `SMS_PROVIDER_MODE=mock npm test` — Runs unit, React Testing Library, and Supertest integration tests across workspaces without external SMS requests.
+- `npm run dev` — Runs local Vite (`apps/client`, `:5173` or next free port) + Express (`apps/server`, `:4000`) dev servers. Requires `VITE_CLERK_PUBLISHABLE_KEY` in `.env` for live Clerk UI.
+- `npm test` — Runs Vitest unit, React Testing Library, and Supertest integration tests across workspaces without external Clerk or PostgreSQL calls.
 
 ## Read first — when relevant
 
@@ -31,14 +31,14 @@ Read only the documents needed for the task. Current progress belongs in `MEMORY
 - **Prebuilt `sharp` does not decode `HEIC/HEIF`:** Standard prebuilt `sharp` binaries omit `libheif`. When magic-byte validation detects `image/heic` or `image/heif`, decode via `heic-convert` into a JPEG/PNG buffer before passing to `sharp`.
 - **Canvas CORS tainting with Cloudflare R2:** Every client `Image` / Konva image loader fetching presigned R2 URLs must set `img.crossOrigin = "anonymous"` (paired with R2 bucket CORS) or `<canvas>.toBlob()` / `getImageData()` will throw a security error during export and Target-KB compression.
 - **Never buffer batch `.zip` exports in memory:** On `POST /api/exports/zip`, stream R2 objects sequentially (concurrency `1–2`) through `sharp().rotate().keepMetadata(false)` (when `stripExif=true`) into `archiver('zip', { zlib: { level: 1 } })` to avoid OOM crashes on Render's starter RAM tier.
-- **Same-origin `/api/*` proxy required on Render:** Because `.onrender.com` is on the Public Suffix List, `photostudio-client` (Render Static Site) must proxy `/api/* -> https://photostudio-server.onrender.com/api/:splat` before `/* -> /index.html` so `HttpOnly; Secure; SameSite=Lax` cookies work across browser requests.
-- **Optional `SEMAPHORE_SENDER_NAME` fallback:** If `SEMAPHORE_SENDER_NAME` is blank or unset, `SemaphoreProvider` must omit `sendername` from the request payload so Semaphore defaults to its shared `SEMAPHORE` sender ID while custom Sender ID approval is pending.
+- **Same-origin `/api/*` proxy required on Render:** Because `.onrender.com` is on the Public Suffix List, `photostudio-client` (Render Static Site) must proxy `/api/* -> https://photostudio-server.onrender.com/api/:splat` before `/* -> /index.html` so API calls stay same-origin alongside Clerk Bearer JWT headers.
+- **Clerk Auth + JIT PostgreSQL `users` sync:** Authentication, passwords, SMS OTP MFA, and backup codes are managed by Clerk (`@clerk/react` + `@clerk/express`). Never store `password_hash` or trust a client-supplied `userId` — always read `getAuth(req).userId` from `requireClerkAuth` and ensure the local PostgreSQL `users` quota row via `ensureLocalUser`.
 
 ## Protected areas
 
-Keep secrets, credentials (`SESSION_SECRET`, `OTP_SECRET`, `R2_SECRET_ACCESS_KEY`, `SEMAPHORE_API_KEY`, `TWILIO_AUTH_TOKEN`), private logs, and production data out of commits and unapproved transmissions. Preserve unrelated working-tree changes.
+Keep secrets, credentials (`CLERK_SECRET_KEY`, `R2_SECRET_ACCESS_KEY`), private logs, and production data out of commits and unapproved transmissions. Preserve unrelated working-tree changes.
 
-Within the requested scope, continue through local implementation, affected checks, and fixes without repeated approval. Changing auth, storage, infrastructure (`render.yaml`), or migration source (`001_init.sql`) is distinct from applying it to a live system. Before an external SMS send (`SMS_PROVIDER_MODE=live`), live R2 bucket mutation, Render deployment, production database migration, destructive data operation, or access change, confirm that the action and target are covered by the user's authorization. Ask only for missing authorization or a consequential decision; a multi-file edit alone is not an approval boundary.
+Within the requested scope, continue through local implementation, affected checks, and fixes without repeated approval. Changing auth, storage, infrastructure (`render.yaml`), or migration source (`001_init.sql`) is distinct from applying it to a live system. Before a live Clerk organization/production setting change, live R2 bucket mutation, Render deployment, production database migration, destructive data operation, or access change, confirm that the action and target are covered by the user's authorization. Ask only for missing authorization or a consequential decision; a multi-file edit alone is not an approval boundary.
 
 ## Done means
 

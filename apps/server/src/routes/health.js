@@ -1,5 +1,4 @@
 import { Router } from 'express';
-import { env } from '../config/env.js';
 import { checkDbHealth } from '../db/pool.js';
 
 /** Builds the /api/health router with injectable DB health check for testing. */
@@ -14,7 +13,7 @@ export function createHealthRouter(deps = {}) {
       service: 'photostudio-server',
       database: db.connected ? 'connected' : 'disconnected',
       migrationsApplied: db.migrationsApplied,
-      smsProviderMode: env.SMS_PROVIDER_MODE,
+      authProvider: 'clerk',
       timestamp: new Date().toISOString(),
     };
 

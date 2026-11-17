@@ -6,13 +6,14 @@ Project-specific conventions derived from `docs/TechDesign-PhotoStudio-MVP.md`.
 
 - **Primary pattern:** PERN npm workspaces monorepo (`packages/shared`, `apps/server`, `apps/client`) in plain JavaScript (ESM).
 - Keep SQL queries in `apps/server/src/db/repositories/`, business/media logic in `apps/server/src/services/`, and HTTP validation/transport in `apps/server/src/routes/`.
-- Share constants, E.164 helpers, and Joi validation schemas (`edit_projects`, request/response DTOs) through `packages/shared`.
+- Share constants and Joi validation schemas (`edit_projects`, request/response DTOs) through `packages/shared`.
 
 ## Data And State
 
 - **Database access (`apps/server`):** Singleton `pg.Pool` (`apps/server/src/db/pool.js`). Always use parameterized SQL (`$1, $2, ...`) and wrap multi-table mutations (such as photo completion + `users.storage_used_bytes` updates) in `withTransaction(client => ...)`.
 - **`BIGINT` mapping:** Convert `users.storage_used_bytes` and `users.storage_quota_bytes` using `Number(row.storage_used_bytes)` before returning JSON responses (`photos.size_bytes` and `edited_bytes` are `INTEGER`).
-- **Client server-state (`apps/client`):** TanStack Query calling relative `/api/...` endpoints with `credentials: 'include'`.
+- **Clerk auth & JIT sync (`apps/server` & `apps/client`):** Frontend reads `useAuth().getToken()` and attaches `Authorization: Bearer <token>` on `/api/*` requests; Express runs `clerkMiddleware()` + `requireClerkAuth` + `ensureLocalUser` to verify JWTs and upsert the PostgreSQL `users` quota row.
+- **Client server-state (`apps/client`):** TanStack Query calling relative `/api/...` endpoints with `credentials: 'include'` and Clerk Bearer JWTs.
 - **Client editor & upload state (`apps/client`):** Zustand stores for Konva layer ordering, immutable Undo/Redo history stacks, and presigned R2 upload queues.
 - **Canvas & Web Worker boundary:** Load R2 images into Konva with `img.crossOrigin = "anonymous"`. Offload `@jsquash/jpeg` and `@jsquash/webp` binary-search Target-KB compression to `apps/client/src/workers/compress.worker.js`.
 
@@ -25,12 +26,12 @@ Project-specific conventions derived from `docs/TechDesign-PhotoStudio-MVP.md`.
 
 - Validate all request bodies, query params, and environment variables at the boundary using **Joi**.
 - Return user-safe structured errors (`{ error: { code, message } }`) to the UI.
-- Log developer context server-side via `pino` with strict redaction of passwords, OTPs, session cookies, phone numbers, and share PINs/tokens.
+- Log developer context server-side via `pino` with strict redaction of authorization headers, passwords, cookies, and share PINs/tokens.
 
 ## Naming
 
 - **Files:** `kebab-case.js` for utilities/routes/services, `PascalCase.jsx` for React components.
-- **Database identifiers:** `snake_case` tables and columns in PostgreSQL (`users`, `otp_challenges`, `album_photos`, `edit_projects`, `share_links`), mapped to `camelCase` in JSON payloads.
+- **Database identifiers:** `snake_case` tables and columns in PostgreSQL (`users`, `albums`, `photos`, `album_photos`, `edit_projects`, `share_links`), mapped to `camelCase` in JSON payloads.
 - **Env vars/constants:** `UPPER_SNAKE_CASE`.
 
 ## AI Tool Patterns

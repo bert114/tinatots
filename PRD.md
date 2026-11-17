@@ -40,26 +40,20 @@ A secure, all-in-one photo management, photo booth, and creative image-editing a
 
 ## 3. Functional Requirements
 
-### 3.1 Authentication & Phone Number 2FA (`AUTH`)
+### 3.1 Authentication & Phone Number 2FA (`AUTH` via Clerk)
 
 #### `AUTH-01`: Account Registration & Login
-- Users can sign up and log in using email/username + password alongside a verified mobile phone number (with country code selector, E.164 format).
-- Phone number uniqueness and format validation are enforced before OTP dispatch.
+- Users sign up and log in through **Clerk** (`@clerk/react` prebuilt UI) using email/username + password and verified mobile phone number (E.164 format).
 
 #### `AUTH-02`: Phone Number Two-Factor Authentication (SMS OTP)
-- **Enrollment:** Users verify their mobile number during registration or in security settings by entering a 6-digit One-Time Password (OTP) sent via SMS.
-- **Login Challenge:** After primary credential verification, the user must enter a 6-digit SMS OTP sent to their registered phone number to complete login.
-- **OTP Rules:**
-  - Expiration window: 5 minutes.
-  - Resend cooldown: 60 seconds (max 5 resends per hour).
-  - Brute-force protection: Lock OTP attempts after 5 consecutive failures for 15 minutes.
+- **Clerk Managed MFA:** Users enroll and verify their mobile phone number via Clerk SMS OTP challenge configured in the Clerk Dashboard.
+- Brute-force protection, OTP expiration, and resend throttling are enforced by Clerk.
 
 #### `AUTH-03`: Trusted Devices & Recovery
-- Optional "Trust this device for 30 days" toggle on 2FA verification.
-- Single-use backup recovery codes generated upon 2FA activation in case the user loses access to their phone number.
+- Single-use backup recovery codes and trusted device / session persistence are provided natively via Clerk MFA settings.
 
 #### `AUTH-04`: Phone Number Update
-- Changing the registered 2FA phone number requires re-authenticating and verifying both the existing session and an OTP sent to the new number.
+- Users manage and re-verify phone numbers, passwords, and active sessions through Clerk's `<UserProfile />` / `<UserButton />` security modal.
 
 ---
 
@@ -253,8 +247,7 @@ flowchart TD
 
 | Entity | Key Fields |
 |---|---|
-| **User** | `id`, `email`, `password_hash`, `phone_number` (E.164), `is_phone_verified`, `two_factor_enabled`, `backup_codes_hash`, `created_at` |
-| **OtpChallenge** | `id`, `user_id`, `phone_number`, `code_hash`, `expires_at`, `attempt_count`, `verified_at` |
+| **User** | `id` (Clerk user ID), `email`, `username`, `storage_used_bytes`, `storage_quota_bytes`, `created_at`, `updated_at` |
 | **Album** | `id`, `user_id`, `title`, `description`, `custom_date`, `cover_photo_id`, `sort_preference`, `created_at`, `updated_at` |
 | **Photo** | `id`, `user_id`, `original_url`, `edited_url`, `thumbnail_url`, `filename`, `mime_type`, `size_bytes`, `width`, `height`, `captured_at`, `exif_json`, `tags`, `is_trashed`, `trashed_at`, `created_at` |
 | **AlbumPhoto** | `album_id`, `photo_id`, `position`, `added_at` |
@@ -266,9 +259,9 @@ flowchart TD
 ## 6. Non-Functional Requirements
 
 1. **Security & Privacy:**
-   - Encrypt OTPs and passwords at rest (bcrypt/Argon2 for passwords, SHA-256/HMAC for short-lived OTPs).
+   - Delegate credential storage, SMS OTP MFA, backup codes, and session issuance to **Clerk** (`@clerk/react` + `@clerk/express` JWT verification).
    - Enforce HTTPS/TLS for all API and media traffic; use signed, short-lived URLs for private media access.
-   - Rate-limit SMS OTP endpoints to prevent SMS pumping / toll fraud.
+   - Verify Clerk session tokens (`getAuth(req).userId`) server-side on every private route.
 2. **Performance:**
    - Gallery thumbnails load in `< 1s` via progressive/lazy loading and CDN-cached thumbnails.
    - Canvas editor interactions (dragging emojis, overlays, sliders) run at `60 fps` client-side (HTML5 Canvas / WebGL / native canvas).
@@ -282,7 +275,7 @@ flowchart TD
 
 ## 7. Confirmed Architectural & Technical Decisions
 
-1. **Target Platform:** **Responsive Web App / PWA** (PERN stack: React + Vite + TypeScript frontend, Express.js + Node.js backend, PostgreSQL + HTML5 Canvas/WebGL), supporting desktop, tablet, and mobile browsers with touch gestures, camera access, and Web Share API.
-2. **SMS Provider for 2FA:** **Semaphore** (for Philippines `+63` traffic) / **Twilio** (for global E.164 coverage and toll-fraud protection), abstracted behind a unified `SmsService` adapter.
+1. **Target Platform:** **Responsive Web App / PWA** (PERN stack: React + Vite + JavaScript ESM frontend, Express.js + Node.js backend, PostgreSQL + HTML5 Canvas/WebGL), supporting desktop, tablet, and mobile browsers with touch gestures, camera access, and Web Share API.
+2. **Authentication & SMS 2FA Provider:** **Clerk** (`@clerk/react` + `@clerk/express`) managing registration, login, SMS OTP MFA, backup codes, and session JWTs, paired with Just-In-Time (JIT) local PostgreSQL `users` quota provisioning.
 3. **Processing Architecture:** **Hybrid** — client-side HTML5 Canvas/WebGL/WASM for `60 fps` live Photo Booth filters, Studio Editor layers, and instant KB-compression previews; server-side workers (`sharp`/streaming ZIP) for CDN thumbnails, HEIC decoding fallback, verified EXIF GPS stripping, and batch `.zip` downloads.
 4. **Storage Limits:** **20 MB max per image upload** (up to 25 files per batch) and **5 GB storage quota per user** (counting originals, edited outputs, and trashed items; excluding system-generated thumbnails).

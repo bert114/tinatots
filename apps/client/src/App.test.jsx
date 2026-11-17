@@ -1,16 +1,28 @@
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import { render, screen, waitFor } from '@testing-library/react';
+import { MemoryRouter } from 'react-router';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { App } from './App';
 
-function renderWithQueryClient() {
+const mockUseAuth = vi.fn();
+
+vi.mock('@clerk/react', () => ({
+  useAuth: () => mockUseAuth(),
+  SignIn: () => <div data-testid="clerk-sign-in">Clerk Sign In Widget</div>,
+  SignUp: () => <div data-testid="clerk-sign-up">Clerk Sign Up Widget</div>,
+  UserButton: () => <button type="button">Account Menu</button>,
+}));
+
+function renderApp(initialEntries = ['/']) {
   const client = new QueryClient({
     defaultOptions: { queries: { retry: false } },
   });
 
   return render(
     <QueryClientProvider client={client}>
-      <App />
+      <MemoryRouter initialEntries={initialEntries}>
+        <App />
+      </MemoryRouter>
     </QueryClientProvider>
   );
 }
@@ -19,52 +31,50 @@ afterEach(() => {
   vi.restoreAllMocks();
 });
 
-describe('PhotoStudio Foundation App', () => {
-  it('displays healthy server and PostgreSQL migration status from /api/health', async () => {
-    vi.spyOn(globalThis, 'fetch').mockResolvedValueOnce(
-      new Response(
-        JSON.stringify({
-          status: 'ok',
-          service: 'photostudio-server',
-          database: 'connected',
-          migrationsApplied: 1,
-          smsProviderMode: 'mock',
-          timestamp: '2026-11-17T02:20:00.000Z',
-        }),
-        { status: 200, headers: { 'Content-Type': 'application/json' } }
-      )
-    );
-
-    renderWithQueryClient();
-
-    expect(screen.getByRole('heading', { name: 'PhotoStudio' })).toBeInTheDocument();
-    await waitFor(() => {
-      expect(screen.getByText(/photostudio-server \(ok\)/i)).toBeInTheDocument();
-      expect(screen.getByText(/Connected \(1 migration\)/i)).toBeInTheDocument();
+describe('PhotoStudio Clerk Routing & Minimal Homepage', () => {
+  it('redirects unauthenticated visitors from / to Clerk /sign-in', async () => {
+    mockUseAuth.mockReturnValue({
+      isLoaded: true,
+      isSignedIn: false,
+      userId: null,
+      getToken: vi.fn().mockResolvedValue(null),
     });
-    expect(screen.getByText(/20 MB\/photo · 25 batch · 5 GB quota/i)).toBeInTheDocument();
+
+    renderApp(['/']);
+
+    await waitFor(() => {
+      expect(screen.getByTestId('clerk-sign-in')).toBeInTheDocument();
+    });
   });
 
-  it('displays degraded state gracefully when PostgreSQL is disconnected', async () => {
-    vi.spyOn(globalThis, 'fetch').mockResolvedValueOnce(
-      new Response(
-        JSON.stringify({
-          status: 'degraded',
-          service: 'photostudio-server',
-          database: 'disconnected',
-          migrationsApplied: 0,
-          smsProviderMode: 'mock',
-          timestamp: '2026-11-17T02:20:00.000Z',
-        }),
-        { status: 503, headers: { 'Content-Type': 'application/json' } }
-      )
-    );
+  it('redirects already signed-in users from /sign-in to / and renders the big h1 homepage', async () => {
+    mockUseAuth.mockReturnValue({
+      isLoaded: true,
+      isSignedIn: true,
+      userId: 'user_2clerk123',
+      getToken: vi.fn().mockResolvedValue('clerk-jwt-token'),
+    });
 
-    renderWithQueryClient();
+    const fetchMock = vi
+      .spyOn(globalThis, 'fetch')
+      .mockRejectedValueOnce(new Error('DB offline during UI check'));
+
+    renderApp(['/sign-in']);
 
     await waitFor(() => {
-      expect(screen.getByText(/photostudio-server \(degraded\)/i)).toBeInTheDocument();
-      expect(screen.getByText(/Disconnected/i)).toBeInTheDocument();
+      expect(
+        screen.getByRole('heading', { level: 1, name: 'Welcome to PhotoStudio' })
+      ).toBeInTheDocument();
+      expect(screen.getByRole('button', { name: 'Account Menu' })).toBeInTheDocument();
     });
+
+    expect(fetchMock).toHaveBeenCalledWith(
+      '/api/auth/me',
+      expect.objectContaining({
+        headers: expect.objectContaining({
+          Authorization: 'Bearer clerk-jwt-token',
+        }),
+      })
+    );
   });
 });

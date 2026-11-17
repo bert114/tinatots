@@ -9,7 +9,7 @@
 ## Scope
 
 - **Must ship (P0):**
-  - Account registration/login & SMS OTP 2FA via `SmsService` (Semaphore `+63` / Twilio E.164) with single-use backup recovery codes (`AUTH-01`–`AUTH-04`)
+  - Clerk authentication & SMS OTP 2FA (`@clerk/react` + `@clerk/express`) with JIT PostgreSQL `users` quota sync (`AUTH-01`–`AUTH-04`)
   - Photo CRUD, `< 1s` thumbnail gallery & lightbox, date (Capture vs. Upload) & metadata/EXIF search, and 30-day Trash (`20 MB`/file, `25` batch max, `5 GB`/user quota) (`IMG-01`–`IMG-04`, `SRCH-01`–`SRCH-03`)
   - Customizable albums with custom event dates, covers (with automatic fallback), sorting, and safe deletion (`ALB-01`–`ALB-04`)
   - Live Camera Photo Booth with countdown (`Off`/`3s`/`5s`/`10s`), mirror toggle, and 10 real-time filter presets (`0%–100%` intensity) (`BOOTH-01`–`BOOTH-03`)

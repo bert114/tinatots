@@ -70,8 +70,8 @@ Users who capture event photos, organize personal memories, create quick social 
 - [ ] User can perform non-destructive edits, resize, compress strictly `≤ Target KB`, save to custom albums, download (`.zip` or single), and share safely (`EDIT-01`–`SHR-03`).
 
 ### Supporting User Stories
-1. **Secure Account & Recovery (`AUTH`):** "As a privacy-conscious user, I want SMS OTP 2FA, single-use backup codes, and secure phone-number updates so that my private photos stay protected even if my password leaks."
-   - AC: OTP expires in 5 min, 60s resend cooldown (max 5/hr), 15-min lockout after 5 consecutive failures; backup codes generated on activation (`AUTH-02`–`AUTH-04`).
+1. **Secure Account & Recovery (`AUTH`):** "As a privacy-conscious user, I want Clerk-managed SMS OTP 2FA, single-use backup codes, and self-service phone-number updates so that my private photos stay protected even if my password leaks."
+   - AC: Users register/sign in via Clerk (`@clerk/react`), complete Clerk SMS OTP MFA & backup-code recovery, and manage phone numbers via `<UserButton />`/`<UserProfile />`; Express verifies Clerk JWTs (`401` when logged out) (`AUTH-01`–`AUTH-04`).
 2. **Photo Management & Filtering (`IMG`, `SRCH`, `ALB`):** "As a user with hundreds of photos, I want to filter by capture/upload date, format, file size, and keywords and organize photos into custom-dated albums so that I can locate any photo quickly."
    - AC: Date presets + custom range picker, metadata/EXIF inspector panel, 30-day soft-delete Trash with restore/permanent delete, and safe album deletion choices (`IMG-03`, `IMG-04`, `SRCH-01`–`SRCH-03`, `ALB-01`–`ALB-04`).
 3. **Photo Booth & Creative Editor (`BOOTH`, `EDIT`, `DES`, `EMOJI`):** "As a social media creator, I want real-time camera filters, multi-shot booth strips, picture-in-picture overlays, text/shapes, and searchable emojis at `60 fps` so that I can craft shareable visuals fast."
@@ -87,16 +87,16 @@ Users who capture event photos, organize personal memories, create quick social 
 
 ### Core Features (MVP — P0)
 
-#### Feature 1: Phone-Number 2FA & Account Security (`AUTH-01`, `AUTH-02`, `AUTH-03` backup codes, `AUTH-04`)
-- **Description:** Email/username + password registration and login paired with E.164 mobile verification and 6-digit SMS OTP via a unified `SmsService` adapter supporting **Semaphore** (`+63`) and **Twilio** (global E.164). Includes single-use backup recovery codes and re-authenticated phone number changes.
-- **User Value:** Protects personal and private media libraries against credential stuffing and unauthorized access.
-- **Business Value:** Prevents abuse and limits SMS pumping / toll-fraud exposure via strict rate limits.
+#### Feature 1: Clerk Authentication & SMS 2FA (`AUTH-01`–`AUTH-04`)
+- **Description:** Managed registration, login, SMS OTP 2FA, single-use backup recovery codes, and profile/phone management powered by **Clerk** (`@clerk/react` + `@clerk/express`), synced Just-In-Time (JIT) into PostgreSQL `users` to track `5 GB` per-user storage quotas.
+- **User Value:** Fast, familiar login and 2FA security with built-in phone verification and recovery management.
+- **Business Value:** Eliminates custom password hashing, OTP storage, and SMS gateway maintenance while protecting private media routes via Clerk JWT verification.
 - **Acceptance Criteria:**
-  - [ ] E.164 phone format and uniqueness validated before OTP dispatch.
-  - [ ] OTP valid for 5 minutes; 60s resend cooldown (max 5/hr); 15-minute lock after 5 failed attempts.
-  - [ ] Single-use hashed backup recovery codes generated on 2FA activation; phone updates require active session re-auth + OTP to new number.
-- **Dependencies:** Semaphore & Twilio credentials; PostgreSQL `users`, `otp_challenges`, and `backup_codes` tables.
-- **Estimated Effort:** Medium (M)
+  - [ ] Users sign up, sign in, and complete Clerk SMS 2FA / backup code recovery via `/sign-in` and `/sign-up`.
+  - [ ] Private Express routes verify Clerk JWTs (`getAuth(req).userId`) and reject unauthenticated requests with `401`.
+  - [ ] First authenticated API request JIT-provisions a local `users` row (`id = clerkUserId`) preserving `storage_used_bytes` and `storage_quota_bytes` (`5 GB`).
+- **Dependencies:** Clerk application credentials (`CLERK_PUBLISHABLE_KEY`, `CLERK_SECRET_KEY`, `VITE_CLERK_PUBLISHABLE_KEY`) with Phone/SMS MFA enabled in Clerk Dashboard; PostgreSQL `users` table.
+- **Estimated Effort:** Small (S)
 
 #### Feature 2: Photo Library CRUD, Metadata Search & Trash (`IMG-01`–`IMG-04`, `SRCH-01`–`SRCH-03`)
 - **Description:** Single and batch uploads (`JPEG`, `PNG`, `WebP`, `HEIC/HEIF`, max `20 MB`/file, `25` files/batch) into a `5 GB`/user quota; lazy-loaded gallery grid + lightbox viewer (zoom, pan, next/prev, info sidebar); Save as Copy vs. Overwrite/Revert; 30-day soft-delete Trash; date (Capture vs. Upload) and metadata filtering + EXIF inspector.
@@ -183,10 +183,10 @@ Users who capture event photos, organize personal memories, create quick social 
 - **Page Load:** `< 3 seconds` initial interactive app shell load on standard broadband/4G.
 
 ### Security
-- **Authentication:** `Argon2id` password hashing; `HMAC-SHA256` hashed short-lived OTPs; single-use hashed backup codes.
+- **Authentication:** Managed by **Clerk** (`@clerk/react` + `@clerk/express` JWT verification), including SMS OTP MFA, backup codes, and session management; local PostgreSQL `users` provisioned Just-In-Time (`id = clerkUserId`).
 - **Authorization & Media Access:** Signed, short-lived URLs for private media; server-side ownership checks on `photos`, `albums`, `edit_projects`, and `share_links` enforcement (PIN/expiry/revocation).
 - **Transport & Upload Safety:** HTTPS/TLS everywhere; MIME-type & magic-byte validation (`≤ 20 MB`/file, `≤ 25` files/batch); server-side EXIF GPS stripping (`SHR-03`).
-- **SMS Anti-Abuse:** Per-IP and per-phone rate limiting, 60s cooldown, max 5 resends/hr, 5-attempt 15-min lockout, and toll-fraud/SMS-pumping safeguards.
+- **Public Share Rate Limiting:** Rate-limit public share-link PIN unlock attempts to prevent brute force.
 - **AI/Tool Permissions:** Not applicable — no AI product tools or agents run in the MVP.
 
 ### AI / Automation Requirements
@@ -203,7 +203,7 @@ Users who capture event photos, organize personal memories, create quick social 
 ### Scalability
 - **MVP Concurrency:** `50–200` concurrent users (`100` initial beta users target) with stateless Express.js API routes, a `pg` connection pool, and streaming media/ZIP pipelines on Render.
 - **Storage Quotas:** `5 GB`/user hard cap (originals + edited outputs + active pending uploads + 30-day Trash; thumbnails excluded), `20 MB`/image, `25` files/batch.
-- **Geographic Distribution:** Philippines (`+63` via Semaphore) + global users (via Twilio) + Cloudflare R2 media delivery.
+- **Geographic Distribution:** Philippines (`+63`) + global users authenticated via Clerk + Cloudflare R2 media delivery.
 
 ---
 
@@ -217,10 +217,9 @@ Users who capture event photos, organize personal memories, create quick social 
 ### Information Architecture
 ```text
 ├── Landing / Marketing Entry
-├── Authentication
-│   ├── Sign Up (Email/Username + Password + E.164 Phone)
-│   ├── Sign In + 6-Digit SMS OTP Challenge (+ Backup Code Recovery)
-│   └── Security Settings (Update Phone, Recovery Codes, Trusted Devices)
+├── Authentication (Clerk Prebuilt UI)
+│   ├── Sign Up (`/sign-up`) & Sign In (`/sign-in`) with Clerk SMS 2FA
+│   └── Account / Security Profile Modal (`<UserButton />` — Phone, Password, Backup Codes)
 ├── Gallery & Library
 │   ├── All Photos Grid + Date/Metadata Filter Bar
 │   ├── Lightbox Viewer + EXIF Info Inspector Sidebar
@@ -239,8 +238,8 @@ Users who capture event photos, organize personal memories, create quick social 
 
 ### Key User Flows
 
-#### Flow 1: 2FA Phone Number Login
-1. User enters email/username & password → 2. Server validates credentials → 3. Decision: if valid 30-day trusted device (P1), go to Gallery; otherwise dispatch 6-digit SMS OTP via `SmsService` → 4. User enters OTP (`< 5` attempts within 5 min) → 5. Authenticated Gallery access (or 15-min lockout on 5 failures).
+#### Flow 1: Clerk Authentication & 2FA Login
+1. User clicks Sign In / Sign Up → 2. Clerk handles credentials and SMS OTP / backup code MFA challenge → 3. React client receives Clerk session and sends Bearer JWT on `/api/*` requests → 4. Express verifies JWT via `clerkMiddleware()`, JIT-provisions local PostgreSQL `users` quota row, and grants Gallery access.
 
 #### Flow 2: Photo Booth → Studio Edit → Target-KB Export / Share
 1. User opens Photo Booth (or uploads photo `≤ 20 MB`) → 2. Applies live filter/countdown and captures (or selects existing photo) → 3. Opens Studio Editor for adjustments, overlays/designs/emojis, and resizing → 4. Decision: if portal submission needed, runs `≤ Target KB` compressor (`JPEG`/`WebP`) and checks side-by-side preview; otherwise saves to custom-dated Album (`Save as Copy` or `Overwrite`) → 5. Downloads image/batch `.zip` or generates `ShareLink` (with optional PIN, expiry, and EXIF GPS stripping).
@@ -261,11 +260,11 @@ Users who capture event photos, organize personal memories, create quick social 
 ## Constraints & Assumptions
 
 ### Constraints
-- **Budget:** Free tier + pay-as-you-go SMS, Cloudflare R2, and Render starter services.
+- **Budget:** Free tier + pay-as-you-go Clerk (check SMS MFA pricing/limits), Cloudflare R2, and Render starter services.
 - **Timeline:** 4–8 weeks MVP.
 - **Resources:** Solo developer / small team building with AI coding assistance.
-- **Technical:** PERN stack — React (Vite + JavaScript ESM) PWA + Express.js/Node.js + PostgreSQL (`pg` Pool) + Joi validation + HTML5 Canvas/WebGL/WASM + `sharp`/`heic-convert`/streaming `archiver` ZIP; Semaphore (`+63`) & Twilio (E.164); `20 MB`/image (`25` batch), `5 GB`/user quota.
-- **Compliance:** Must handle mobile phone numbers and personal photos responsibly (Philippine Data Privacy Act / GDPR considerations).
+- **Technical:** PERN stack — React (Vite + JavaScript ESM) PWA + Express.js/Node.js + PostgreSQL (`pg` Pool) + Joi validation + Clerk (`@clerk/react` + `@clerk/express`) + HTML5 Canvas/WebGL/WASM + `sharp`/`heic-convert`/streaming `archiver` ZIP; `20 MB`/image (`25` batch), `5 GB`/user quota.
+- **Compliance:** Must handle personal photos and Clerk-managed phone/email identities responsibly (Philippine Data Privacy Act / GDPR considerations).
 
 ### Assumptions
 - Client devices running modern Chrome/Safari/Firefox/Edge can sustain `60 fps` Canvas/WebGL editing and `1–3s` WASM KB-compression for photos `≤ 15 MB` without offloading every preview to the server.
@@ -273,12 +272,12 @@ Users who capture event photos, organize personal memories, create quick social 
 - Most everyday and student users can stay within `5 GB` per user during beta without paid tiers.
 
 ### Open Questions
-- **TBD — Exact Monthly Cost Ceiling:** What is the exact monthly dollar ceiling for SMS OTPs (Semaphore/Twilio) and Render/R2 infrastructure during beta?
+- **TBD — Exact Monthly Cost Ceiling:** What is the exact monthly dollar ceiling for Clerk SMS MFA/MAUs and Render/R2 infrastructure during beta?
 - **TBD — Exact Target Launch Date:** Is there a hard calendar deadline within the 4–8 week MVP window?
 - **TBD — Data Privacy Compliance Scope:** Are formal Privacy Policy / Terms and automated account-deletion workflows required at beta launch under the Philippine Data Privacy Act or GDPR?
 
 ### Dependencies
-- **SMS Gateways:** Semaphore API (`+63` with optional shared `SEMAPHORE` sender ID fallback while custom Sender ID approval is pending) and Twilio account (global E.164).
+- **Authentication & SMS 2FA:** Clerk (`clerk.com`) configured with Phone/SMS OTP MFA and backup codes in the Clerk Dashboard. *(Verify current Clerk SMS MFA pricing and Philippines `+63` delivery rules at `clerk.com/pricing`.)*
 - **Cloud Object Storage:** Cloudflare R2 bucket with CORS policy + presigned URLs.
 - **Browser APIs:** `MediaDevices.getUserMedia`, WebGL/Canvas/WASM, and Web Share API (`navigator.share`).
 
@@ -292,18 +291,18 @@ Users who capture event photos, organize personal memories, create quick social 
 - [ ] Code review completed
 
 ### Quality Assurance
-- [ ] Critical-path tests passing (2FA OTP rules/lockout, upload/quota limits, target-KB `≤ Target KB`, EXIF GPS stripping, share-link permissions)
+- [ ] Critical-path tests passing (Clerk auth guard `401` checks, upload/quota limits, target-KB `≤ Target KB`, EXIF GPS stripping, share-link permissions)
 - [ ] Manual cross-browser testing completed (desktop + iOS Safari + Android Chrome camera/share/touch)
 - [ ] Performance benchmarks met (`< 1s` thumbnails, `60 fps` canvas, `1–3s` KB compression)
 
 ### Documentation
-- [ ] API & `SmsService` adapter documentation complete
+- [ ] API & Clerk auth integration documentation complete
 - [ ] Basic user help / privacy notes drafted
 - [ ] Deployment & environment variable guide created
 
 ### Release Ready
-- [ ] Staging environment validated with Semaphore/Twilio test numbers
-- [ ] Monitoring/alerting configured (especially SMS spend & storage quota alerts)
+- [ ] Staging environment validated with Clerk test app & SMS MFA
+- [ ] Monitoring/alerting configured (especially Clerk SMS usage & storage quota alerts)
 - [ ] Rollback plan documented
 - [ ] Beta launch checklist verified (50–100 beta user capacity)
 
@@ -319,13 +318,13 @@ Users who capture event photos, organize personal memories, create quick social 
 - App name: PhotoStudio
 - User level: B  (A = vibe coder, B = developer, C = in-between)
 - Target platform: Responsive Web App / PWA (React + Vite + JavaScript ESM + Express.js/Node.js + PostgreSQL)
-- Budget: Free tier + pay-as-you-go SMS, Cloudflare R2, and Render (exact ceiling TBD)
+- Budget: Free tier + pay-as-you-go Clerk, Cloudflare R2, and Render (exact ceiling TBD)
 - Timeline: 4-8 weeks MVP (exact launch date TBD)
 - AI in product scope: no
 - Research status: baseline architecture & vendor parameters established
-- Constraints: PERN stack (React Vite PWA + Express/Node + PostgreSQL with pg Pool); Hybrid client Canvas/WebGL/WASM + server sharp/heic-convert/streaming ZIP; Semaphore (+63) and Twilio (E.164) behind SmsService adapter; 20 MB/image (25 batch max); 5 GB/user quota (originals + edits + active pending + 30-day Trash, excluding thumbnails); <1s thumbnails; 60 fps canvas; 1-3s KB compression (<=15 MB); Argon2id + HMAC-SHA256 OTP + signed URLs + EXIF GPS stripping; WCAG 2.1 AA
-- Decisions: User level B; P0 core features (SMS 2FA + backup codes, Photo CRUD/Search/Trash, Custom Albums, Live Photo Booth + 10 filters, Layered Studio Editor + Emojis + Resize + <=Target KB Compressor, Single/ZIP Download + Expiring/PIN Share + EXIF GPS strip); P1 deferred polish (multi-shot booth strips/frames, 30-day trusted device toggle, manual drag-and-drop album reorder); P2 (slideshow, collage templates); Out of scope (native apps, AI image features, video, enterprise SSO, paid billing); UI stack Tailwind CSS + shadcn/ui; free/freemium-ready beta (50-100 users)
-- Open questions: Exact monthly SMS/infrastructure budget ceiling; exact launch date; Philippine Data Privacy Act / GDPR compliance scope
+- Constraints: PERN stack (React Vite PWA + Express/Node + PostgreSQL with pg Pool + Joi); Clerk (@clerk/react + @clerk/express) auth & SMS 2FA with JIT PostgreSQL quota sync; Hybrid client Canvas/WebGL/WASM + server sharp/heic-convert/streaming ZIP; 20 MB/image (25 batch max); 5 GB/user quota (originals + edits + active pending + 30-day Trash, excluding thumbnails); <1s thumbnails; 60 fps canvas; 1-3s KB compression (<=15 MB); signed URLs + EXIF GPS stripping; WCAG 2.1 AA
+- Decisions: User level B; Clerk managed auth & SMS 2FA (replaced custom SmsService/Argon2id/OTP tables); P0 core features (Clerk auth + JIT quota sync, Photo CRUD/Search/Trash, Custom Albums, Live Photo Booth + 10 filters, Layered Studio Editor + Emojis + Resize + <=Target KB Compressor, Single/ZIP Download + Expiring/PIN Share + EXIF GPS strip); P1/P2 deferred; Out of scope (native apps, AI image features, video, enterprise SSO, paid billing); UI stack Tailwind CSS + shadcn/ui; free/freemium-ready beta (50-100 users)
+- Open questions: Exact monthly Clerk SMS/infrastructure budget ceiling; exact launch date; Philippine Data Privacy Act / GDPR compliance scope
 - Source files: docs/PRD-PhotoStudio-MVP.md
 ---
 
@@ -334,11 +333,11 @@ Users who capture event photos, organize personal memories, create quick social 
   "schemaVersion": 1,
   "documentType": "prd",
   "appName": "PhotoStudio",
-  "oneLiner": "A secure, non-destructive PERN PWA for live-filter photo booth capture, custom albums, layered studio editing, exact target-KB compression, and privacy-safe sharing protected by SMS 2FA.",
+  "oneLiner": "A secure, non-destructive PERN PWA for live-filter photo booth capture, custom albums, layered studio editing, exact target-KB compression, and privacy-safe sharing protected by Clerk auth & SMS 2FA.",
   "targetUsers": "Everyday users (primary), content creators & social media users, and students/professionals needing exact KB compression and resizing.",
   "phase": "Foundation",
   "mustHave": [
-    "Account auth & SMS OTP 2FA via SmsService (Semaphore +63 / Twilio E.164) with backup recovery codes",
+    "Clerk authentication & SMS OTP 2FA (@clerk/react + @clerk/express) with JIT PostgreSQL quota sync",
     "Photo CRUD, gallery/lightbox, date & metadata/EXIF search, and 30-day Trash (20 MB/file, 25 batch, 5 GB/user)",
     "Customizable albums with custom event dates, covers, sorting, and safe deletion",
     "Live Camera Photo Booth with countdown, mirror toggle, and 10 real-time filter presets",

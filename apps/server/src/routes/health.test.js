@@ -23,7 +23,7 @@ describe('GET /api/health', () => {
       service: 'photostudio-server',
       database: 'connected',
       migrationsApplied: 1,
-      smsProviderMode: 'mock',
+      authProvider: 'clerk',
     });
   });
 

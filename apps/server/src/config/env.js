@@ -21,20 +21,14 @@ const envSchema = Joi.object({
     is: 'production',
     then: Joi.required(),
   }),
-  SESSION_SECRET: optionalNonEmpty.when('NODE_ENV', {
+  CLERK_PUBLISHABLE_KEY: optionalNonEmpty.when('NODE_ENV', {
     is: 'production',
     then: Joi.required(),
   }),
-  OTP_SECRET: optionalNonEmpty.when('NODE_ENV', {
+  CLERK_SECRET_KEY: optionalNonEmpty.when('NODE_ENV', {
     is: 'production',
     then: Joi.required(),
   }),
-  SMS_PROVIDER_MODE: Joi.string().valid('mock', 'live').default('mock'),
-  SEMAPHORE_API_KEY: optionalNonEmpty,
-  SEMAPHORE_SENDER_NAME: optionalNonEmpty,
-  TWILIO_ACCOUNT_SID: optionalNonEmpty,
-  TWILIO_AUTH_TOKEN: optionalNonEmpty,
-  TWILIO_FROM_NUMBER: optionalNonEmpty,
   R2_ACCOUNT_ID: optionalNonEmpty,
   R2_ACCESS_KEY_ID: optionalNonEmpty,
   R2_SECRET_ACCESS_KEY: optionalNonEmpty,
@@ -43,7 +37,7 @@ const envSchema = Joi.object({
 
 /**
  * Parses and validates environment variables via Joi with safe development/test defaults.
- * Production enforces required database and signing secrets strictly at startup.
+ * Production enforces required PostgreSQL and Clerk credentials strictly at startup.
  */
 export function parseEnv(rawEnv = process.env) {
   const { error, value } = envSchema.validate(rawEnv, {
@@ -61,8 +55,6 @@ export function parseEnv(rawEnv = process.env) {
     ...value,
     DATABASE_URL:
       value.DATABASE_URL ?? `postgres://postgres:postgres@localhost:5432/${defaultDbName}`,
-    SESSION_SECRET: value.SESSION_SECRET ?? 'dev-only-session-secret',
-    OTP_SECRET: value.OTP_SECRET ?? 'dev-only-otp-secret',
   };
 }
 

@@ -31,7 +31,7 @@ describe('@photostudio/shared contracts and constants', () => {
       service: 'photostudio-server',
       database: 'connected',
       migrationsApplied: 1,
-      smsProviderMode: 'mock',
+      authProvider: 'clerk',
       timestamp: '2026-11-17T02:20:00.000Z',
     });
 
@@ -46,7 +46,7 @@ describe('@photostudio/shared contracts and constants', () => {
       service: 'other',
       database: 'connected',
       migrationsApplied: -1,
-      smsProviderMode: 'mock',
+      authProvider: 'clerk',
       timestamp: 'not-a-date',
     });
 

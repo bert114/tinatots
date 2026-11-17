@@ -1,9 +1,14 @@
+import path from 'node:path';
+import { fileURLToPath } from 'node:url';
 import tailwindcss from '@tailwindcss/vite';
 import react from '@vitejs/plugin-react';
 import { defineConfig } from 'vite';
 import { VitePWA } from 'vite-plugin-pwa';
 
+const rootEnvDir = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '../..');
+
 export default defineConfig({
+  envDir: rootEnvDir,
   plugins: [
     react(),
     tailwindcss(),

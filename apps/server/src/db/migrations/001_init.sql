@@ -1,61 +1,16 @@
 -- apps/server/src/db/migrations/001_init.sql
+-- Authentication (passwords, SMS 2FA, backup codes, trusted devices) is managed by Clerk.
+-- Local `users` stores the Clerk user ID (`id`), profile hints, and per-user storage quota state.
 
 CREATE TABLE IF NOT EXISTS users (
-  id TEXT PRIMARY KEY,
-  email TEXT UNIQUE NOT NULL,
-  username TEXT UNIQUE NOT NULL,
-  password_hash TEXT NOT NULL,
-  phone_number TEXT UNIQUE NOT NULL, -- E.164 format e.g. +639171234567
-  is_phone_verified BOOLEAN NOT NULL DEFAULT FALSE,
-  two_factor_enabled BOOLEAN NOT NULL DEFAULT TRUE,
+  id TEXT PRIMARY KEY, -- Clerk user ID e.g. user_2abc...
+  email TEXT,
+  username TEXT,
   storage_used_bytes BIGINT NOT NULL DEFAULT 0, -- Originals + edited outputs + trashed items; excludes thumbnails
   storage_quota_bytes BIGINT NOT NULL DEFAULT 5368709120, -- 5 GB default
   created_at TIMESTAMPTZ NOT NULL DEFAULT NOW(),
   updated_at TIMESTAMPTZ NOT NULL DEFAULT NOW()
 );
-
-CREATE TABLE IF NOT EXISTS otp_challenges (
-  id TEXT PRIMARY KEY,
-  user_id TEXT NOT NULL REFERENCES users(id) ON DELETE CASCADE,
-  purpose TEXT NOT NULL, -- 'enroll' | 'login' | 'phone_change'
-  phone_number TEXT NOT NULL,
-  code_hash TEXT NOT NULL, -- HMAC-SHA256(code, OTP_SECRET)
-  attempt_count INTEGER NOT NULL DEFAULT 0,
-  resend_count INTEGER NOT NULL DEFAULT 1,
-  last_sent_at TIMESTAMPTZ NOT NULL DEFAULT NOW(),
-  expires_at TIMESTAMPTZ NOT NULL, -- +5 minutes
-  locked_until TIMESTAMPTZ, -- +15 minutes after 5 failed attempts
-  verified_at TIMESTAMPTZ,
-  created_at TIMESTAMPTZ NOT NULL DEFAULT NOW()
-);
-
-CREATE INDEX IF NOT EXISTS idx_otp_challenges_user_purpose
-  ON otp_challenges(user_id, purpose, created_at DESC);
-CREATE INDEX IF NOT EXISTS idx_otp_challenges_phone
-  ON otp_challenges(phone_number, created_at DESC);
-
-CREATE TABLE IF NOT EXISTS backup_codes (
-  id TEXT PRIMARY KEY,
-  user_id TEXT NOT NULL REFERENCES users(id) ON DELETE CASCADE,
-  code_hash TEXT NOT NULL,
-  used_at TIMESTAMPTZ,
-  created_at TIMESTAMPTZ NOT NULL DEFAULT NOW()
-);
-
-CREATE INDEX IF NOT EXISTS idx_backup_codes_user_unused
-  ON backup_codes(user_id, used_at);
-
-CREATE TABLE IF NOT EXISTS trusted_devices (
-  id TEXT PRIMARY KEY,
-  user_id TEXT NOT NULL REFERENCES users(id) ON DELETE CASCADE,
-  token_hash TEXT UNIQUE NOT NULL,
-  user_agent TEXT,
-  expires_at TIMESTAMPTZ NOT NULL, -- +30 days
-  created_at TIMESTAMPTZ NOT NULL DEFAULT NOW()
-);
-
-CREATE INDEX IF NOT EXISTS idx_trusted_devices_user_expiry
-  ON trusted_devices(user_id, expires_at);
 
 CREATE TABLE IF NOT EXISTS albums (
   id TEXT PRIMARY KEY,
