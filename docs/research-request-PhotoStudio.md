@@ -13,9 +13,9 @@ An all-in-one, non-destructive **Responsive Web App / PWA** combining cloud phot
 
 **Technical Context:**
 - **User Level:** B (Developer)
-- **Target Platform:** Responsive Web App / PWA (React / Next.js + HTML5 Canvas/WebGL), supporting desktop, tablet, and mobile viewports with touch gestures, camera access, and Web Share API.
+- **Target Platform:** Responsive Web App / PWA (React + Vite + TypeScript + Express.js/Node.js + PostgreSQL — PERN stack + HTML5 Canvas/WebGL), supporting desktop, tablet, and mobile viewports with touch gestures, camera access, and Web Share API.
 - **Confirmed Stack & Constraints:**
-  - **Processing Architecture (Hybrid):** Client-side HTML5 Canvas/WebGL/WASM for `60 fps` live Photo Booth filters, Studio Editor layers, and instant KB-compression previews; server-side workers (`sharp` + streaming ZIP) for CDN-cached thumbnails, HEIC/HEIF decoding fallback, verified EXIF GPS stripping, and batch `.zip` downloads.
+  - **Processing Architecture (Hybrid):** Client-side HTML5 Canvas/WebGL/WASM (React + Vite PWA) for `60 fps` live Photo Booth filters, Studio Editor layers, and instant KB-compression previews; server-side Express.js/Node.js workers (`sharp` + `heic-convert` + streaming `archiver` ZIP) for thumbnails, HEIC/HEIF decoding fallback, verified EXIF GPS stripping, and batch `.zip` downloads.
   - **SMS 2FA:** **Semaphore** (for Philippines `+63` traffic) and **Twilio** (for global E.164 coverage and toll-fraud protection), abstracted behind a unified `SmsService` adapter.
   - **Auth & Security Rules:** Email/username + password (`bcrypt`/`Argon2`), 6-digit SMS OTP (`SHA-256`/`HMAC`, 5-min expiry, 60s resend cooldown, max 5 resends/hr, 15-min lock after 5 failures), 30-day trusted device option, single-use backup recovery codes, re-auth + OTP on phone change, HTTPS/TLS, signed short-lived URLs for private media, and SMS pumping / toll-fraud rate limiting.
   - **Storage & Quotas:** `20 MB` max per image upload (up to `25` files per batch) and `5 GB` storage quota per user (counting originals, edited outputs, and 30-day Trash items; excluding system-generated thumbnails).
@@ -26,22 +26,22 @@ An all-in-one, non-destructive **Responsive Web App / PWA** combining cloud phot
 
 <instructions>
 ### Research Objectives:
-1. Validate and select the optimal client-side Canvas/WebGL/WASM libraries for `60 fps` multi-layer editing, live camera Photo Booth filters, and deterministic target-KB (`≤ Target KB`) JPEG/WebP compression in React/Next.js.
-2. Design a cost-efficient, low-latency media pipeline (object storage, CDN thumbnailing, signed URLs, HEIC decoding, EXIF GPS stripping, and streaming `.zip` downloads) sized for `5 GB`/user and `20 MB`/image limits.
+1. Validate and select the optimal client-side Canvas/WebGL/WASM libraries for `60 fps` multi-layer editing, live camera Photo Booth filters, and deterministic target-KB (`≤ Target KB`) JPEG/WebP compression in React + Vite (TypeScript).
+2. Design a cost-efficient, low-latency media pipeline (object storage, thumbnailing, signed URLs, HEIC decoding, EXIF GPS stripping, and streaming `.zip` downloads) sized for `5 GB`/user and `20 MB`/image limits on a PERN stack (Render + Cloudflare R2).
 3. Evaluate Semaphore (`+63`) and Twilio (global E.164) SMS OTP integration patterns, pricing, delivery reliability, and anti-SMS-pumping/toll-fraud controls behind a unified `SmsService` adapter.
 4. Assess cross-browser constraints (iOS Safari, Android Chrome, desktop) for `getUserMedia` camera switching/mirroring, HEIC uploads, and Web Share API file sharing.
 5. Identify UI component/design-system patterns and lightweight competitor gaps without expanding MVP scope into AI generation.
 
 ### Specific Questions:
-1. **Canvas, Live Booth & Target-KB Compression Stack:** Comparing Fabric.js, Konva (`react-konva`), PixiJS, and custom Canvas/WebGL shaders in Next.js, which best supports `60 fps` interactive layers (PiP image overlays, shapes, text, emojis, undo/redo, JSON serialization for `EditProject`) alongside live `getUserMedia` filter previews? For exact `≤ Target KB` compression (`50 KB`, `100 KB`, `200 KB`, `500 KB`, or custom KB) in `1–3s`, what WASM codecs (e.g., `@jsquash/*` / libwebp / mozjpeg) and binary-search quality/dimension-scaling algorithms work best client-side vs. server-side (`sharp`)?
-2. **Media Storage, Signed URLs, HEIC & Streaming ZIP:** Comparing Cloudflare R2, AWS S3 + CloudFront, Backblaze B2, and Supabase Storage for `5 GB`/user quotas with `20 MB` uploads and `25`-file batches, what are current storage/egress/operation costs and recommended architecture for direct presigned uploads, `< 1s` thumbnails, server-side HEIC decoding (`sharp`/libheif), verified EXIF GPS stripping, and memory-safe streaming `.zip` generation (e.g., `archiver` / Web Streams / worker runtime limits on Vercel vs. dedicated Node/Fly/Cloudflare workers)?
+1. **Canvas, Live Booth & Target-KB Compression Stack:** Comparing Fabric.js, Konva (`react-konva`), PixiJS, and custom Canvas/WebGL shaders in a React + Vite PWA, which best supports `60 fps` interactive layers (PiP image overlays, shapes, text, emojis, undo/redo, JSON serialization for `EditProject`) alongside live `getUserMedia` filter previews? For exact `≤ Target KB` compression (`50 KB`, `100 KB`, `200 KB`, `500 KB`, or custom KB) in `1–3s`, what WASM codecs (e.g., `@jsquash/*` / libwebp / mozjpeg) and binary-search quality/dimension-scaling algorithms work best client-side vs. server-side (`sharp`)?
+2. **Media Storage, Signed URLs, HEIC & Streaming ZIP:** Comparing Cloudflare R2, AWS S3 + CloudFront, Backblaze B2, and Supabase Storage for `5 GB`/user quotas with `20 MB` uploads and `25`-file batches, what are current storage/egress/operation costs and recommended architecture for direct presigned uploads, `< 1s` thumbnails, server-side HEIC decoding (`heic-convert` + `sharp`), verified EXIF GPS stripping, and memory-safe streaming `.zip` generation (`archiver` on an Express.js/Node.js Render Web Service)?
 3. **SMS 2FA (`Semaphore` + `Twilio`) & Security:** What are the current pricing, sender-ID/registration rules, latency, and API failure modes for Semaphore (`+63`) and Twilio Verify/Programmable Messaging? How should the `SmsService` adapter, `OtpChallenge` hashing (`HMAC-SHA256`), trusted-device tokens, and anti-SMS-pumping protections (IP/phone velocity limits, Turnstile/CAPTCHA triggers, geo-permissions) be implemented?
 4. **Cross-Browser PWA Capabilities (`getUserMedia`, Web Share API, Touch):** What known limitations exist on iOS Safari PWA vs. Android Chrome vs. desktop for front/rear camera switching (`facingMode`), mirrored previews, multi-shot canvas capture, `navigator.share({ files })`, and clipboard image copy (`ClipboardItem`)? What graceful fallbacks are required?
-5. **UI Architecture & Competitor Baseline:** Which React/Next.js UI libraries and touch-friendly canvas/inspector layouts work best for mobile + desktop photo editing? Briefly, what existing tools overlap (photo vault + photo booth + sticker/overlay editor + KB compressor) and where do they fall short?
+5. **UI Architecture & Competitor Baseline:** Which React + Vite UI libraries and touch-friendly canvas/inspector layouts work best for mobile + desktop photo editing? Briefly, what existing tools overlap (photo vault + photo booth + sticker/overlay editor + KB compressor) and where do they fall short?
 
 ### Scope Definition:
 - **Include:**
-  - Responsive Web App / PWA (React / Next.js)
+  - Responsive Web App / PWA on PERN stack (React + Vite + TypeScript frontend, Express.js + Node.js backend, PostgreSQL with `pg` Pool)
   - Hybrid client Canvas/WebGL/WASM + server `sharp`/streaming ZIP workers
   - SMS 2FA (Semaphore `+63` + Twilio E.164), trusted devices, backup codes
   - `20 MB`/image (`25` batch max), `5 GB`/user quota, `EditProject` non-destructive JSON schema, 30-day Trash, expiring/PIN `ShareLink`
@@ -68,7 +68,7 @@ An all-in-one, non-destructive **Responsive Web App / PWA** combining cloud phot
 7. Academic papers/Research
 
 ### Required Analysis:
-- Technical architecture patterns (Next.js App Router + worker separation, presigned upload/download flow, hybrid client/server media pipeline)
+- Technical architecture patterns (React + Vite PWA + Express.js/Node.js modular monolith on Render, presigned upload/download flow, hybrid client/server media pipeline)
 - Performance benchmarks / empirical limits for Canvas/WebGL libraries, WASM image encoders, and `sharp` HEIC/ZIP workers
 - Security considerations: SMS pumping / toll fraud, OTP brute-force protection, signed media URL authorization, EXIF GPS stripping verification, ZIP-bomb / polyglot image upload validation, and password-protected `ShareLink` enforcement
 - Scalability & cost optimization with current cloud storage, egress, worker compute, and SMS pricing
@@ -98,7 +98,7 @@ Use this Handoff Context at the end of the findings:
 - Stage: research
 - App name: PhotoStudio
 - User level: B  (A = vibe coder, B = developer, C = in-between)
-- Target platform: Responsive Web App / PWA (React / Next.js + HTML5 Canvas/WebGL)
+- Target platform: Responsive Web App / PWA (React + Vite + TypeScript + Express.js/Node.js + PostgreSQL)
 - Budget: Free tier + pay-as-you-go SMS and object storage (suggested default; verify exact target)
 - Timeline: 4-8 weeks MVP (suggested default; verify exact target)
 - AI in product scope: no (AI-assisted development only)

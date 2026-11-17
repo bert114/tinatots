@@ -282,7 +282,7 @@ flowchart TD
 
 ## 7. Confirmed Architectural & Technical Decisions
 
-1. **Target Platform:** **Responsive Web App / PWA** (React / Next.js + HTML5 Canvas/WebGL), supporting desktop, tablet, and mobile browsers with touch gestures, camera access, and Web Share API.
+1. **Target Platform:** **Responsive Web App / PWA** (PERN stack: React + Vite + TypeScript frontend, Express.js + Node.js backend, PostgreSQL + HTML5 Canvas/WebGL), supporting desktop, tablet, and mobile browsers with touch gestures, camera access, and Web Share API.
 2. **SMS Provider for 2FA:** **Semaphore** (for Philippines `+63` traffic) / **Twilio** (for global E.164 coverage and toll-fraud protection), abstracted behind a unified `SmsService` adapter.
 3. **Processing Architecture:** **Hybrid** — client-side HTML5 Canvas/WebGL/WASM for `60 fps` live Photo Booth filters, Studio Editor layers, and instant KB-compression previews; server-side workers (`sharp`/streaming ZIP) for CDN thumbnails, HEIC decoding fallback, verified EXIF GPS stripping, and batch `.zip` downloads.
 4. **Storage Limits:** **20 MB max per image upload** (up to 25 files per batch) and **5 GB storage quota per user** (counting originals, edited outputs, and trashed items; excluding system-generated thumbnails).
