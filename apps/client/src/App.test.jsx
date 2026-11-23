@@ -1,10 +1,12 @@
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import { render, screen, waitFor } from '@testing-library/react';
+import axios, { AxiosError } from 'axios';
 import { MemoryRouter } from 'react-router';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { App } from './App';
 
 const mockUseAuth = vi.fn();
+const originalAdapter = axios.defaults.adapter;
 
 vi.mock('@clerk/react', () => ({
   useAuth: () => mockUseAuth(),
@@ -28,10 +30,11 @@ function renderApp(initialEntries = ['/']) {
 }
 
 afterEach(() => {
+  axios.defaults.adapter = originalAdapter;
   vi.restoreAllMocks();
 });
 
-describe('PhotoStudio Clerk Routing & Minimal Homepage', () => {
+describe('PhotoStudio Clerk Routing & Centralized Axios Homepage', () => {
   it('redirects unauthenticated visitors from / to Clerk /sign-in', async () => {
     mockUseAuth.mockReturnValue({
       isLoaded: true,
@@ -47,7 +50,7 @@ describe('PhotoStudio Clerk Routing & Minimal Homepage', () => {
     });
   });
 
-  it('redirects already signed-in users from /sign-in to / and renders the big h1 homepage', async () => {
+  it('redirects already signed-in users from /sign-in to / and calls /api/auth/me via Axios', async () => {
     mockUseAuth.mockReturnValue({
       isLoaded: true,
       isSignedIn: true,
@@ -55,9 +58,10 @@ describe('PhotoStudio Clerk Routing & Minimal Homepage', () => {
       getToken: vi.fn().mockResolvedValue('clerk-jwt-token'),
     });
 
-    const fetchMock = vi
-      .spyOn(globalThis, 'fetch')
-      .mockRejectedValueOnce(new Error('DB offline during UI check'));
+    const adapterSpy = vi.fn(async (config) => {
+      throw new AxiosError('Network Error', 'ERR_NETWORK', config);
+    });
+    axios.defaults.adapter = adapterSpy;
 
     renderApp(['/sign-in']);
 
@@ -68,13 +72,12 @@ describe('PhotoStudio Clerk Routing & Minimal Homepage', () => {
       expect(screen.getByRole('button', { name: 'Account Menu' })).toBeInTheDocument();
     });
 
-    expect(fetchMock).toHaveBeenCalledWith(
-      '/api/auth/me',
-      expect.objectContaining({
-        headers: expect.objectContaining({
-          Authorization: 'Bearer clerk-jwt-token',
-        }),
-      })
+    const meCall = adapterSpy.mock.calls.find(
+      ([cfg]) => axios.getUri(cfg) === '/api/auth/me'
     );
+    expect(meCall).toBeDefined();
+    expect(
+      meCall[0].headers?.get?.('Authorization') ?? meCall[0].headers?.Authorization
+    ).toBe('Bearer clerk-jwt-token');
   });
 });

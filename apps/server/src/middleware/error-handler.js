@@ -11,46 +11,64 @@ export class HttpError extends Error {
   }
 }
 
-export function notFoundHandler(_req, res) {
-  res.status(404).json({
+function sendError(res, statusCode, code, message, details) {
+  res.status(statusCode).json({
     error: {
-      code: 'NOT_FOUND',
-      message: 'Resource not found',
+      code,
+      message,
+      ...(details !== undefined ? { details } : {}),
     },
   });
 }
 
-export function errorHandler(err, _req, res, _next) {
+export function notFoundHandler(_req, res) {
+  sendError(res, 404, 'NOT_FOUND', 'Resource not found');
+}
+
+/** Global Express error-handling middleware normalizing middleware, controller, and DB errors. */
+export function errorHandler(err, req, res, _next) {
   if (Joi.isError(err)) {
-    res.status(400).json({
-      error: {
-        code: 'VALIDATION_ERROR',
-        message: 'Invalid request payload',
-        details: err.details.map((item) => ({
-          message: item.message,
-          path: item.path,
-        })),
-      },
-    });
+    sendError(
+      res,
+      400,
+      'VALIDATION_ERROR',
+      'Invalid request payload',
+      err.details.map((item) => ({
+        message: item.message,
+        path: item.path,
+      }))
+    );
     return;
   }
 
   if (err instanceof HttpError) {
-    res.status(err.statusCode).json({
-      error: {
-        code: err.code,
-        message: err.message,
-        ...(err.details !== undefined ? { details: err.details } : {}),
-      },
-    });
+    sendError(res, err.statusCode, err.code, err.message, err.details);
     return;
   }
 
-  logger.error({ err }, 'Unhandled server error');
-  res.status(500).json({
-    error: {
-      code: 'INTERNAL_SERVER_ERROR',
-      message: 'An unexpected error occurred',
-    },
-  });
+  if (
+    err?.type === 'entity.parse.failed' ||
+    (err instanceof SyntaxError && err?.status === 400 && 'body' in err)
+  ) {
+    sendError(res, 400, 'INVALID_JSON', 'Malformed JSON request body');
+    return;
+  }
+
+  if (err?.type === 'entity.too.large') {
+    sendError(res, 413, 'PAYLOAD_TOO_LARGE', 'Request payload exceeds maximum allowed size');
+    return;
+  }
+
+  const rawStatus = Number(err?.statusCode ?? err?.status ?? 0);
+  if (rawStatus >= 400 && rawStatus < 500) {
+    const code = typeof err?.code === 'string' && err.code.length > 0 ? err.code : 'BAD_REQUEST';
+    sendError(res, rawStatus, code, err?.message || 'Request rejected');
+    return;
+  }
+
+  logger.error(
+    { err, method: req?.method, path: req?.originalUrl },
+    'Unhandled server error'
+  );
+  sendError(res, 500, 'INTERNAL_SERVER_ERROR', 'An unexpected error occurred');
 }

@@ -3,15 +3,16 @@ import { useQuery } from '@tanstack/react-query';
 import { Navigate, Route, Routes } from 'react-router';
 import { SignInView, SignUpView } from './components/auth/ClerkAuthViews';
 import { HomePage } from './components/home/HomePage';
-import { fetchMe } from './lib/api';
+import { useApiClient } from './lib/api';
 
 function ProtectedHome() {
-  const { isLoaded, isSignedIn, userId, getToken } = useAuth();
+  const { isLoaded, isSignedIn, userId } = useAuth();
+  const api = useApiClient();
 
   // Keep JIT PostgreSQL user sync running non-blocking in the background when signed in.
-  useQuery({
+  const meQuery = useQuery({
     queryKey: ['auth', 'me', userId],
-    queryFn: () => fetchMe(getToken),
+    queryFn: () => api.auth.me(),
     enabled: Boolean(isLoaded && isSignedIn),
     staleTime: 5 * 60 * 1000,
     retry: false,
@@ -29,7 +30,13 @@ function ProtectedHome() {
     return <Navigate to="/sign-in" replace />;
   }
 
-  return <HomePage />;
+  return (
+    <HomePage
+      user={meQuery.data ?? null}
+      isMeLoading={meQuery.isLoading}
+      isMeError={meQuery.isError}
+    />
+  );
 }
 
 export function App() {
@@ -42,4 +49,5 @@ export function App() {
     </Routes>
   );
 }
+
 export default App;

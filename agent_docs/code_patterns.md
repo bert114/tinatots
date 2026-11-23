@@ -5,7 +5,7 @@ Project-specific conventions derived from `docs/TechDesign-PhotoStudio-MVP.md`.
 ## Architecture
 
 - **Primary pattern:** PERN npm workspaces monorepo (`packages/shared`, `apps/server`, `apps/client`) in plain JavaScript (ESM).
-- Keep SQL queries in `apps/server/src/db/repositories/`, business/media logic in `apps/server/src/services/`, and HTTP validation/transport in `apps/server/src/routes/`.
+- Organize `apps/server/src` in a **hybrid modular structure**: feature folders under `apps/server/src/modules/<feature>/` (`<feature>.routes.js`, `<feature>.controller.js`, `<feature>.service.js`, `<feature>.queries.js`, `<feature>.helpers.js`, and tests) alongside shared cross-cutting `config/`, `db/` (`pool.js`, `migrate.js`, `migrations/`), `middleware/`, `services/` (`storage/`, `media/`), and `utils/`.
 - Share constants and Joi validation schemas (`edit_projects`, request/response DTOs) through `packages/shared`.
 
 ## Data And State

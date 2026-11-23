@@ -1,7 +1,7 @@
 import request from 'supertest';
 import { describe, expect, it, vi } from 'vitest';
 import { DEFAULT_QUOTA_BYTES, meResponseSchema } from '@photostudio/shared';
-import { createApp } from '../app.js';
+import { createApp } from '../../app.js';
 
 function createMemoryUsersRepo() {
   const rows = new Map();

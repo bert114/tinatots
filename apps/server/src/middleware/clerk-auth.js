@@ -1,5 +1,8 @@
 import { clerkClient, getAuth } from '@clerk/express';
-import { HttpError } from '../middleware/error-handler.js';
+import { createAuthQueries } from '../modules/auth/auth.queries.js';
+import { HttpError } from './error-handler.js';
+
+const defaultUsersRepo = createAuthQueries();
 
 /** Extracts a safe email/username summary from Clerk user metadata or JWT claims. */
 export function extractProfileHints(auth, clerkUser) {
@@ -18,34 +21,35 @@ export function extractProfileHints(auth, clerkUser) {
   };
 }
 
-/**
- * Builds Clerk authentication guard and local PostgreSQL JIT user sync middleware.
- * Accepts injectable `getAuthFn` and `fetchClerkUser` for unit and Supertest isolation.
- */
-export function createClerkAuthMiddleware({
-  usersRepo,
-  getAuthFn = getAuth,
-  fetchClerkUser = (userId) => clerkClient.users.getUser(userId),
-  canFetchClerkProfile = Boolean(process.env.CLERK_SECRET_KEY),
-}) {
-  function requireClerkAuth(req, _res, next) {
-    let auth = null;
-    try {
-      auth = getAuthFn(req);
-    } catch {
-      auth = null;
-    }
+/** Verifies Clerk authentication state before allowing access to private routes. */
+export function requireClerkAuth(req, _res, next) {
+  const getAuthFn = req.app?.locals?.deps?.getAuthFn ?? getAuth;
+  let auth = null;
 
-    if (!auth || typeof auth.userId !== 'string' || auth.userId.length === 0) {
-      next(new HttpError(401, 'UNAUTHORIZED', 'Authentication required'));
-      return;
-    }
-
-    req.auth = auth;
-    next();
+  try {
+    auth = getAuthFn(req);
+  } catch {
+    auth = null;
   }
 
-  async function ensureLocalUser(req, _res, next) {
+  if (!auth || typeof auth.userId !== 'string' || auth.userId.length === 0) {
+    next(new HttpError(401, 'UNAUTHORIZED', 'Authentication required'));
+    return;
+  }
+
+  req.auth = auth;
+  next();
+}
+
+/** JIT-syncs the authenticated Clerk user into local PostgreSQL quota storage. */
+export async function ensureLocalUser(req, _res, next) {
+  try {
+    const deps = req.app?.locals?.deps ?? {};
+    const usersRepo = deps.usersRepo ?? defaultUsersRepo;
+    const fetchClerkUser = deps.fetchClerkUser ?? ((id) => clerkClient.users.getUser(id));
+    const canFetchClerkProfile =
+      deps.canFetchClerkProfile ?? Boolean(process.env.CLERK_SECRET_KEY);
+
     const userId = req.auth?.userId;
     if (!userId) {
       next(new HttpError(401, 'UNAUTHORIZED', 'Authentication required'));
@@ -65,7 +69,7 @@ export function createClerkAuthMiddleware({
       username: hints.username,
     });
     next();
+  } catch (err) {
+    next(err);
   }
-
-  return { requireClerkAuth, ensureLocalUser };
 }

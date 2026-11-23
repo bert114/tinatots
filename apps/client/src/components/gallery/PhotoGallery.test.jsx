@@ -1,0 +1,243 @@
+import { DEFAULT_QUOTA_BYTES } from '@photostudio/shared';
+import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
+import { fireEvent, render, screen, waitFor } from '@testing-library/react';
+import axios from 'axios';
+import { MemoryRouter } from 'react-router';
+import { afterEach, describe, expect, it, vi } from 'vitest';
+import { App } from '../../App';
+
+const mockUseAuth = vi.fn();
+const originalAdapter = axios.defaults.adapter;
+
+vi.mock('@clerk/react', () => ({
+  useAuth: () => mockUseAuth(),
+  SignIn: () => <div>Sign In</div>,
+  SignUp: () => <div>Sign Up</div>,
+  UserButton: () => <button type="button">Account Menu</button>,
+}));
+
+function renderAuthenticatedApp() {
+  mockUseAuth.mockReturnValue({
+    isLoaded: true,
+    isSignedIn: true,
+    userId: 'user_maya',
+    getToken: vi.fn().mockResolvedValue('clerk-jwt-token'),
+  });
+
+  const client = new QueryClient({
+    defaultOptions: { queries: { retry: false } },
+  });
+
+  return render(
+    <QueryClientProvider client={client}>
+      <MemoryRouter initialEntries={['/']}>
+        <App />
+      </MemoryRouter>
+    </QueryClientProvider>
+  );
+}
+
+function adapterResponse(config, data, status = 200) {
+  return { data, status, statusText: 'OK', headers: {}, config };
+}
+
+afterEach(() => {
+  axios.defaults.adapter = originalAdapter;
+  vi.restoreAllMocks();
+});
+
+describe('HomePage Upload, Quota & Photo Gallery flow (Axios)', () => {
+  it('enforces client batch size/file size limits before calling presign-batch', async () => {
+    const adapterSpy = vi.fn(async (config) => {
+      const uri = axios.getUri(config);
+      if (uri === '/api/auth/me') {
+        return adapterResponse(config, {
+          user: {
+            id: 'user_maya',
+            email: 'maya@example.com',
+            username: 'maya',
+            storageUsedBytes: 0,
+            storageQuotaBytes: DEFAULT_QUOTA_BYTES,
+            createdAt: '2026-11-17T04:00:00.000Z',
+          },
+        });
+      }
+      if (uri.startsWith('/api/photos')) {
+        return adapterResponse(config, { photos: [], total: 0 });
+      }
+      return adapterResponse(config, {}, 404);
+    });
+    axios.defaults.adapter = adapterSpy;
+
+    renderAuthenticatedApp();
+
+    await waitFor(() => {
+      expect(screen.getByText('Your gallery is empty')).toBeInTheDocument();
+      expect(screen.getByText('0 B / 5.00 GB')).toBeInTheDocument();
+    });
+
+    const input = screen.getByLabelText('Upload photos');
+
+    // >25 files rejection
+    const tooMany = Array.from(
+      { length: 26 },
+      (_, index) => new File(['abc'], `pic-${index}.jpg`, { type: 'image/jpeg' })
+    );
+    fireEvent.change(input, { target: { files: tooMany } });
+    expect(screen.getByRole('alert')).toHaveTextContent('at most 25 photos');
+
+    // Oversized single file rejection (>20 MB)
+    const oversized = new File(['x'], 'huge.png', { type: 'image/png' });
+    Object.defineProperty(oversized, 'size', { value: 20 * 1024 * 1024 + 1 });
+    fireEvent.change(input, { target: { files: [oversized] } });
+    expect(screen.getByText('huge.png')).toBeInTheDocument();
+    expect(screen.getByText(/Exceeds 20\.0 MB/)).toBeInTheDocument();
+
+    const calledPresign = adapterSpy.mock.calls.some(
+      ([cfg]) => axios.getUri(cfg) === '/api/photos/presign-batch'
+    );
+    expect(calledPresign).toBe(false);
+  });
+
+  it('completes presign -> PUT -> complete upload, renders grid with crossOrigin, opens lightbox, and moves to Trash', async () => {
+    const galleryPhotos = [];
+    let usedBytes = 0;
+
+    const uploadedPhotoDto = {
+      id: 'photo_uploaded_1',
+      filename: 'sunset.png',
+      mimeType: 'image/png',
+      sizeBytes: 2048,
+      editedBytes: 0,
+      width: 1200,
+      height: 800,
+      capturedAt: null,
+      isTrashed: false,
+      createdAt: '2026-11-17T04:10:00.000Z',
+      updatedAt: '2026-11-17T04:10:00.000Z',
+      thumbnailUrl: 'https://r2.example.com/thumb/sunset.webp',
+      viewUrl: 'https://r2.example.com/orig/sunset.png',
+    };
+
+    const adapterSpy = vi.fn(async (config) => {
+      const uri = axios.getUri(config);
+      const method = config.method?.toUpperCase();
+
+      if (uri === '/api/auth/me') {
+        return adapterResponse(config, {
+          user: {
+            id: 'user_maya',
+            email: 'maya@example.com',
+            username: 'maya',
+            storageUsedBytes: usedBytes,
+            storageQuotaBytes: DEFAULT_QUOTA_BYTES,
+            createdAt: '2026-11-17T04:00:00.000Z',
+          },
+        });
+      }
+
+      if (uri === '/api/photos/presign-batch' && method === 'POST') {
+        return adapterResponse(
+          config,
+          {
+            items: [
+              {
+                photoId: 'photo_uploaded_1',
+                filename: 'sunset.png',
+                mimeType: 'image/png',
+                sizeBytes: 2048,
+                objectKey: 'originals/user_maya/photo_uploaded_1.png',
+                uploadUrl: 'https://r2.example.com/upload/photo_uploaded_1.png',
+                method: 'PUT',
+                headers: { 'Content-Type': 'image/png' },
+                expiresAt: '2026-11-17T04:25:00.000Z',
+              },
+            ],
+          },
+          201
+        );
+      }
+
+      if (uri === 'https://r2.example.com/upload/photo_uploaded_1.png' && method === 'PUT') {
+        return adapterResponse(config, null, 200);
+      }
+
+      if (uri === '/api/photos/photo_uploaded_1/complete' && method === 'POST') {
+        usedBytes = 2048;
+        galleryPhotos.splice(0, galleryPhotos.length, uploadedPhotoDto);
+        return adapterResponse(config, {
+          photo: uploadedPhotoDto,
+          user: {
+            id: 'user_maya',
+            email: 'maya@example.com',
+            username: 'maya',
+            storageUsedBytes: usedBytes,
+            storageQuotaBytes: DEFAULT_QUOTA_BYTES,
+            createdAt: '2026-11-17T04:00:00.000Z',
+          },
+        });
+      }
+
+      if (uri === '/api/photos/photo_uploaded_1' && method === 'DELETE') {
+        galleryPhotos.length = 0;
+        return adapterResponse(config, {
+          deleted: true,
+          id: 'photo_uploaded_1',
+          trashedAt: '2026-11-17T04:12:00.000Z',
+        });
+      }
+
+      if (uri.startsWith('/api/photos')) {
+        return adapterResponse(config, {
+          photos: [...galleryPhotos],
+          total: galleryPhotos.length,
+        });
+      }
+
+      return adapterResponse(config, {}, 404);
+    });
+    axios.defaults.adapter = adapterSpy;
+
+    renderAuthenticatedApp();
+
+    await waitFor(() => {
+      expect(screen.getByText('Your gallery is empty')).toBeInTheDocument();
+    });
+
+    const input = screen.getByLabelText('Upload photos');
+    const file = new File([new Uint8Array(2048)], 'sunset.png', { type: 'image/png' });
+    fireEvent.change(input, { target: { files: [file] } });
+
+    await waitFor(() => {
+      expect(screen.getByText('Ready')).toBeInTheDocument();
+      const thumbImg = screen.getByAltText('sunset.png');
+      expect(thumbImg).toHaveAttribute('src', 'https://r2.example.com/thumb/sunset.webp');
+      expect(thumbImg).toHaveAttribute('crossorigin', 'anonymous');
+      expect(screen.getByText('2.0 KB / 5.00 GB')).toBeInTheDocument();
+    });
+
+    // Verify direct R2 PUT did not leak Clerk JWT or app credentials
+    const r2Call = adapterSpy.mock.calls.find(
+      ([cfg]) => axios.getUri(cfg) === 'https://r2.example.com/upload/photo_uploaded_1.png'
+    );
+    expect(r2Call).toBeDefined();
+    expect(r2Call[0].withCredentials).toBe(false);
+    expect(r2Call[0].headers?.get?.('Authorization') ?? r2Call[0].headers?.Authorization).toBeUndefined();
+
+    // Open Lightbox and Move to Trash
+    fireEvent.click(screen.getByRole('button', { name: /sunset\.png/i }));
+    const dialog = screen.getByRole('dialog', { name: 'sunset.png' });
+    expect(dialog).toBeInTheDocument();
+
+    const fullImg = dialog.querySelector('img');
+    expect(fullImg).toHaveAttribute('src', 'https://r2.example.com/orig/sunset.png');
+    expect(fullImg).toHaveAttribute('crossorigin', 'anonymous');
+
+    fireEvent.click(screen.getByRole('button', { name: 'Move to Trash' }));
+
+    await waitFor(() => {
+      expect(screen.queryByRole('dialog')).not.toBeInTheDocument();
+      expect(screen.getByText('Your gallery is empty')).toBeInTheDocument();
+    });
+  });
+});

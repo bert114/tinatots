@@ -1,4 +1,4 @@
-import { query } from '../pool.js';
+import { query } from '../../db/pool.js';
 
 const USER_COLUMNS = `
   id, email, username,
@@ -6,8 +6,8 @@ const USER_COLUMNS = `
   created_at, updated_at
 `;
 
-/** Parameterized pg.Pool repository for local `users` quota state synced from Clerk IDs. */
-export function createUsersRepo(db = { query }) {
+/** Parameterized pg.Pool queries for local `users` quota state synced from Clerk IDs. */
+export function createAuthQueries(db = { query }) {
   return {
     async findById(id) {
       const result = await db.query(`SELECT ${USER_COLUMNS} FROM users WHERE id = $1`, [id]);

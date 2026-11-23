@@ -1,7 +1,7 @@
 import request from 'supertest';
 import { describe, expect, it } from 'vitest';
 import { healthResponseSchema } from '@photostudio/shared';
-import { createApp } from '../app.js';
+import { createApp } from '../../app.js';
 
 describe('GET /api/health', () => {
   it('returns 200 and security headers when PostgreSQL is connected', async () => {

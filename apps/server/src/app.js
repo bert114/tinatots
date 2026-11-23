@@ -1,4 +1,5 @@
-import { clerkMiddleware } from '@clerk/express';
+import { clerkClient, clerkMiddleware, getAuth } from '@clerk/express';
+import { API_PREFIX } from '@photostudio/shared';
 import cookieParser from 'cookie-parser';
 import cors from 'cors';
 import express from 'express';
@@ -6,11 +7,13 @@ import helmet from 'helmet';
 import { pinoHttp } from 'pino-http';
 import { env } from './config/env.js';
 import { checkDbHealth } from './db/pool.js';
-import { createUsersRepo } from './db/repositories/users-repo.js';
-import { createClerkAuthMiddleware } from './middleware/clerk-auth.js';
 import { errorHandler, notFoundHandler } from './middleware/error-handler.js';
-import { createAuthRouter } from './routes/auth.js';
-import { createHealthRouter } from './routes/health.js';
+import { createAuthQueries } from './modules/auth/auth.queries.js';
+import apiRoutes from './modules/index.js';
+import { createPhotosQueries } from './modules/photos/photos.queries.js';
+import { createPhotoService } from './modules/photos/photos.service.js';
+import { createImageProcessor } from './services/media/image-processor.js';
+import { createR2Storage } from './services/storage/r2-storage.js';
 import { logger } from './utils/logger.js';
 
 /** Configures and returns the Express application without binding a network port. */
@@ -18,6 +21,26 @@ export function createApp(options = {}) {
   const app = express();
 
   app.set('trust proxy', 1);
+
+  const usersRepo = options.usersRepo ?? createAuthQueries();
+  const photosRepo = options.photosRepo ?? createPhotosQueries();
+  const storageService = options.storageService ?? createR2Storage();
+  const imageProcessor = options.imageProcessor ?? createImageProcessor();
+  const photoService =
+    options.photoService ??
+    createPhotoService({ photosRepo, storageService, imageProcessor });
+
+  app.locals.deps = {
+    checkDb: options.checkDb ?? checkDbHealth,
+    usersRepo,
+    photosRepo,
+    storageService,
+    imageProcessor,
+    photoService,
+    getAuthFn: options.getAuthFn ?? getAuth,
+    fetchClerkUser: options.fetchClerkUser ?? ((userId) => clerkClient.users.getUser(userId)),
+    canFetchClerkProfile: options.canFetchClerkProfile ?? Boolean(env.CLERK_SECRET_KEY),
+  };
 
   app.use(
     helmet({
@@ -46,17 +69,7 @@ export function createApp(options = {}) {
       : (_req, _res, next) => next());
 
   app.use(authMiddleware);
-
-  const usersRepo = options.usersRepo ?? createUsersRepo();
-  const { requireClerkAuth, ensureLocalUser } = createClerkAuthMiddleware({
-    usersRepo,
-    getAuthFn: options.getAuthFn,
-    fetchClerkUser: options.fetchClerkUser,
-    canFetchClerkProfile: options.canFetchClerkProfile ?? Boolean(env.CLERK_SECRET_KEY),
-  });
-
-  app.use('/api/health', createHealthRouter({ checkDb: options.checkDb ?? checkDbHealth }));
-  app.use('/api/auth', createAuthRouter({ requireClerkAuth, ensureLocalUser }));
+  app.use(API_PREFIX, apiRoutes);
 
   app.use(notFoundHandler);
   app.use(errorHandler);

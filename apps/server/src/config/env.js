@@ -59,3 +59,13 @@ export function parseEnv(rawEnv = process.env) {
 }
 
 export const env = parseEnv();
+
+/** Returns true when all Cloudflare R2 S3 credentials and bucket config are populated. */
+export function hasR2Config(config = env) {
+  return Boolean(
+    config.R2_ACCOUNT_ID &&
+      config.R2_ACCESS_KEY_ID &&
+      config.R2_SECRET_ACCESS_KEY &&
+      config.R2_BUCKET
+  );
+}

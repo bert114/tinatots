@@ -1,0 +1,56 @@
+import { createImageProcessor } from '../../services/media/image-processor.js';
+import { createR2Storage } from '../../services/storage/r2-storage.js';
+import { createPhotosQueries } from './photos.queries.js';
+import { createPhotoService } from './photos.service.js';
+
+const defaultPhotoService = createPhotoService({
+  photosQueries: createPhotosQueries(),
+  objectStorage: createR2Storage(),
+  imageProcessor: createImageProcessor(),
+});
+
+function resolvePhotoService(req) {
+  return req.app?.locals?.deps?.photoService ?? defaultPhotoService;
+}
+
+export async function presignBatch(req, res) {
+  const result = await resolvePhotoService(req).presignBatch({
+    userId: req.auth.userId,
+    files: req.body.files,
+  });
+  res.status(201).json(result);
+}
+
+export async function completeUpload(req, res) {
+  const result = await resolvePhotoService(req).completeUpload({
+    photoId: req.params.id,
+    userId: req.auth.userId,
+  });
+  res.status(200).json(result);
+}
+
+export async function listPhotos(req, res) {
+  const { limit, offset } = req.validatedQuery ?? {};
+  const result = await resolvePhotoService(req).listPhotos({
+    userId: req.auth.userId,
+    limit,
+    offset,
+  });
+  res.status(200).json(result);
+}
+
+export async function getPhotoById(req, res) {
+  const result = await resolvePhotoService(req).getPhotoById({
+    photoId: req.params.id,
+    userId: req.auth.userId,
+  });
+  res.status(200).json(result);
+}
+
+export async function softDeletePhoto(req, res) {
+  const result = await resolvePhotoService(req).softDeletePhoto({
+    photoId: req.params.id,
+    userId: req.auth.userId,
+  });
+  res.status(200).json(result);
+}

@@ -1,79 +1,132 @@
-import { healthResponseSchema, meResponseSchema } from '@photostudio/shared';
+import { useAuth } from '@clerk/react';
+import {
+  API_ENDPOINTS,
+  completePhotoResponseSchema,
+  deletePhotoResponseSchema,
+  healthResponseSchema,
+  listPhotosResponseSchema,
+  meResponseSchema,
+  photoDetailResponseSchema,
+  presignBatchResponseSchema,
+} from '@photostudio/shared';
+import { useMemo } from 'react';
+import { ApiClientError, createApiClient, uploadExternal } from './api-client';
 
-const API_BASE = import.meta.env.VITE_API_URL || '/api';
+export { ApiClientError, createApiClient, uploadExternal } from './api-client';
 
-export class ApiClientError extends Error {
-  constructor(status, code, message, details) {
-    super(message);
-    this.name = 'ApiClientError';
-    this.status = status;
-    this.code = code;
-    this.details = details;
-  }
-}
+/** Builds the typed PhotoStudio REST endpoint facade over an Axios `apiClient`. */
+export function createPhotoStudioApi(client = createApiClient()) {
+  return {
+    client,
 
-async function apiRequest(path, { method = 'GET', body, token, responseSchema } = {}) {
-  const response = await fetch(`${API_BASE}${path}`, {
-    method,
-    credentials: 'include',
-    headers: {
-      Accept: 'application/json',
-      ...(token ? { Authorization: `Bearer ${token}` } : {}),
-      ...(body !== undefined ? { 'Content-Type': 'application/json' } : {}),
+    health: {
+      check(config = {}) {
+        return client.get(API_ENDPOINTS.HEALTH, {
+          ...config,
+          auth: false,
+          responseSchema: healthResponseSchema,
+        });
+      },
     },
-    ...(body !== undefined ? { body: JSON.stringify(body) } : {}),
-  });
 
-  const data = await response.json().catch(() => null);
-  if (!response.ok) {
-    const apiErr = data?.error;
-    throw new ApiClientError(
-      response.status,
-      apiErr?.code ?? 'REQUEST_FAILED',
-      apiErr?.message ?? `Request failed (${response.status})`,
-      apiErr?.details
-    );
-  }
+    auth: {
+      async me(config = {}) {
+        try {
+          const data = await client.get(API_ENDPOINTS.AUTH_ME, {
+            ...config,
+            responseSchema: meResponseSchema,
+          });
+          return data.user;
+        } catch (err) {
+          if (err instanceof ApiClientError && err.status === 401) {
+            return null;
+          }
+          throw err;
+        }
+      },
+    },
 
-  if (responseSchema) {
-    const { error, value } = responseSchema.validate(data);
-    if (error) {
-      throw new ApiClientError(500, 'INVALID_RESPONSE', error.message);
-    }
-    return value;
-  }
+    photos: {
+      presignBatch(files, config = {}) {
+        return client.post(
+          API_ENDPOINTS.photosPresignBatch(),
+          { files },
+          { ...config, responseSchema: presignBatchResponseSchema }
+        );
+      },
 
-  return data;
+      uploadBinary(presignItem, file, options = {}) {
+        return uploadExternal({
+          url: presignItem.uploadUrl,
+          method: presignItem.method ?? 'PUT',
+          headers: presignItem.headers,
+          body: file,
+          onUploadProgress: options.onUploadProgress,
+          signal: options.signal,
+        });
+      },
+
+      complete(photoId, config = {}) {
+        return client.post(API_ENDPOINTS.photoComplete(photoId), undefined, {
+          ...config,
+          responseSchema: completePhotoResponseSchema,
+        });
+      },
+
+      list({ limit = 60, offset = 0 } = {}, config = {}) {
+        return client.get(API_ENDPOINTS.photosList({ limit, offset }), {
+          ...config,
+          responseSchema: listPhotosResponseSchema,
+        });
+      },
+
+      getById(photoId, config = {}) {
+        return client.get(API_ENDPOINTS.photoById(photoId), {
+          ...config,
+          responseSchema: photoDetailResponseSchema,
+        });
+      },
+
+      softDelete(photoId, config = {}) {
+        return client.delete(API_ENDPOINTS.photoById(photoId), {
+          ...config,
+          responseSchema: deletePhotoResponseSchema,
+        });
+      },
+    },
+  };
 }
 
-/** Fetches live server and PostgreSQL health status over the same-origin /api proxy. */
-export async function fetchHealth() {
-  const response = await fetch(`${API_BASE}/health`, {
-    credentials: 'include',
-    headers: { Accept: 'application/json' },
-  });
-
-  const body = await response.json();
-  const { error, value } = healthResponseSchema.validate(body);
-  if (error) {
-    throw new Error(`Unexpected health response (${response.status})`);
-  }
-  return value;
+/** React hook returning a memoized PhotoStudio Axios REST API client bound to Clerk `getToken`. */
+export function useApiClient() {
+  const { getToken } = useAuth();
+  return useMemo(() => createPhotoStudioApi(createApiClient({ getToken })), [getToken]);
 }
 
-/** Fetches the local PostgreSQL user quota profile synced from the active Clerk session. */
-export async function fetchMe(getToken) {
-  const token = getToken ? await getToken() : null;
-  try {
-    const data = await apiRequest('/auth/me', {
-      token,
-      responseSchema: meResponseSchema,
-    });
-    return data.user;
-  } catch (err) {
-    if (err instanceof ApiClientError && err.status === 401) {
-      return null;
-    }
-    throw err;
-  }
+export function fetchHealth() {
+  return createPhotoStudioApi().health.check();
+}
+
+export function fetchMe(getToken) {
+  return createPhotoStudioApi(createApiClient({ getToken })).auth.me();
+}
+
+export function presignPhotoBatch(getToken, files) {
+  return createPhotoStudioApi(createApiClient({ getToken })).photos.presignBatch(files);
+}
+
+export function uploadFileToPresignedUrl(presignItem, file, options) {
+  return createPhotoStudioApi().photos.uploadBinary(presignItem, file, options);
+}
+
+export function completePhotoUpload(getToken, photoId) {
+  return createPhotoStudioApi(createApiClient({ getToken })).photos.complete(photoId);
+}
+
+export function fetchPhotos(getToken, params) {
+  return createPhotoStudioApi(createApiClient({ getToken })).photos.list(params);
+}
+
+export function softDeletePhoto(getToken, photoId) {
+  return createPhotoStudioApi(createApiClient({ getToken })).photos.softDelete(photoId);
 }
