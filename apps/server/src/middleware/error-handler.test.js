@@ -5,7 +5,7 @@ import { describe, expect, it, vi } from 'vitest';
 import { createApp } from '../app.js';
 import { createR2Storage } from '../services/storage/r2-storage.js';
 import { ensureLocalUser, requireClerkAuth } from './clerk-auth.js';
-import { errorHandler } from './error-handler.js';
+import { errorHandler, redactSensitiveText } from './error-handler.js';
 import { requireStorageConfigured } from './storage-guard.js';
 import { validateBody } from './validate.js';
 
@@ -170,5 +170,184 @@ describe('Server middleware short-circuiting & global error handler', () => {
     expect(badQuery.status).toBe(400);
     expect(badQuery.body.error.code).toBe('VALIDATION_ERROR');
     expect(photoService.listPhotos).not.toHaveBeenCalled();
+  });
+
+  it('returns specific developer trigger diagnostics in development mode (PG, R2, Clerk, Joi, 404, runtime)', async () => {
+    const pgAuthError = Object.assign(
+      new Error('password authentication failed for user "postgres"'),
+      { code: '28P01', severity: 'FATAL', routine: 'auth_failed' }
+    );
+    const pgAuthApp = createApp({
+      nodeEnv: 'development',
+      usersRepo: {
+        async findById() {
+          throw pgAuthError;
+        },
+        async ensureUser() {
+          throw new Error('Should not run');
+        },
+      },
+      authMiddleware: (_req, _res, next) => next(),
+      getAuthFn: () => ({ userId: 'user_dev' }),
+      canFetchClerkProfile: false,
+    });
+
+    const pgRes = await request(pgAuthApp).get('/api/auth/me');
+    expect(pgRes.status).toBe(500);
+    expect(pgRes.body.error.code).toBe('DB_AUTH_FAILED');
+    expect(pgRes.body.error.message).toContain('PostgreSQL authentication failed (28P01)');
+    expect(pgRes.body.error.debug).toMatchObject({
+      environment: 'development',
+      trigger: 'postgresql',
+      method: 'GET',
+      path: '/api/auth/me',
+      errorCode: '28P01',
+      database: { code: '28P01', severity: 'FATAL', routine: 'auth_failed' },
+    });
+    expect(pgRes.body.error.debug.hint).toContain('DATABASE_URL');
+    expect(Array.isArray(pgRes.body.error.debug.stack)).toBe(true);
+
+    // Missing migration table (42P01)
+    const missingTableApp = createApp({
+      nodeEnv: 'development',
+      usersRepo: {
+        async findById() {
+          throw Object.assign(new Error('relation "users" does not exist'), {
+            code: '42P01',
+            severity: 'ERROR',
+          });
+        },
+        async ensureUser() {
+          return null;
+        },
+      },
+      authMiddleware: (_req, _res, next) => next(),
+      getAuthFn: () => ({ userId: 'user_dev' }),
+      canFetchClerkProfile: false,
+    });
+    const tableRes = await request(missingTableApp).get('/api/auth/me');
+    expect(tableRes.status).toBe(500);
+    expect(tableRes.body.error.code).toBe('DB_RELATION_MISSING');
+    expect(tableRes.body.error.debug.hint).toContain('db:migrate');
+
+    // R2 SDK error
+    const r2Err = Object.assign(new Error('The specified bucket does not exist'), {
+      name: 'NoSuchBucket',
+      $metadata: { httpStatusCode: 404 },
+    });
+    const r2App = createApp({
+      nodeEnv: 'development',
+      usersRepo: createReadyUsersRepo(),
+      storageService: { assertConfigured: vi.fn() },
+      photoService: {
+        ...createSpyPhotoService(),
+        listPhotos: vi.fn().mockRejectedValue(r2Err),
+      },
+      authMiddleware: (_req, _res, next) => next(),
+      getAuthFn: () => ({ userId: 'user_dev' }),
+      canFetchClerkProfile: false,
+    });
+    const r2Res = await request(r2App).get('/api/photos');
+    expect(r2Res.status).toBe(500);
+    expect(r2Res.body.error.code).toBe('R2_STORAGE_ERROR');
+    expect(r2Res.body.error.message).toContain('NoSuchBucket');
+    expect(r2Res.body.error.debug.trigger).toBe('r2_storage');
+
+    // Joi query validation includes specific target + message
+    const joiRes = await request(r2App).get('/api/photos?limit=999');
+    expect(joiRes.status).toBe(400);
+    expect(joiRes.body.error.code).toBe('VALIDATION_ERROR');
+    expect(joiRes.body.error.message).toContain('Invalid request query:');
+    expect(joiRes.body.error.debug.trigger).toBe('validation:query');
+
+    // 404 includes route method + path
+    const notFoundRes = await request(r2App).get('/api/does-not-exist');
+    expect(notFoundRes.status).toBe(404);
+    expect(notFoundRes.body.error.message).toBe('Route not found: GET /api/does-not-exist');
+    expect(notFoundRes.body.error.debug.trigger).toBe('not_found');
+
+    // Runtime exception with credentials gets redacted while preserving origin & message
+    const secretErrApp = createApp({
+      nodeEnv: 'development',
+      usersRepo: {
+        async findById() {
+          throw new TypeError(
+            'Cannot connect to postgres://admin:topsecret123@db.internal:5432/app with Bearer eyJabc123'
+          );
+        },
+        async ensureUser() {
+          return null;
+        },
+      },
+      authMiddleware: (_req, _res, next) => next(),
+      getAuthFn: () => ({ userId: 'user_dev' }),
+      canFetchClerkProfile: false,
+    });
+    const runtimeRes = await request(secretErrApp).get('/api/auth/me');
+    expect(runtimeRes.status).toBe(500);
+    expect(runtimeRes.body.error.code).toBe('INTERNAL_SERVER_ERROR');
+    expect(runtimeRes.body.error.message).toContain('TypeError:');
+    expect(runtimeRes.body.error.message).not.toContain('topsecret123');
+    expect(runtimeRes.body.error.message).not.toContain('eyJabc123');
+    expect(runtimeRes.body.error.message).toContain('[REDACTED]');
+    expect(runtimeRes.body.error.debug.trigger).toBe('unhandled_exception');
+    expect(redactSensitiveText('sk_test_supersecretkey123')).toBe('[REDACTED_SECRET]');
+  });
+
+  it('returns only safe default errors with no debug/stack leaks in production mode', async () => {
+    const pgAuthError = Object.assign(
+      new Error('password authentication failed for user "postgres"'),
+      { code: '28P01', severity: 'FATAL', detail: 'Secret DB detail' }
+    );
+    const prodApp = createApp({
+      nodeEnv: 'production',
+      usersRepo: {
+        async findById() {
+          throw pgAuthError;
+        },
+        async ensureUser() {
+          return null;
+        },
+      },
+      authMiddleware: (_req, _res, next) => next(),
+      getAuthFn: () => ({ userId: 'user_prod' }),
+      canFetchClerkProfile: false,
+    });
+
+    const dbRes = await request(prodApp).get('/api/auth/me');
+    expect(dbRes.status).toBe(500);
+    expect(dbRes.body).toEqual({
+      error: {
+        code: 'INTERNAL_SERVER_ERROR',
+        message: 'An unexpected error occurred',
+      },
+    });
+    expect(dbRes.body.error.debug).toBeUndefined();
+
+    const notFoundRes = await request(prodApp).get('/api/does-not-exist');
+    expect(notFoundRes.status).toBe(404);
+    expect(notFoundRes.body).toEqual({
+      error: {
+        code: 'NOT_FOUND',
+        message: 'Resource not found',
+      },
+    });
+
+    const unauthProdApp = createApp({
+      nodeEnv: 'production',
+      usersRepo: createReadyUsersRepo(),
+      authMiddleware: (_req, _res, next) => next(),
+      getAuthFn: () => {
+        throw new Error('Internal Clerk secret detail');
+      },
+    });
+    const unauthRes = await request(unauthProdApp).get('/api/auth/me');
+    expect(unauthRes.status).toBe(401);
+    expect(unauthRes.body).toEqual({
+      error: {
+        code: 'UNAUTHORIZED',
+        message: 'Authentication required',
+      },
+    });
   });
 });

@@ -6,8 +6,10 @@ import {
   healthResponseSchema,
   listPhotosResponseSchema,
   meResponseSchema,
+  permanentDeletePhotoResponseSchema,
   photoDetailResponseSchema,
   presignBatchResponseSchema,
+  restorePhotoResponseSchema,
 } from '@photostudio/shared';
 import { useMemo } from 'react';
 import { ApiClientError, createApiClient, uploadExternal } from './api-client';
@@ -73,8 +75,8 @@ export function createPhotoStudioApi(client = createApiClient()) {
         });
       },
 
-      list({ limit = 60, offset = 0 } = {}, config = {}) {
-        return client.get(API_ENDPOINTS.photosList({ limit, offset }), {
+      list({ limit = 60, offset = 0, trashed = false } = {}, config = {}) {
+        return client.get(API_ENDPOINTS.photosList({ limit, offset, trashed }), {
           ...config,
           responseSchema: listPhotosResponseSchema,
         });
@@ -91,6 +93,20 @@ export function createPhotoStudioApi(client = createApiClient()) {
         return client.delete(API_ENDPOINTS.photoById(photoId), {
           ...config,
           responseSchema: deletePhotoResponseSchema,
+        });
+      },
+
+      restore(photoId, config = {}) {
+        return client.post(API_ENDPOINTS.photoRestore(photoId), undefined, {
+          ...config,
+          responseSchema: restorePhotoResponseSchema,
+        });
+      },
+
+      permanentDelete(photoId, config = {}) {
+        return client.delete(API_ENDPOINTS.photoPermanentDelete(photoId), {
+          ...config,
+          responseSchema: permanentDeletePhotoResponseSchema,
         });
       },
     },
@@ -129,4 +145,12 @@ export function fetchPhotos(getToken, params) {
 
 export function softDeletePhoto(getToken, photoId) {
   return createPhotoStudioApi(createApiClient({ getToken })).photos.softDelete(photoId);
+}
+
+export function restorePhoto(getToken, photoId) {
+  return createPhotoStudioApi(createApiClient({ getToken })).photos.restore(photoId);
+}
+
+export function permanentDeletePhoto(getToken, photoId) {
+  return createPhotoStudioApi(createApiClient({ getToken })).photos.permanentDelete(photoId);
 }

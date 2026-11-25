@@ -1,7 +1,7 @@
-import { Image as ImageIcon } from 'lucide-react';
-import { formatBytes } from '../../lib/format';
+import { Image as ImageIcon, Trash2 } from 'lucide-react';
+import { formatBytes, formatTrashDaysRemaining } from '../../lib/format';
 
-export function PhotoGrid({ photos, isLoading, error, onSelectPhoto }) {
+export function PhotoGrid({ photos, isLoading, error, onSelectPhoto, mode = 'library' }) {
   if (isLoading) {
     return (
       <div
@@ -30,12 +30,21 @@ export function PhotoGrid({ photos, isLoading, error, onSelectPhoto }) {
   }
 
   if (!photos || photos.length === 0) {
+    const isTrash = mode === 'trash';
     return (
       <div className="flex flex-col items-center justify-center rounded-2xl border border-zinc-800 bg-zinc-900/40 px-6 py-14 text-center">
-        <ImageIcon className="mb-3 h-10 w-10 text-zinc-600" aria-hidden="true" />
-        <h2 className="text-base font-semibold text-zinc-200">Your gallery is empty</h2>
+        {isTrash ? (
+          <Trash2 className="mb-3 h-10 w-10 text-zinc-600" aria-hidden="true" />
+        ) : (
+          <ImageIcon className="mb-3 h-10 w-10 text-zinc-600" aria-hidden="true" />
+        )}
+        <h2 className="text-base font-semibold text-zinc-200">
+          {isTrash ? 'Trash is empty' : 'Your gallery is empty'}
+        </h2>
         <p className="mt-1 max-w-sm text-xs text-zinc-400">
-          Upload your first photo above to generate fast thumbnails and store originals securely.
+          {isTrash
+            ? 'Photos moved to Trash stay here for 30 days before permanent deletion.'
+            : 'Upload your first photo above to generate fast thumbnails and store originals securely.'}
         </p>
       </div>
     );
@@ -52,7 +61,7 @@ export function PhotoGrid({ photos, isLoading, error, onSelectPhoto }) {
             onClick={() => onSelectPhoto(photo)}
             className="group relative flex flex-col overflow-hidden rounded-2xl border border-zinc-800 bg-zinc-900 text-left transition hover:border-sky-500/60 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-sky-400"
           >
-            <div className="aspect-square w-full overflow-hidden bg-zinc-950">
+            <div className="relative aspect-square w-full overflow-hidden bg-zinc-950">
               {previewSrc ? (
                 <img
                   src={previewSrc}
@@ -66,6 +75,11 @@ export function PhotoGrid({ photos, isLoading, error, onSelectPhoto }) {
                   <ImageIcon className="h-8 w-8" aria-hidden="true" />
                 </div>
               )}
+              {photo.isTrashed ? (
+                <span className="absolute top-2 left-2 rounded-full bg-zinc-950/85 px-2 py-0.5 text-[11px] font-medium text-amber-300 backdrop-blur-xs">
+                  {formatTrashDaysRemaining(photo.trashedAt)}
+                </span>
+              ) : null}
             </div>
             <div className="flex items-center justify-between gap-2 px-3 py-2 text-xs">
               <span className="truncate font-medium text-zinc-200">{photo.filename}</span>

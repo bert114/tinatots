@@ -4,9 +4,9 @@ Update this after major decisions, completed phases, or bugs that future agents 
 
 ## Current State
 
-- Current task: Implemented first end-to-end photo vertical slice (**Core Photo Upload, `5 GB` Quota Bar & Thumbnail Gallery** — `IMG-01` & `IMG-02` core) on `/` (`HomePage.jsx` + `UploadDropzone`, `QuotaBadge`, `PhotoGrid`, `PhotoLightbox`, shared `photos.js` Joi contracts, `r2-storage.js`, `image-processor.js`, `photos-repo.js`, `routes/photos.js`).
-- Current phase: Phase 3A (Core Photo Upload & Gallery Complete in code/unit+integration tests) → Phase 3B (`SRCH` Search/Date/EXIF Filters, Metadata Edit & 30-day Trash Restore/Purge UI).
-- Next step: Add Cloudflare `R2_*` credentials (with bucket CORS) alongside `DATABASE_URL` and Clerk keys in `.env`, run `npm run db:migrate -w apps/server`, test live Clerk login -> photo upload -> thumbnail gallery -> Move to Trash at `1280×800` & `390×844` (`npm run dev`), then plan Phase 3B (`SRCH` + Trash restore/purge).
+- Current task: Implemented Phase 3B-1 (**30-Day Trash View, Restore & Permanent Delete with Quota Reclamation** — `IMG-04`) across `packages/shared` (`endpoints.js`, `photos.js`), `apps/server` (`GET /api/photos?trashed=true|false`, `POST /api/photos/:id/restore`, `DELETE /api/photos/:id/permanent`), and `apps/client` (`HomePage.jsx` Library/Trash tabs, `PhotoGrid.jsx` retention badge, `PhotoLightbox.jsx` Restore & confirmed Delete Forever).
+- Current phase: Phase 3B-1 (`IMG-04` Complete in code/unit+integration tests) → Phase 3B-2 (`IMG-03` Metadata Edit & `SRCH` Date/EXIF Filters + 30-day Trash auto-purge worker).
+- Next step: Add Cloudflare `R2_*` credentials (with bucket CORS) alongside `DATABASE_URL` and Clerk keys in `.env`, run `npm run db:migrate -w apps/server`, test live Clerk login -> upload -> Trash -> Restore / Permanent Delete at `1280×800` & `390×844` (`npm run dev`), then plan Phase 3B-2 (`PATCH /api/photos/:id` metadata edit & `SRCH` filters).
 - Blocked by: Local PostgreSQL 18 (`postgresql-x64-18`) awaits `.env` `DATABASE_URL` password for live DB migration/E2E runs; live browser upload/lightbox checks await `.env` Clerk + Cloudflare R2 bucket credentials; Chrome remote debugging (`chrome://inspect/#remote-debugging`) is not enabled for automated browser inspection.
 
 ## Decisions
@@ -20,6 +20,7 @@ Update this after major decisions, completed phases, or bugs that future agents 
 - 2026-11-17 Implemented first vertical slice (**Core Photo Upload, Quota Bar & Thumbnail Gallery**): `@aws-sdk/client-s3` presigned R2 `PUT`/`GET` (`503 STORAGE_NOT_CONFIGURED` guard when `R2_*` unset), `file-type` magic-byte check, `heic-convert` + `sharp` `400px` WebP thumbnailing, `FOR UPDATE` quota transaction locking (`15m` pending reservation + `Number(...)` BIGINT mapping), Express 5 `validateQuery` (`req.validatedQuery`), and `<img crossOrigin="anonymous" />` gallery + lightbox soft-delete UI.
 - 2026-11-17 Centralized the Axios REST API connection layer across the monorepo: shared `API_PREFIX` / `API_ENDPOINTS` (`packages/shared/src/endpoints.js`), Express `/api` router registry (`apps/server/src/routes/index.js`), and client `createApiClient` / `uploadExternal` + `createPhotoStudioApi` / `useApiClient` (`apps/client/src/lib/api-client.js` & `api.js`) using `axios` with Clerk Bearer JWT injection, Joi response validation, normalized `ApiClientError` handling, and separated third-party R2 binary `PUT` uploads.
 - 2026-11-17 Adopted a hybrid modular layout in `apps/server/src`: feature modules under `src/modules/{health,auth,photos}` (`*.routes.js`, `*.controller.js`, `*.service.js`, `*.queries.js`, and co-located tests) alongside shared `config/`, `db/`, `middleware/` (`requireClerkAuth`, `ensureLocalUser`, `requireStorageConfigured`, Joi `validate*`, global `errorHandler`), cross-feature `services/` (`storage/`, `media/`), and `utils/`, wired via `app.locals.deps`.
+- 2026-11-23 Upgraded `apps/server/src/middleware/error-handler.js` (`createErrorHandler`, `createNotFoundHandler`) to return specific developer trigger diagnostics (`code`, `message`, `debug.trigger`, `debug.origin`, `debug.hint`, `debug.database`, `debug.cause`, `debug.stack`, with secret redaction) strictly when `NODE_ENV === 'development'`, while returning safe default responses with no `debug`/stack leaks in `production` (and non-development defaults). Preserved optional `debug` on client `ApiClientError`.
 
 ## AI / Tooling Decisions
 
@@ -43,7 +44,8 @@ Update this after major decisions, completed phases, or bugs that future agents 
 - [x] Core PostgreSQL schema & migration runner code (`001_init.sql` + `pg.Pool` + `migrate.js` — live DB apply pending `.env` `DATABASE_URL`)
 - [x] Clerk Auth & SMS 2FA integration (`@clerk/react` + `@clerk/express` + JIT `users` quota sync; live Clerk keys pending `.env`)
 - [x] Core Photo Upload, `5 GB` Quota Bar, HEIC/`sharp` WebP Thumbnails, Gallery Grid & Lightbox Soft-Delete (`IMG-01`, `IMG-02` core)
-- [ ] Metadata Edit, Date/EXIF Search & 30-day Trash Restore/Permanent Purge UI (`IMG-03`, `IMG-04`, `SRCH`)
+- [x] 30-Day Trash View, Restore & Permanent Delete with Quota Reclamation (`IMG-04` UI + API)
+- [ ] Metadata Edit, Date/EXIF Search & 30-day Scheduled Trash Auto-Purge (`IMG-03`, `SRCH`)
 - [ ] Customizable Albums (`ALB-01`–`ALB-04`)
 - [ ] Live Camera Photo Booth & real-time filters (`BOOTH-01`–`BOOTH-03`)
 - [ ] Studio Editor: adjustments, overlays, shapes/text, emojis, resize & `≤ Target KB` WASM compressor (`EDIT`, `DES`, `EMOJI`, `SIZE`, `COMP`)

@@ -25,15 +25,22 @@ export function extractProfileHints(auth, clerkUser) {
 export function requireClerkAuth(req, _res, next) {
   const getAuthFn = req.app?.locals?.deps?.getAuthFn ?? getAuth;
   let auth = null;
+  let authError = null;
 
   try {
     auth = getAuthFn(req);
-  } catch {
+  } catch (err) {
     auth = null;
+    authError = err;
   }
 
   if (!auth || typeof auth.userId !== 'string' || auth.userId.length === 0) {
-    next(new HttpError(401, 'UNAUTHORIZED', 'Authentication required'));
+    const cause =
+      authError ??
+      new Error(
+        'Clerk session missing or unauthenticated (getAuth(req).userId was empty; verify Authorization Bearer token and CLERK_* keys)'
+      );
+    next(new HttpError(401, 'UNAUTHORIZED', 'Authentication required', undefined, cause));
     return;
   }
 

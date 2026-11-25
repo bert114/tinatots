@@ -96,6 +96,37 @@ describe('centralized Axios apiClient', () => {
       status: 413,
       code: 'QUOTA_EXCEEDED',
       message: '5 GB cap reached',
+      debug: undefined,
+    });
+
+    const devDebugClient = createApiClient({
+      adapter: async (config) => {
+        throw new AxiosError('Request failed', 'ERR_BAD_RESPONSE', config, null, {
+          status: 500,
+          statusText: 'Internal Server Error',
+          headers: {},
+          config,
+          data: {
+            error: {
+              code: 'DB_AUTH_FAILED',
+              message: 'PostgreSQL authentication failed (28P01): password authentication failed',
+              debug: {
+                environment: 'development',
+                trigger: 'postgresql',
+                hint: 'Check DATABASE_URL username and password in .env',
+              },
+            },
+          },
+        });
+      },
+    });
+    await expect(devDebugClient.get('/auth/me')).rejects.toMatchObject({
+      status: 500,
+      code: 'DB_AUTH_FAILED',
+      debug: {
+        environment: 'development',
+        trigger: 'postgresql',
+      },
     });
 
     const badSchemaClient = createApiClient({
@@ -144,5 +175,93 @@ describe('centralized Axios apiClient', () => {
       authHeader: undefined,
       contentType: 'image/png',
     });
+  });
+
+  it('logs specific API trigger diagnostics to browser console when logErrors is enabled and stays silent when disabled', async () => {
+    const fakeConsole = {
+      groupCollapsed: vi.fn(),
+      groupEnd: vi.fn(),
+      error: vi.fn(),
+      info: vi.fn(),
+    };
+
+    const devClient = createApiClient({
+      baseUrl: '/api',
+      logErrors: true,
+      consoleImpl: fakeConsole,
+      adapter: async (config) => {
+        throw new AxiosError('Request failed', 'ERR_BAD_RESPONSE', config, null, {
+          status: 500,
+          statusText: 'Internal Server Error',
+          headers: {},
+          config,
+          data: {
+            error: {
+              code: 'DB_RELATION_MISSING',
+              message: 'PostgreSQL table or relation is missing (42P01): relation "users" does not exist',
+              debug: {
+                environment: 'development',
+                trigger: 'postgresql',
+                origin: 'ensureLocalUser (apps/server/src/middleware/clerk-auth.js:60:22)',
+                hint: 'Run `npm run db:migrate -w apps/server` to apply SQL migrations',
+                database: { code: '42P01' },
+                stack: ['error: relation "users" does not exist', 'at ensureLocalUser'],
+              },
+            },
+          },
+        });
+      },
+    });
+
+    await expect(devClient.get('/auth/me')).rejects.toMatchObject({
+      status: 500,
+      code: 'DB_RELATION_MISSING',
+    });
+
+    expect(fakeConsole.groupCollapsed).toHaveBeenCalledWith(
+      expect.stringContaining('[PhotoStudio API Error] GET /api/auth/me -> 500 DB_RELATION_MISSING')
+    );
+    expect(fakeConsole.error).toHaveBeenCalledWith('Trigger:', 'postgresql');
+    expect(fakeConsole.error).toHaveBeenCalledWith(
+      'Origin:',
+      'ensureLocalUser (apps/server/src/middleware/clerk-auth.js:60:22)'
+    );
+    expect(fakeConsole.info).toHaveBeenCalledWith(
+      'Hint:',
+      'Run `npm run db:migrate -w apps/server` to apply SQL migrations'
+    );
+    expect(fakeConsole.error).toHaveBeenCalledWith('Database:', { code: '42P01' });
+    expect(fakeConsole.groupEnd).toHaveBeenCalledTimes(1);
+
+    // Production / logErrors=false should not log to browser console
+    const prodConsole = {
+      groupCollapsed: vi.fn(),
+      groupEnd: vi.fn(),
+      error: vi.fn(),
+      info: vi.fn(),
+    };
+    const prodClient = createApiClient({
+      baseUrl: '/api',
+      logErrors: false,
+      consoleImpl: prodConsole,
+      adapter: async (config) => {
+        throw new AxiosError('Request failed', 'ERR_BAD_RESPONSE', config, null, {
+          status: 500,
+          statusText: 'Internal Server Error',
+          headers: {},
+          config,
+          data: {
+            error: {
+              code: 'INTERNAL_SERVER_ERROR',
+              message: 'An unexpected error occurred',
+            },
+          },
+        });
+      },
+    });
+
+    await expect(prodClient.get('/auth/me')).rejects.toMatchObject({ status: 500 });
+    expect(prodConsole.groupCollapsed).not.toHaveBeenCalled();
+    expect(prodConsole.error).not.toHaveBeenCalled();
   });
 });

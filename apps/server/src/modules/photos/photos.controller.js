@@ -30,11 +30,12 @@ export async function completeUpload(req, res) {
 }
 
 export async function listPhotos(req, res) {
-  const { limit, offset } = req.validatedQuery ?? {};
+  const { limit, offset, trashed } = req.validatedQuery ?? {};
   const result = await resolvePhotoService(req).listPhotos({
     userId: req.auth.userId,
     limit,
     offset,
+    trashed,
   });
   res.status(200).json(result);
 }
@@ -49,6 +50,22 @@ export async function getPhotoById(req, res) {
 
 export async function softDeletePhoto(req, res) {
   const result = await resolvePhotoService(req).softDeletePhoto({
+    photoId: req.params.id,
+    userId: req.auth.userId,
+  });
+  res.status(200).json(result);
+}
+
+export async function restorePhoto(req, res) {
+  const result = await resolvePhotoService(req).restorePhoto({
+    photoId: req.params.id,
+    userId: req.auth.userId,
+  });
+  res.status(200).json(result);
+}
+
+export async function permanentDeletePhoto(req, res) {
+  const result = await resolvePhotoService(req).permanentDeletePhoto({
     photoId: req.params.id,
     userId: req.auth.userId,
   });

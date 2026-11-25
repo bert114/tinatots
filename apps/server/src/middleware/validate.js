@@ -7,6 +7,7 @@ function createValidator(sourceKey, schema, assignKey = sourceKey) {
     });
 
     if (error) {
+      error.validationTarget = sourceKey;
       next(error);
       return;
     }

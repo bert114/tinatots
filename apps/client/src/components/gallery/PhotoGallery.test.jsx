@@ -240,4 +240,151 @@ describe('HomePage Upload, Quota & Photo Gallery flow (Axios)', () => {
       expect(screen.getByText('Your gallery is empty')).toBeInTheDocument();
     });
   });
+
+  it('supports Trash view, Restore back to Library, and Permanent Delete quota reclamation', async () => {
+    const libraryPhotos = [
+      {
+        id: 'photo_1',
+        filename: 'beach.jpg',
+        mimeType: 'image/jpeg',
+        sizeBytes: 2048,
+        editedBytes: 0,
+        width: 1600,
+        height: 1200,
+        capturedAt: null,
+        isTrashed: false,
+        trashedAt: null,
+        createdAt: '2026-11-17T04:10:00.000Z',
+        updatedAt: '2026-11-17T04:10:00.000Z',
+        thumbnailUrl: 'https://r2.example.com/thumb/beach.webp',
+        viewUrl: 'https://r2.example.com/orig/beach.jpg',
+      },
+    ];
+    const trashedPhotos = [];
+    let usedBytes = 2048;
+
+    const adapterSpy = vi.fn(async (config) => {
+      const uri = axios.getUri(config);
+      const method = config.method?.toUpperCase();
+      const parsed = new URL(uri, 'http://localhost');
+
+      if (parsed.pathname === '/api/auth/me') {
+        return adapterResponse(config, {
+          user: {
+            id: 'user_maya',
+            email: 'maya@example.com',
+            username: 'maya',
+            storageUsedBytes: usedBytes,
+            storageQuotaBytes: DEFAULT_QUOTA_BYTES,
+            createdAt: '2026-11-17T04:00:00.000Z',
+          },
+        });
+      }
+
+      if (parsed.pathname === '/api/photos' && method === 'GET') {
+        const isTrash = parsed.searchParams.get('trashed') === 'true';
+        const items = isTrash ? [...trashedPhotos] : [...libraryPhotos];
+        return adapterResponse(config, { photos: items, total: items.length });
+      }
+
+      if (parsed.pathname === '/api/photos/photo_1' && method === 'DELETE') {
+        const trashedAt = new Date().toISOString();
+        const item = libraryPhotos.splice(0, 1)[0];
+        trashedPhotos.push({ ...item, isTrashed: true, trashedAt });
+        return adapterResponse(config, {
+          deleted: true,
+          id: 'photo_1',
+          trashedAt,
+        });
+      }
+
+      if (parsed.pathname === '/api/photos/photo_1/restore' && method === 'POST') {
+        const item = trashedPhotos.splice(0, 1)[0];
+        libraryPhotos.push({ ...item, isTrashed: false, trashedAt: null });
+        return adapterResponse(config, { restored: true, id: 'photo_1' });
+      }
+
+      if (parsed.pathname === '/api/photos/photo_1/permanent' && method === 'DELETE') {
+        trashedPhotos.splice(0, 1);
+        usedBytes = 0;
+        return adapterResponse(config, {
+          deleted: true,
+          id: 'photo_1',
+          reclaimedBytes: 2048,
+          user: {
+            id: 'user_maya',
+            email: 'maya@example.com',
+            username: 'maya',
+            storageUsedBytes: 0,
+            storageQuotaBytes: DEFAULT_QUOTA_BYTES,
+            createdAt: '2026-11-17T04:00:00.000Z',
+          },
+        });
+      }
+
+      return adapterResponse(config, {}, 404);
+    });
+    axios.defaults.adapter = adapterSpy;
+
+    renderAuthenticatedApp();
+
+    await waitFor(() => {
+      expect(screen.getByText('beach.jpg')).toBeInTheDocument();
+      expect(screen.getByText('2.0 KB / 5.00 GB')).toBeInTheDocument();
+    });
+
+    // 1. Move photo to Trash
+    fireEvent.click(screen.getByRole('button', { name: /beach\.jpg/i }));
+    fireEvent.click(screen.getByRole('button', { name: 'Move to Trash' }));
+
+    await waitFor(() => {
+      expect(screen.getByText('Your gallery is empty')).toBeInTheDocument();
+    });
+
+    // 2. Switch to Trash tab -> verify 30-day retention badge & image CORS
+    fireEvent.click(screen.getByRole('tab', { name: 'Trash' }));
+    await waitFor(() => {
+      expect(screen.getByText('Trash (1)')).toBeInTheDocument();
+      expect(screen.getByText('30 days left')).toBeInTheDocument();
+      const trashedThumb = screen.getByAltText('beach.jpg');
+      expect(trashedThumb).toHaveAttribute('crossorigin', 'anonymous');
+    });
+
+    // 3. Restore from Trash -> disappears from Trash, reappears in Library
+    fireEvent.click(screen.getByRole('button', { name: /beach\.jpg/i }));
+    fireEvent.click(screen.getByRole('button', { name: 'Restore' }));
+
+    await waitFor(() => {
+      expect(screen.getByText('Trash is empty')).toBeInTheDocument();
+      expect(screen.getByText('2.0 KB / 5.00 GB')).toBeInTheDocument();
+    });
+
+    fireEvent.click(screen.getByRole('tab', { name: 'Library' }));
+    await waitFor(() => {
+      expect(screen.getByText('Your Photos (1)')).toBeInTheDocument();
+      expect(screen.getByText('beach.jpg')).toBeInTheDocument();
+    });
+
+    // 4. Move to Trash again and permanently delete with two-step confirmation
+    fireEvent.click(screen.getByRole('button', { name: /beach\.jpg/i }));
+    fireEvent.click(screen.getByRole('button', { name: 'Move to Trash' }));
+    await waitFor(() => {
+      expect(screen.getByText('Your gallery is empty')).toBeInTheDocument();
+    });
+
+    fireEvent.click(screen.getByRole('tab', { name: 'Trash' }));
+    await waitFor(() => {
+      expect(screen.getByText('beach.jpg')).toBeInTheDocument();
+    });
+
+    fireEvent.click(screen.getByRole('button', { name: /beach\.jpg/i }));
+    fireEvent.click(screen.getByRole('button', { name: 'Delete Permanently' }));
+    fireEvent.click(screen.getByRole('button', { name: 'Delete Forever' }));
+
+    await waitFor(() => {
+      expect(screen.queryByRole('dialog')).not.toBeInTheDocument();
+      expect(screen.getByText('Trash is empty')).toBeInTheDocument();
+      expect(screen.getByText('0 B / 5.00 GB')).toBeInTheDocument();
+    });
+  });
 });

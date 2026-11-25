@@ -47,6 +47,7 @@ export const photoIdParamSchema = Joi.object({
 export const listPhotosQuerySchema = Joi.object({
   limit: Joi.number().integer().min(1).max(100).default(60),
   offset: Joi.number().integer().min(0).default(0),
+  trashed: Joi.boolean().default(false),
 });
 
 export const photoDtoSchema = Joi.object({
@@ -59,6 +60,7 @@ export const photoDtoSchema = Joi.object({
   height: Joi.number().integer().min(0).required(),
   capturedAt: Joi.string().isoDate().allow(null).required(),
   isTrashed: Joi.boolean().required(),
+  trashedAt: Joi.string().isoDate().allow(null).default(null),
   createdAt: Joi.string().isoDate().required(),
   updatedAt: Joi.string().isoDate().required(),
   thumbnailUrl: Joi.string().uri().allow(null).required(),
@@ -103,6 +105,18 @@ export const deletePhotoResponseSchema = Joi.object({
   trashedAt: Joi.string().isoDate().required(),
 });
 
+export const restorePhotoResponseSchema = Joi.object({
+  restored: Joi.boolean().required(),
+  id: Joi.string().required(),
+});
+
+export const permanentDeletePhotoResponseSchema = Joi.object({
+  deleted: Joi.boolean().required(),
+  id: Joi.string().required(),
+  reclaimedBytes: Joi.number().integer().min(0).required(),
+  user: userDtoSchema.required(),
+});
+
 /** Maps a PostgreSQL `photos` row plus short-lived signed media URLs into a public DTO. */
 export function mapPhotoRowToDto(row, { thumbnailUrl = null, viewUrl = null } = {}) {
   return {
@@ -115,6 +129,7 @@ export function mapPhotoRowToDto(row, { thumbnailUrl = null, viewUrl = null } = 
     height: Number(row.height ?? 0),
     capturedAt: toIsoStringOrNull(row.captured_at),
     isTrashed: Boolean(row.is_trashed),
+    trashedAt: toIsoStringOrNull(row.trashed_at),
     createdAt: toIsoStringOrNull(row.created_at),
     updatedAt: toIsoStringOrNull(row.updated_at),
     thumbnailUrl,

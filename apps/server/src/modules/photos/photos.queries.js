@@ -187,21 +187,24 @@ export function createPhotosQueries(db = { query, withTransaction }) {
       });
     },
 
-    async listReadyByUser({ userId, limit = 60, offset = 0 }) {
+    async listReadyByUser({ userId, limit = 60, offset = 0, trashed = false }) {
+      const isTrashed = Boolean(trashed);
+      const orderBy = isTrashed ? 'trashed_at DESC NULLS LAST, id DESC' : 'created_at DESC, id DESC';
+
       const [rowsResult, countResult] = await Promise.all([
         db.query(
           `SELECT ${PHOTO_COLUMNS}
            FROM photos
-           WHERE user_id = $1 AND status = 'ready' AND is_trashed = FALSE
-           ORDER BY created_at DESC, id DESC
-           LIMIT $2 OFFSET $3`,
-          [userId, limit, offset]
+           WHERE user_id = $1 AND status = 'ready' AND is_trashed = $2
+           ORDER BY ${orderBy}
+           LIMIT $3 OFFSET $4`,
+          [userId, isTrashed, limit, offset]
         ),
         db.query(
           `SELECT COUNT(*)::text AS total
            FROM photos
-           WHERE user_id = $1 AND status = 'ready' AND is_trashed = FALSE`,
-          [userId]
+           WHERE user_id = $1 AND status = 'ready' AND is_trashed = $2`,
+          [userId, isTrashed]
         ),
       ]);
 
@@ -225,6 +228,70 @@ export function createPhotosQueries(db = { query, withTransaction }) {
         [photoId, userId]
       );
       return result.rows[0] ?? null;
+    },
+
+    async restoreById({ photoId, userId }) {
+      const result = await db.query(
+        `UPDATE photos
+         SET is_trashed = FALSE,
+             trashed_at = NULL,
+             updated_at = NOW()
+         WHERE id = $1
+           AND user_id = $2
+           AND status = 'ready'
+           AND is_trashed = TRUE
+         RETURNING id`,
+        [photoId, userId]
+      );
+      return result.rows[0] ?? null;
+    },
+
+    async permanentDeleteTrashedById({ photoId, userId }) {
+      return db.withTransaction(async (client) => {
+        const photoResult = await client.query(
+          `SELECT ${PHOTO_COLUMNS}
+           FROM photos
+           WHERE id = $1 AND user_id = $2
+           FOR UPDATE`,
+          [photoId, userId]
+        );
+
+        const photo = photoResult.rows[0];
+        if (!photo || photo.status !== 'ready') {
+          throw new HttpError(404, 'NOT_FOUND', 'Photo not found');
+        }
+        if (!photo.is_trashed) {
+          throw new HttpError(
+            409,
+            'PHOTO_NOT_TRASHED',
+            'Photo must be in Trash before permanent deletion'
+          );
+        }
+
+        await lockUserQuotaRow(client, userId);
+
+        const reclaimedBytes = Number(photo.size_bytes) + Number(photo.edited_bytes ?? 0);
+
+        await client.query(`DELETE FROM photos WHERE id = $1 AND user_id = $2`, [
+          photoId,
+          userId,
+        ]);
+
+        const userResult = await client.query(
+          `UPDATE users
+           SET storage_used_bytes = GREATEST(0, storage_used_bytes - $1),
+               updated_at = NOW()
+           WHERE id = $2
+           RETURNING ${USER_COLUMNS}`,
+          [reclaimedBytes, userId]
+        );
+
+        return {
+          photo,
+          user: userResult.rows[0],
+          reclaimedBytes,
+        };
+      });
     },
 
     async deletePendingById({ photoId, userId }) {

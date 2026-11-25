@@ -153,8 +153,13 @@ export function createPhotoService({
       };
     },
 
-    async listPhotos({ userId, limit, offset }) {
-      const { photos, total } = await queries.listReadyByUser({ userId, limit, offset });
+    async listPhotos({ userId, limit, offset, trashed = false }) {
+      const { photos, total } = await queries.listReadyByUser({
+        userId,
+        limit,
+        offset,
+        trashed,
+      });
       const signedPhotos = await Promise.all(
         photos.map((row) => toSignedPhotoDto(storage, row))
       );
@@ -181,6 +186,50 @@ export function createPhotoService({
         deleted: true,
         id: trashed.id,
         trashedAt: toIsoTimestamp(trashed.trashed_at),
+      };
+    },
+
+    async restorePhoto({ photoId, userId }) {
+      const restored = await queries.restoreById({ photoId, userId });
+      if (!restored) {
+        throw new HttpError(404, 'NOT_FOUND', 'Trashed photo not found');
+      }
+
+      return {
+        restored: true,
+        id: restored.id,
+      };
+    },
+
+    async permanentDeletePhoto({ photoId, userId }) {
+      const existing = await queries.findByIdForUser({ photoId, userId });
+      if (!existing || existing.status !== 'ready') {
+        throw new HttpError(404, 'NOT_FOUND', 'Photo not found');
+      }
+      if (!existing.is_trashed) {
+        throw new HttpError(
+          409,
+          'PHOTO_NOT_TRASHED',
+          'Photo must be in Trash before permanent deletion'
+        );
+      }
+
+      await storage.deleteObjects([
+        existing.original_key,
+        existing.edited_key,
+        existing.thumbnail_key,
+      ]);
+
+      const { user, reclaimedBytes } = await queries.permanentDeleteTrashedById({
+        photoId,
+        userId,
+      });
+
+      return {
+        deleted: true,
+        id: photoId,
+        reclaimedBytes,
+        user: mapUserRowToDto(user),
       };
     },
   };

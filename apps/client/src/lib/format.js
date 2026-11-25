@@ -1,4 +1,4 @@
-import { ALLOWED_IMAGE_MIMES, MAX_UPLOAD_BYTES } from '@photostudio/shared';
+import { ALLOWED_IMAGE_MIMES, MAX_UPLOAD_BYTES, TRASH_RETENTION_DAYS } from '@photostudio/shared';
 
 const EXTENSION_TO_MIME = {
   jpg: 'image/jpeg',
@@ -56,4 +56,27 @@ export function validateClientPhotoFile(file) {
     return { valid: false, reason: `Exceeds ${formatBytes(MAX_UPLOAD_BYTES)} per-file limit` };
   }
   return { valid: true, mimeType };
+}
+
+const MS_PER_DAY = 24 * 60 * 60 * 1000;
+
+/** Formats remaining 30-day Trash retention time for a soft-deleted photo. */
+export function formatTrashDaysRemaining(trashedAt, nowMs = Date.now()) {
+  if (!trashedAt) {
+    return `${TRASH_RETENTION_DAYS} days left`;
+  }
+  const trashedMs = new Date(trashedAt).getTime();
+  if (Number.isNaN(trashedMs)) {
+    return `${TRASH_RETENTION_DAYS} days left`;
+  }
+  const elapsedMs = Math.max(0, nowMs - trashedMs);
+  const remainingMs = TRASH_RETENTION_DAYS * MS_PER_DAY - elapsedMs;
+  const days = Math.ceil(remainingMs / MS_PER_DAY);
+  if (days <= 0) {
+    return 'Expiring soon';
+  }
+  if (days === 1) {
+    return '1 day left';
+  }
+  return `${Math.min(TRASH_RETENTION_DAYS, days)} days left`;
 }

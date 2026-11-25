@@ -7,7 +7,10 @@ import helmet from 'helmet';
 import { pinoHttp } from 'pino-http';
 import { env } from './config/env.js';
 import { checkDbHealth } from './db/pool.js';
-import { errorHandler, notFoundHandler } from './middleware/error-handler.js';
+import {
+  createErrorHandler,
+  createNotFoundHandler,
+} from './middleware/error-handler.js';
 import { createAuthQueries } from './modules/auth/auth.queries.js';
 import apiRoutes from './modules/index.js';
 import { createPhotosQueries } from './modules/photos/photos.queries.js';
@@ -30,7 +33,10 @@ export function createApp(options = {}) {
     options.photoService ??
     createPhotoService({ photosRepo, storageService, imageProcessor });
 
+  const nodeEnv = options.nodeEnv ?? env.NODE_ENV;
+
   app.locals.deps = {
+    nodeEnv,
     checkDb: options.checkDb ?? checkDbHealth,
     usersRepo,
     photosRepo,
@@ -71,8 +77,8 @@ export function createApp(options = {}) {
   app.use(authMiddleware);
   app.use(API_PREFIX, apiRoutes);
 
-  app.use(notFoundHandler);
-  app.use(errorHandler);
+  app.use(createNotFoundHandler({ nodeEnv }));
+  app.use(createErrorHandler({ nodeEnv }));
 
   return app;
 }

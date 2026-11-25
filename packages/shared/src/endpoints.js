@@ -7,7 +7,7 @@ export const API_ENDPOINTS = {
   AUTH_BASE: '/auth',
   AUTH_ME: '/auth/me',
   PHOTOS_BASE: '/photos',
-  photosList({ limit, offset } = {}) {
+  photosList({ limit, offset, trashed } = {}) {
     const params = new URLSearchParams();
     if (limit !== undefined) {
       params.set('limit', String(limit));
@@ -15,10 +15,15 @@ export const API_ENDPOINTS = {
     if (offset !== undefined) {
       params.set('offset', String(offset));
     }
+    if (trashed === true) {
+      params.set('trashed', 'true');
+    }
     const qs = params.toString();
     return qs ? `/photos?${qs}` : '/photos';
   },
   photosPresignBatch: () => '/photos/presign-batch',
   photoComplete: (id) => `/photos/${encodeURIComponent(id)}/complete`,
+  photoRestore: (id) => `/photos/${encodeURIComponent(id)}/restore`,
+  photoPermanentDelete: (id) => `/photos/${encodeURIComponent(id)}/permanent`,
   photoById: (id) => `/photos/${encodeURIComponent(id)}`,
 };

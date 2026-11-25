@@ -5,7 +5,9 @@ import {
   DEFAULT_QUOTA_BYTES,
   completePhotoResponseSchema,
   listPhotosResponseSchema,
+  permanentDeletePhotoResponseSchema,
   presignBatchResponseSchema,
+  restorePhotoResponseSchema,
 } from '@photostudio/shared';
 import { HttpError } from '../../middleware/error-handler.js';
 import { createApp } from '../../app.js';
@@ -122,13 +124,16 @@ function createMemoryTestEnv({ storageUsedBytes = 0 } = {}) {
       return { photo, user };
     },
 
-    async listReadyByUser({ userId, limit, offset }) {
-      const ready = [...photos.values()]
-        .filter((p) => p.user_id === userId && p.status === 'ready' && !p.is_trashed)
+    async listReadyByUser({ userId, limit, offset, trashed = false }) {
+      const isTrashed = Boolean(trashed);
+      const matching = [...photos.values()]
+        .filter(
+          (p) => p.user_id === userId && p.status === 'ready' && Boolean(p.is_trashed) === isTrashed
+        )
         .reverse();
       return {
-        photos: ready.slice(offset, offset + limit),
-        total: ready.length,
+        photos: matching.slice(offset, offset + limit),
+        total: matching.length,
       };
     },
 
@@ -140,6 +145,41 @@ function createMemoryTestEnv({ storageUsedBytes = 0 } = {}) {
       photo.is_trashed = true;
       photo.trashed_at = new Date('2026-11-17T04:07:00.000Z');
       return { id: photo.id, trashed_at: photo.trashed_at };
+    },
+
+    async restoreById({ photoId, userId }) {
+      const photo = photos.get(photoId);
+      if (!photo || photo.user_id !== userId || photo.status !== 'ready' || !photo.is_trashed) {
+        return null;
+      }
+      photo.is_trashed = false;
+      photo.trashed_at = null;
+      photo.updated_at = new Date('2026-11-17T04:08:00.000Z');
+      return { id: photo.id };
+    },
+
+    async permanentDeleteTrashedById({ photoId, userId }) {
+      const photo = photos.get(photoId);
+      if (!photo || photo.user_id !== userId || photo.status !== 'ready') {
+        throw new HttpError(404, 'NOT_FOUND', 'Photo not found');
+      }
+      if (!photo.is_trashed) {
+        throw new HttpError(
+          409,
+          'PHOTO_NOT_TRASHED',
+          'Photo must be in Trash before permanent deletion'
+        );
+      }
+
+      const reclaimedBytes = Number(photo.size_bytes) + Number(photo.edited_bytes ?? 0);
+      photos.delete(photoId);
+
+      const user = users.get(userId);
+      const nextUsed = Math.max(0, Number(user.storage_used_bytes) - reclaimedBytes);
+      user.storage_used_bytes = String(nextUsed);
+      user.updated_at = new Date('2026-11-17T04:09:00.000Z');
+
+      return { photo, user, reclaimedBytes };
     },
 
     async deletePendingById({ photoId, userId }) {
@@ -201,6 +241,8 @@ describe('Photo API routes (/api/photos)', () => {
       request(app).post('/api/photos/presign-batch').send({ files: [] }),
       request(app).post('/api/photos/photo_1/complete'),
       request(app).get('/api/photos/photo_1'),
+      request(app).post('/api/photos/photo_1/restore'),
+      request(app).delete('/api/photos/photo_1/permanent'),
       request(app).delete('/api/photos/photo_1'),
     ]);
 
@@ -330,5 +372,101 @@ describe('Photo API routes (/api/photos)', () => {
 
     expect(res.status).toBe(503);
     expect(res.body.error.code).toBe('STORAGE_NOT_CONFIGURED');
+
+    const permRes = await request(app).delete('/api/photos/photo_1/permanent');
+    expect(permRes.status).toBe(503);
+    expect(permRes.body.error.code).toBe('STORAGE_NOT_CONFIGURED');
+  });
+
+  it('lists Trash, enforces ownership, restores photos, and reclaims R2 + quota on permanent delete', async () => {
+    const env = createMemoryTestEnv();
+    let currentUserId = 'user_alice';
+    const app = createApp({
+      usersRepo: env.usersRepo,
+      photosRepo: env.photosRepo,
+      storageService: env.storageService,
+      authMiddleware: (_req, _res, next) => next(),
+      getAuthFn: () => ({ userId: currentUserId, sessionClaims: {} }),
+      canFetchClerkProfile: false,
+    });
+
+    const pngBuffer = await sharp({
+      create: { width: 320, height: 240, channels: 3, background: { r: 40, g: 120, b: 220 } },
+    })
+      .png()
+      .toBuffer();
+
+    const presignRes = await request(app)
+      .post('/api/photos/presign-batch')
+      .send({
+        files: [{ filename: 'lake.png', mimeType: 'image/png', sizeBytes: pngBuffer.length }],
+      });
+    const item = presignRes.body.items[0];
+    env.objects.set(item.objectKey, pngBuffer);
+    await request(app).post(`/api/photos/${item.photoId}/complete`);
+
+    // Cannot permanently delete an active (non-trashed) photo
+    const activePermRes = await request(app).delete(`/api/photos/${item.photoId}/permanent`);
+    expect(activePermRes.status).toBe(409);
+    expect(activePermRes.body.error.code).toBe('PHOTO_NOT_TRASHED');
+    expect(env.objects.has(item.objectKey)).toBe(true);
+
+    // Move to Trash
+    const trashRes = await request(app).delete(`/api/photos/${item.photoId}`);
+    expect(trashRes.status).toBe(200);
+
+    // Active library is empty, Trash lists the photo with trashedAt
+    const activeList = await request(app).get('/api/photos');
+    expect(activeList.body.total).toBe(0);
+
+    const trashList = await request(app).get('/api/photos?trashed=true');
+    expect(trashList.status).toBe(200);
+    expect(listPhotosResponseSchema.validate(trashList.body).error).toBeUndefined();
+    expect(trashList.body.total).toBe(1);
+    expect(trashList.body.photos[0]).toMatchObject({
+      id: item.photoId,
+      isTrashed: true,
+    });
+    expect(trashList.body.photos[0].trashedAt).toBeTruthy();
+
+    // Cross-user isolation on restore and permanent delete
+    currentUserId = 'user_bob';
+    await env.usersRepo.ensureUser({ id: 'user_bob', email: 'bob@example.com', username: 'bob' });
+    expect((await request(app).post(`/api/photos/${item.photoId}/restore`)).status).toBe(404);
+    expect((await request(app).delete(`/api/photos/${item.photoId}/permanent`)).status).toBe(404);
+
+    // Restore back to Library (quota stays unchanged)
+    currentUserId = 'user_alice';
+    const restoreRes = await request(app).post(`/api/photos/${item.photoId}/restore`);
+    expect(restoreRes.status).toBe(200);
+    expect(restorePhotoResponseSchema.validate(restoreRes.body).error).toBeUndefined();
+    expect(restoreRes.body).toEqual({ restored: true, id: item.photoId });
+
+    expect((await request(app).get('/api/photos')).body.total).toBe(1);
+    expect((await request(app).get('/api/photos?trashed=true')).body.total).toBe(0);
+    expect(Number(env.users.get('user_alice').storage_used_bytes)).toBe(pngBuffer.length);
+
+    // Trash again + simulate edited object key/bytes, then permanently delete -> R2 + quota reclaimed
+    await request(app).delete(`/api/photos/${item.photoId}`);
+    const row = env.photos.get(item.photoId);
+    row.edited_key = `edited/user_alice/${item.photoId}.webp`;
+    row.edited_bytes = 500;
+    env.objects.set(row.edited_key, Buffer.alloc(500));
+    env.users.get('user_alice').storage_used_bytes = String(pngBuffer.length + 500);
+
+    const permDeleteRes = await request(app).delete(`/api/photos/${item.photoId}/permanent`);
+    expect(permDeleteRes.status).toBe(200);
+    expect(
+      permanentDeletePhotoResponseSchema.validate(permDeleteRes.body).error
+    ).toBeUndefined();
+    expect(permDeleteRes.body.deleted).toBe(true);
+    expect(permDeleteRes.body.reclaimedBytes).toBe(pngBuffer.length + 500);
+    expect(permDeleteRes.body.user.storageUsedBytes).toBe(0);
+
+    expect(env.objects.has(item.objectKey)).toBe(false);
+    expect(env.objects.has(`thumbnails/user_alice/${item.photoId}.webp`)).toBe(false);
+    expect(env.objects.has(`edited/user_alice/${item.photoId}.webp`)).toBe(false);
+    expect(env.photos.has(item.photoId)).toBe(false);
+    expect((await request(app).get('/api/photos?trashed=true')).body.total).toBe(0);
   });
 });

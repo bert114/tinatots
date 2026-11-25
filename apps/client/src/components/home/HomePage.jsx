@@ -1,5 +1,7 @@
 import { UserButton, useAuth } from '@clerk/react';
+import { TRASH_RETENTION_DAYS } from '@photostudio/shared';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
+import { Images, Trash2 } from 'lucide-react';
 import { useState } from 'react';
 import { useApiClient } from '../../lib/api';
 import { PhotoGrid } from '../gallery/PhotoGrid';
@@ -11,11 +13,14 @@ export function HomePage({ user = null, isMeLoading = false, isMeError = false }
   const { userId } = useAuth();
   const api = useApiClient();
   const queryClient = useQueryClient();
+  const [activeView, setActiveView] = useState('library');
   const [selectedPhoto, setSelectedPhoto] = useState(null);
 
+  const isTrashView = activeView === 'trash';
+
   const photosQuery = useQuery({
-    queryKey: ['photos', userId],
-    queryFn: () => api.photos.list(),
+    queryKey: ['photos', userId, activeView],
+    queryFn: () => api.photos.list({ trashed: isTrashView }),
     enabled: Boolean(userId),
     retry: false,
   });
@@ -27,6 +32,43 @@ export function HomePage({ user = null, isMeLoading = false, isMeError = false }
       await queryClient.invalidateQueries({ queryKey: ['photos'] });
     },
   });
+
+  const restoreMutation = useMutation({
+    mutationFn: (photoId) => api.photos.restore(photoId),
+    onSuccess: async () => {
+      setSelectedPhoto(null);
+      await queryClient.invalidateQueries({ queryKey: ['photos'] });
+    },
+  });
+
+  const permanentDeleteMutation = useMutation({
+    mutationFn: (photoId) => api.photos.permanentDelete(photoId),
+    onSuccess: async (data) => {
+      setSelectedPhoto(null);
+      if (data?.user) {
+        queryClient.setQueryData(['auth', 'me', userId], data.user);
+      }
+      await Promise.all([
+        queryClient.invalidateQueries({ queryKey: ['photos'] }),
+        queryClient.invalidateQueries({ queryKey: ['auth', 'me'] }),
+      ]);
+    },
+  });
+
+  function resetLightboxState() {
+    deleteMutation.reset();
+    restoreMutation.reset();
+    permanentDeleteMutation.reset();
+    setSelectedPhoto(null);
+  }
+
+  function handleSelectView(nextView) {
+    if (nextView === activeView) {
+      return;
+    }
+    resetLightboxState();
+    setActiveView(nextView);
+  }
 
   return (
     <div className="min-h-screen bg-zinc-950 text-zinc-100">
@@ -44,13 +86,61 @@ export function HomePage({ user = null, isMeLoading = false, isMeError = false }
       </header>
 
       <main className="mx-auto max-w-6xl space-y-6 px-4 py-6 sm:px-6">
-        <UploadDropzone />
+        {isTrashView ? (
+          <div
+            role="note"
+            className="flex items-start gap-3 rounded-2xl border border-amber-900/50 bg-amber-950/25 px-4 py-3 text-xs text-amber-200"
+          >
+            <Trash2 className="mt-0.5 h-4 w-4 shrink-0 text-amber-400" aria-hidden="true" />
+            <p>
+              Photos in Trash remain recoverable for {TRASH_RETENTION_DAYS} days and count toward
+              your 5 GB storage quota until permanently deleted.
+            </p>
+          </div>
+        ) : (
+          <UploadDropzone />
+        )}
 
-        <section aria-label="Photo gallery" className="space-y-3">
-          <div className="flex items-center justify-between">
+        <section aria-label={isTrashView ? 'Trash gallery' : 'Photo gallery'} className="space-y-3">
+          <div className="flex flex-wrap items-center justify-between gap-3">
             <h2 className="text-sm font-semibold tracking-wide text-zinc-300 uppercase">
-              Your Photos ({photosQuery.data?.total ?? 0})
+              {isTrashView ? 'Trash' : 'Your Photos'} ({photosQuery.data?.total ?? 0})
             </h2>
+
+            <div
+              role="tablist"
+              aria-label="Gallery view"
+              className="inline-flex rounded-xl border border-zinc-800 bg-zinc-900 p-1"
+            >
+              <button
+                type="button"
+                role="tab"
+                aria-selected={!isTrashView}
+                onClick={() => handleSelectView('library')}
+                className={`inline-flex items-center gap-1.5 rounded-lg px-3 py-1.5 text-xs font-medium transition ${
+                  !isTrashView
+                    ? 'bg-zinc-800 text-white shadow-xs'
+                    : 'text-zinc-400 hover:text-zinc-200'
+                }`}
+              >
+                <Images className="h-3.5 w-3.5" aria-hidden="true" />
+                <span>Library</span>
+              </button>
+              <button
+                type="button"
+                role="tab"
+                aria-selected={isTrashView}
+                onClick={() => handleSelectView('trash')}
+                className={`inline-flex items-center gap-1.5 rounded-lg px-3 py-1.5 text-xs font-medium transition ${
+                  isTrashView
+                    ? 'bg-zinc-800 text-white shadow-xs'
+                    : 'text-zinc-400 hover:text-zinc-200'
+                }`}
+              >
+                <Trash2 className="h-3.5 w-3.5" aria-hidden="true" />
+                <span>Trash</span>
+              </button>
+            </div>
           </div>
 
           <PhotoGrid
@@ -58,6 +148,7 @@ export function HomePage({ user = null, isMeLoading = false, isMeError = false }
             isLoading={photosQuery.isLoading}
             error={photosQuery.error}
             onSelectPhoto={setSelectedPhoto}
+            mode={activeView}
           />
         </section>
       </main>
@@ -67,11 +158,14 @@ export function HomePage({ user = null, isMeLoading = false, isMeError = false }
         photo={selectedPhoto}
         isDeleting={deleteMutation.isPending}
         deleteError={deleteMutation.error}
-        onClose={() => {
-          deleteMutation.reset();
-          setSelectedPhoto(null);
-        }}
+        onClose={resetLightboxState}
         onDelete={(photo) => deleteMutation.mutate(photo.id)}
+        isRestoring={restoreMutation.isPending}
+        restoreError={restoreMutation.error}
+        onRestore={(photo) => restoreMutation.mutate(photo.id)}
+        isPermanentDeleting={permanentDeleteMutation.isPending}
+        permanentDeleteError={permanentDeleteMutation.error}
+        onPermanentDelete={(photo) => permanentDeleteMutation.mutate(photo.id)}
       />
     </div>
   );

@@ -11,7 +11,9 @@ import {
   completeUpload,
   getPhotoById,
   listPhotos,
+  permanentDeletePhoto,
   presignBatch,
+  restorePhoto,
   softDeletePhoto,
 } from './photos.controller.js';
 
@@ -42,6 +44,17 @@ photosRouter.get(
   requireStorageConfigured,
   validateParams(photoIdParamSchema),
   getPhotoById
+);
+photosRouter.post(
+  '/:id/restore',
+  validateParams(photoIdParamSchema),
+  restorePhoto
+);
+photosRouter.delete(
+  '/:id/permanent',
+  requireStorageConfigured,
+  validateParams(photoIdParamSchema),
+  permanentDeletePhoto
 );
 photosRouter.delete('/:id', validateParams(photoIdParamSchema), softDeletePhoto);
 

@@ -1,10 +1,14 @@
 import { describe, expect, it } from 'vitest';
 import {
+  DEFAULT_QUOTA_BYTES,
   MAX_BATCH_FILES,
   MAX_UPLOAD_BYTES,
+  listPhotosQuerySchema,
   mapPhotoRowToDto,
+  permanentDeletePhotoResponseSchema,
   photoDtoSchema,
   presignBatchRequestSchema,
+  restorePhotoResponseSchema,
 } from './index.js';
 
 describe('shared photo Joi contracts', () => {
@@ -63,6 +67,54 @@ describe('shared photo Joi contracts', () => {
     const { error, value } = photoDtoSchema.validate(dto);
     expect(error).toBeUndefined();
     expect(value.sizeBytes).toBe(450000);
+    expect(value.trashedAt).toBeNull();
     expect(value.thumbnailUrl).toBe('https://r2.example.com/thumb.webp?sig=1');
+  });
+
+  it('validates trashed query coercion, trashedAt mapping, and restore/permanent delete responses', () => {
+    const defaultQuery = listPhotosQuerySchema.validate({});
+    expect(defaultQuery.error).toBeUndefined();
+    expect(defaultQuery.value).toEqual({ limit: 60, offset: 0, trashed: false });
+
+    const trashedQuery = listPhotosQuerySchema.validate({ trashed: 'true' });
+    expect(trashedQuery.error).toBeUndefined();
+    expect(trashedQuery.value.trashed).toBe(true);
+
+    const trashedDto = mapPhotoRowToDto({
+      id: 'photo_trashed',
+      filename: 'old.png',
+      mime_type: 'image/png',
+      size_bytes: 1024,
+      edited_bytes: 0,
+      width: 100,
+      height: 100,
+      captured_at: null,
+      is_trashed: true,
+      trashed_at: new Date('2026-11-18T05:00:00.000Z'),
+      created_at: new Date('2026-11-17T04:00:00.000Z'),
+      updated_at: new Date('2026-11-18T05:00:00.000Z'),
+    });
+    expect(photoDtoSchema.validate(trashedDto).error).toBeUndefined();
+    expect(trashedDto.trashedAt).toBe('2026-11-18T05:00:00.000Z');
+
+    expect(
+      restorePhotoResponseSchema.validate({ restored: true, id: 'photo_trashed' }).error
+    ).toBeUndefined();
+
+    expect(
+      permanentDeletePhotoResponseSchema.validate({
+        deleted: true,
+        id: 'photo_trashed',
+        reclaimedBytes: 1024,
+        user: {
+          id: 'user_1',
+          email: 'user@example.com',
+          username: 'user',
+          storageUsedBytes: 0,
+          storageQuotaBytes: DEFAULT_QUOTA_BYTES,
+          createdAt: '2026-11-17T04:00:00.000Z',
+        },
+      }).error
+    ).toBeUndefined();
   });
 });

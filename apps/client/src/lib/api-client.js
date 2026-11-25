@@ -4,6 +4,68 @@ import axios from 'axios';
 const DEFAULT_TIMEOUT_MS = 15_000;
 const DEFAULT_UPLOAD_TIMEOUT_MS = 120_000;
 
+function isBrowserDevEnvironment() {
+  return Boolean(import.meta.env?.DEV) && import.meta.env?.MODE !== 'test';
+}
+
+/** Logs structured API error diagnostics to the browser console in development only. */
+export function logApiErrorToConsole(error, config = {}, consoleImpl = console) {
+  if (!error || axios.isCancel(error) || error?.code === 'ERR_CANCELED') {
+    return;
+  }
+
+  const method = String(config?.method || 'REQUEST').toUpperCase();
+  const url = config?.url ? axios.getUri(config) : 'unknown-url';
+  const statusLabel = error.status ? String(error.status) : 'NETWORK';
+  const header = `[PhotoStudio API Error] ${method} ${url} -> ${statusLabel} ${error.code}: ${error.message}`;
+
+  const hasGroup =
+    typeof consoleImpl?.groupCollapsed === 'function' &&
+    typeof consoleImpl?.groupEnd === 'function';
+
+  if (hasGroup) {
+    consoleImpl.groupCollapsed(header);
+  } else {
+    consoleImpl?.error?.(header);
+  }
+
+  try {
+    const debug = error.debug;
+    if (debug?.trigger) {
+      consoleImpl?.error?.('Trigger:', debug.trigger);
+    }
+    if (debug?.origin) {
+      consoleImpl?.error?.('Origin:', debug.origin);
+    }
+    if (debug?.hint) {
+      (consoleImpl?.info ?? consoleImpl?.error)?.('Hint:', debug.hint);
+    }
+    if (debug?.cause) {
+      consoleImpl?.error?.('Cause:', debug.cause);
+    }
+    if (debug?.database) {
+      consoleImpl?.error?.('Database:', debug.database);
+    }
+    if (error.details !== undefined) {
+      consoleImpl?.error?.('Details:', error.details);
+    }
+    if (Array.isArray(debug?.stack) && debug.stack.length > 0) {
+      consoleImpl?.error?.(`Server Stack:\n${debug.stack.join('\n')}`);
+    }
+    if (!debug && error.details === undefined) {
+      consoleImpl?.error?.('Error:', {
+        status: error.status,
+        code: error.code,
+        message: error.message,
+      });
+    }
+  } finally {
+    if (hasGroup) {
+      consoleImpl.groupEnd();
+    }
+  }
+}
+
 /** Normalizes base API URL by removing trailing slashes. */
 export function resolveApiBaseUrl(rawBaseUrl = import.meta.env.VITE_API_URL || API_PREFIX) {
   const normalized = String(rawBaseUrl || API_PREFIX)
@@ -14,12 +76,13 @@ export function resolveApiBaseUrl(rawBaseUrl = import.meta.env.VITE_API_URL || A
 
 /** Structured error returned by the centralized Axios API connection layer. */
 export class ApiClientError extends Error {
-  constructor(status, code, message, details) {
+  constructor(status, code, message, details, debug) {
     super(message);
     this.name = 'ApiClientError';
     this.status = status;
     this.code = code;
     this.details = details;
+    this.debug = debug;
   }
 }
 
@@ -43,7 +106,8 @@ export function normalizeAxiosError(error, fallbackCode = 'REQUEST_FAILED') {
       error.response.status,
       apiErr?.code ?? fallbackCode,
       apiErr?.message ?? `Request failed (${error.response.status})`,
-      apiErr?.details
+      apiErr?.details,
+      apiErr?.debug
     );
   }
 
@@ -63,6 +127,8 @@ export function createApiClient({
   timeoutMs = DEFAULT_TIMEOUT_MS,
   getToken = null,
   adapter,
+  logErrors = isBrowserDevEnvironment(),
+  consoleImpl = console,
 } = {}) {
   const http = axios.create({
     baseURL: resolveApiBaseUrl(baseUrl),
@@ -103,7 +169,13 @@ export function createApiClient({
       }
       return response;
     },
-    (error) => Promise.reject(normalizeAxiosError(error))
+    (error) => {
+      const normalized = normalizeAxiosError(error);
+      if (logErrors) {
+        logApiErrorToConsole(normalized, error?.config, consoleImpl);
+      }
+      return Promise.reject(normalized);
+    }
   );
 
   async function request(config) {
@@ -145,6 +217,8 @@ export async function uploadExternal({
   onUploadProgress,
   signal,
   adapter,
+  logErrors = isBrowserDevEnvironment(),
+  consoleImpl = console,
 }) {
   const externalHttp = axios.create({
     timeout: timeoutMs,
@@ -162,6 +236,10 @@ export async function uploadExternal({
       signal,
     });
   } catch (error) {
-    throw normalizeAxiosError(error, 'UPLOAD_PUT_FAILED');
+    const normalized = normalizeAxiosError(error, 'UPLOAD_PUT_FAILED');
+    if (logErrors) {
+      logApiErrorToConsole(normalized, error?.config ?? { method, url }, consoleImpl);
+    }
+    throw normalized;
   }
 }

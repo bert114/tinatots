@@ -81,4 +81,125 @@ describe('createPhotosQueries quota and transaction logic', () => {
       code: 'PHOTO_ALREADY_COMPLETED',
     });
   });
+
+  it('passes parameterized trashed flag and sorts trashed items by trashed_at DESC', async () => {
+    const queryMock = vi
+      .fn()
+      .mockResolvedValueOnce({ rows: [] })
+      .mockResolvedValueOnce({ rows: [{ total: '0' }] });
+
+    const repo = createPhotosQueries({
+      query: queryMock,
+      withTransaction: vi.fn(),
+    });
+
+    await repo.listReadyByUser({ userId: 'user_1', limit: 20, offset: 5, trashed: true });
+
+    expect(queryMock).toHaveBeenCalledTimes(2);
+    expect(queryMock.mock.calls[0][0]).toContain('is_trashed = $2');
+    expect(queryMock.mock.calls[0][0]).toContain('ORDER BY trashed_at DESC NULLS LAST, id DESC');
+    expect(queryMock.mock.calls[0][1]).toEqual(['user_1', true, 20, 5]);
+    expect(queryMock.mock.calls[1][1]).toEqual(['user_1', true]);
+  });
+
+  it('locks photo + user rows and reclaims size_bytes + edited_bytes on permanentDeleteTrashedById', async () => {
+    const calls = [];
+    const client = {
+      async query(sql, params) {
+        calls.push({ sql, params });
+        if (sql.includes('FROM photos') && sql.includes('FOR UPDATE')) {
+          return {
+            rows: [
+              {
+                id: 'photo_1',
+                user_id: 'user_1',
+                status: 'ready',
+                is_trashed: true,
+                size_bytes: 2048,
+                edited_bytes: 512,
+              },
+            ],
+          };
+        }
+        if (sql.includes('FROM users') && sql.includes('FOR UPDATE')) {
+          return {
+            rows: [
+              {
+                id: 'user_1',
+                storage_used_bytes: '3000',
+                storage_quota_bytes: String(DEFAULT_QUOTA_BYTES),
+              },
+            ],
+          };
+        }
+        if (sql.includes('UPDATE users')) {
+          return {
+            rows: [
+              {
+                id: 'user_1',
+                email: null,
+                username: null,
+                storage_used_bytes: '440',
+                storage_quota_bytes: String(DEFAULT_QUOTA_BYTES),
+                created_at: new Date('2026-11-17T04:00:00.000Z'),
+                updated_at: new Date('2026-11-18T04:00:00.000Z'),
+              },
+            ],
+          };
+        }
+        return { rows: [] };
+      },
+    };
+
+    const repo = createPhotosQueries({
+      query: vi.fn(),
+      withTransaction: async (fn) => fn(client),
+    });
+
+    const result = await repo.permanentDeleteTrashedById({
+      photoId: 'photo_1',
+      userId: 'user_1',
+    });
+
+    expect(result.reclaimedBytes).toBe(2560);
+    expect(result.user.storage_used_bytes).toBe('440');
+    expect(calls.some((c) => c.sql.includes('DELETE FROM photos'))).toBe(true);
+    const updateUserCall = calls.find((c) => c.sql.includes('UPDATE users'));
+    expect(updateUserCall.sql).toContain('GREATEST(0, storage_used_bytes - $1)');
+    expect(updateUserCall.params).toEqual([2560, 'user_1']);
+  });
+
+  it('rejects permanentDeleteTrashedById with 409 PHOTO_NOT_TRASHED for active photos', async () => {
+    const client = {
+      async query(sql) {
+        if (sql.includes('FROM photos') && sql.includes('FOR UPDATE')) {
+          return {
+            rows: [
+              {
+                id: 'photo_active',
+                user_id: 'user_1',
+                status: 'ready',
+                is_trashed: false,
+                size_bytes: 1024,
+                edited_bytes: 0,
+              },
+            ],
+          };
+        }
+        return { rows: [] };
+      },
+    };
+
+    const repo = createPhotosQueries({
+      query: vi.fn(),
+      withTransaction: async (fn) => fn(client),
+    });
+
+    await expect(
+      repo.permanentDeleteTrashedById({ photoId: 'photo_active', userId: 'user_1' })
+    ).rejects.toMatchObject({
+      statusCode: 409,
+      code: 'PHOTO_NOT_TRASHED',
+    });
+  });
 });
