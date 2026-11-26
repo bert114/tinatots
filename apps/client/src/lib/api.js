@@ -76,15 +76,50 @@ export function createPhotoStudioApi(client = createApiClient()) {
         });
       },
 
-      list({ limit = 60, offset = 0, trashed = false } = {}, config = {}) {
-        return client.get(API_ENDPOINTS.photosList({ limit, offset, trashed }), {
-          ...config,
-          responseSchema: listPhotosResponseSchema,
-        });
+      list(
+        {
+          limit = 60,
+          offset = 0,
+          trashed = false,
+          q,
+          dateMode,
+          from,
+          to,
+          format,
+          sizeBucket,
+          orientation,
+        } = {},
+        config = {}
+      ) {
+        return client.get(
+          API_ENDPOINTS.photosList({
+            limit,
+            offset,
+            trashed,
+            q,
+            dateMode,
+            from,
+            to,
+            format,
+            sizeBucket,
+            orientation,
+          }),
+          {
+            ...config,
+            responseSchema: listPhotosResponseSchema,
+          }
+        );
       },
 
       getById(photoId, config = {}) {
         return client.get(API_ENDPOINTS.photoById(photoId), {
+          ...config,
+          responseSchema: photoDetailResponseSchema,
+        });
+      },
+
+      updateMetadata(photoId, patch, config = {}) {
+        return client.patch(API_ENDPOINTS.photoById(photoId), patch, {
           ...config,
           responseSchema: photoDetailResponseSchema,
         });
@@ -154,4 +189,8 @@ export function restorePhoto(getToken, photoId) {
 
 export function permanentDeletePhoto(getToken, photoId) {
   return createPhotoStudioApi(createApiClient({ getToken })).photos.permanentDelete(photoId);
+}
+
+export function updatePhotoMetadata(getToken, photoId, patch) {
+  return createPhotoStudioApi(createApiClient({ getToken })).photos.updateMetadata(photoId, patch);
 }

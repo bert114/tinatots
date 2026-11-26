@@ -10,6 +10,7 @@ import {
   presignBatchRequestSchema,
   presignBatchResponseSchema,
   restorePhotoResponseSchema,
+  updatePhotoMetadataRequestSchema,
 } from './index.js';
 
 describe('shared photo Joi contracts', () => {
@@ -68,18 +69,75 @@ describe('shared photo Joi contracts', () => {
     const { error, value } = photoDtoSchema.validate(dto);
     expect(error).toBeUndefined();
     expect(value.sizeBytes).toBe(450000);
+    expect(value.caption).toBeNull();
+    expect(value.tags).toEqual([]);
     expect(value.trashedAt).toBeNull();
     expect(value.thumbnailUrl).toBe('https://r2.example.com/thumb.webp?sig=1');
   });
 
-  it('validates trashed query coercion, trashedAt mapping, and restore/permanent delete responses', () => {
+  it('validates updatePhotoMetadataRequestSchema for filename, caption, tags, and capturedAt', () => {
+    const valid = updatePhotoMetadataRequestSchema.validate({
+      filename: '  boracay.jpg  ',
+      caption: '  Sunset by the beach  ',
+      tags: ['beach', 'vacation'],
+      capturedAt: '2026-11-16T10:00:00.000Z',
+    });
+    expect(valid.error).toBeUndefined();
+    expect(valid.value).toEqual({
+      filename: 'boracay.jpg',
+      caption: 'Sunset by the beach',
+      tags: ['beach', 'vacation'],
+      capturedAt: '2026-11-16T10:00:00.000Z',
+    });
+
+    expect(updatePhotoMetadataRequestSchema.validate({}).error).toBeDefined();
+    expect(updatePhotoMetadataRequestSchema.validate({ filename: '   ' }).error).toBeDefined();
+    expect(
+      updatePhotoMetadataRequestSchema.validate({
+        tags: Array.from({ length: 21 }, (_, idx) => `tag_${idx}`),
+      }).error
+    ).toBeDefined();
+    expect(
+      updatePhotoMetadataRequestSchema.validate({ capturedAt: 'not-a-date' }).error
+    ).toBeDefined();
+  });
+
+  it('validates trashed query coercion, search filters, trashedAt mapping, and restore/permanent delete responses', () => {
     const defaultQuery = listPhotosQuerySchema.validate({});
     expect(defaultQuery.error).toBeUndefined();
-    expect(defaultQuery.value).toEqual({ limit: 60, offset: 0, trashed: false });
+    expect(defaultQuery.value).toEqual({
+      limit: 60,
+      offset: 0,
+      trashed: false,
+      dateMode: 'uploaded',
+    });
 
     const trashedQuery = listPhotosQuerySchema.validate({ trashed: 'true' });
     expect(trashedQuery.error).toBeUndefined();
     expect(trashedQuery.value.trashed).toBe(true);
+
+    const filteredQuery = listPhotosQuerySchema.validate({
+      q: '  sunset  ',
+      dateMode: 'captured',
+      from: '2026-11-01T00:00:00.000Z',
+      to: '2026-11-30T23:59:59.999Z',
+      format: 'heic',
+      sizeBucket: 'gt_1mb',
+      orientation: 'landscape',
+    });
+    expect(filteredQuery.error).toBeUndefined();
+    expect(filteredQuery.value).toMatchObject({
+      q: 'sunset',
+      dateMode: 'captured',
+      format: 'heic',
+      sizeBucket: 'gt_1mb',
+      orientation: 'landscape',
+    });
+
+    expect(listPhotosQuerySchema.validate({ format: 'bmp' }).error).toBeDefined();
+    expect(listPhotosQuerySchema.validate({ sizeBucket: 'huge' }).error).toBeDefined();
+    expect(listPhotosQuerySchema.validate({ orientation: 'diagonal' }).error).toBeDefined();
+    expect(listPhotosQuerySchema.validate({ from: 'invalid-date' }).error).toBeDefined();
 
     const trashedDto = mapPhotoRowToDto({
       id: 'photo_trashed',

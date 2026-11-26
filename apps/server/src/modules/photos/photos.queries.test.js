@@ -202,4 +202,109 @@ describe('createPhotosQueries quota and transaction logic', () => {
       code: 'PHOTO_NOT_TRASHED',
     });
   });
+
+  it('builds parameterized SQL in updateMetadataById for active user-owned photos and normalizes empty caption', async () => {
+    const queryMock = vi.fn().mockResolvedValueOnce({
+      rows: [
+        {
+          id: 'photo_1',
+          user_id: 'user_1',
+          status: 'ready',
+          filename: 'renamed.jpg',
+          caption: null,
+          tags: ['summer', 'trip'],
+          captured_at: '2026-11-16T00:00:00.000Z',
+          is_trashed: false,
+        },
+      ],
+    });
+
+    const repo = createPhotosQueries({
+      query: queryMock,
+      withTransaction: vi.fn(),
+    });
+
+    const updated = await repo.updateMetadataById({
+      photoId: 'photo_1',
+      userId: 'user_1',
+      patch: {
+        filename: 'renamed.jpg',
+        caption: '',
+        tags: ['summer', 'trip'],
+        capturedAt: '2026-11-16T00:00:00.000Z',
+      },
+    });
+
+    expect(updated?.filename).toBe('renamed.jpg');
+    expect(queryMock).toHaveBeenCalledTimes(1);
+    const [sql, params] = queryMock.mock.calls[0];
+    expect(sql).toContain("status = 'ready'");
+    expect(sql).toContain('is_trashed = FALSE');
+    expect(sql).toContain('filename = $1');
+    expect(sql).toContain('caption = $2');
+    expect(sql).toContain('tags = $3');
+    expect(sql).toContain('captured_at = $4');
+    expect(params).toEqual([
+      'renamed.jpg',
+      null,
+      ['summer', 'trip'],
+      '2026-11-16T00:00:00.000Z',
+      'photo_1',
+      'user_1',
+    ]);
+  });
+
+  it('builds parameterized SQL filters for keyword, captured date range, format, sizeBucket, and orientation', async () => {
+    const queryMock = vi
+      .fn()
+      .mockResolvedValueOnce({ rows: [] })
+      .mockResolvedValueOnce({ rows: [{ total: '0' }] });
+
+    const repo = createPhotosQueries({
+      query: queryMock,
+      withTransaction: vi.fn(),
+    });
+
+    await repo.listReadyByUser({
+      userId: 'user_1',
+      limit: 30,
+      offset: 0,
+      trashed: false,
+      q: 'beach',
+      dateMode: 'captured',
+      from: '2026-11-01T00:00:00.000Z',
+      to: '2026-11-30T23:59:59.999Z',
+      format: 'heic',
+      sizeBucket: '100kb_1mb',
+      orientation: 'portrait',
+    });
+
+    expect(queryMock).toHaveBeenCalledTimes(2);
+    const [selectSql, selectParams] = queryMock.mock.calls[0];
+    const [countSql, countParams] = queryMock.mock.calls[1];
+
+    expect(selectSql).toContain('filename ILIKE $3');
+    expect(selectSql).toContain("COALESCE(caption, '') ILIKE $3");
+    expect(selectSql).toContain('unnest(tags) AS t WHERE t ILIKE $3');
+    expect(selectSql).toContain('COALESCE(captured_at, created_at) >= $4::timestamptz');
+    expect(selectSql).toContain('COALESCE(captured_at, created_at) <= $5::timestamptz');
+    expect(selectSql).toContain('mime_type = ANY($6::text[])');
+    expect(selectSql).toContain('size_bytes >= 102400 AND size_bytes <= 1048576');
+    expect(selectSql).toContain('height > width');
+    expect(selectSql).toContain('ORDER BY COALESCE(captured_at, created_at) DESC, id DESC');
+    expect(selectSql).toContain('LIMIT $7 OFFSET $8');
+
+    expect(selectParams).toEqual([
+      'user_1',
+      false,
+      '%beach%',
+      '2026-11-01T00:00:00.000Z',
+      '2026-11-30T23:59:59.999Z',
+      ['image/heic', 'image/heif'],
+      30,
+      0,
+    ]);
+    expect(countSql).toContain('height > width');
+    expect(countParams).toEqual(selectParams.slice(0, 6));
+  });
 });

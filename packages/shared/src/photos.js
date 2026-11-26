@@ -4,6 +4,10 @@ import {
   ALLOWED_IMAGE_MIMES,
   MAX_BATCH_FILES,
   MAX_UPLOAD_BYTES,
+  PHOTO_DATE_MODES,
+  PHOTO_FORMAT_FILTERS,
+  PHOTO_ORIENTATIONS,
+  PHOTO_SIZE_BUCKETS,
 } from './constants.js';
 
 /** Canonical file extension mapping for allowed image MIME types. */
@@ -48,7 +52,36 @@ export const listPhotosQuerySchema = Joi.object({
   limit: Joi.number().integer().min(1).max(100).default(60),
   offset: Joi.number().integer().min(0).default(0),
   trashed: Joi.boolean().default(false),
+  q: Joi.string().trim().max(120).empty('').optional(),
+  dateMode: Joi.string()
+    .valid(...PHOTO_DATE_MODES)
+    .default('uploaded'),
+  from: Joi.string().isoDate().empty('').optional(),
+  to: Joi.string().isoDate().empty('').optional(),
+  format: Joi.string()
+    .valid(...PHOTO_FORMAT_FILTERS)
+    .empty('')
+    .optional(),
+  sizeBucket: Joi.string()
+    .valid(...PHOTO_SIZE_BUCKETS)
+    .empty('')
+    .optional(),
+  orientation: Joi.string()
+    .valid(...PHOTO_ORIENTATIONS)
+    .empty('')
+    .optional(),
 });
+
+export const updatePhotoMetadataRequestSchema = Joi.object({
+  filename: Joi.string().trim().min(1).max(255).optional(),
+  caption: Joi.string().trim().max(500).allow('', null).optional(),
+  tags: Joi.array()
+    .items(Joi.string().trim().min(1).max(32))
+    .max(20)
+    .unique()
+    .optional(),
+  capturedAt: Joi.string().isoDate().allow(null).optional(),
+}).min(1);
 
 export const photoDtoSchema = Joi.object({
   id: Joi.string().required(),
@@ -59,6 +92,8 @@ export const photoDtoSchema = Joi.object({
   width: Joi.number().integer().min(0).required(),
   height: Joi.number().integer().min(0).required(),
   capturedAt: Joi.string().isoDate().allow(null).required(),
+  caption: Joi.string().allow(null).default(null),
+  tags: Joi.array().items(Joi.string()).default([]),
   isTrashed: Joi.boolean().required(),
   trashedAt: Joi.string().isoDate().allow(null).default(null),
   createdAt: Joi.string().isoDate().required(),
@@ -129,6 +164,8 @@ export function mapPhotoRowToDto(row, { thumbnailUrl = null, viewUrl = null } = 
     width: Number(row.width ?? 0),
     height: Number(row.height ?? 0),
     capturedAt: toIsoStringOrNull(row.captured_at),
+    caption: row.caption ? String(row.caption) : null,
+    tags: Array.isArray(row.tags) ? row.tags.map(String) : [],
     isTrashed: Boolean(row.is_trashed),
     trashedAt: toIsoStringOrNull(row.trashed_at),
     createdAt: toIsoStringOrNull(row.created_at),

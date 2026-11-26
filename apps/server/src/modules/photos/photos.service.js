@@ -153,12 +153,31 @@ export function createPhotoService({
       };
     },
 
-    async listPhotos({ userId, limit, offset, trashed = false }) {
+    async listPhotos({
+      userId,
+      limit,
+      offset,
+      trashed = false,
+      q,
+      dateMode,
+      from,
+      to,
+      format,
+      sizeBucket,
+      orientation,
+    }) {
       const { photos, total } = await queries.listReadyByUser({
         userId,
         limit,
         offset,
         trashed,
+        q,
+        dateMode,
+        from,
+        to,
+        format,
+        sizeBucket,
+        orientation,
       });
       const signedPhotos = await Promise.all(
         photos.map((row) => toSignedPhotoDto(storage, row))
@@ -174,6 +193,21 @@ export function createPhotoService({
       }
 
       return { photo: await toSignedPhotoDto(storage, photo) };
+    },
+
+    async updatePhotoMetadata({ photoId, userId, patch }) {
+      const updated = await queries.updateMetadataById({
+        photoId,
+        userId,
+        patch,
+      });
+      if (!updated) {
+        throw new HttpError(404, 'NOT_FOUND', 'Photo not found');
+      }
+
+      return {
+        photo: await toSignedPhotoDto(storage, updated),
+      };
     },
 
     async softDeletePhoto({ photoId, userId }) {

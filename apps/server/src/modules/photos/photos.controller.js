@@ -30,12 +30,20 @@ export async function completeUpload(req, res) {
 }
 
 export async function listPhotos(req, res) {
-  const { limit, offset, trashed } = req.validatedQuery ?? {};
+  const { limit, offset, trashed, q, dateMode, from, to, format, sizeBucket, orientation } =
+    req.validatedQuery ?? {};
   const result = await resolvePhotoService(req).listPhotos({
     userId: req.auth.userId,
     limit,
     offset,
     trashed,
+    q,
+    dateMode,
+    from,
+    to,
+    format,
+    sizeBucket,
+    orientation,
   });
   res.status(200).json(result);
 }
@@ -44,6 +52,15 @@ export async function getPhotoById(req, res) {
   const result = await resolvePhotoService(req).getPhotoById({
     photoId: req.params.id,
     userId: req.auth.userId,
+  });
+  res.status(200).json(result);
+}
+
+export async function updatePhotoMetadata(req, res) {
+  const result = await resolvePhotoService(req).updatePhotoMetadata({
+    photoId: req.params.id,
+    userId: req.auth.userId,
+    patch: req.body,
   });
   res.status(200).json(result);
 }

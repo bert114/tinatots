@@ -112,6 +112,8 @@ describe('HomePage Upload, Quota & Photo Gallery flow (Axios)', () => {
       width: 1200,
       height: 800,
       capturedAt: null,
+      caption: null,
+      tags: [],
       isTrashed: false,
       createdAt: '2026-11-17T04:10:00.000Z',
       updatedAt: '2026-11-17T04:10:00.000Z',
@@ -394,6 +396,235 @@ describe('HomePage Upload, Quota & Photo Gallery flow (Axios)', () => {
       expect(screen.queryByRole('dialog')).not.toBeInTheDocument();
       expect(screen.getByText('Trash is empty')).toBeInTheDocument();
       expect(screen.getByText('0 B / 5.00 GB')).toBeInTheDocument();
+    });
+  });
+
+  it('opens Lightbox Info panel, inspects metadata specs, and saves edited filename, caption, and tags via PATCH /api/photos/:id', async () => {
+    const libraryPhotos = [
+      {
+        id: 'photo_edit_1',
+        filename: 'sunset.png',
+        mimeType: 'image/png',
+        sizeBytes: 2048,
+        editedBytes: 0,
+        width: 1200,
+        height: 800,
+        capturedAt: null,
+        caption: null,
+        tags: [],
+        isTrashed: false,
+        trashedAt: null,
+        createdAt: '2026-11-17T04:10:00.000Z',
+        updatedAt: '2026-11-17T04:10:00.000Z',
+        thumbnailUrl: 'https://res.cloudinary.com/demo/image/upload/thumb/sunset.webp',
+        viewUrl: 'https://res.cloudinary.com/demo/image/upload/orig/sunset.png',
+      },
+    ];
+
+    let capturedPatchBody = null;
+    const adapterSpy = vi.fn(async (config) => {
+      const uri = axios.getUri(config);
+      const method = config.method?.toUpperCase();
+      const parsed = new URL(uri, 'http://localhost');
+
+      if (parsed.pathname === '/api/auth/me') {
+        return adapterResponse(config, {
+          user: {
+            id: 'user_maya',
+            email: 'maya@example.com',
+            username: 'maya',
+            storageUsedBytes: 2048,
+            storageQuotaBytes: DEFAULT_QUOTA_BYTES,
+            createdAt: '2026-11-17T04:00:00.000Z',
+          },
+        });
+      }
+
+      if (parsed.pathname === '/api/photos' && method === 'GET') {
+        return adapterResponse(config, {
+          photos: [...libraryPhotos],
+          total: libraryPhotos.length,
+        });
+      }
+
+      if (parsed.pathname === '/api/photos/photo_edit_1' && method === 'PATCH') {
+        capturedPatchBody = JSON.parse(config.data);
+        libraryPhotos[0] = {
+          ...libraryPhotos[0],
+          ...capturedPatchBody,
+          updatedAt: '2026-11-17T05:00:00.000Z',
+        };
+        return adapterResponse(config, { photo: libraryPhotos[0] });
+      }
+
+      return adapterResponse(config, {}, 404);
+    });
+    axios.defaults.adapter = adapterSpy;
+
+    renderAuthenticatedApp();
+
+    await waitFor(() => {
+      expect(screen.getByText('sunset.png')).toBeInTheDocument();
+    });
+
+    fireEvent.click(screen.getByRole('button', { name: /sunset\.png/i }));
+    const dialog = screen.getByRole('dialog', { name: 'sunset.png' });
+    expect(dialog).toBeInTheDocument();
+
+    // Open Info panel and inspect specs
+    fireEvent.click(screen.getByRole('button', { name: 'Info' }));
+    expect(screen.getByLabelText('Photo info and details')).toBeInTheDocument();
+    expect(screen.getByText('3:2')).toBeInTheDocument();
+
+    // Edit Filename, Caption, Tags and save
+    fireEvent.change(screen.getByLabelText('Filename'), {
+      target: { value: 'manila-bay.png' },
+    });
+    fireEvent.change(screen.getByLabelText('Caption'), {
+      target: { value: 'Golden hour by the bay' },
+    });
+    fireEvent.change(screen.getByLabelText('Tags (comma-separated)'), {
+      target: { value: 'sunset, manila, sunset' },
+    });
+    fireEvent.click(screen.getByRole('button', { name: 'Save Details' }));
+
+    await waitFor(() => {
+      expect(capturedPatchBody).toEqual({
+        filename: 'manila-bay.png',
+        caption: 'Golden hour by the bay',
+        tags: ['sunset', 'manila'],
+        capturedAt: null,
+      });
+      expect(screen.getByRole('dialog', { name: 'manila-bay.png' })).toBeInTheDocument();
+    });
+
+    fireEvent.click(screen.getByRole('button', { name: 'Close preview' }));
+    await waitFor(() => {
+      expect(screen.getByText('manila-bay.png')).toBeInTheDocument();
+    });
+  });
+
+  it('filters gallery photos by search keyword, format, size bucket, and orientation and clears filters', async () => {
+    const allPhotos = [
+      {
+        id: 'photo_1',
+        filename: 'boracay-sunset.png',
+        mimeType: 'image/png',
+        sizeBytes: 500_000,
+        editedBytes: 0,
+        width: 1920,
+        height: 1080,
+        capturedAt: '2026-11-10T10:00:00.000Z',
+        caption: 'Beach golden hour',
+        tags: ['vacation'],
+        isTrashed: false,
+        trashedAt: null,
+        createdAt: '2026-11-17T04:10:00.000Z',
+        updatedAt: '2026-11-17T04:10:00.000Z',
+        thumbnailUrl: 'https://res.cloudinary.com/demo/image/upload/thumb/boracay.webp',
+        viewUrl: 'https://res.cloudinary.com/demo/image/upload/orig/boracay.png',
+      },
+      {
+        id: 'photo_2',
+        filename: 'id-photo.jpg',
+        mimeType: 'image/jpeg',
+        sizeBytes: 60_000,
+        editedBytes: 0,
+        width: 600,
+        height: 900,
+        capturedAt: '2026-10-05T08:00:00.000Z',
+        caption: 'Passport portrait',
+        tags: ['document'],
+        isTrashed: false,
+        trashedAt: null,
+        createdAt: '2026-11-17T04:11:00.000Z',
+        updatedAt: '2026-11-17T04:11:00.000Z',
+        thumbnailUrl: 'https://res.cloudinary.com/demo/image/upload/thumb/id.webp',
+        viewUrl: 'https://res.cloudinary.com/demo/image/upload/orig/id.jpg',
+      },
+    ];
+
+    const adapterSpy = vi.fn(async (config) => {
+      const uri = axios.getUri(config);
+      const parsed = new URL(uri, 'http://localhost');
+
+      if (parsed.pathname === '/api/auth/me') {
+        return adapterResponse(config, {
+          user: {
+            id: 'user_maya',
+            email: 'maya@example.com',
+            username: 'maya',
+            storageUsedBytes: 560_000,
+            storageQuotaBytes: DEFAULT_QUOTA_BYTES,
+            createdAt: '2026-11-17T04:00:00.000Z',
+          },
+        });
+      }
+
+      if (parsed.pathname === '/api/photos') {
+        const q = parsed.searchParams.get('q')?.toLowerCase();
+        const format = parsed.searchParams.get('format');
+        const sizeBucket = parsed.searchParams.get('sizeBucket');
+        const orientation = parsed.searchParams.get('orientation');
+
+        const filtered = allPhotos.filter((p) => {
+          if (q && !p.filename.toLowerCase().includes(q) && !(p.caption ?? '').toLowerCase().includes(q)) {
+            return false;
+          }
+          if (format && p.mimeType !== `image/${format}`) {
+            return false;
+          }
+          if (sizeBucket === 'lt_100kb' && !(p.sizeBytes < 102400)) {
+            return false;
+          }
+          if (orientation === 'portrait' && !(p.height > p.width)) {
+            return false;
+          }
+          return true;
+        });
+
+        return adapterResponse(config, { photos: filtered, total: filtered.length });
+      }
+
+      return adapterResponse(config, {}, 404);
+    });
+    axios.defaults.adapter = adapterSpy;
+
+    renderAuthenticatedApp();
+
+    await waitFor(() => {
+      expect(screen.getByText('boracay-sunset.png')).toBeInTheDocument();
+      expect(screen.getByText('id-photo.jpg')).toBeInTheDocument();
+    });
+
+    fireEvent.change(screen.getByLabelText('Search photos'), { target: { value: 'passport' } });
+    fireEvent.change(screen.getByLabelText('Filter by format'), { target: { value: 'jpeg' } });
+    fireEvent.change(screen.getByLabelText('Filter by file size'), {
+      target: { value: 'lt_100kb' },
+    });
+    fireEvent.change(screen.getByLabelText('Filter by orientation'), {
+      target: { value: 'portrait' },
+    });
+
+    await waitFor(() => {
+      expect(screen.queryByText('boracay-sunset.png')).not.toBeInTheDocument();
+      expect(screen.getByText('id-photo.jpg')).toBeInTheDocument();
+      expect(screen.getByText('Your Photos (1)')).toBeInTheDocument();
+    });
+
+    // Empty filtered state
+    fireEvent.change(screen.getByLabelText('Search photos'), {
+      target: { value: 'no-such-photo' },
+    });
+    await waitFor(() => {
+      expect(screen.getByText('No photos match your filters')).toBeInTheDocument();
+    });
+
+    // Clear Filters restores full library
+    fireEvent.click(screen.getAllByRole('button', { name: 'Clear Filters' })[0]);
+    await waitFor(() => {
+      expect(screen.getByText('boracay-sunset.png')).toBeInTheDocument();
+      expect(screen.getByText('id-photo.jpg')).toBeInTheDocument();
     });
   });
 });

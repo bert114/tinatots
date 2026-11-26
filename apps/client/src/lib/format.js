@@ -80,3 +80,65 @@ export function formatTrashDaysRemaining(trashedAt, nowMs = Date.now()) {
   }
   return `${Math.min(TRASH_RETENTION_DAYS, days)} days left`;
 }
+
+function gcd(a, b) {
+  let x = Math.abs(a);
+  let y = Math.abs(b);
+  while (y !== 0) {
+    const temp = y;
+    y = x % y;
+    x = temp;
+  }
+  return x || 1;
+}
+
+/** Computes a simplified aspect ratio string (e.g. `16:9` or `3:2`) from pixel dimensions. */
+export function formatAspectRatio(width, height) {
+  const w = Number(width);
+  const h = Number(height);
+  if (!Number.isFinite(w) || !Number.isFinite(h) || w <= 0 || h <= 0) {
+    return '—';
+  }
+  const divisor = gcd(Math.round(w), Math.round(h));
+  return `${Math.round(w) / divisor}:${Math.round(h) / divisor}`;
+}
+
+/** Formats an ISO timestamp into a readable short date string or `—` if empty. */
+export function formatShortDate(isoValue) {
+  if (!isoValue) {
+    return '—';
+  }
+  const date = new Date(isoValue);
+  if (Number.isNaN(date.getTime())) {
+    return '—';
+  }
+  return date.toLocaleDateString(undefined, {
+    year: 'numeric',
+    month: 'short',
+    day: 'numeric',
+  });
+}
+
+/** Default empty state for gallery search and metadata filters. */
+export const DEFAULT_PHOTO_FILTERS = {
+  q: '',
+  format: '',
+  sizeBucket: '',
+  orientation: '',
+  dateMode: 'uploaded',
+  from: '',
+  to: '',
+};
+
+/** Returns true when at least one gallery search or metadata filter is active. */
+export function hasActivePhotoFilters(filters = DEFAULT_PHOTO_FILTERS) {
+  return Boolean(
+    filters.q?.trim() ||
+      filters.format ||
+      filters.sizeBucket ||
+      filters.orientation ||
+      filters.from ||
+      filters.to ||
+      (filters.dateMode && filters.dateMode !== 'uploaded')
+  );
+}

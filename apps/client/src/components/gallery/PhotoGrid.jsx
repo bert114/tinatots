@@ -1,7 +1,15 @@
 import { Image as ImageIcon, Trash2 } from 'lucide-react';
 import { formatBytes, formatTrashDaysRemaining } from '../../lib/format';
 
-export function PhotoGrid({ photos, isLoading, error, onSelectPhoto, mode = 'library' }) {
+export function PhotoGrid({
+  photos,
+  isLoading,
+  error,
+  onSelectPhoto,
+  mode = 'library',
+  hasActiveFilters = false,
+  onClearFilters,
+}) {
   if (isLoading) {
     return (
       <div
@@ -39,13 +47,28 @@ export function PhotoGrid({ photos, isLoading, error, onSelectPhoto, mode = 'lib
           <ImageIcon className="mb-3 h-10 w-10 text-zinc-600" aria-hidden="true" />
         )}
         <h2 className="text-base font-semibold text-zinc-200">
-          {isTrash ? 'Trash is empty' : 'Your gallery is empty'}
+          {hasActiveFilters
+            ? 'No photos match your filters'
+            : isTrash
+              ? 'Trash is empty'
+              : 'Your gallery is empty'}
         </h2>
         <p className="mt-1 max-w-sm text-xs text-zinc-400">
-          {isTrash
-            ? 'Photos moved to Trash stay here for 30 days before permanent deletion.'
-            : 'Upload your first photo above to generate fast thumbnails and store originals securely.'}
+          {hasActiveFilters
+            ? 'Try adjusting or clearing your search and filter criteria.'
+            : isTrash
+              ? 'Photos moved to Trash stay here for 30 days before permanent deletion.'
+              : 'Upload your first photo above to generate fast thumbnails and store originals securely.'}
         </p>
+        {hasActiveFilters && onClearFilters ? (
+          <button
+            type="button"
+            onClick={onClearFilters}
+            className="mt-4 rounded-xl border border-zinc-700 bg-zinc-900 px-3.5 py-2 text-xs font-medium text-zinc-200 transition hover:bg-zinc-800"
+          >
+            Clear Filters
+          </button>
+        ) : null}
       </div>
     );
   }

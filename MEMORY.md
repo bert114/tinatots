@@ -4,12 +4,16 @@ Update this after major decisions, completed phases, or bugs that future agents 
 
 ## Current State
 
-- Current task: Implemented Phase 3B-1 (**30-Day Trash View, Restore & Permanent Delete with Quota Reclamation** — `IMG-04`) across `packages/shared` (`endpoints.js`, `photos.js`), `apps/server` (`GET /api/photos?trashed=true|false`, `POST /api/photos/:id/restore`, `DELETE /api/photos/:id/permanent`), and `apps/client` (`HomePage.jsx` Library/Trash tabs, `PhotoGrid.jsx` retention badge, `PhotoLightbox.jsx` Restore & confirmed Delete Forever).
-- Current phase: Phase 3B-1 (`IMG-04` Complete in code/unit+integration tests) → Phase 3B-2 (`IMG-03` Metadata Edit & `SRCH` Date/EXIF Filters + 30-day Trash auto-purge worker).
-- Next step: Add Cloudinary Free Tier `CLOUDINARY_*` credentials alongside `DATABASE_URL` and Clerk keys in `.env`, run `npm run db:migrate -w apps/server`, test live Clerk login -> upload -> Trash -> Restore / Permanent Delete at `1280×800` & `390×844` (`npm run dev`), then plan Phase 3B-2 (`PATCH /api/photos/:id` metadata edit & `SRCH` filters).
-- Blocked by: Local PostgreSQL 18 (`postgresql-x64-18`) awaits `.env` `DATABASE_URL` password for live DB migration/E2E runs; live browser upload/lightbox checks await `.env` Clerk + Cloudinary credentials; Chrome remote debugging (`chrome://inspect/#remote-debugging`) is not enabled for automated browser inspection.
+- Current task: Implemented Phase 3B-2b (**Gallery Date & Metadata Search/Filters** — `SRCH-01`, `SRCH-02`) across `packages/shared` (`constants.js`, `endpoints.js`, `photos.js`), `apps/server` (parameterized SQL filters in `listReadyByUser` for `q`, `dateMode`, `from`, `to`, `format`, `sizeBucket`, `orientation`), and `apps/client` (`PhotoFilterBar.jsx`, `HomePage.jsx`, `PhotoGrid.jsx`).
+- Current phase: Phase 3B-2b (`SRCH-01` & `SRCH-02` Complete in code/unit+integration tests) → Phase 3B-2c (30-day Trash & 1-hr pending upload auto-purge cleanup service) or Phase 4 (`ALB` Customizable Albums).
+- Next step: Test live Clerk login -> upload -> metadata edit -> search/date/format/size/orientation filters -> Trash/Restore/Permanent Delete at `1280×800` & `390×844` (`npm run dev`), then plan Phase 4 (`ALB` Customizable Albums) or scheduled Trash auto-purge.
+- Blocked by: Chrome remote debugging (`chrome://inspect/#remote-debugging`) is not enabled for automated browser inspection; `.env` now has live Neon PostgreSQL, Clerk, and Cloudinary Free Tier credentials.
 
 ## Decisions
+
+- 2026-11-26 Implemented `SRCH-01` & `SRCH-02` gallery search and metadata filtering (`q` keyword across filename/caption/tags, `dateMode` `uploaded|captured` + `from`/`to`, `format`, `sizeBucket`, `orientation`) using parameterized SQL predicates in `photos.queries.js` and `PhotoFilterBar.jsx`.
+
+- 2026-11-26 Implemented `IMG-03` & `SRCH-03` metadata editing (`PATCH /api/photos/:id`) and Lightbox Info Inspector (`filename`, `caption`, `tags`, `capturedAt`, pixel dimensions, aspect ratio, file size) without requiring any SQL migrations (`photos` columns already present in `001_init.sql`).
 
 - 2026-11-26 Switched media storage from Cloudflare R2 to **Cloudinary Free Tier** (`CLOUDINARY_CLOUD_NAME`, `CLOUDINARY_API_KEY`, `CLOUDINARY_API_SECRET`) via signed `POST` `multipart/form-data` direct browser uploads and CDN delivery URLs (`apps/server/src/services/storage/cloudinary-storage.js`), removing `R2_*` env vars.
 
@@ -47,7 +51,9 @@ Update this after major decisions, completed phases, or bugs that future agents 
 - [x] Clerk Auth & SMS 2FA integration (`@clerk/react` + `@clerk/express` + JIT `users` quota sync; live Clerk keys pending `.env`)
 - [x] Core Photo Upload, `5 GB` Quota Bar, HEIC/`sharp` WebP Thumbnails, Gallery Grid & Lightbox Soft-Delete (`IMG-01`, `IMG-02` core)
 - [x] 30-Day Trash View, Restore & Permanent Delete with Quota Reclamation (`IMG-04` UI + API)
-- [ ] Metadata Edit, Date/EXIF Search & 30-day Scheduled Trash Auto-Purge (`IMG-03`, `SRCH`)
+- [x] Photo Metadata Edit & Lightbox Info Inspector (`IMG-03` & `SRCH-03` UI + `PATCH /api/photos/:id`)
+- [x] Date, Keyword, Format, Size & Orientation Search Filters (`SRCH-01`, `SRCH-02` UI + API)
+- [ ] 30-day Scheduled Trash & Pending Upload Auto-Purge
 - [ ] Customizable Albums (`ALB-01`–`ALB-04`)
 - [ ] Live Camera Photo Booth & real-time filters (`BOOTH-01`–`BOOTH-03`)
 - [ ] Studio Editor: adjustments, overlays, shapes/text, emojis, resize & `≤ Target KB` WASM compressor (`EDIT`, `DES`, `EMOJI`, `SIZE`, `COMP`)

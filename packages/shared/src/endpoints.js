@@ -7,7 +7,18 @@ export const API_ENDPOINTS = {
   AUTH_BASE: '/auth',
   AUTH_ME: '/auth/me',
   PHOTOS_BASE: '/photos',
-  photosList({ limit, offset, trashed } = {}) {
+  photosList({
+    limit,
+    offset,
+    trashed,
+    q,
+    dateMode,
+    from,
+    to,
+    format,
+    sizeBucket,
+    orientation,
+  } = {}) {
     const params = new URLSearchParams();
     if (limit !== undefined) {
       params.set('limit', String(limit));
@@ -17,6 +28,27 @@ export const API_ENDPOINTS = {
     }
     if (trashed === true) {
       params.set('trashed', 'true');
+    }
+    if (q) {
+      params.set('q', String(q).trim());
+    }
+    if (dateMode && dateMode !== 'uploaded') {
+      params.set('dateMode', String(dateMode));
+    }
+    if (from) {
+      params.set('from', String(from));
+    }
+    if (to) {
+      params.set('to', String(to));
+    }
+    if (format) {
+      params.set('format', String(format));
+    }
+    if (sizeBucket) {
+      params.set('sizeBucket', String(sizeBucket));
+    }
+    if (orientation) {
+      params.set('orientation', String(orientation));
     }
     const qs = params.toString();
     return qs ? `/photos?${qs}` : '/photos';

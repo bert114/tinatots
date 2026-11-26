@@ -9,7 +9,7 @@ import { assertQuotaAvailable } from './photos.helpers.js';
 const PHOTO_COLUMNS = `
   id, user_id, status, original_key, edited_key, thumbnail_key,
   filename, mime_type, size_bytes, edited_bytes, width, height,
-  captured_at, is_trashed, trashed_at, created_at, updated_at
+  captured_at, caption, tags, is_trashed, trashed_at, created_at, updated_at
 `;
 
 const USER_COLUMNS = `
@@ -187,24 +187,90 @@ export function createPhotosQueries(db = { query, withTransaction }) {
       });
     },
 
-    async listReadyByUser({ userId, limit = 60, offset = 0, trashed = false }) {
+    async listReadyByUser({
+      userId,
+      limit = 60,
+      offset = 0,
+      trashed = false,
+      q,
+      dateMode = 'uploaded',
+      from,
+      to,
+      format,
+      sizeBucket,
+      orientation,
+    }) {
       const isTrashed = Boolean(trashed);
-      const orderBy = isTrashed ? 'trashed_at DESC NULLS LAST, id DESC' : 'created_at DESC, id DESC';
+      const whereClauses = ['user_id = $1', "status = 'ready'", 'is_trashed = $2'];
+      const filterParams = [userId, isTrashed];
+
+      if (q) {
+        filterParams.push(`%${q}%`);
+        const idx = filterParams.length;
+        whereClauses.push(
+          `(filename ILIKE $${idx} OR COALESCE(caption, '') ILIKE $${idx} OR EXISTS (SELECT 1 FROM unnest(tags) AS t WHERE t ILIKE $${idx}))`
+        );
+      }
+
+      const dateExpr = dateMode === 'captured' ? 'COALESCE(captured_at, created_at)' : 'created_at';
+      if (from) {
+        filterParams.push(from);
+        whereClauses.push(`${dateExpr} >= $${filterParams.length}::timestamptz`);
+      }
+      if (to) {
+        filterParams.push(to);
+        whereClauses.push(`${dateExpr} <= $${filterParams.length}::timestamptz`);
+      }
+
+      if (format === 'heic') {
+        filterParams.push(['image/heic', 'image/heif']);
+        whereClauses.push(`mime_type = ANY($${filterParams.length}::text[])`);
+      } else if (format) {
+        filterParams.push(`image/${format}`);
+        whereClauses.push(`mime_type = $${filterParams.length}`);
+      }
+
+      if (sizeBucket === 'lt_100kb') {
+        whereClauses.push('size_bytes < 102400');
+      } else if (sizeBucket === '100kb_1mb') {
+        whereClauses.push('size_bytes >= 102400 AND size_bytes <= 1048576');
+      } else if (sizeBucket === 'gt_1mb') {
+        whereClauses.push('size_bytes > 1048576');
+      }
+
+      if (orientation === 'landscape') {
+        whereClauses.push('width > height');
+      } else if (orientation === 'portrait') {
+        whereClauses.push('height > width');
+      } else if (orientation === 'square') {
+        whereClauses.push('width = height AND width > 0');
+      }
+
+      const whereSql = whereClauses.join(' AND ');
+      const orderBy = isTrashed
+        ? 'trashed_at DESC NULLS LAST, id DESC'
+        : dateMode === 'captured'
+          ? 'COALESCE(captured_at, created_at) DESC, id DESC'
+          : 'created_at DESC, id DESC';
+
+      const listParams = [...filterParams, limit, offset];
+      const limitIdx = filterParams.length + 1;
+      const offsetIdx = filterParams.length + 2;
 
       const [rowsResult, countResult] = await Promise.all([
         db.query(
           `SELECT ${PHOTO_COLUMNS}
            FROM photos
-           WHERE user_id = $1 AND status = 'ready' AND is_trashed = $2
+           WHERE ${whereSql}
            ORDER BY ${orderBy}
-           LIMIT $3 OFFSET $4`,
-          [userId, isTrashed, limit, offset]
+           LIMIT $${limitIdx} OFFSET $${offsetIdx}`,
+          listParams
         ),
         db.query(
           `SELECT COUNT(*)::text AS total
            FROM photos
-           WHERE user_id = $1 AND status = 'ready' AND is_trashed = $2`,
-          [userId, isTrashed]
+           WHERE ${whereSql}`,
+          filterParams
         ),
       ]);
 
@@ -226,6 +292,50 @@ export function createPhotosQueries(db = { query, withTransaction }) {
            AND is_trashed = FALSE
          RETURNING id, trashed_at`,
         [photoId, userId]
+      );
+      return result.rows[0] ?? null;
+    },
+
+    async updateMetadataById({ photoId, userId, patch }) {
+      const setClauses = [];
+      const params = [];
+
+      if (patch.filename !== undefined) {
+        params.push(patch.filename);
+        setClauses.push(`filename = $${params.length}`);
+      }
+      if (patch.caption !== undefined) {
+        params.push(patch.caption ? patch.caption : null);
+        setClauses.push(`caption = $${params.length}`);
+      }
+      if (patch.tags !== undefined) {
+        params.push(patch.tags);
+        setClauses.push(`tags = $${params.length}`);
+      }
+      if (patch.capturedAt !== undefined) {
+        params.push(patch.capturedAt);
+        setClauses.push(`captured_at = $${params.length}`);
+      }
+
+      if (setClauses.length === 0) {
+        return this.findByIdForUser({ photoId, userId });
+      }
+
+      params.push(photoId);
+      const idIdx = params.length;
+      params.push(userId);
+      const userIdx = params.length;
+
+      const result = await db.query(
+        `UPDATE photos
+         SET ${setClauses.join(', ')},
+             updated_at = NOW()
+         WHERE id = $${idIdx}
+           AND user_id = $${userIdx}
+           AND status = 'ready'
+           AND is_trashed = FALSE
+         RETURNING ${PHOTO_COLUMNS}`,
+        params
       );
       return result.rows[0] ?? null;
     },

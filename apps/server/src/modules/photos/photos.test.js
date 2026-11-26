@@ -6,6 +6,7 @@ import {
   completePhotoResponseSchema,
   listPhotosResponseSchema,
   permanentDeletePhotoResponseSchema,
+  photoDetailResponseSchema,
   presignBatchResponseSchema,
   restorePhotoResponseSchema,
 } from '@photostudio/shared';
@@ -72,6 +73,8 @@ function createMemoryTestEnv({ storageUsedBytes = 0 } = {}) {
           width: 0,
           height: 0,
           captured_at: item.capturedAt ? new Date(item.capturedAt) : null,
+          caption: null,
+          tags: [],
           is_trashed: false,
           trashed_at: null,
           created_at: now,
@@ -124,13 +127,75 @@ function createMemoryTestEnv({ storageUsedBytes = 0 } = {}) {
       return { photo, user };
     },
 
-    async listReadyByUser({ userId, limit, offset, trashed = false }) {
+    async listReadyByUser({
+      userId,
+      limit,
+      offset,
+      trashed = false,
+      q,
+      dateMode = 'uploaded',
+      from,
+      to,
+      format,
+      sizeBucket,
+      orientation,
+    }) {
       const isTrashed = Boolean(trashed);
+      const needle = q ? q.toLowerCase() : null;
+      const fromMs = from ? new Date(from).getTime() : null;
+      const toMs = to ? new Date(to).getTime() : null;
+
       const matching = [...photos.values()]
-        .filter(
-          (p) => p.user_id === userId && p.status === 'ready' && Boolean(p.is_trashed) === isTrashed
-        )
+        .filter((p) => {
+          if (p.user_id !== userId || p.status !== 'ready' || Boolean(p.is_trashed) !== isTrashed) {
+            return false;
+          }
+          if (needle) {
+            const inName = p.filename.toLowerCase().includes(needle);
+            const inCaption = (p.caption ?? '').toLowerCase().includes(needle);
+            const inTags = (p.tags ?? []).some((t) => t.toLowerCase().includes(needle));
+            if (!inName && !inCaption && !inTags) {
+              return false;
+            }
+          }
+          const axisDate =
+            dateMode === 'captured' ? (p.captured_at ?? p.created_at) : p.created_at;
+          const axisMs = new Date(axisDate).getTime();
+          if (fromMs !== null && axisMs < fromMs) {
+            return false;
+          }
+          if (toMs !== null && axisMs > toMs) {
+            return false;
+          }
+          if (format === 'heic') {
+            if (p.mime_type !== 'image/heic' && p.mime_type !== 'image/heif') {
+              return false;
+            }
+          } else if (format && p.mime_type !== `image/${format}`) {
+            return false;
+          }
+          if (sizeBucket === 'lt_100kb' && !(p.size_bytes < 102400)) {
+            return false;
+          }
+          if (sizeBucket === '100kb_1mb' && !(p.size_bytes >= 102400 && p.size_bytes <= 1048576)) {
+            return false;
+          }
+          if (sizeBucket === 'gt_1mb' && !(p.size_bytes > 1048576)) {
+            return false;
+          }
+          if (orientation === 'landscape' && !(p.width > p.height)) {
+            return false;
+          }
+          if (orientation === 'portrait' && !(p.height > p.width)) {
+            return false;
+          }
+          if (orientation === 'square' && !(p.width === p.height && p.width > 0)) {
+            return false;
+          }
+          return true;
+        })
         .reverse();
+
       return {
         photos: matching.slice(offset, offset + limit),
         total: matching.length,
@@ -156,6 +221,27 @@ function createMemoryTestEnv({ storageUsedBytes = 0 } = {}) {
       photo.trashed_at = null;
       photo.updated_at = new Date('2026-11-17T04:08:00.000Z');
       return { id: photo.id };
+    },
+
+    async updateMetadataById({ photoId, userId, patch }) {
+      const photo = photos.get(photoId);
+      if (!photo || photo.user_id !== userId || photo.status !== 'ready' || photo.is_trashed) {
+        return null;
+      }
+      if (patch.filename !== undefined) {
+        photo.filename = patch.filename;
+      }
+      if (patch.caption !== undefined) {
+        photo.caption = patch.caption ? patch.caption : null;
+      }
+      if (patch.tags !== undefined) {
+        photo.tags = [...patch.tags];
+      }
+      if (patch.capturedAt !== undefined) {
+        photo.captured_at = patch.capturedAt ? new Date(patch.capturedAt) : null;
+      }
+      photo.updated_at = new Date('2026-11-17T04:10:00.000Z');
+      return photo;
     },
 
     async permanentDeleteTrashedById({ photoId, userId }) {
@@ -248,6 +334,7 @@ describe('Photo API routes (/api/photos)', () => {
       request(app).post('/api/photos/presign-batch').send({ files: [] }),
       request(app).post('/api/photos/photo_1/complete'),
       request(app).get('/api/photos/photo_1'),
+      request(app).patch('/api/photos/photo_1').send({ filename: 'x.png' }),
       request(app).post('/api/photos/photo_1/restore'),
       request(app).delete('/api/photos/photo_1/permanent'),
       request(app).delete('/api/photos/photo_1'),
@@ -475,5 +562,186 @@ describe('Photo API routes (/api/photos)', () => {
     expect(env.objects.has(`edited/user_alice/${item.photoId}.webp`)).toBe(false);
     expect(env.photos.has(item.photoId)).toBe(false);
     expect((await request(app).get('/api/photos?trashed=true')).body.total).toBe(0);
+  });
+
+  it('updates photo metadata (filename, caption, tags, capturedAt), enforces ownership, and rejects trashed photos', async () => {
+    const env = createMemoryTestEnv();
+    let currentUserId = 'user_alice';
+    const app = createApp({
+      usersRepo: env.usersRepo,
+      photosRepo: env.photosRepo,
+      storageService: env.storageService,
+      authMiddleware: (_req, _res, next) => next(),
+      getAuthFn: () => ({ userId: currentUserId, sessionClaims: {} }),
+      canFetchClerkProfile: false,
+    });
+
+    const pngBuffer = await sharp({
+      create: { width: 400, height: 300, channels: 3, background: { r: 20, g: 160, b: 120 } },
+    })
+      .png()
+      .toBuffer();
+
+    const presignRes = await request(app)
+      .post('/api/photos/presign-batch')
+      .send({
+        files: [{ filename: 'orig.png', mimeType: 'image/png', sizeBytes: pngBuffer.length }],
+      });
+    const item = presignRes.body.items[0];
+    env.objects.set(item.objectKey, pngBuffer);
+    await request(app).post(`/api/photos/${item.photoId}/complete`);
+
+    const patchRes = await request(app)
+      .patch(`/api/photos/${item.photoId}`)
+      .send({
+        filename: '  palawan-lagoon.png  ',
+        caption: '  Clear turquoise water  ',
+        tags: ['travel', 'palawan'],
+        capturedAt: '2026-11-16T08:00:00.000Z',
+      });
+
+    expect(patchRes.status).toBe(200);
+    expect(photoDetailResponseSchema.validate(patchRes.body).error).toBeUndefined();
+    expect(patchRes.body.photo).toMatchObject({
+      id: item.photoId,
+      filename: 'palawan-lagoon.png',
+      caption: 'Clear turquoise water',
+      tags: ['travel', 'palawan'],
+      capturedAt: '2026-11-16T08:00:00.000Z',
+    });
+
+    const getRes = await request(app).get(`/api/photos/${item.photoId}`);
+    expect(getRes.status).toBe(200);
+    expect(getRes.body.photo.filename).toBe('palawan-lagoon.png');
+    expect(getRes.body.photo.caption).toBe('Clear turquoise water');
+
+    // Cross-user isolation
+    currentUserId = 'user_bob';
+    await env.usersRepo.ensureUser({ id: 'user_bob', email: 'bob@example.com', username: 'bob' });
+    const bobPatch = await request(app)
+      .patch(`/api/photos/${item.photoId}`)
+      .send({ filename: 'hijack.png' });
+    expect(bobPatch.status).toBe(404);
+
+    // Trashed photo cannot be edited
+    currentUserId = 'user_alice';
+    await request(app).delete(`/api/photos/${item.photoId}`);
+    const trashedPatch = await request(app)
+      .patch(`/api/photos/${item.photoId}`)
+      .send({ caption: 'Should fail' });
+    expect(trashedPatch.status).toBe(404);
+  });
+
+  it('filters GET /api/photos by keyword (filename/caption/tags), format, sizeBucket, orientation, and captured date range', async () => {
+    const env = createMemoryTestEnv();
+    const app = createApp({
+      usersRepo: env.usersRepo,
+      photosRepo: env.photosRepo,
+      storageService: env.storageService,
+      authMiddleware: (_req, _res, next) => next(),
+      getAuthFn: () => ({ userId: 'user_search', sessionClaims: {} }),
+      canFetchClerkProfile: false,
+    });
+
+    await env.usersRepo.ensureUser({
+      id: 'user_search',
+      email: 'search@example.com',
+      username: 'search',
+    });
+
+    const now = new Date('2026-11-20T12:00:00.000Z');
+    env.photos.set('photo_land_png', {
+      id: 'photo_land_png',
+      user_id: 'user_search',
+      status: 'ready',
+      original_key: 'originals/user_search/photo_land_png.png',
+      edited_key: null,
+      thumbnail_key: 'thumbnails/user_search/photo_land_png.webp',
+      filename: 'boracay-sunset.png',
+      mime_type: 'image/png',
+      size_bytes: 500_000,
+      edited_bytes: 0,
+      width: 1920,
+      height: 1080,
+      captured_at: new Date('2026-11-10T10:00:00.000Z'),
+      caption: 'Golden sky',
+      tags: ['vacation', 'beach'],
+      is_trashed: false,
+      trashed_at: null,
+      created_at: now,
+      updated_at: now,
+    });
+    env.photos.set('photo_port_jpg', {
+      id: 'photo_port_jpg',
+      user_id: 'user_search',
+      status: 'ready',
+      original_key: 'originals/user_search/photo_port_jpg.jpg',
+      edited_key: null,
+      thumbnail_key: 'thumbnails/user_search/photo_port_jpg.webp',
+      filename: 'id-portrait.jpg',
+      mime_type: 'image/jpeg',
+      size_bytes: 60_000,
+      edited_bytes: 0,
+      width: 600,
+      height: 900,
+      captured_at: new Date('2026-10-05T08:00:00.000Z'),
+      caption: 'School ID photo',
+      tags: ['document'],
+      is_trashed: false,
+      trashed_at: null,
+      created_at: now,
+      updated_at: now,
+    });
+    env.photos.set('photo_sq_webp', {
+      id: 'photo_sq_webp',
+      user_id: 'user_search',
+      status: 'ready',
+      original_key: 'originals/user_search/photo_sq_webp.webp',
+      edited_key: null,
+      thumbnail_key: 'thumbnails/user_search/photo_sq_webp.webp',
+      filename: 'avatar.webp',
+      mime_type: 'image/webp',
+      size_bytes: 2_000_000,
+      edited_bytes: 0,
+      width: 1080,
+      height: 1080,
+      captured_at: new Date('2026-11-18T12:00:00.000Z'),
+      caption: 'Profile picture',
+      tags: ['vacation'],
+      is_trashed: false,
+      trashed_at: null,
+      created_at: now,
+      updated_at: now,
+    });
+
+    // Keyword match across caption / tags
+    const tagRes = await request(app).get('/api/photos?q=vacation');
+    expect(tagRes.status).toBe(200);
+    expect(tagRes.body.photos.map((p) => p.id)).toEqual(['photo_sq_webp', 'photo_land_png']);
+
+    const captionRes = await request(app).get('/api/photos?q=School%20ID');
+    expect(captionRes.body.photos.map((p) => p.id)).toEqual(['photo_port_jpg']);
+
+    // Format + sizeBucket + orientation
+    const pngRes = await request(app).get(
+      '/api/photos?format=png&sizeBucket=100kb_1mb&orientation=landscape'
+    );
+    expect(pngRes.body.photos.map((p) => p.id)).toEqual(['photo_land_png']);
+
+    const smallPortraitRes = await request(app).get(
+      '/api/photos?format=jpeg&sizeBucket=lt_100kb&orientation=portrait'
+    );
+    expect(smallPortraitRes.body.photos.map((p) => p.id)).toEqual(['photo_port_jpg']);
+
+    const largeSquareRes = await request(app).get(
+      '/api/photos?format=webp&sizeBucket=gt_1mb&orientation=square'
+    );
+    expect(largeSquareRes.body.photos.map((p) => p.id)).toEqual(['photo_sq_webp']);
+
+    // Captured date range
+    const dateRes = await request(app).get(
+      '/api/photos?dateMode=captured&from=2026-11-01T00:00:00.000Z&to=2026-11-12T23:59:59.999Z'
+    );
+    expect(dateRes.body.photos.map((p) => p.id)).toEqual(['photo_land_png']);
   });
 });

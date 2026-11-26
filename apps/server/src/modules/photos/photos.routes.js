@@ -2,6 +2,7 @@ import {
   listPhotosQuerySchema,
   photoIdParamSchema,
   presignBatchRequestSchema,
+  updatePhotoMetadataRequestSchema,
 } from '@photostudio/shared';
 import { Router } from 'express';
 import { ensureLocalUser, requireClerkAuth } from '../../middleware/clerk-auth.js';
@@ -15,6 +16,7 @@ import {
   presignBatch,
   restorePhoto,
   softDeletePhoto,
+  updatePhotoMetadata,
 } from './photos.controller.js';
 
 export const photosRouter = Router();
@@ -44,6 +46,13 @@ photosRouter.get(
   requireStorageConfigured,
   validateParams(photoIdParamSchema),
   getPhotoById
+);
+photosRouter.patch(
+  '/:id',
+  requireStorageConfigured,
+  validateParams(photoIdParamSchema),
+  validateBody(updatePhotoMetadataRequestSchema),
+  updatePhotoMetadata
 );
 photosRouter.post(
   '/:id/restore',

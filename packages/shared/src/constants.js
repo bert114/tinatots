@@ -21,3 +21,15 @@ export const ALLOWED_IMAGE_MIMES = [
   'image/heic',
   'image/heif',
 ];
+
+/** Allowed date-axis modes when filtering gallery photos. */
+export const PHOTO_DATE_MODES = ['uploaded', 'captured'];
+
+/** Allowed file-format filter values for gallery search. */
+export const PHOTO_FORMAT_FILTERS = ['jpeg', 'png', 'webp', 'heic'];
+
+/** Allowed file-size bucket filters for gallery search. */
+export const PHOTO_SIZE_BUCKETS = ['lt_100kb', '100kb_1mb', 'gt_1mb'];
+
+/** Allowed image orientation filters for gallery search. */
+export const PHOTO_ORIENTATIONS = ['landscape', 'portrait', 'square'];

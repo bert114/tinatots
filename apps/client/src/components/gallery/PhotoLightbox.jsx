@@ -1,6 +1,140 @@
-import { RotateCcw, Trash2, X } from 'lucide-react';
-import { useEffect, useState } from 'react';
-import { formatBytes, formatTrashDaysRemaining } from '../../lib/format';
+import { Info, RotateCcw, Save, Trash2, X } from 'lucide-react';
+import { useEffect, useId, useState } from 'react';
+import {
+  formatAspectRatio,
+  formatBytes,
+  formatShortDate,
+  formatTrashDaysRemaining,
+} from '../../lib/format';
+
+function parseTagsInput(rawValue) {
+  const seen = new Set();
+  const tags = [];
+  for (const part of String(rawValue ?? '').split(',')) {
+    const cleaned = part.trim();
+    if (cleaned && !seen.has(cleaned)) {
+      seen.add(cleaned);
+      tags.push(cleaned);
+    }
+  }
+  return tags.slice(0, 20);
+}
+
+function toDateInputValue(isoValue) {
+  if (!isoValue) {
+    return '';
+  }
+  const match = String(isoValue).match(/^(\d{4}-\d{2}-\d{2})/);
+  return match ? match[1] : '';
+}
+
+function MetadataEditForm({ photo, isUpdating, updateError, onUpdateMetadata }) {
+  const filenameId = useId();
+  const captionId = useId();
+  const tagsId = useId();
+  const capturedDateId = useId();
+
+  const [filename, setFilename] = useState(photo.filename ?? '');
+  const [caption, setCaption] = useState(photo.caption ?? '');
+  const [tagsInput, setTagsInput] = useState((photo.tags ?? []).join(', '));
+  const [capturedDate, setCapturedDate] = useState(toDateInputValue(photo.capturedAt));
+
+  function handleSubmit(event) {
+    event.preventDefault();
+    const trimmedName = filename.trim();
+    if (!trimmedName || isUpdating) {
+      return;
+    }
+
+    onUpdateMetadata?.(photo.id, {
+      filename: trimmedName,
+      caption: caption.trim() || null,
+      tags: parseTagsInput(tagsInput),
+      capturedAt: capturedDate ? new Date(`${capturedDate}T00:00:00.000Z`).toISOString() : null,
+    });
+  }
+
+  return (
+    <form onSubmit={handleSubmit} className="space-y-3 border-t border-zinc-800 pt-3">
+      <h3 className="text-xs font-semibold tracking-wide text-zinc-300 uppercase">Edit Details</h3>
+
+      {updateError ? (
+        <div
+          role="alert"
+          className="rounded-lg border border-rose-900/60 bg-rose-950/50 px-2.5 py-1.5 text-xs text-rose-200"
+        >
+          {updateError.message || 'Unable to save details'}
+        </div>
+      ) : null}
+
+      <div className="space-y-1">
+        <label htmlFor={filenameId} className="block text-[11px] font-medium text-zinc-400">
+          Filename
+        </label>
+        <input
+          id={filenameId}
+          type="text"
+          value={filename}
+          maxLength={255}
+          required
+          onChange={(event) => setFilename(event.target.value)}
+          className="w-full rounded-lg border border-zinc-800 bg-zinc-900 px-2.5 py-1.5 text-xs text-zinc-100 focus:border-sky-500 focus:outline-none"
+        />
+      </div>
+
+      <div className="space-y-1">
+        <label htmlFor={captionId} className="block text-[11px] font-medium text-zinc-400">
+          Caption
+        </label>
+        <textarea
+          id={captionId}
+          rows={2}
+          maxLength={500}
+          value={caption}
+          placeholder="Add a note or story..."
+          onChange={(event) => setCaption(event.target.value)}
+          className="w-full resize-none rounded-lg border border-zinc-800 bg-zinc-900 px-2.5 py-1.5 text-xs text-zinc-100 placeholder:text-zinc-600 focus:border-sky-500 focus:outline-none"
+        />
+      </div>
+
+      <div className="space-y-1">
+        <label htmlFor={tagsId} className="block text-[11px] font-medium text-zinc-400">
+          Tags (comma-separated)
+        </label>
+        <input
+          id={tagsId}
+          type="text"
+          value={tagsInput}
+          placeholder="e.g. travel, beach, sunset"
+          onChange={(event) => setTagsInput(event.target.value)}
+          className="w-full rounded-lg border border-zinc-800 bg-zinc-900 px-2.5 py-1.5 text-xs text-zinc-100 placeholder:text-zinc-600 focus:border-sky-500 focus:outline-none"
+        />
+      </div>
+
+      <div className="space-y-1">
+        <label htmlFor={capturedDateId} className="block text-[11px] font-medium text-zinc-400">
+          Capture Date
+        </label>
+        <input
+          id={capturedDateId}
+          type="date"
+          value={capturedDate}
+          onChange={(event) => setCapturedDate(event.target.value)}
+          className="w-full rounded-lg border border-zinc-800 bg-zinc-900 px-2.5 py-1.5 text-xs text-zinc-100 focus:border-sky-500 focus:outline-none"
+        />
+      </div>
+
+      <button
+        type="submit"
+        disabled={isUpdating || !filename.trim()}
+        className="inline-flex w-full items-center justify-center gap-1.5 rounded-lg bg-sky-500 px-3 py-2 text-xs font-semibold text-zinc-950 transition hover:bg-sky-400 disabled:cursor-not-allowed disabled:opacity-60"
+      >
+        <Save className="h-3.5 w-3.5" aria-hidden="true" />
+        <span>{isUpdating ? 'Saving...' : 'Save Details'}</span>
+      </button>
+    </form>
+  );
+}
 
 export function PhotoLightbox({
   photo,
@@ -14,9 +148,13 @@ export function PhotoLightbox({
   isPermanentDeleting = false,
   permanentDeleteError = null,
   onPermanentDelete,
+  isUpdating = false,
+  updateError = null,
+  onUpdateMetadata,
 }) {
   const [fallbackToThumb, setFallbackToThumb] = useState(false);
   const [confirmPermanentDelete, setConfirmPermanentDelete] = useState(false);
+  const [showInfo, setShowInfo] = useState(false);
 
   useEffect(() => {
     if (!photo) {
@@ -61,6 +199,20 @@ export function PhotoLightbox({
             </p>
           </div>
           <div className="flex shrink-0 flex-wrap items-center gap-2">
+            <button
+              type="button"
+              aria-expanded={showInfo}
+              onClick={() => setShowInfo((prev) => !prev)}
+              className={`inline-flex items-center gap-1.5 rounded-lg border px-3 py-1.5 text-xs font-medium transition ${
+                showInfo
+                  ? 'border-sky-500/70 bg-sky-950/60 text-sky-200'
+                  : 'border-zinc-700 bg-zinc-900 text-zinc-200 hover:bg-zinc-800'
+              }`}
+            >
+              <Info className="h-3.5 w-3.5" aria-hidden="true" />
+              <span>Info</span>
+            </button>
+
             {photo.isTrashed ? (
               <>
                 <button
@@ -138,22 +290,75 @@ export function PhotoLightbox({
           </div>
         ) : null}
 
-        <div className="flex min-h-[240px] flex-1 items-center justify-center overflow-auto bg-zinc-950 p-4">
-          {imageSrc ? (
-            <img
-              src={imageSrc}
-              alt={photo.filename}
-              crossOrigin="anonymous"
-              onError={() => {
-                if (!fallbackToThumb && photo.thumbnailUrl) {
-                  setFallbackToThumb(true);
-                }
-              }}
-              className="max-h-[70vh] w-auto rounded-lg object-contain"
-            />
-          ) : (
-            <p className="text-sm text-zinc-400">Preview unavailable</p>
-          )}
+        <div className="flex min-h-0 flex-1 flex-col overflow-hidden lg:flex-row">
+          <div className="flex min-h-[240px] flex-1 items-center justify-center overflow-auto bg-zinc-950 p-4">
+            {imageSrc ? (
+              <img
+                src={imageSrc}
+                alt={photo.filename}
+                crossOrigin="anonymous"
+                onError={() => {
+                  if (!fallbackToThumb && photo.thumbnailUrl) {
+                    setFallbackToThumb(true);
+                  }
+                }}
+                className="max-h-[70vh] w-auto rounded-lg object-contain"
+              />
+            ) : (
+              <p className="text-sm text-zinc-400">Preview unavailable</p>
+            )}
+          </div>
+
+          {showInfo ? (
+            <aside
+              aria-label="Photo info and details"
+              className="w-full shrink-0 space-y-4 overflow-y-auto border-t border-zinc-800 bg-zinc-950/95 p-4 lg:w-80 lg:border-t-0 lg:border-l"
+            >
+              <div className="space-y-2">
+                <h3 className="text-xs font-semibold tracking-wide text-zinc-300 uppercase">
+                  File Info
+                </h3>
+                <dl className="grid grid-cols-2 gap-x-3 gap-y-1.5 text-xs">
+                  <dt className="text-zinc-400">Dimensions</dt>
+                  <dd className="text-right font-medium text-zinc-200">
+                    {photo.width} × {photo.height} px
+                  </dd>
+                  <dt className="text-zinc-400">Aspect Ratio</dt>
+                  <dd className="text-right font-medium text-zinc-200">
+                    {formatAspectRatio(photo.width, photo.height)}
+                  </dd>
+                  <dt className="text-zinc-400">File Size</dt>
+                  <dd className="text-right font-medium text-zinc-200">
+                    {formatBytes(photo.sizeBytes)}
+                  </dd>
+                  <dt className="text-zinc-400">Format</dt>
+                  <dd className="text-right font-medium text-zinc-200">{photo.mimeType}</dd>
+                  <dt className="text-zinc-400">Captured</dt>
+                  <dd className="text-right font-medium text-zinc-200">
+                    {formatShortDate(photo.capturedAt)}
+                  </dd>
+                  <dt className="text-zinc-400">Uploaded</dt>
+                  <dd className="text-right font-medium text-zinc-200">
+                    {formatShortDate(photo.createdAt)}
+                  </dd>
+                </dl>
+              </div>
+
+              {!photo.isTrashed ? (
+                <MetadataEditForm
+                  key={`${photo.id}-${photo.updatedAt ?? ''}`}
+                  photo={photo}
+                  isUpdating={isUpdating}
+                  updateError={updateError}
+                  onUpdateMetadata={onUpdateMetadata}
+                />
+              ) : (
+                <p className="border-t border-zinc-800 pt-3 text-xs text-zinc-400">
+                  Restore this photo from Trash to edit its filename, caption, or tags.
+                </p>
+              )}
+            </aside>
+          ) : null}
         </div>
       </div>
     </div>
