@@ -98,5 +98,181 @@ export function createImageProcessor({
         );
       }
     },
+
+    async renderEditedVariant(
+      rawBuffer,
+      {
+        width = null,
+        height = null,
+        format = 'image/webp',
+        targetKb = null,
+        autoScale = true,
+        adjustments = {},
+      } = {}
+    ) {
+      if (!Buffer.isBuffer(rawBuffer) || rawBuffer.length === 0) {
+        throw new HttpError(400, 'INVALID_IMAGE_FILE', 'Source image is empty');
+      }
+
+      const detected = await detectFileType(rawBuffer);
+      if (!detected || !ALLOWED_IMAGE_MIMES.includes(detected.mime)) {
+        throw new HttpError(
+          415,
+          'UNSUPPORTED_MEDIA_TYPE',
+          'Source file type is not a supported image format'
+        );
+      }
+
+      let sharpInput = rawBuffer;
+      if (detected.mime === 'image/heic' || detected.mime === 'image/heif') {
+        const decoded = await decodeHeic({ buffer: rawBuffer, format: 'PNG' });
+        sharpInput = Buffer.isBuffer(decoded) ? decoded : Buffer.from(decoded);
+      }
+
+      const metadata = await sharpFn(sharpInput, {
+        limitInputPixels: MAX_INPUT_PIXELS,
+      }).metadata();
+      const oriented = computeOrientedDimensions(metadata);
+      const baseWidth = Math.max(16, Number(width) || oriented.width);
+      const baseHeight = Math.max(16, Number(height) || oriented.height);
+      const outputMime = format === 'image/jpeg' ? 'image/jpeg' : 'image/webp';
+
+      async function encodeAt(scaleFactor, quality) {
+        const scaledW = Math.max(16, Math.round(baseWidth * scaleFactor));
+        const scaledH = Math.max(16, Math.round(baseHeight * scaleFactor));
+
+        let pipeline = sharpFn(sharpInput, { limitInputPixels: MAX_INPUT_PIXELS }).rotate();
+        if (adjustments?.rotation) {
+          pipeline = pipeline.rotate(Number(adjustments.rotation));
+        }
+        if (adjustments?.flipV) {
+          pipeline = pipeline.flip();
+        }
+        if (adjustments?.flipH) {
+          pipeline = pipeline.flop();
+        }
+        if (adjustments?.brightness || adjustments?.saturation) {
+          const bFactor = Math.max(0.2, 1 + Number(adjustments.brightness || 0) / 100);
+          const sFactor = Math.max(0, 1 + Number(adjustments.saturation || 0) / 100);
+          pipeline = pipeline.modulate({ brightness: bFactor, saturation: sFactor });
+        }
+
+        pipeline = pipeline.resize({ width: scaledW, height: scaledH, fit: 'fill' });
+
+        if (outputMime === 'image/jpeg') {
+          pipeline = pipeline.flatten({ background: '#ffffff' }).jpeg({ quality });
+        } else {
+          pipeline = pipeline.webp({ quality });
+        }
+
+        const buffer = await pipeline.toBuffer();
+        return { buffer, width: scaledW, height: scaledH };
+      }
+
+      let chosen = null;
+      if (!targetKb) {
+        chosen = await encodeAt(1, 86);
+      } else {
+        const targetBytes = Number(targetKb) * 1024;
+        let scaleFactor = 1;
+        const maxScaleSteps = autoScale ? 6 : 1;
+
+        for (let step = 0; step < maxScaleSteps; step += 1) {
+          let low = 15;
+          let high = 95;
+          let bestAtScale = null;
+          let smallestAtScale = null;
+
+          for (let iter = 0; iter < 7 && low <= high; iter += 1) {
+            const mid = Math.floor((low + high) / 2);
+            const attempt = await encodeAt(scaleFactor, mid);
+            if (!smallestAtScale || attempt.buffer.length < smallestAtScale.buffer.length) {
+              smallestAtScale = attempt;
+            }
+            if (attempt.buffer.length <= targetBytes) {
+              bestAtScale = attempt;
+              low = mid + 1;
+            } else {
+              high = mid - 1;
+            }
+          }
+
+          if (bestAtScale) {
+            chosen = bestAtScale;
+            break;
+          }
+          chosen = smallestAtScale;
+          scaleFactor *= 0.85;
+        }
+      }
+
+      const thumbnailBuffer = await sharpFn(chosen.buffer, {
+        limitInputPixels: MAX_INPUT_PIXELS,
+      })
+        .resize({
+          width: THUMBNAIL_MAX_WIDTH,
+          height: THUMBNAIL_MAX_WIDTH,
+          fit: 'inside',
+          withoutEnlargement: true,
+        })
+        .webp({ quality: 80 })
+        .toBuffer();
+
+      return {
+        buffer: chosen.buffer,
+        thumbnailBuffer,
+        sizeBytes: chosen.buffer.length,
+        mimeType: outputMime,
+        width: chosen.width,
+        height: chosen.height,
+      };
+    },
+
+    async prepareDownloadBuffer(rawBuffer, { stripExif = true } = {}) {
+      if (!Buffer.isBuffer(rawBuffer) || rawBuffer.length === 0) {
+        throw new HttpError(400, 'INVALID_IMAGE_FILE', 'Downloaded image is empty');
+      }
+
+      const detected = await detectFileType(rawBuffer);
+      if (!detected || !ALLOWED_IMAGE_MIMES.includes(detected.mime)) {
+        throw new HttpError(
+          415,
+          'UNSUPPORTED_MEDIA_TYPE',
+          'Stored file type is not a supported image format'
+        );
+      }
+
+      if (!stripExif) {
+        return {
+          buffer: rawBuffer,
+          mimeType: detected.mime,
+        };
+      }
+
+      let sharpInput = rawBuffer;
+      let outputMime = detected.mime;
+      if (detected.mime === 'image/heic' || detected.mime === 'image/heif') {
+        const decoded = await decodeHeic({ buffer: rawBuffer, format: 'PNG' });
+        sharpInput = Buffer.isBuffer(decoded) ? decoded : Buffer.from(decoded);
+        outputMime = 'image/jpeg';
+      }
+
+      let pipeline = sharpFn(sharpInput, { limitInputPixels: MAX_INPUT_PIXELS }).rotate();
+
+      if (outputMime === 'image/png') {
+        pipeline = pipeline.png();
+      } else if (outputMime === 'image/webp') {
+        pipeline = pipeline.webp({ quality: 92 });
+      } else {
+        outputMime = 'image/jpeg';
+        pipeline = pipeline.jpeg({ quality: 92 });
+      }
+
+      const strippedBuffer = await pipeline.toBuffer();
+      return {
+        buffer: strippedBuffer,
+        mimeType: outputMime,
+      };
+    },
   };
 }

@@ -1,4 +1,10 @@
-import { MAX_UPLOAD_BYTES, mapUserRowToDto } from '@photostudio/shared';
+import crypto from 'node:crypto';
+import {
+  MAX_UPLOAD_BYTES,
+  MIME_TO_EXTENSION,
+  mapEditProjectRowToDto,
+  mapUserRowToDto,
+} from '@photostudio/shared';
 import { HttpError } from '../../middleware/error-handler.js';
 import {
   assertPendingPhoto,
@@ -165,6 +171,7 @@ export function createPhotoService({
       format,
       sizeBucket,
       orientation,
+      albumId,
     }) {
       const { photos, total } = await queries.listReadyByUser({
         userId,
@@ -178,6 +185,7 @@ export function createPhotoService({
         format,
         sizeBucket,
         orientation,
+        albumId,
       });
       const signedPhotos = await Promise.all(
         photos.map((row) => toSignedPhotoDto(storage, row))
@@ -207,6 +215,153 @@ export function createPhotoService({
 
       return {
         photo: await toSignedPhotoDto(storage, updated),
+      };
+    },
+
+    async getEditorState({ photoId, userId }) {
+      const photo = await queries.findByIdForUser({ photoId, userId });
+      if (!photo || photo.status !== 'ready' || photo.is_trashed) {
+        throw new HttpError(404, 'NOT_FOUND', 'Photo not found');
+      }
+
+      const projectRow = await queries.findEditProjectByPhotoId({ photoId });
+      return {
+        photo: await toSignedPhotoDto(storage, photo),
+        project: projectRow ? mapEditProjectRowToDto(projectRow) : null,
+      };
+    },
+
+    async saveEditorState({ photoId, userId, adjustments, layers }) {
+      const photo = await queries.findByIdForUser({ photoId, userId });
+      if (!photo || photo.status !== 'ready' || photo.is_trashed) {
+        throw new HttpError(404, 'NOT_FOUND', 'Photo not found');
+      }
+
+      const projectRow = await queries.upsertEditProject({
+        photoId,
+        adjustments,
+        layers,
+      });
+
+      return {
+        photo: await toSignedPhotoDto(storage, photo),
+        project: mapEditProjectRowToDto(projectRow),
+      };
+    },
+
+    async savePhotoVersion({ photoId, userId, payload }) {
+      const existing = await queries.findByIdForUser({ photoId, userId });
+      if (!existing || existing.status !== 'ready' || existing.is_trashed) {
+        throw new HttpError(404, 'NOT_FOUND', 'Photo not found');
+      }
+
+      if (payload.mode === 'revert') {
+        const reverted = await queries.revertToOriginalById({ photoId, userId });
+        if (reverted.previousEditedKey) {
+          await storage.deleteObjects([reverted.previousEditedKey]);
+        }
+        return {
+          photo: await toSignedPhotoDto(storage, reverted.photo),
+          user: mapUserRowToDto(reverted.user),
+        };
+      }
+
+      const rawBuffer = await storage.getObjectBuffer(existing.original_key, {
+        maxBytes: MAX_UPLOAD_BYTES,
+      });
+      const rendered = await imageProcessor.renderEditedVariant(rawBuffer, payload);
+
+      if (payload.mode === 'overwrite') {
+        const { editedKey } = buildPhotoObjectKeys({
+          userId,
+          photoId,
+          mimeType: rendered.mimeType,
+        });
+        await storage.putObjectBuffer({
+          key: editedKey,
+          body: rendered.buffer,
+          contentType: rendered.mimeType,
+        });
+
+        const saved = await queries.applyOverwriteVersion({
+          photoId,
+          userId,
+          editedKey,
+          newEditedBytes: rendered.sizeBytes,
+          width: rendered.width,
+          height: rendered.height,
+        });
+
+        return {
+          photo: await toSignedPhotoDto(storage, saved.photo),
+          user: mapUserRowToDto(saved.user),
+        };
+      }
+
+      const copyPhotoId = `photo_${crypto.randomUUID().replace(/-/g, '')}`;
+      const { originalKey, thumbnailKey } = buildPhotoObjectKeys({
+        userId,
+        photoId: copyPhotoId,
+        mimeType: rendered.mimeType,
+      });
+
+      await Promise.all([
+        storage.putObjectBuffer({
+          key: originalKey,
+          body: rendered.buffer,
+          contentType: rendered.mimeType,
+        }),
+        storage.putObjectBuffer({
+          key: thumbnailKey,
+          body: rendered.thumbnailBuffer,
+          contentType: 'image/webp',
+        }),
+      ]);
+
+      const ext = rendered.mimeType === 'image/jpeg' ? 'jpg' : 'webp';
+      const baseName = existing.filename.replace(/\.[a-zA-Z0-9]+$/, '');
+      const copyFilename = `${baseName}-copy.${ext}`;
+
+      const created = await queries.createReadyCopyPhoto({
+        id: copyPhotoId,
+        userId,
+        filename: copyFilename,
+        mimeType: rendered.mimeType,
+        sizeBytes: rendered.sizeBytes,
+        width: rendered.width,
+        height: rendered.height,
+        originalKey,
+        thumbnailKey,
+        capturedAt: existing.captured_at,
+      });
+
+      return {
+        photo: await toSignedPhotoDto(storage, created.photo),
+        user: mapUserRowToDto(created.user),
+      };
+    },
+
+    async getDownloadPayload({ photoId, userId, version = 'edited', stripExif = true }) {
+      const existing = await queries.findByIdForUser({ photoId, userId });
+      if (!existing || existing.status !== 'ready' || existing.is_trashed) {
+        throw new HttpError(404, 'NOT_FOUND', 'Photo not found');
+      }
+
+      const useEdited = version === 'edited' && Boolean(existing.edited_key);
+      const targetKey = useEdited ? existing.edited_key : existing.original_key;
+      const rawBuffer = await storage.getObjectBuffer(targetKey, {
+        maxBytes: MAX_UPLOAD_BYTES,
+      });
+      const prepared = await imageProcessor.prepareDownloadBuffer(rawBuffer, { stripExif });
+
+      const ext = MIME_TO_EXTENSION[prepared.mimeType] ?? 'jpg';
+      const baseName = String(existing.filename || 'photo').replace(/\.[a-zA-Z0-9]+$/, '');
+      const filename = `${baseName}${useEdited ? '-edited' : ''}.${ext}`;
+
+      return {
+        buffer: prepared.buffer,
+        mimeType: prepared.mimeType,
+        filename,
       };
     },
 

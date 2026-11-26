@@ -11,12 +11,16 @@ import {
   createErrorHandler,
   createNotFoundHandler,
 } from './middleware/error-handler.js';
+import { createAlbumsQueries } from './modules/albums/albums.queries.js';
+import { createAlbumService } from './modules/albums/albums.service.js';
 import { createAuthQueries } from './modules/auth/auth.queries.js';
+import { createExportsService } from './modules/exports/exports.service.js';
 import apiRoutes from './modules/index.js';
 import { createPhotosQueries } from './modules/photos/photos.queries.js';
 import { createPhotoService } from './modules/photos/photos.service.js';
 import { createImageProcessor } from './services/media/image-processor.js';
 import { createCloudinaryStorage } from './services/storage/cloudinary-storage.js';
+import { createZipExporter } from './services/zip/zip-exporter.js';
 import { logger } from './utils/logger.js';
 
 /** Configures and returns the Express application without binding a network port. */
@@ -27,11 +31,18 @@ export function createApp(options = {}) {
 
   const usersRepo = options.usersRepo ?? createAuthQueries();
   const photosRepo = options.photosRepo ?? createPhotosQueries();
+  const albumsRepo = options.albumsRepo ?? createAlbumsQueries();
   const storageService = options.storageService ?? createCloudinaryStorage();
   const imageProcessor = options.imageProcessor ?? createImageProcessor();
   const photoService =
     options.photoService ??
     createPhotoService({ photosRepo, storageService, imageProcessor });
+  const albumService =
+    options.albumService ?? createAlbumService({ albumsRepo, storageService });
+  const exportsService =
+    options.exportsService ??
+    createExportsService({ photosRepo, albumsRepo, storageService });
+  const zipExporter = options.zipExporter ?? createZipExporter({ imageProcessor });
 
   const nodeEnv = options.nodeEnv ?? env.NODE_ENV;
 
@@ -40,9 +51,13 @@ export function createApp(options = {}) {
     checkDb: options.checkDb ?? checkDbHealth,
     usersRepo,
     photosRepo,
+    albumsRepo,
     storageService,
     imageProcessor,
     photoService,
+    albumService,
+    exportsService,
+    zipExporter,
     getAuthFn: options.getAuthFn ?? getAuth,
     fetchClerkUser: options.fetchClerkUser ?? ((userId) => clerkClient.users.getUser(userId)),
     canFetchClerkProfile: options.canFetchClerkProfile ?? Boolean(env.CLERK_SECRET_KEY),

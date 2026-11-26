@@ -4,11 +4,13 @@ import { describe, expect, it } from 'vitest';
 import {
   DEFAULT_QUOTA_BYTES,
   completePhotoResponseSchema,
+  editorStateResponseSchema,
   listPhotosResponseSchema,
   permanentDeletePhotoResponseSchema,
   photoDetailResponseSchema,
   presignBatchResponseSchema,
   restorePhotoResponseSchema,
+  savePhotoVersionResponseSchema,
 } from '@photostudio/shared';
 import { HttpError } from '../../middleware/error-handler.js';
 import { createApp } from '../../app.js';
@@ -17,6 +19,7 @@ import { createCloudinaryStorage } from '../../services/storage/cloudinary-stora
 function createMemoryTestEnv({ storageUsedBytes = 0 } = {}) {
   const users = new Map();
   const photos = new Map();
+  const editProjects = new Map();
   const objects = new Map();
 
   const usersRepo = {
@@ -244,6 +247,101 @@ function createMemoryTestEnv({ storageUsedBytes = 0 } = {}) {
       return photo;
     },
 
+    async findEditProjectByPhotoId({ photoId }) {
+      return editProjects.get(photoId) ?? null;
+    },
+
+    async upsertEditProject({ photoId, adjustments, layers }) {
+      const existing = editProjects.get(photoId);
+      const row = {
+        id: existing?.id ?? `edit_${photoId}`,
+        photo_id: photoId,
+        adjustments_json: adjustments,
+        layers_json: layers,
+        updated_at: new Date('2026-11-26T05:00:00.000Z'),
+      };
+      editProjects.set(photoId, row);
+      return row;
+    },
+
+    async applyOverwriteVersion({ photoId, userId, editedKey, newEditedBytes, width, height }) {
+      const photo = photos.get(photoId);
+      if (!photo || photo.user_id !== userId || photo.status !== 'ready' || photo.is_trashed) {
+        throw new HttpError(404, 'NOT_FOUND', 'Photo not found');
+      }
+      const user = users.get(userId);
+      const delta = Number(newEditedBytes) - Number(photo.edited_bytes ?? 0);
+      if (delta > 0 && Number(user.storage_used_bytes) + delta > Number(user.storage_quota_bytes)) {
+        throw new HttpError(413, 'QUOTA_EXCEEDED', 'Storage quota exceeded');
+      }
+      const previousEditedKey = photo.edited_key;
+      photo.edited_key = editedKey;
+      photo.edited_bytes = newEditedBytes;
+      photo.width = width;
+      photo.height = height;
+      photo.updated_at = new Date('2026-11-26T05:10:00.000Z');
+      user.storage_used_bytes = String(Math.max(0, Number(user.storage_used_bytes) + delta));
+      return { photo, user, previousEditedKey };
+    },
+
+    async revertToOriginalById({ photoId, userId }) {
+      const photo = photos.get(photoId);
+      if (!photo || photo.user_id !== userId || photo.status !== 'ready' || photo.is_trashed) {
+        throw new HttpError(404, 'NOT_FOUND', 'Photo not found');
+      }
+      const user = users.get(userId);
+      const reclaimedBytes = Number(photo.edited_bytes ?? 0);
+      const previousEditedKey = photo.edited_key;
+      photo.edited_key = null;
+      photo.edited_bytes = 0;
+      photo.updated_at = new Date('2026-11-26T05:12:00.000Z');
+      user.storage_used_bytes = String(Math.max(0, Number(user.storage_used_bytes) - reclaimedBytes));
+      return { photo, user, previousEditedKey, reclaimedBytes };
+    },
+
+    async createReadyCopyPhoto({
+      id,
+      userId,
+      filename,
+      mimeType,
+      sizeBytes,
+      width,
+      height,
+      originalKey,
+      thumbnailKey,
+      capturedAt = null,
+    }) {
+      const user = users.get(userId);
+      if (Number(user.storage_used_bytes) + sizeBytes > Number(user.storage_quota_bytes)) {
+        throw new HttpError(413, 'QUOTA_EXCEEDED', 'Storage quota exceeded');
+      }
+      const now = new Date('2026-11-26T05:15:00.000Z');
+      const photo = {
+        id,
+        user_id: userId,
+        status: 'ready',
+        original_key: originalKey,
+        edited_key: null,
+        thumbnail_key: thumbnailKey,
+        filename,
+        mime_type: mimeType,
+        size_bytes: sizeBytes,
+        edited_bytes: 0,
+        width,
+        height,
+        captured_at: capturedAt,
+        caption: null,
+        tags: [],
+        is_trashed: false,
+        trashed_at: null,
+        created_at: now,
+        updated_at: now,
+      };
+      photos.set(id, photo);
+      user.storage_used_bytes = String(Number(user.storage_used_bytes) + sizeBytes);
+      return { photo, user };
+    },
+
     async permanentDeleteTrashedById({ photoId, userId }) {
       const photo = photos.get(photoId);
       if (!photo || photo.user_id !== userId || photo.status !== 'ready') {
@@ -334,6 +432,10 @@ describe('Photo API routes (/api/photos)', () => {
       request(app).post('/api/photos/presign-batch').send({ files: [] }),
       request(app).post('/api/photos/photo_1/complete'),
       request(app).get('/api/photos/photo_1'),
+      request(app).get('/api/photos/photo_1/download'),
+      request(app).get('/api/photos/photo_1/editor'),
+      request(app).put('/api/photos/photo_1/editor').send({ adjustments: {}, layers: [] }),
+      request(app).post('/api/photos/photo_1/save-version').send({ mode: 'revert' }),
       request(app).patch('/api/photos/photo_1').send({ filename: 'x.png' }),
       request(app).post('/api/photos/photo_1/restore'),
       request(app).delete('/api/photos/photo_1/permanent'),
@@ -743,5 +845,256 @@ describe('Photo API routes (/api/photos)', () => {
       '/api/photos?dateMode=captured&from=2026-11-01T00:00:00.000Z&to=2026-11-12T23:59:59.999Z'
     );
     expect(dateRes.body.photos.map((p) => p.id)).toEqual(['photo_land_png']);
+  });
+
+  it('loads empty editor project, upserts non-destructive adjustments and layers, and enforces ownership/trash rules', async () => {
+    const env = createMemoryTestEnv();
+    let currentUserId = 'user_alice';
+    const app = createApp({
+      usersRepo: env.usersRepo,
+      photosRepo: env.photosRepo,
+      storageService: env.storageService,
+      authMiddleware: (_req, _res, next) => next(),
+      getAuthFn: () => ({ userId: currentUserId, sessionClaims: {} }),
+      canFetchClerkProfile: false,
+    });
+
+    const pngBuffer = await sharp({
+      create: { width: 400, height: 300, channels: 3, background: { r: 90, g: 120, b: 200 } },
+    })
+      .png()
+      .toBuffer();
+
+    const presignRes = await request(app)
+      .post('/api/photos/presign-batch')
+      .send({
+        files: [{ filename: 'studio.png', mimeType: 'image/png', sizeBytes: pngBuffer.length }],
+      });
+    const item = presignRes.body.items[0];
+    env.objects.set(item.objectKey, pngBuffer);
+    await request(app).post(`/api/photos/${item.photoId}/complete`);
+
+    const initialRes = await request(app).get(`/api/photos/${item.photoId}/editor`);
+    expect(initialRes.status).toBe(200);
+    expect(editorStateResponseSchema.validate(initialRes.body).error).toBeUndefined();
+    expect(initialRes.body.project).toBeNull();
+
+    const saveRes = await request(app)
+      .put(`/api/photos/${item.photoId}/editor`)
+      .send({
+        adjustments: {
+          brightness: 25,
+          contrast: 10,
+          rotation: 90,
+          flipH: true,
+          aspectPreset: '1:1',
+        },
+        layers: [
+          { id: 'layer_txt', type: 'text', text: 'Holiday!', color: '#ffffff' },
+          { id: 'layer_emj', type: 'emoji', emoji: '🎉', scale: 1.5 },
+        ],
+      });
+
+    expect(saveRes.status).toBe(200);
+    expect(editorStateResponseSchema.validate(saveRes.body).error).toBeUndefined();
+    expect(saveRes.body.project.adjustments).toMatchObject({
+      brightness: 25,
+      contrast: 10,
+      rotation: 90,
+      flipH: true,
+      aspectPreset: '1:1',
+    });
+    expect(saveRes.body.project.layers).toHaveLength(2);
+
+    const reloadRes = await request(app).get(`/api/photos/${item.photoId}/editor`);
+    expect(reloadRes.status).toBe(200);
+    expect(reloadRes.body.project.layers[1].emoji).toBe('🎉');
+
+    // Cross-user isolation
+    currentUserId = 'user_bob';
+    await env.usersRepo.ensureUser({ id: 'user_bob', email: 'bob@example.com', username: 'bob' });
+    expect((await request(app).get(`/api/photos/${item.photoId}/editor`)).status).toBe(404);
+    expect(
+      (
+        await request(app)
+          .put(`/api/photos/${item.photoId}/editor`)
+          .send({ adjustments: {}, layers: [] })
+      ).status
+    ).toBe(404);
+
+    // Trashed photo cannot be edited
+    currentUserId = 'user_alice';
+    await request(app).delete(`/api/photos/${item.photoId}`);
+    expect((await request(app).get(`/api/photos/${item.photoId}/editor`)).status).toBe(404);
+  });
+
+  it('renders resized Target-KB versions in overwrite (with delta quota), revert (reclaiming editedBytes), and copy modes', async () => {
+    const env = createMemoryTestEnv();
+    let currentUserId = 'user_alice';
+    const app = createApp({
+      usersRepo: env.usersRepo,
+      photosRepo: env.photosRepo,
+      storageService: env.storageService,
+      authMiddleware: (_req, _res, next) => next(),
+      getAuthFn: () => ({ userId: currentUserId, sessionClaims: {} }),
+      canFetchClerkProfile: false,
+    });
+
+    const pngBuffer = await sharp({
+      create: { width: 1000, height: 800, channels: 3, background: { r: 210, g: 100, b: 50 } },
+      noise: { type: 'gaussian', mean: 120, sigma: 35 },
+    })
+      .png()
+      .toBuffer();
+
+    const presignRes = await request(app)
+      .post('/api/photos/presign-batch')
+      .send({
+        files: [{ filename: 'portal.png', mimeType: 'image/png', sizeBytes: pngBuffer.length }],
+      });
+    const item = presignRes.body.items[0];
+    env.objects.set(item.objectKey, pngBuffer);
+    await request(app).post(`/api/photos/${item.photoId}/complete`);
+
+    // 1. Overwrite with resize + targetKb <= 25 KB
+    const ow1 = await request(app)
+      .post(`/api/photos/${item.photoId}/save-version`)
+      .send({
+        mode: 'overwrite',
+        format: 'image/jpeg',
+        targetKb: 25,
+        width: 600,
+        height: 480,
+      });
+    expect(ow1.status).toBe(200);
+    expect(savePhotoVersionResponseSchema.validate(ow1.body).error).toBeUndefined();
+    const firstEditedBytes = ow1.body.photo.editedBytes;
+    expect(firstEditedBytes).toBeGreaterThan(0);
+    expect(firstEditedBytes).toBeLessThanOrEqual(25 * 1024);
+    expect(ow1.body.user.storageUsedBytes).toBe(pngBuffer.length + firstEditedBytes);
+    expect(ow1.body.photo.viewUrl).toContain(`edited/user_alice/${item.photoId}.jpg`);
+
+    // 2. Second Overwrite (smaller targetKb <= 10 KB) adjusts storage by delta only
+    const ow2 = await request(app)
+      .post(`/api/photos/${item.photoId}/save-version`)
+      .send({
+        mode: 'overwrite',
+        format: 'image/webp',
+        targetKb: 10,
+        width: 400,
+        height: 320,
+      });
+    expect(ow2.status).toBe(200);
+    const secondEditedBytes = ow2.body.photo.editedBytes;
+    expect(secondEditedBytes).toBeLessThanOrEqual(10 * 1024);
+    expect(ow2.body.user.storageUsedBytes).toBe(pngBuffer.length + secondEditedBytes);
+
+    // 3. Save as Copy creates a new photo and adds copy bytes to quota
+    const copyRes = await request(app)
+      .post(`/api/photos/${item.photoId}/save-version`)
+      .send({
+        mode: 'copy',
+        format: 'image/webp',
+        targetKb: 15,
+        width: 500,
+        height: 400,
+      });
+    expect(copyRes.status).toBe(200);
+    expect(copyRes.body.photo.id).not.toBe(item.photoId);
+    expect(copyRes.body.photo.filename).toBe('portal-copy.webp');
+    const copyBytes = copyRes.body.photo.sizeBytes;
+    expect(copyRes.body.user.storageUsedBytes).toBe(
+      pngBuffer.length + secondEditedBytes + copyBytes
+    );
+
+    // 4. Revert original photo reclaims secondEditedBytes
+    const revertRes = await request(app)
+      .post(`/api/photos/${item.photoId}/save-version`)
+      .send({ mode: 'revert' });
+    expect(revertRes.status).toBe(200);
+    expect(revertRes.body.photo.editedBytes).toBe(0);
+    expect(revertRes.body.user.storageUsedBytes).toBe(pngBuffer.length + copyBytes);
+
+    // 5. Cross-user isolation
+    currentUserId = 'user_bob';
+    await env.usersRepo.ensureUser({ id: 'user_bob', email: 'bob@example.com', username: 'bob' });
+    expect(
+      (
+        await request(app)
+          .post(`/api/photos/${item.photoId}/save-version`)
+          .send({ mode: 'revert' })
+      ).status
+    ).toBe(404);
+  });
+
+  it('downloads original or edited photo with EXIF GPS stripped by default and enforces ownership/trash isolation', async () => {
+    const env = createMemoryTestEnv();
+    let currentUserId = 'user_alice';
+    const app = createApp({
+      usersRepo: env.usersRepo,
+      photosRepo: env.photosRepo,
+      storageService: env.storageService,
+      authMiddleware: (_req, _res, next) => next(),
+      getAuthFn: () => ({ userId: currentUserId, sessionClaims: {} }),
+      canFetchClerkProfile: false,
+    });
+
+    const jpegWithExif = await sharp({
+      create: { width: 320, height: 240, channels: 3, background: { r: 60, g: 140, b: 220 } },
+    })
+      .withMetadata({
+        exif: {
+          IFD0: { Make: 'Canon' },
+          IFD3: { GPSLatitudeRef: 'N' },
+        },
+      })
+      .jpeg()
+      .toBuffer();
+
+    const presignRes = await request(app)
+      .post('/api/photos/presign-batch')
+      .send({
+        files: [{ filename: 'trip.jpg', mimeType: 'image/jpeg', sizeBytes: jpegWithExif.length }],
+      });
+    const item = presignRes.body.items[0];
+    env.objects.set(item.objectKey, jpegWithExif);
+    await request(app).post(`/api/photos/${item.photoId}/complete`);
+
+    // 1. Default download strips EXIF/GPS metadata and sets attachment header
+    const strippedRes = await request(app)
+      .get(`/api/photos/${item.photoId}/download`)
+      .buffer(true)
+      .parse((res, cb) => {
+        const chunks = [];
+        res.on('data', (c) => chunks.push(c));
+        res.on('end', () => cb(null, Buffer.concat(chunks)));
+      });
+    expect(strippedRes.status).toBe(200);
+    expect(strippedRes.headers['content-type']).toBe('image/jpeg');
+    expect(strippedRes.headers['content-disposition']).toBe('attachment; filename="trip.jpg"');
+    const strippedMeta = await sharp(strippedRes.body).metadata();
+    expect(strippedMeta.exif).toBeUndefined();
+
+    // 2. stripExif=false returns exact original bytes with EXIF preserved
+    const rawRes = await request(app)
+      .get(`/api/photos/${item.photoId}/download?version=original&stripExif=false`)
+      .buffer(true)
+      .parse((res, cb) => {
+        const chunks = [];
+        res.on('data', (c) => chunks.push(c));
+        res.on('end', () => cb(null, Buffer.concat(chunks)));
+      });
+    expect(rawRes.status).toBe(200);
+    expect(rawRes.body.equals(jpegWithExif)).toBe(true);
+
+    // 3. Cross-user isolation
+    currentUserId = 'user_bob';
+    await env.usersRepo.ensureUser({ id: 'user_bob', email: 'bob@example.com', username: 'bob' });
+    expect((await request(app).get(`/api/photos/${item.photoId}/download`)).status).toBe(404);
+
+    // 4. Trashed photo cannot be downloaded
+    currentUserId = 'user_alice';
+    await request(app).delete(`/api/photos/${item.photoId}`);
+    expect((await request(app).get(`/api/photos/${item.photoId}/download`)).status).toBe(404);
   });
 });

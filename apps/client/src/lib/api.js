@@ -1,15 +1,22 @@
 import { useAuth } from '@clerk/react';
 import {
   API_ENDPOINTS,
+  albumDetailResponseSchema,
+  albumPhotosModifyResponseSchema,
+  albumResponseSchema,
   completePhotoResponseSchema,
+  deleteAlbumResponseSchema,
   deletePhotoResponseSchema,
+  editorStateResponseSchema,
   healthResponseSchema,
+  listAlbumsResponseSchema,
   listPhotosResponseSchema,
   meResponseSchema,
   permanentDeletePhotoResponseSchema,
   photoDetailResponseSchema,
   presignBatchResponseSchema,
   restorePhotoResponseSchema,
+  savePhotoVersionResponseSchema,
 } from '@photostudio/shared';
 import { useMemo } from 'react';
 import { ApiClientError, createApiClient, uploadExternal } from './api-client';
@@ -88,6 +95,7 @@ export function createPhotoStudioApi(client = createApiClient()) {
           format,
           sizeBucket,
           orientation,
+          albumId,
         } = {},
         config = {}
       ) {
@@ -103,6 +111,7 @@ export function createPhotoStudioApi(client = createApiClient()) {
             format,
             sizeBucket,
             orientation,
+            albumId,
           }),
           {
             ...config,
@@ -125,6 +134,34 @@ export function createPhotoStudioApi(client = createApiClient()) {
         });
       },
 
+      getEditor(photoId, config = {}) {
+        return client.get(API_ENDPOINTS.photoEditor(photoId), {
+          ...config,
+          responseSchema: editorStateResponseSchema,
+        });
+      },
+
+      saveEditor(photoId, payload, config = {}) {
+        return client.put(API_ENDPOINTS.photoEditor(photoId), payload, {
+          ...config,
+          responseSchema: editorStateResponseSchema,
+        });
+      },
+
+      saveVersion(photoId, payload, config = {}) {
+        return client.post(API_ENDPOINTS.photoSaveVersion(photoId), payload, {
+          ...config,
+          responseSchema: savePhotoVersionResponseSchema,
+        });
+      },
+
+      downloadBlob(photoId, { version = 'edited', stripExif = true } = {}, config = {}) {
+        return client.get(API_ENDPOINTS.photoDownload(photoId, { version, stripExif }), {
+          ...config,
+          responseType: 'blob',
+        });
+      },
+
       softDelete(photoId, config = {}) {
         return client.delete(API_ENDPOINTS.photoById(photoId), {
           ...config,
@@ -143,6 +180,70 @@ export function createPhotoStudioApi(client = createApiClient()) {
         return client.delete(API_ENDPOINTS.photoPermanentDelete(photoId), {
           ...config,
           responseSchema: permanentDeletePhotoResponseSchema,
+        });
+      },
+    },
+
+    albums: {
+      list(config = {}) {
+        return client.get(API_ENDPOINTS.albumsList(), {
+          ...config,
+          responseSchema: listAlbumsResponseSchema,
+        });
+      },
+
+      create(payload, config = {}) {
+        return client.post(API_ENDPOINTS.albumsList(), payload, {
+          ...config,
+          responseSchema: albumResponseSchema,
+        });
+      },
+
+      getById(albumId, config = {}) {
+        return client.get(API_ENDPOINTS.albumById(albumId), {
+          ...config,
+          responseSchema: albumDetailResponseSchema,
+        });
+      },
+
+      update(albumId, patch, config = {}) {
+        return client.patch(API_ENDPOINTS.albumById(albumId), patch, {
+          ...config,
+          responseSchema: albumResponseSchema,
+        });
+      },
+
+      addPhotos(albumId, photoIds, config = {}) {
+        return client.post(
+          API_ENDPOINTS.albumPhotos(albumId),
+          { photoIds },
+          {
+            ...config,
+            responseSchema: albumPhotosModifyResponseSchema,
+          }
+        );
+      },
+
+      removePhoto(albumId, photoId, config = {}) {
+        return client.delete(API_ENDPOINTS.albumPhotoById(albumId, photoId), {
+          ...config,
+          responseSchema: albumPhotosModifyResponseSchema,
+        });
+      },
+
+      remove(albumId, { mode = 'album_only' } = {}, config = {}) {
+        return client.delete(API_ENDPOINTS.albumDelete(albumId, { mode }), {
+          ...config,
+          responseSchema: deleteAlbumResponseSchema,
+        });
+      },
+    },
+
+    exports: {
+      downloadZip(payload, config = {}) {
+        return client.post(API_ENDPOINTS.exportsZip(), payload, {
+          ...config,
+          responseType: 'blob',
         });
       },
     },

@@ -35,5 +35,23 @@ describe('shared API endpoint contracts', () => {
       '/photos/photo%2F1%202/permanent'
     );
     expect(API_ENDPOINTS.photoById('photo_123')).toBe('/photos/photo_123');
+    expect(API_ENDPOINTS.photoEditor('photo_123')).toBe('/photos/photo_123/editor');
+    expect(API_ENDPOINTS.photoSaveVersion('photo_123')).toBe('/photos/photo_123/save-version');
+    expect(
+      API_ENDPOINTS.photoDownload('photo_123', { version: 'original', stripExif: false })
+    ).toBe('/photos/photo_123/download?version=original&stripExif=false');
+    expect(API_ENDPOINTS.photosList({ albumId: 'album_1' })).toBe('/photos?albumId=album_1');
+    expect(API_ENDPOINTS.ALBUMS_BASE).toBe('/albums');
+    expect(API_ENDPOINTS.albumsList()).toBe('/albums');
+    expect(API_ENDPOINTS.albumById('album/1')).toBe('/albums/album%2F1');
+    expect(API_ENDPOINTS.albumPhotos('album_1')).toBe('/albums/album_1/photos');
+    expect(API_ENDPOINTS.albumPhotoById('album_1', 'photo_2')).toBe(
+      '/albums/album_1/photos/photo_2'
+    );
+    expect(API_ENDPOINTS.albumDelete('album_1', { mode: 'with_photos_trash' })).toBe(
+      '/albums/album_1?mode=with_photos_trash'
+    );
+    expect(API_ENDPOINTS.EXPORTS_BASE).toBe('/exports');
+    expect(API_ENDPOINTS.exportsZip()).toBe('/exports/zip');
   });
 });

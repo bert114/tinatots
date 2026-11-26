@@ -94,4 +94,73 @@ describe('createImageProcessor', () => {
     expect(thumbMeta.format).toBe('webp');
     expect(thumbMeta.width).toBe(400);
   });
+
+  it('resizes and compresses variants strictly <= targetKb via renderEditedVariant', async () => {
+    const processor = createImageProcessor();
+    const rawPng = await sharp({
+      create: {
+        width: 1200,
+        height: 800,
+        channels: 3,
+        background: { r: 220, g: 90, b: 40 },
+      },
+      noise: {
+        type: 'gaussian',
+        mean: 128,
+        sigma: 40,
+      },
+    })
+      .png()
+      .toBuffer();
+
+    const variant = await processor.renderEditedVariant(rawPng, {
+      width: 800,
+      height: 600,
+      format: 'image/jpeg',
+      targetKb: 25,
+      autoScale: true,
+      adjustments: { brightness: 10, flipH: true },
+    });
+
+    expect(variant.mimeType).toBe('image/jpeg');
+    expect(variant.sizeBytes).toBeLessThanOrEqual(25 * 1024);
+    expect(variant.width).toBeLessThanOrEqual(800);
+    expect(variant.height).toBeLessThanOrEqual(600);
+
+    const thumbMeta = await sharp(variant.thumbnailBuffer).metadata();
+    expect(thumbMeta.format).toBe('webp');
+  });
+
+  it('strips EXIF and GPS metadata when stripExif=true and preserves original when stripExif=false', async () => {
+    const processor = createImageProcessor();
+    const jpegWithExif = await sharp({
+      create: {
+        width: 240,
+        height: 180,
+        channels: 3,
+        background: { r: 80, g: 160, b: 220 },
+      },
+    })
+      .withMetadata({
+        exif: {
+          IFD0: { Make: 'Canon' },
+          IFD3: { GPSLatitudeRef: 'N' },
+        },
+      })
+      .jpeg()
+      .toBuffer();
+
+    const originalMeta = await sharp(jpegWithExif).metadata();
+    expect(originalMeta.exif).toBeDefined();
+
+    const preserved = await processor.prepareDownloadBuffer(jpegWithExif, { stripExif: false });
+    expect(preserved.buffer.equals(jpegWithExif)).toBe(true);
+
+    const stripped = await processor.prepareDownloadBuffer(jpegWithExif, { stripExif: true });
+    expect(stripped.mimeType).toBe('image/jpeg');
+    const strippedMeta = await sharp(stripped.buffer).metadata();
+    expect(strippedMeta.exif).toBeUndefined();
+    expect(strippedMeta.width).toBe(240);
+    expect(strippedMeta.height).toBe(180);
+  });
 });

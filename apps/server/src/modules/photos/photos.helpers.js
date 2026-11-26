@@ -11,6 +11,7 @@ export function buildPhotoObjectKeys({ userId, photoId, mimeType }) {
   const ext = MIME_TO_EXTENSION[mimeType] ?? 'bin';
   return {
     originalKey: `originals/${safeUserId}/${photoId}.${ext}`,
+    editedKey: `edited/${safeUserId}/${photoId}.${ext}`,
     thumbnailKey: `thumbnails/${safeUserId}/${photoId}.webp`,
   };
 }

@@ -18,6 +18,7 @@ export const API_ENDPOINTS = {
     format,
     sizeBucket,
     orientation,
+    albumId,
   } = {}) {
     const params = new URLSearchParams();
     if (limit !== undefined) {
@@ -50,6 +51,9 @@ export const API_ENDPOINTS = {
     if (orientation) {
       params.set('orientation', String(orientation));
     }
+    if (albumId) {
+      params.set('albumId', String(albumId).trim());
+    }
     const qs = params.toString();
     return qs ? `/photos?${qs}` : '/photos';
   },
@@ -57,5 +61,35 @@ export const API_ENDPOINTS = {
   photoComplete: (id) => `/photos/${encodeURIComponent(id)}/complete`,
   photoRestore: (id) => `/photos/${encodeURIComponent(id)}/restore`,
   photoPermanentDelete: (id) => `/photos/${encodeURIComponent(id)}/permanent`,
+  photoEditor: (id) => `/photos/${encodeURIComponent(id)}/editor`,
+  photoSaveVersion: (id) => `/photos/${encodeURIComponent(id)}/save-version`,
+  photoDownload(id, { version = 'edited', stripExif = true } = {}) {
+    const params = new URLSearchParams();
+    if (version) {
+      params.set('version', String(version));
+    }
+    if (stripExif !== undefined) {
+      params.set('stripExif', String(Boolean(stripExif)));
+    }
+    return `/photos/${encodeURIComponent(id)}/download?${params.toString()}`;
+  },
   photoById: (id) => `/photos/${encodeURIComponent(id)}`,
+  ALBUMS_BASE: '/albums',
+  albumsList: () => '/albums',
+  albumById: (id) => `/albums/${encodeURIComponent(id)}`,
+  albumPhotos: (id) => `/albums/${encodeURIComponent(id)}/photos`,
+  albumPhotoById: (id, photoId) =>
+    `/albums/${encodeURIComponent(id)}/photos/${encodeURIComponent(photoId)}`,
+  albumDelete(id, { mode = 'album_only' } = {}) {
+    const params = new URLSearchParams();
+    if (mode) {
+      params.set('mode', String(mode));
+    }
+    const qs = params.toString();
+    return qs
+      ? `/albums/${encodeURIComponent(id)}?${qs}`
+      : `/albums/${encodeURIComponent(id)}`;
+  },
+  EXPORTS_BASE: '/exports',
+  exportsZip: () => '/exports/zip',
 };

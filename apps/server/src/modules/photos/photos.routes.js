@@ -1,8 +1,11 @@
 import {
+  downloadPhotoQuerySchema,
   listPhotosQuerySchema,
   photoIdParamSchema,
   presignBatchRequestSchema,
+  savePhotoVersionRequestSchema,
   updatePhotoMetadataRequestSchema,
+  upsertEditProjectRequestSchema,
 } from '@photostudio/shared';
 import { Router } from 'express';
 import { ensureLocalUser, requireClerkAuth } from '../../middleware/clerk-auth.js';
@@ -10,11 +13,15 @@ import { requireStorageConfigured } from '../../middleware/storage-guard.js';
 import { validateBody, validateParams, validateQuery } from '../../middleware/validate.js';
 import {
   completeUpload,
+  downloadPhoto,
+  getEditorState,
   getPhotoById,
   listPhotos,
   permanentDeletePhoto,
   presignBatch,
   restorePhoto,
+  saveEditorState,
+  savePhotoVersion,
   softDeletePhoto,
   updatePhotoMetadata,
 } from './photos.controller.js';
@@ -40,6 +47,33 @@ photosRouter.get(
   requireStorageConfigured,
   validateQuery(listPhotosQuerySchema),
   listPhotos
+);
+photosRouter.get(
+  '/:id/editor',
+  requireStorageConfigured,
+  validateParams(photoIdParamSchema),
+  getEditorState
+);
+photosRouter.put(
+  '/:id/editor',
+  requireStorageConfigured,
+  validateParams(photoIdParamSchema),
+  validateBody(upsertEditProjectRequestSchema),
+  saveEditorState
+);
+photosRouter.post(
+  '/:id/save-version',
+  requireStorageConfigured,
+  validateParams(photoIdParamSchema),
+  validateBody(savePhotoVersionRequestSchema),
+  savePhotoVersion
+);
+photosRouter.get(
+  '/:id/download',
+  requireStorageConfigured,
+  validateParams(photoIdParamSchema),
+  validateQuery(downloadPhotoQuerySchema),
+  downloadPhoto
 );
 photosRouter.get(
   '/:id',

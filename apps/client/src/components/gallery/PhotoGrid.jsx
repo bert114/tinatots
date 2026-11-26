@@ -1,4 +1,4 @@
-import { Image as ImageIcon, Trash2 } from 'lucide-react';
+import { Check, Image as ImageIcon, Trash2 } from 'lucide-react';
 import { formatBytes, formatTrashDaysRemaining } from '../../lib/format';
 
 export function PhotoGrid({
@@ -9,6 +9,9 @@ export function PhotoGrid({
   mode = 'library',
   hasActiveFilters = false,
   onClearFilters,
+  selectionMode = false,
+  selectedPhotoIds = [],
+  onToggleSelectPhoto,
 }) {
   if (isLoading) {
     return (
@@ -77,12 +80,22 @@ export function PhotoGrid({
     <div className="grid grid-cols-2 gap-3 sm:grid-cols-3 lg:grid-cols-4">
       {photos.map((photo) => {
         const previewSrc = photo.thumbnailUrl ?? photo.viewUrl;
+        const isSelected = selectionMode && selectedPhotoIds.includes(photo.id);
         return (
           <button
             key={photo.id}
             type="button"
-            onClick={() => onSelectPhoto(photo)}
-            className="group relative flex flex-col overflow-hidden rounded-2xl border border-zinc-800 bg-zinc-900 text-left transition hover:border-sky-500/60 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-sky-400"
+            aria-pressed={selectionMode ? isSelected : undefined}
+            onClick={() =>
+              selectionMode && onToggleSelectPhoto
+                ? onToggleSelectPhoto(photo.id)
+                : onSelectPhoto(photo)
+            }
+            className={`group relative flex flex-col overflow-hidden rounded-2xl border bg-zinc-900 text-left transition focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-sky-400 ${
+              isSelected
+                ? 'border-sky-400 ring-2 ring-sky-500/40'
+                : 'border-zinc-800 hover:border-sky-500/60'
+            }`}
           >
             <div className="relative aspect-square w-full overflow-hidden bg-zinc-950">
               {previewSrc ? (
@@ -98,6 +111,18 @@ export function PhotoGrid({
                   <ImageIcon className="h-8 w-8" aria-hidden="true" />
                 </div>
               )}
+              {selectionMode ? (
+                <span
+                  aria-hidden="true"
+                  className={`absolute top-2 right-2 flex h-6 w-6 items-center justify-center rounded-full border text-xs transition ${
+                    isSelected
+                      ? 'border-sky-400 bg-sky-500 text-zinc-950'
+                      : 'border-zinc-500/80 bg-zinc-950/80 text-transparent'
+                  }`}
+                >
+                  <Check className="h-3.5 w-3.5" />
+                </span>
+              ) : null}
               {photo.isTrashed ? (
                 <span className="absolute top-2 left-2 rounded-full bg-zinc-950/85 px-2 py-0.5 text-[11px] font-medium text-amber-300 backdrop-blur-xs">
                   {formatTrashDaysRemaining(photo.trashedAt)}

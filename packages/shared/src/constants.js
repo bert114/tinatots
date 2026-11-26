@@ -33,3 +33,63 @@ export const PHOTO_SIZE_BUCKETS = ['lt_100kb', '100kb_1mb', 'gt_1mb'];
 
 /** Allowed image orientation filters for gallery search. */
 export const PHOTO_ORIENTATIONS = ['landscape', 'portrait', 'square'];
+
+/** Allowed sort preference values for photos inside an album. */
+export const ALBUM_SORT_PREFERENCES = [
+  'date_taken_desc',
+  'date_added_desc',
+  'name_asc',
+  'size_desc',
+];
+
+/** Allowed deletion modes when deleting an album. */
+export const ALBUM_DELETE_MODES = ['album_only', 'with_photos_trash'];
+
+/** Canonical Photo Booth and Studio Editor filter presets (BOOTH-02). */
+export const BOOTH_FILTER_PRESETS = [
+  { id: 'original', label: 'Original' },
+  { id: 'vivid', label: 'Vivid' },
+  { id: 'warm', label: 'Warm' },
+  { id: 'cool', label: 'Cool' },
+  { id: 'vintage', label: 'Vintage' },
+  { id: 'retro_film', label: 'Retro Film' },
+  { id: 'bw', label: 'B&W' },
+  { id: 'sepia', label: 'Sepia' },
+  { id: 'high_contrast', label: 'High Contrast' },
+  { id: 'soft_glow', label: 'Soft Glow' },
+];
+
+/** Allowed Photo Booth countdown timer durations in seconds (BOOTH-01). */
+export const BOOTH_COUNTDOWN_SECONDS = [0, 3, 5, 10];
+
+/** Allowed aspect ratio presets in the Studio Editor (SIZE-02 / EDIT-02). */
+export const EDITOR_ASPECT_PRESETS = ['original', '1:1', '9:16', '16:9', '4:3', 'passport'];
+
+/** Allowed layer types in edit_projects.layers_json (DES-01..03, EMOJI-01..02). */
+export const EDITOR_LAYER_TYPES = ['text', 'emoji', 'shape', 'photo'];
+
+/** Allowed geometric shape / frame types for shape layers (DES-02). */
+export const EDITOR_SHAPE_TYPES = ['rectangle', 'circle', 'frame'];
+
+/** Categorized searchable emoji catalog for the Studio Editor (EMOJI-01). */
+export const EDITOR_EMOJI_CATALOG = [
+  { emoji: '😀', name: 'grinning face smile happy', category: 'Smileys' },
+  { emoji: '😎', name: 'cool sunglasses smile', category: 'Smileys' },
+  { emoji: '🥳', name: 'party celebrate birthday hat', category: 'Celebration' },
+  { emoji: '🎉', name: 'tada confetti party celebration', category: 'Celebration' },
+  { emoji: '✨', name: 'sparkles magic stars shine', category: 'Symbols' },
+  { emoji: '❤️', name: 'red heart love', category: 'Hearts' },
+  { emoji: '💖', name: 'sparkling pink heart love', category: 'Hearts' },
+  { emoji: '🔥', name: 'fire flame hot lit', category: 'Symbols' },
+  { emoji: '🌴', name: 'palm tree beach tropical vacation', category: 'Objects' },
+  { emoji: '📸', name: 'camera flash photo', category: 'Objects' },
+];
+
+/** Canonical target file size presets in Kilobytes (COMP-01). */
+export const TARGET_KB_PRESETS = [50, 100, 200, 500];
+
+/** Allowed output MIME types for Target-KB compression and version export (COMP-02). */
+export const COMPRESS_OUTPUT_FORMATS = ['image/jpeg', 'image/webp'];
+
+/** Allowed version persistence modes for POST /api/photos/:id/save-version (IMG-03). */
+export const SAVE_VERSION_MODES = ['overwrite', 'copy', 'revert'];

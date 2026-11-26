@@ -4,12 +4,28 @@ Update this after major decisions, completed phases, or bugs that future agents 
 
 ## Current State
 
-- Current task: Implemented Phase 3B-2b (**Gallery Date & Metadata Search/Filters** — `SRCH-01`, `SRCH-02`) across `packages/shared` (`constants.js`, `endpoints.js`, `photos.js`), `apps/server` (parameterized SQL filters in `listReadyByUser` for `q`, `dateMode`, `from`, `to`, `format`, `sizeBucket`, `orientation`), and `apps/client` (`PhotoFilterBar.jsx`, `HomePage.jsx`, `PhotoGrid.jsx`).
-- Current phase: Phase 3B-2b (`SRCH-01` & `SRCH-02` Complete in code/unit+integration tests) → Phase 3B-2c (30-day Trash & 1-hr pending upload auto-purge cleanup service) or Phase 4 (`ALB` Customizable Albums).
-- Next step: Test live Clerk login -> upload -> metadata edit -> search/date/format/size/orientation filters -> Trash/Restore/Permanent Delete at `1280×800` & `390×844` (`npm run dev`), then plan Phase 4 (`ALB` Customizable Albums) or scheduled Trash auto-purge.
+- Current task: Implemented Phase 7C (**Web Share API & Quick-Share Fallback** — `SHR-02`, `BOOTH-03`) across [web-share.js](file:///c:/Users/pwt/Desktop/New%20folder%20(2)/apps/client/src/lib/web-share.js), [PhotoLightbox.jsx](file:///c:/Users/pwt/Desktop/New%20folder%20(2)/apps/client/src/components/gallery/PhotoLightbox.jsx), [HomePage.jsx](file:///c:/Users/pwt/Desktop/New%20folder%20(2)/apps/client/src/components/home/HomePage.jsx), and [PhotoBoothView.jsx](file:///c:/Users/pwt/Desktop/New%20folder%20(2)/apps/client/src/components/booth/PhotoBoothView.jsx).
+- Current phase: Phase 7C (`SHR-02` Complete in code/unit+integration tests) → Phase 7D (`SHR-01` Expiring / PIN-Protected `ShareLink`s & Public `/s/:token` View).
+- Next step: Plan Phase 7D (`share_links` expiring/PIN endpoints + `/s/:token` viewer).
 - Blocked by: Chrome remote debugging (`chrome://inspect/#remote-debugging`) is not enabled for automated browser inspection; `.env` now has live Neon PostgreSQL, Clerk, and Cloudinary Free Tier credentials.
 
 ## Decisions
+
+- 2026-11-26 Implemented Phase 7C (`SHR-02`, `BOOTH-03`) Web Share API integration (`sharePhotoBlob` + `resolvePhotoExportFilename` in `apps/client/src/lib/web-share.js`): uses `navigator.canShare({ files })` + `navigator.share` with graceful `AbortError` handling, falls back to `ClipboardItem` + `navigator.clipboard.write` or blob download when unsupported, and wires Lightbox **Share** through `/api/photos/:id/download` (honoring `Strip GPS/EXIF` and `version`) plus Photo Booth post-capture **Share**.
+
+- 2026-11-26 Implemented Phase 7B (`EXP-02`, `SHR-03`) streaming batch `.zip` downloads (`POST /api/exports/zip`): installed `archiver@8.0.0` (ESM named export `ZipArchive`), validates `{ albumId } ^ { photoIds }` (`MAX_BATCH_FILES`), enforces Clerk + resource ownership + non-trashed status, streams objects sequentially (`zlib: { level: 1 }`) through `imageProcessor.prepareDownloadBuffer` (stripping EXIF/GPS by default), deduplicates colliding filenames, and adds Library **Select Multiple -> Download ZIP** plus Album **Download All (.zip)**.
+
+- 2026-11-26 Implemented **30-Day Scheduled Trash & Abandoned Pending Upload Auto-Purge** (`purgeExpiredTrashPhotos`, `purgeAbandonedPendingPhotos`, and `createRetentionCleanup`): atomically removes `> 30 day` trashed photos inside `withTransaction` (`FOR UPDATE SKIP LOCKED`), reclaims `users.storage_used_bytes` via `GREATEST(0, ...)`, cleans up stale `> 60 min` pending uploads without altering quota, deletes returned Cloudinary object keys safely, and runs on server startup/interval with clean `SIGINT`/`SIGTERM` shutdown.
+
+- 2026-11-26 Implemented Phase 7A (`EXP-01` & `SHR-03`) single-photo download endpoint (`GET /api/photos/:id/download?version=original|edited&stripExif=true|false`) with `sharp` EXIF/GPS stripping by default (omitting `.keepMetadata()` so EXIF/IPTC/GPS metadata is stripped while preserving orientation) and Lightbox Download controls (`Strip GPS/EXIF` checked by default, version selector when `editedBytes > 0`).
+
+- 2026-11-26 Implemented Phase 6B (`SIZE-01`–`SIZE-02`, `COMP-01`–`COMP-03`, `IMG-03`) pixel/percentage/preset resizing, iterative `≤ Target KB` binary-search compression (`JPEG`/`WebP` with PNG alpha warning and `0.85x` auto-scale fallback), and `POST /api/photos/:id/save-version` (`overwrite` delta quota math, `copy`, and `revert`).
+
+- 2026-11-26 Implemented Phase 6A (`EDIT-01`–`EDIT-03`, `DES-01`–`DES-03`, `EMOJI-01`–`EMOJI-02`) non-destructive Studio Editor (`GET/PUT /api/photos/:id/editor` persisting `edit_projects` JSONB, immutable Undo/Redo stack, Before/After toggle, tone/transform sliders, text/shape/PiP overlays, and searchable categorized emojis).
+
+- 2026-11-26 Implemented Phase 5 (`BOOTH-01`–`BOOTH-03`) live camera Photo Booth with 10 real-time filter presets (`0%–100%` intensity), Front/Rear switching, mirror toggle, `Off/3s/5s/10s` countdown, and instant Retake / Download / Save-to-Vault (+ optional Album) pipeline.
+
+- 2026-11-26 Implemented Phase 4 (`ALB-01`–`ALB-04`) customizable albums (`/api/albums`, `COALESCE` non-trashed cover fallback, `date_taken_desc`/`date_added_desc`/`name_asc`/`size_desc` sorting, `album_only` vs `with_photos_trash` deletion, and Lightbox Add-to-Album assignment).
 
 - 2026-11-26 Implemented `SRCH-01` & `SRCH-02` gallery search and metadata filtering (`q` keyword across filename/caption/tags, `dateMode` `uploaded|captured` + `from`/`to`, `format`, `sizeBucket`, `orientation`) using parameterized SQL predicates in `photos.queries.js` and `PhotoFilterBar.jsx`.
 
@@ -53,9 +69,13 @@ Update this after major decisions, completed phases, or bugs that future agents 
 - [x] 30-Day Trash View, Restore & Permanent Delete with Quota Reclamation (`IMG-04` UI + API)
 - [x] Photo Metadata Edit & Lightbox Info Inspector (`IMG-03` & `SRCH-03` UI + `PATCH /api/photos/:id`)
 - [x] Date, Keyword, Format, Size & Orientation Search Filters (`SRCH-01`, `SRCH-02` UI + API)
-- [ ] 30-day Scheduled Trash & Pending Upload Auto-Purge
-- [ ] Customizable Albums (`ALB-01`–`ALB-04`)
-- [ ] Live Camera Photo Booth & real-time filters (`BOOTH-01`–`BOOTH-03`)
-- [ ] Studio Editor: adjustments, overlays, shapes/text, emojis, resize & `≤ Target KB` WASM compressor (`EDIT`, `DES`, `EMOJI`, `SIZE`, `COMP`)
-- [ ] Single/streaming `.zip` downloads, `ShareLink` (PIN/expiry/revoke), Web Share API & EXIF GPS stripping (`EXP`, `SHR`)
+- [x] Customizable Albums (`ALB-01`–`ALB-04` UI + `/api/albums` + Lightbox assignment)
+- [x] Live Camera Photo Booth & real-time filters (`BOOTH-01`–`BOOTH-03`)
+- [x] Studio Editor: non-destructive adjustments, overlays, shapes/text, searchable emojis & `edit_projects` persistence (`EDIT`, `DES`, `EMOJI`)
+- [x] Studio Editor Export: pixel resize, `≤ Target KB` compressor & Save as Copy / Overwrite (`SIZE`, `COMP`)
+- [x] 30-day Scheduled Trash & Pending Upload Auto-Purge
+- [x] Single photo download & EXIF GPS stripping (`EXP-01`, `SHR-03` UI + `GET /api/photos/:id/download`)
+- [x] Streaming `.zip` batch downloads (`EXP-02` Library multi-select & Album **Download All** + `POST /api/exports/zip`)
+- [x] Web Share API & Quick-Share fallback (`SHR-02`, `BOOTH-03` Lightbox & Photo Booth Share)
+- [ ] `ShareLink` (PIN/expiry/revoke) & public `/s/:token` viewer (`SHR-01`)
 - [ ] Launch & cross-browser checks

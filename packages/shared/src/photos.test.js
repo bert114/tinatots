@@ -3,6 +3,8 @@ import {
   DEFAULT_QUOTA_BYTES,
   MAX_BATCH_FILES,
   MAX_UPLOAD_BYTES,
+  downloadPhotoQuerySchema,
+  exportZipRequestSchema,
   listPhotosQuerySchema,
   mapPhotoRowToDto,
   permanentDeletePhotoResponseSchema,
@@ -138,6 +140,40 @@ describe('shared photo Joi contracts', () => {
     expect(listPhotosQuerySchema.validate({ sizeBucket: 'huge' }).error).toBeDefined();
     expect(listPhotosQuerySchema.validate({ orientation: 'diagonal' }).error).toBeDefined();
     expect(listPhotosQuerySchema.validate({ from: 'invalid-date' }).error).toBeDefined();
+
+    expect(downloadPhotoQuerySchema.validate({}).value).toEqual({
+      version: 'edited',
+      stripExif: true,
+    });
+    expect(
+      downloadPhotoQuerySchema.validate({ version: 'original', stripExif: 'false' }).value
+    ).toEqual({
+      version: 'original',
+      stripExif: false,
+    });
+    expect(downloadPhotoQuerySchema.validate({ version: 'raw' }).error).toBeDefined();
+
+    expect(exportZipRequestSchema.validate({ albumId: 'album_1' }).value).toEqual({
+      albumId: 'album_1',
+      version: 'edited',
+      stripExif: true,
+    });
+    expect(
+      exportZipRequestSchema.validate({
+        photoIds: ['p1', 'p2'],
+        version: 'original',
+        stripExif: false,
+      }).value
+    ).toEqual({
+      photoIds: ['p1', 'p2'],
+      version: 'original',
+      stripExif: false,
+    });
+    expect(exportZipRequestSchema.validate({}).error).toBeDefined();
+    expect(
+      exportZipRequestSchema.validate({ albumId: 'album_1', photoIds: ['p1'] }).error
+    ).toBeDefined();
+    expect(exportZipRequestSchema.validate({ photoIds: [] }).error).toBeDefined();
 
     const trashedDto = mapPhotoRowToDto({
       id: 'photo_trashed',

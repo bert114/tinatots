@@ -14,6 +14,7 @@ describe('photos.helpers', () => {
       buildPhotoObjectKeys({ userId: 'user_abc', photoId: 'photo_1', mimeType: 'image/heic' })
     ).toEqual({
       originalKey: 'originals/user_abc/photo_1.heic',
+      editedKey: 'edited/user_abc/photo_1.heic',
       thumbnailKey: 'thumbnails/user_abc/photo_1.webp',
     });
   });

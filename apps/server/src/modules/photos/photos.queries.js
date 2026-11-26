@@ -1,6 +1,8 @@
+import crypto from 'node:crypto';
 import {
   MAX_UPLOAD_BYTES,
   PENDING_UPLOAD_TTL_MINUTES,
+  TRASH_RETENTION_DAYS,
 } from '@photostudio/shared';
 import { HttpError } from '../../middleware/error-handler.js';
 import { query, withTransaction } from '../../db/pool.js';
@@ -161,6 +163,23 @@ export function createPhotosQueries(db = { query, withTransaction }) {
       return result.rows[0] ?? null;
     },
 
+    async findReadyByIdsForUser({ userId, photoIds }) {
+      if (!Array.isArray(photoIds) || photoIds.length === 0) {
+        return [];
+      }
+      const result = await db.query(
+        `SELECT ${PHOTO_COLUMNS}
+         FROM photos
+         WHERE user_id = $1
+           AND id = ANY($2::text[])
+           AND status = 'ready'
+           AND is_trashed = FALSE
+         ORDER BY array_position($2::text[], id) ASC`,
+        [userId, photoIds]
+      );
+      return result.rows;
+    },
+
     async completePendingPhoto(input) {
       if (input.actualSizeBytes > MAX_UPLOAD_BYTES) {
         throw new HttpError(
@@ -199,6 +218,7 @@ export function createPhotosQueries(db = { query, withTransaction }) {
       format,
       sizeBucket,
       orientation,
+      albumId,
     }) {
       const isTrashed = Boolean(trashed);
       const whereClauses = ['user_id = $1', "status = 'ready'", 'is_trashed = $2'];
@@ -244,6 +264,17 @@ export function createPhotosQueries(db = { query, withTransaction }) {
         whereClauses.push('height > width');
       } else if (orientation === 'square') {
         whereClauses.push('width = height AND width > 0');
+      }
+
+      if (albumId === 'unassigned') {
+        whereClauses.push(
+          'NOT EXISTS (SELECT 1 FROM album_photos ap WHERE ap.photo_id = photos.id)'
+        );
+      } else if (albumId) {
+        filterParams.push(albumId);
+        whereClauses.push(
+          `EXISTS (SELECT 1 FROM album_photos ap WHERE ap.photo_id = photos.id AND ap.album_id = $${filterParams.length})`
+        );
       }
 
       const whereSql = whereClauses.join(' AND ');
@@ -356,6 +387,184 @@ export function createPhotosQueries(db = { query, withTransaction }) {
       return result.rows[0] ?? null;
     },
 
+    async findEditProjectByPhotoId({ photoId }) {
+      const result = await db.query(
+        `SELECT id, photo_id, adjustments_json, layers_json, updated_at
+         FROM edit_projects
+         WHERE photo_id = $1`,
+        [photoId]
+      );
+      return result.rows[0] ?? null;
+    },
+
+    async upsertEditProject({
+      id = `edit_${crypto.randomUUID().replace(/-/g, '')}`,
+      photoId,
+      adjustments,
+      layers,
+    }) {
+      const result = await db.query(
+        `INSERT INTO edit_projects (id, photo_id, adjustments_json, layers_json, updated_at)
+         VALUES ($1, $2, $3::jsonb, $4::jsonb, NOW())
+         ON CONFLICT (photo_id)
+         DO UPDATE SET
+           adjustments_json = EXCLUDED.adjustments_json,
+           layers_json = EXCLUDED.layers_json,
+           updated_at = NOW()
+         RETURNING id, photo_id, adjustments_json, layers_json, updated_at`,
+        [id, photoId, JSON.stringify(adjustments), JSON.stringify(layers)]
+      );
+      return result.rows[0];
+    },
+
+    async applyOverwriteVersion({ photoId, userId, editedKey, newEditedBytes, width, height }) {
+      return db.withTransaction(async (client) => {
+        const photoResult = await client.query(
+          `SELECT ${PHOTO_COLUMNS}
+           FROM photos
+           WHERE id = $1 AND user_id = $2
+           FOR UPDATE`,
+          [photoId, userId]
+        );
+        const photo = photoResult.rows[0];
+        if (!photo || photo.status !== 'ready' || photo.is_trashed) {
+          throw new HttpError(404, 'NOT_FOUND', 'Photo not found');
+        }
+
+        const userRow = await lockUserQuotaRow(client, userId);
+        const oldEditedBytes = Number(photo.edited_bytes ?? 0);
+        const deltaBytes = Number(newEditedBytes) - oldEditedBytes;
+        if (deltaBytes > 0) {
+          assertQuotaAvailable({
+            usedBytes: userRow.storage_used_bytes,
+            additionalBytes: deltaBytes,
+            quotaBytes: userRow.storage_quota_bytes,
+          });
+        }
+
+        const updatedPhotoRes = await client.query(
+          `UPDATE photos
+           SET edited_key = $1,
+               edited_bytes = $2,
+               width = $3,
+               height = $4,
+               updated_at = NOW()
+           WHERE id = $5 AND user_id = $6
+           RETURNING ${PHOTO_COLUMNS}`,
+          [editedKey, newEditedBytes, width, height, photoId, userId]
+        );
+
+        const updatedUserRes = await client.query(
+          `UPDATE users
+           SET storage_used_bytes = GREATEST(0, storage_used_bytes + $1),
+               updated_at = NOW()
+           WHERE id = $2
+           RETURNING ${USER_COLUMNS}`,
+          [deltaBytes, userId]
+        );
+
+        return {
+          photo: updatedPhotoRes.rows[0],
+          user: updatedUserRes.rows[0],
+          previousEditedKey: photo.edited_key,
+        };
+      });
+    },
+
+    async revertToOriginalById({ photoId, userId }) {
+      return db.withTransaction(async (client) => {
+        const photoResult = await client.query(
+          `SELECT ${PHOTO_COLUMNS}
+           FROM photos
+           WHERE id = $1 AND user_id = $2
+           FOR UPDATE`,
+          [photoId, userId]
+        );
+        const photo = photoResult.rows[0];
+        if (!photo || photo.status !== 'ready' || photo.is_trashed) {
+          throw new HttpError(404, 'NOT_FOUND', 'Photo not found');
+        }
+
+        await lockUserQuotaRow(client, userId);
+        const reclaimedBytes = Number(photo.edited_bytes ?? 0);
+
+        const updatedPhotoRes = await client.query(
+          `UPDATE photos
+           SET edited_key = NULL,
+               edited_bytes = 0,
+               updated_at = NOW()
+           WHERE id = $1 AND user_id = $2
+           RETURNING ${PHOTO_COLUMNS}`,
+          [photoId, userId]
+        );
+
+        const updatedUserRes = await client.query(
+          `UPDATE users
+           SET storage_used_bytes = GREATEST(0, storage_used_bytes - $1),
+               updated_at = NOW()
+           WHERE id = $2
+           RETURNING ${USER_COLUMNS}`,
+          [reclaimedBytes, userId]
+        );
+
+        return {
+          photo: updatedPhotoRes.rows[0],
+          user: updatedUserRes.rows[0],
+          previousEditedKey: photo.edited_key,
+          reclaimedBytes,
+        };
+      });
+    },
+
+    async createReadyCopyPhoto({
+      id,
+      userId,
+      filename,
+      mimeType,
+      sizeBytes,
+      width,
+      height,
+      originalKey,
+      thumbnailKey,
+      capturedAt = null,
+    }) {
+      return db.withTransaction(async (client) => {
+        const userRow = await lockUserQuotaRow(client, userId);
+        assertQuotaAvailable({
+          usedBytes: userRow.storage_used_bytes,
+          additionalBytes: sizeBytes,
+          quotaBytes: userRow.storage_quota_bytes,
+        });
+
+        const photoRes = await client.query(
+          `INSERT INTO photos (
+             id, user_id, status, original_key, thumbnail_key,
+             filename, mime_type, size_bytes, width, height, captured_at
+           )
+           VALUES ($1, $2, 'ready', $3, $4, $5, $6, $7, $8, $9, $10)
+           RETURNING ${PHOTO_COLUMNS}`,
+          [
+            id,
+            userId,
+            originalKey,
+            thumbnailKey,
+            filename,
+            mimeType,
+            sizeBytes,
+            width,
+            height,
+            capturedAt ?? null,
+          ]
+        );
+
+        const userRes = await incrementUserQuotaUsage(client, userId, sizeBytes);
+        return {
+          photo: photoRes.rows[0],
+          user: userRes,
+        };
+      });
+    },
+
     async permanentDeleteTrashedById({ photoId, userId }) {
       return db.withTransaction(async (client) => {
         const photoResult = await client.query(
@@ -412,6 +621,104 @@ export function createPhotosQueries(db = { query, withTransaction }) {
         [photoId, userId]
       );
       return result.rows[0] ?? null;
+    },
+
+    async purgeExpiredTrashPhotos({
+      retentionDays = TRASH_RETENTION_DAYS,
+      limit = 100,
+    } = {}) {
+      return db.withTransaction(async (client) => {
+        const expiredResult = await client.query(
+          `SELECT id, user_id, size_bytes, edited_bytes, original_key, edited_key, thumbnail_key
+           FROM photos
+           WHERE status = 'ready'
+             AND is_trashed = TRUE
+             AND trashed_at IS NOT NULL
+             AND trashed_at < NOW() - $1::interval
+           ORDER BY trashed_at ASC
+           LIMIT $2
+           FOR UPDATE SKIP LOCKED`,
+          [`${retentionDays} days`, limit]
+        );
+
+        const expiredRows = expiredResult.rows;
+        if (expiredRows.length === 0) {
+          return {
+            purgedPhotos: [],
+            reclaimedByUser: {},
+            totalReclaimedBytes: 0,
+            storageKeys: [],
+          };
+        }
+
+        const photoIds = expiredRows.map((row) => row.id);
+        await client.query(`DELETE FROM photos WHERE id = ANY($1::text[])`, [photoIds]);
+
+        const reclaimedByUser = {};
+        let totalReclaimedBytes = 0;
+        const rawKeys = [];
+
+        for (const row of expiredRows) {
+          const reclaimed = Number(row.size_bytes ?? 0) + Number(row.edited_bytes ?? 0);
+          reclaimedByUser[row.user_id] = (reclaimedByUser[row.user_id] ?? 0) + reclaimed;
+          totalReclaimedBytes += reclaimed;
+          if (row.original_key) rawKeys.push(row.original_key);
+          if (row.edited_key) rawKeys.push(row.edited_key);
+          if (row.thumbnail_key) rawKeys.push(row.thumbnail_key);
+        }
+
+        for (const userId of Object.keys(reclaimedByUser).sort()) {
+          const bytes = reclaimedByUser[userId];
+          if (bytes > 0) {
+            await lockUserQuotaRow(client, userId);
+            await client.query(
+              `UPDATE users
+               SET storage_used_bytes = GREATEST(0, storage_used_bytes - $1),
+                   updated_at = NOW()
+               WHERE id = $2`,
+              [bytes, userId]
+            );
+          }
+        }
+
+        return {
+          purgedPhotos: expiredRows,
+          reclaimedByUser,
+          totalReclaimedBytes,
+          storageKeys: [...new Set(rawKeys)],
+        };
+      });
+    },
+
+    async purgeAbandonedPendingPhotos({ staleMinutes = 60, limit = 100 } = {}) {
+      return db.withTransaction(async (client) => {
+        const staleResult = await client.query(
+          `SELECT id, user_id, original_key
+           FROM photos
+           WHERE status = 'pending'
+             AND created_at < NOW() - $1::interval
+           ORDER BY created_at ASC
+           LIMIT $2
+           FOR UPDATE SKIP LOCKED`,
+          [`${staleMinutes} minutes`, limit]
+        );
+
+        const staleRows = staleResult.rows;
+        if (staleRows.length === 0) {
+          return {
+            purgedPhotos: [],
+            storageKeys: [],
+          };
+        }
+
+        const photoIds = staleRows.map((row) => row.id);
+        await client.query(`DELETE FROM photos WHERE id = ANY($1::text[])`, [photoIds]);
+
+        return {
+          purgedPhotos: staleRows,
+          storageKeys: [...new Set(staleRows.map((row) => row.original_key).filter(Boolean))],
+        };
+      });
     },
   };
 }

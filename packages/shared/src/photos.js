@@ -70,6 +70,12 @@ export const listPhotosQuerySchema = Joi.object({
     .valid(...PHOTO_ORIENTATIONS)
     .empty('')
     .optional(),
+  albumId: Joi.string().trim().max(128).empty('').optional(),
+});
+
+export const downloadPhotoQuerySchema = Joi.object({
+  version: Joi.string().valid('original', 'edited').default('edited'),
+  stripExif: Joi.boolean().default(true),
 });
 
 export const updatePhotoMetadataRequestSchema = Joi.object({
@@ -152,6 +158,18 @@ export const permanentDeletePhotoResponseSchema = Joi.object({
   reclaimedBytes: Joi.number().integer().min(0).required(),
   user: userDtoSchema.required(),
 });
+
+export const exportZipRequestSchema = Joi.object({
+  albumId: Joi.string().trim().min(1).max(128).optional(),
+  photoIds: Joi.array()
+    .items(Joi.string().trim().min(1).max(128))
+    .min(1)
+    .max(MAX_BATCH_FILES)
+    .unique()
+    .optional(),
+  version: Joi.string().valid('original', 'edited').default('edited'),
+  stripExif: Joi.boolean().default(true),
+}).xor('albumId', 'photoIds');
 
 /** Maps a PostgreSQL `photos` row plus short-lived signed media URLs into a public DTO. */
 export function mapPhotoRowToDto(row, { thumbnailUrl = null, viewUrl = null } = {}) {

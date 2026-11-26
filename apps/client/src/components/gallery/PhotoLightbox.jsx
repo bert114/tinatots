@@ -1,4 +1,4 @@
-import { Info, RotateCcw, Save, Trash2, X } from 'lucide-react';
+import { Download, Info, RotateCcw, Save, Share2, Sliders, Trash2, X } from 'lucide-react';
 import { useEffect, useId, useState } from 'react';
 import {
   formatAspectRatio,
@@ -151,10 +151,29 @@ export function PhotoLightbox({
   isUpdating = false,
   updateError = null,
   onUpdateMetadata,
+  albums = [],
+  isAddingToAlbum = false,
+  addToAlbumStatus = null,
+  onAddToAlbum,
+  onOpenEditor,
+  isDownloading = false,
+  downloadError = null,
+  onDownload,
+  isSharing = false,
+  shareError = null,
+  shareStatus = null,
+  onShare,
 }) {
+  const albumSelectId = useId();
   const [fallbackToThumb, setFallbackToThumb] = useState(false);
   const [confirmPermanentDelete, setConfirmPermanentDelete] = useState(false);
   const [showInfo, setShowInfo] = useState(false);
+  const [selectedAlbumId, setSelectedAlbumId] = useState('');
+  const hasEditedVersion = Boolean(photo?.editedBytes > 0);
+  const [stripExif, setStripExif] = useState(true);
+  const [downloadVersion, setDownloadVersion] = useState(() =>
+    photo?.editedBytes > 0 ? 'edited' : 'original'
+  );
 
   useEffect(() => {
     if (!photo) {
@@ -199,6 +218,80 @@ export function PhotoLightbox({
             </p>
           </div>
           <div className="flex shrink-0 flex-wrap items-center gap-2">
+            {!photo.isTrashed && (onDownload || onShare) ? (
+              <div className="flex flex-wrap items-center gap-2 rounded-lg border border-zinc-800 bg-zinc-900/70 px-2.5 py-1">
+                {hasEditedVersion ? (
+                  <select
+                    aria-label="Download version"
+                    value={downloadVersion}
+                    onChange={(event) => setDownloadVersion(event.target.value)}
+                    disabled={isDownloading || isSharing}
+                    className="rounded border border-zinc-700 bg-zinc-950 px-2 py-1 text-xs text-zinc-200 focus:border-sky-500 focus:outline-hidden"
+                  >
+                    <option value="edited">Edited</option>
+                    <option value="original">Original</option>
+                  </select>
+                ) : null}
+
+                <label className="inline-flex cursor-pointer items-center gap-1.5 text-xs text-zinc-300">
+                  <input
+                    type="checkbox"
+                    aria-label="Strip GPS/EXIF"
+                    checked={stripExif}
+                    onChange={(event) => setStripExif(event.target.checked)}
+                    disabled={isDownloading || isSharing}
+                    className="h-3.5 w-3.5 rounded border-zinc-700 bg-zinc-950 text-sky-500 focus:ring-sky-500"
+                  />
+                  <span>Strip GPS/EXIF</span>
+                </label>
+
+                {onDownload ? (
+                  <button
+                    type="button"
+                    disabled={isDownloading || isSharing}
+                    onClick={() =>
+                      onDownload(photo, {
+                        version: hasEditedVersion ? downloadVersion : 'original',
+                        stripExif,
+                      })
+                    }
+                    className="inline-flex items-center gap-1.5 rounded-md border border-emerald-700/70 bg-emerald-950/60 px-2.5 py-1 text-xs font-medium text-emerald-200 transition hover:bg-emerald-900/70 disabled:opacity-50"
+                  >
+                    <Download className="h-3.5 w-3.5" aria-hidden="true" />
+                    <span>{isDownloading ? 'Downloading…' : 'Download'}</span>
+                  </button>
+                ) : null}
+
+                {onShare ? (
+                  <button
+                    type="button"
+                    disabled={isDownloading || isSharing}
+                    onClick={() =>
+                      onShare(photo, {
+                        version: hasEditedVersion ? downloadVersion : 'original',
+                        stripExif,
+                      })
+                    }
+                    className="inline-flex items-center gap-1.5 rounded-md border border-indigo-700/70 bg-indigo-950/60 px-2.5 py-1 text-xs font-medium text-indigo-200 transition hover:bg-indigo-900/70 disabled:opacity-50"
+                  >
+                    <Share2 className="h-3.5 w-3.5" aria-hidden="true" />
+                    <span>{isSharing ? 'Sharing…' : 'Share'}</span>
+                  </button>
+                ) : null}
+              </div>
+            ) : null}
+
+            {!photo.isTrashed && onOpenEditor ? (
+              <button
+                type="button"
+                onClick={() => onOpenEditor(photo)}
+                className="inline-flex items-center gap-1.5 rounded-lg border border-sky-700/70 bg-sky-950/60 px-3 py-1.5 text-xs font-medium text-sky-200 transition hover:bg-sky-900/70"
+              >
+                <Sliders className="h-3.5 w-3.5" aria-hidden="true" />
+                <span>Open in Studio</span>
+              </button>
+            ) : null}
+
             <button
               type="button"
               aria-expanded={showInfo}
@@ -278,7 +371,7 @@ export function PhotoLightbox({
           </div>
         </div>
 
-        {deleteError || restoreError || permanentDeleteError ? (
+        {deleteError || restoreError || permanentDeleteError || downloadError || shareError ? (
           <div
             role="alert"
             className="border-b border-rose-900/60 bg-rose-950/50 px-4 py-2 text-xs text-rose-200"
@@ -286,7 +379,18 @@ export function PhotoLightbox({
             {permanentDeleteError?.message ||
               restoreError?.message ||
               deleteError?.message ||
+              downloadError?.message ||
+              shareError?.message ||
               'Unable to update photo'}
+          </div>
+        ) : null}
+
+        {shareStatus ? (
+          <div
+            role="status"
+            className="border-b border-emerald-900/60 bg-emerald-950/40 px-4 py-2 text-xs text-emerald-200"
+          >
+            {shareStatus}
           </div>
         ) : null}
 
@@ -345,13 +449,57 @@ export function PhotoLightbox({
               </div>
 
               {!photo.isTrashed ? (
-                <MetadataEditForm
-                  key={`${photo.id}-${photo.updatedAt ?? ''}`}
-                  photo={photo}
-                  isUpdating={isUpdating}
-                  updateError={updateError}
-                  onUpdateMetadata={onUpdateMetadata}
-                />
+                <>
+                  {albums.length > 0 ? (
+                    <div className="space-y-2 border-t border-zinc-800 pt-3">
+                      <label
+                        htmlFor={albumSelectId}
+                        className="block text-xs font-semibold tracking-wide text-zinc-300 uppercase"
+                      >
+                        Add to Album
+                      </label>
+                      <div className="flex gap-2">
+                        <select
+                          id={albumSelectId}
+                          aria-label="Select album"
+                          value={selectedAlbumId || albums[0]?.id || ''}
+                          onChange={(event) => setSelectedAlbumId(event.target.value)}
+                          className="min-w-0 flex-1 rounded-lg border border-zinc-800 bg-zinc-900 px-2.5 py-1.5 text-xs text-zinc-100 focus:border-sky-500 focus:outline-none"
+                        >
+                          {albums.map((album) => (
+                            <option key={album.id} value={album.id}>
+                              {album.title}
+                            </option>
+                          ))}
+                        </select>
+                        <button
+                          type="button"
+                          disabled={isAddingToAlbum}
+                          onClick={() => {
+                            const targetId = selectedAlbumId || albums[0]?.id;
+                            if (targetId) {
+                              onAddToAlbum?.(targetId, photo.id);
+                            }
+                          }}
+                          className="shrink-0 rounded-lg border border-sky-700/70 bg-sky-950/60 px-3 py-1.5 text-xs font-medium text-sky-200 transition hover:bg-sky-900/70 disabled:opacity-60"
+                        >
+                          {isAddingToAlbum ? 'Adding...' : 'Add'}
+                        </button>
+                      </div>
+                      {addToAlbumStatus ? (
+                        <p className="text-[11px] text-emerald-400">{addToAlbumStatus}</p>
+                      ) : null}
+                    </div>
+                  ) : null}
+
+                  <MetadataEditForm
+                    key={`${photo.id}-${photo.updatedAt ?? ''}`}
+                    photo={photo}
+                    isUpdating={isUpdating}
+                    updateError={updateError}
+                    onUpdateMetadata={onUpdateMetadata}
+                  />
+                </>
               ) : (
                 <p className="border-t border-zinc-800 pt-3 text-xs text-zinc-400">
                   Restore this photo from Trash to edit its filename, caption, or tags.
