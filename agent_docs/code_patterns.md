@@ -14,13 +14,13 @@ Project-specific conventions derived from `docs/TechDesign-PhotoStudio-MVP.md`.
 - **`BIGINT` mapping:** Convert `users.storage_used_bytes` and `users.storage_quota_bytes` using `Number(row.storage_used_bytes)` before returning JSON responses (`photos.size_bytes` and `edited_bytes` are `INTEGER`).
 - **Clerk auth & JIT sync (`apps/server` & `apps/client`):** Frontend reads `useAuth().getToken()` and attaches `Authorization: Bearer <token>` on `/api/*` requests; Express runs `clerkMiddleware()` + `requireClerkAuth` + `ensureLocalUser` to verify JWTs and upsert the PostgreSQL `users` quota row.
 - **Client server-state (`apps/client`):** TanStack Query calling relative `/api/...` endpoints with `credentials: 'include'` and Clerk Bearer JWTs.
-- **Client editor & upload state (`apps/client`):** Zustand stores for Konva layer ordering, immutable Undo/Redo history stacks, and presigned R2 upload queues.
-- **Canvas & Web Worker boundary:** Load R2 images into Konva with `img.crossOrigin = "anonymous"`. Offload `@jsquash/jpeg` and `@jsquash/webp` binary-search Target-KB compression to `apps/client/src/workers/compress.worker.js`.
+- **Client editor & upload state (`apps/client`):** Zustand stores for Konva layer ordering, immutable Undo/Redo history stacks, and signed Cloudinary upload queues.
+- **Canvas & Web Worker boundary:** Load Cloudinary images into Konva with `img.crossOrigin = "anonymous"`. Offload `@jsquash/jpeg` and `@jsquash/webp` binary-search Target-KB compression to `apps/client/src/workers/compress.worker.js`.
 
 ## Media & Streaming Conventions
 
 - **HEIC fallback:** Check uploaded file magic bytes with `file-type`; if `image/heic` or `image/heif`, decode via `heic-convert` before passing the buffer to `sharp`.
-- **Streaming `.zip` exports:** Pipe R2 streams sequentially (concurrency `1–2`) through `sharp().rotate().keepMetadata(false)` (when `stripExif=true`) into `archiver('zip', { zlib: { level: 1 } })`. Never buffer whole batches in RAM.
+- **Streaming `.zip` exports:** Pipe Cloudinary streams sequentially (concurrency `1–2`) through `sharp().rotate().keepMetadata(false)` (when `stripExif=true`) into `archiver('zip', { zlib: { level: 1 } })`. Never buffer whole batches in RAM.
 
 ## Errors And Validation
 

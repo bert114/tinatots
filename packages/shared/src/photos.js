@@ -76,8 +76,9 @@ export const presignItemDtoSchema = Joi.object({
   sizeBytes: Joi.number().integer().min(1).max(MAX_UPLOAD_BYTES).required(),
   objectKey: Joi.string().required(),
   uploadUrl: Joi.string().uri().required(),
-  method: Joi.string().valid('PUT').required(),
+  method: Joi.string().valid('PUT', 'POST').required(),
   headers: Joi.object().pattern(Joi.string(), Joi.string()).required(),
+  fields: Joi.object().pattern(Joi.string(), Joi.string()).optional(),
   expiresAt: Joi.string().isoDate().required(),
 });
 

@@ -16,7 +16,7 @@ import apiRoutes from './modules/index.js';
 import { createPhotosQueries } from './modules/photos/photos.queries.js';
 import { createPhotoService } from './modules/photos/photos.service.js';
 import { createImageProcessor } from './services/media/image-processor.js';
-import { createR2Storage } from './services/storage/r2-storage.js';
+import { createCloudinaryStorage } from './services/storage/cloudinary-storage.js';
 import { logger } from './utils/logger.js';
 
 /** Configures and returns the Express application without binding a network port. */
@@ -27,7 +27,7 @@ export function createApp(options = {}) {
 
   const usersRepo = options.usersRepo ?? createAuthQueries();
   const photosRepo = options.photosRepo ?? createPhotosQueries();
-  const storageService = options.storageService ?? createR2Storage();
+  const storageService = options.storageService ?? createCloudinaryStorage();
   const imageProcessor = options.imageProcessor ?? createImageProcessor();
   const photoService =
     options.photoService ??

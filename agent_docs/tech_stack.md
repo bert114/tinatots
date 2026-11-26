@@ -9,7 +9,7 @@ Last verified: 2026-11-17 (Phase 1 commands verified locally; live PostgreSQL `d
 | Frontend (`apps/client`) | React 19 + Vite + JavaScript (ESM/JSX) + `vite-plugin-pwa` | SPA/PWA with React Router, TanStack Query, `@clerk/react`, `react-konva`, Canvas/WebGL filters, `@jsquash/jpeg` & `@jsquash/webp` Web Worker, Zustand |
 | Backend (`apps/server`) | Node.js 22+ LTS + Express.js + JavaScript (ESM) | Persistent server handling REST API, Joi validation, `@clerk/express`, `heic-convert` + `sharp` media pipeline, and streaming `archiver` `.zip` exports |
 | Database | Render Managed PostgreSQL + `node-postgres` (`pg.Pool`) | Parameterized SQL (`$1, $2`), `withTransaction` helper, sequential `.sql` migrations (`001_init.sql`); **no Prisma** |
-| Storage | Cloudflare R2 (`@aws-sdk/client-s3`) | Private bucket with CORS policy + presigned `PUT`/`GET` URLs (`20 MB`/file, `25` batch, `5 GB`/user quota) |
+| Storage | Cloudinary Free Tier (`cloudinary-storage.js`) | Signed `POST` `multipart/form-data` direct browser uploads + CDN delivery URLs (`20 MB`/file, `25` batch, `5 GB`/user quota) |
 | Auth & 2FA | Clerk (`@clerk/react` + `@clerk/express`) + JIT PostgreSQL `users` sync | Clerk manages login, SMS OTP MFA, backup codes, and `<UserButton />`; `requireClerkAuth` verifies JWTs and `ensureLocalUser` syncs `users.storage_used_bytes` / `storage_quota_bytes` |
 | Styling | Tailwind CSS + `shadcn/ui` + Lucide icons | Responsive mobile/tablet/desktop layout meeting `WCAG 2.1 AA` |
 | Deployment | Render (Singapore region) | `photostudio-client` Static Site (with `/api/*` proxy rewrite to server), `photostudio-server` Web Service, `photostudio-db` Postgres |

@@ -205,13 +205,14 @@ export function createApiClient({
 }
 
 /**
- * Uploads binary payloads directly to third-party presigned URLs (e.g., Cloudflare R2)
+ * Uploads binary payloads directly to third-party signed URLs (e.g., Cloudinary)
  * without sending app cookies or Clerk Authorization headers.
  */
 export async function uploadExternal({
   url,
-  method = 'PUT',
+  method = 'POST',
   headers = {},
+  fields,
   body,
   timeoutMs = DEFAULT_UPLOAD_TIMEOUT_MS,
   onUploadProgress,
@@ -226,12 +227,22 @@ export async function uploadExternal({
     ...(adapter ? { adapter } : {}),
   });
 
+  let payload = body;
+  if (fields && Object.keys(fields).length > 0) {
+    const formData = new FormData();
+    for (const [key, value] of Object.entries(fields)) {
+      formData.append(key, value);
+    }
+    formData.append('file', body);
+    payload = formData;
+  }
+
   try {
     await externalHttp.request({
       url,
       method,
       headers,
-      data: body,
+      data: payload,
       onUploadProgress,
       signal,
     });

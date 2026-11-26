@@ -1,11 +1,11 @@
 import { createImageProcessor } from '../../services/media/image-processor.js';
-import { createR2Storage } from '../../services/storage/r2-storage.js';
+import { createCloudinaryStorage } from '../../services/storage/cloudinary-storage.js';
 import { createPhotosQueries } from './photos.queries.js';
 import { createPhotoService } from './photos.service.js';
 
 const defaultPhotoService = createPhotoService({
   photosQueries: createPhotosQueries(),
-  objectStorage: createR2Storage(),
+  objectStorage: createCloudinaryStorage(),
   imageProcessor: createImageProcessor(),
 });
 

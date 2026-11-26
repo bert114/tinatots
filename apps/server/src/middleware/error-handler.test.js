@@ -3,7 +3,7 @@ import express from 'express';
 import request from 'supertest';
 import { describe, expect, it, vi } from 'vitest';
 import { createApp } from '../app.js';
-import { createR2Storage } from '../services/storage/r2-storage.js';
+import { createCloudinaryStorage } from '../services/storage/cloudinary-storage.js';
 import { ensureLocalUser, requireClerkAuth } from './clerk-auth.js';
 import { errorHandler, redactSensitiveText } from './error-handler.js';
 import { requireStorageConfigured } from './storage-guard.js';
@@ -55,7 +55,7 @@ describe('Server middleware short-circuiting & global error handler', () => {
       getAuthFn: () => ({ userId: 'user_1' }),
       usersRepo: createReadyUsersRepo(),
       canFetchClerkProfile: false,
-      storageService: createR2Storage({}),
+      storageService: createCloudinaryStorage({}),
     };
 
     miniApp.post(
@@ -133,7 +133,7 @@ describe('Server middleware short-circuiting & global error handler', () => {
     const photoService = createSpyPhotoService();
     const missingStorageApp = createApp({
       usersRepo: createReadyUsersRepo(),
-      storageService: createR2Storage({}),
+      storageService: createCloudinaryStorage({}),
       photoService,
       authMiddleware: (_req, _res, next) => next(),
       getAuthFn: () => ({ userId: 'user_1' }),
@@ -230,38 +230,37 @@ describe('Server middleware short-circuiting & global error handler', () => {
     expect(tableRes.body.error.code).toBe('DB_RELATION_MISSING');
     expect(tableRes.body.error.debug.hint).toContain('db:migrate');
 
-    // R2 SDK error
-    const r2Err = Object.assign(new Error('The specified bucket does not exist'), {
-      name: 'NoSuchBucket',
-      $metadata: { httpStatusCode: 404 },
+    // Cloudinary storage error
+    const cldErr = Object.assign(new Error('Invalid signature'), {
+      storageProvider: 'cloudinary',
     });
-    const r2App = createApp({
+    const cldApp = createApp({
       nodeEnv: 'development',
       usersRepo: createReadyUsersRepo(),
       storageService: { assertConfigured: vi.fn() },
       photoService: {
         ...createSpyPhotoService(),
-        listPhotos: vi.fn().mockRejectedValue(r2Err),
+        listPhotos: vi.fn().mockRejectedValue(cldErr),
       },
       authMiddleware: (_req, _res, next) => next(),
       getAuthFn: () => ({ userId: 'user_dev' }),
       canFetchClerkProfile: false,
     });
-    const r2Res = await request(r2App).get('/api/photos');
-    expect(r2Res.status).toBe(500);
-    expect(r2Res.body.error.code).toBe('R2_STORAGE_ERROR');
-    expect(r2Res.body.error.message).toContain('NoSuchBucket');
-    expect(r2Res.body.error.debug.trigger).toBe('r2_storage');
+    const cldRes = await request(cldApp).get('/api/photos');
+    expect(cldRes.status).toBe(500);
+    expect(cldRes.body.error.code).toBe('CLOUDINARY_STORAGE_ERROR');
+    expect(cldRes.body.error.message).toContain('Invalid signature');
+    expect(cldRes.body.error.debug.trigger).toBe('cloudinary_storage');
 
     // Joi query validation includes specific target + message
-    const joiRes = await request(r2App).get('/api/photos?limit=999');
+    const joiRes = await request(cldApp).get('/api/photos?limit=999');
     expect(joiRes.status).toBe(400);
     expect(joiRes.body.error.code).toBe('VALIDATION_ERROR');
     expect(joiRes.body.error.message).toContain('Invalid request query:');
     expect(joiRes.body.error.debug.trigger).toBe('validation:query');
 
     // 404 includes route method + path
-    const notFoundRes = await request(r2App).get('/api/does-not-exist');
+    const notFoundRes = await request(cldApp).get('/api/does-not-exist');
     expect(notFoundRes.status).toBe(404);
     expect(notFoundRes.body.error.message).toBe('Route not found: GET /api/does-not-exist');
     expect(notFoundRes.body.error.debug.trigger).toBe('not_found');

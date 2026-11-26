@@ -153,27 +153,41 @@ describe('centralized Axios apiClient', () => {
 
     let externalCapture = null;
     await uploadExternal({
-      url: 'https://r2.example.com/upload/photo_1.png',
-      headers: { 'Content-Type': 'image/png' },
-      body: new Uint8Array([1, 2, 3]),
+      url: 'https://api.cloudinary.com/v1_1/demo/image/upload',
+      method: 'POST',
+      headers: {},
+      fields: {
+        api_key: '123456',
+        timestamp: '1763352000',
+        public_id: 'originals/user_1/photo_1',
+        overwrite: 'true',
+        signature: 'sig_abc',
+      },
+      body: new Blob([new Uint8Array([1, 2, 3])], { type: 'image/png' }),
       adapter: async (config) => {
         externalCapture = {
           uri: axios.getUri(config),
           method: config.method?.toUpperCase(),
           withCredentials: config.withCredentials,
           authHeader: config.headers?.get?.('Authorization') ?? config.headers?.Authorization,
-          contentType: config.headers?.get?.('Content-Type') ?? config.headers?.['Content-Type'],
+          isFormData: config.data instanceof FormData,
+          publicId: config.data instanceof FormData ? config.data.get('public_id') : null,
+          signature: config.data instanceof FormData ? config.data.get('signature') : null,
+          hasFile: config.data instanceof FormData ? config.data.has('file') : false,
         };
         return okResponse(config, null, 200);
       },
     });
 
     expect(externalCapture).toEqual({
-      uri: 'https://r2.example.com/upload/photo_1.png',
-      method: 'PUT',
+      uri: 'https://api.cloudinary.com/v1_1/demo/image/upload',
+      method: 'POST',
       withCredentials: false,
       authHeader: undefined,
-      contentType: 'image/png',
+      isFormData: true,
+      publicId: 'originals/user_1/photo_1',
+      signature: 'sig_abc',
+      hasFile: true,
     });
   });
 

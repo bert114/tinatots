@@ -11,7 +11,7 @@ import {
 } from '@photostudio/shared';
 import { HttpError } from '../../middleware/error-handler.js';
 import { createApp } from '../../app.js';
-import { createR2Storage } from '../../services/storage/r2-storage.js';
+import { createCloudinaryStorage } from '../../services/storage/cloudinary-storage.js';
 
 function createMemoryTestEnv({ storageUsedBytes = 0 } = {}) {
   const users = new Map();
@@ -194,16 +194,23 @@ function createMemoryTestEnv({ storageUsedBytes = 0 } = {}) {
 
   const storageService = {
     assertConfigured() {},
-    async presignPut({ key, contentType }) {
+    async presignPut({ key }) {
       return {
-        uploadUrl: `https://r2.example.com/upload/${key}`,
-        method: 'PUT',
-        headers: { 'Content-Type': contentType },
+        uploadUrl: 'https://api.cloudinary.com/v1_1/demo/image/upload',
+        method: 'POST',
+        headers: {},
+        fields: {
+          api_key: '123456',
+          timestamp: '1763352000',
+          public_id: key.replace(/\.[a-zA-Z0-9]+$/, ''),
+          overwrite: 'true',
+          signature: 'test_sig',
+        },
         expiresAt: '2026-11-17T05:00:00.000Z',
       };
     },
     async presignGet({ key }) {
-      return `https://r2.example.com/view/${key}`;
+      return `https://res.cloudinary.com/demo/image/upload/${key}`;
     },
     async getObjectBuffer(key) {
       const buf = objects.get(key);
@@ -355,12 +362,12 @@ describe('Photo API routes (/api/photos)', () => {
     expect(env.photos.has(item.photoId)).toBe(false);
   });
 
-  it('returns 503 STORAGE_NOT_CONFIGURED cleanly when R2 env keys are unset', async () => {
+  it('returns 503 STORAGE_NOT_CONFIGURED cleanly when Cloudinary env keys are unset', async () => {
     const env = createMemoryTestEnv();
     const app = createApp({
       usersRepo: env.usersRepo,
       photosRepo: env.photosRepo,
-      storageService: createR2Storage({}),
+      storageService: createCloudinaryStorage({}),
       authMiddleware: (_req, _res, next) => next(),
       getAuthFn: () => ({ userId: 'user_nor2', sessionClaims: {} }),
       canFetchClerkProfile: false,

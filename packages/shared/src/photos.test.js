@@ -8,6 +8,7 @@ import {
   permanentDeletePhotoResponseSchema,
   photoDtoSchema,
   presignBatchRequestSchema,
+  presignBatchResponseSchema,
   restorePhotoResponseSchema,
 } from './index.js';
 
@@ -114,6 +115,31 @@ describe('shared photo Joi contracts', () => {
           storageQuotaBytes: DEFAULT_QUOTA_BYTES,
           createdAt: '2026-11-17T04:00:00.000Z',
         },
+      }).error
+    ).toBeUndefined();
+
+    expect(
+      presignBatchResponseSchema.validate({
+        items: [
+          {
+            photoId: 'photo_cld_1',
+            filename: 'sunset.png',
+            mimeType: 'image/png',
+            sizeBytes: 2048,
+            objectKey: 'originals/user_1/photo_cld_1.png',
+            uploadUrl: 'https://api.cloudinary.com/v1_1/demo/image/upload',
+            method: 'POST',
+            headers: {},
+            fields: {
+              api_key: 'key_123',
+              timestamp: '1763352000',
+              public_id: 'originals/user_1/photo_cld_1',
+              overwrite: 'true',
+              signature: 'abc123sig',
+            },
+            expiresAt: '2026-11-17T04:15:00.000Z',
+          },
+        ],
       }).error
     ).toBeUndefined();
   });

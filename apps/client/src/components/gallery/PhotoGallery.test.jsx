@@ -115,8 +115,8 @@ describe('HomePage Upload, Quota & Photo Gallery flow (Axios)', () => {
       isTrashed: false,
       createdAt: '2026-11-17T04:10:00.000Z',
       updatedAt: '2026-11-17T04:10:00.000Z',
-      thumbnailUrl: 'https://r2.example.com/thumb/sunset.webp',
-      viewUrl: 'https://r2.example.com/orig/sunset.png',
+      thumbnailUrl: 'https://res.cloudinary.com/demo/image/upload/thumb/sunset.webp',
+      viewUrl: 'https://res.cloudinary.com/demo/image/upload/orig/sunset.png',
     };
 
     const adapterSpy = vi.fn(async (config) => {
@@ -147,9 +147,16 @@ describe('HomePage Upload, Quota & Photo Gallery flow (Axios)', () => {
                 mimeType: 'image/png',
                 sizeBytes: 2048,
                 objectKey: 'originals/user_maya/photo_uploaded_1.png',
-                uploadUrl: 'https://r2.example.com/upload/photo_uploaded_1.png',
-                method: 'PUT',
-                headers: { 'Content-Type': 'image/png' },
+                uploadUrl: 'https://api.cloudinary.com/v1_1/demo/image/upload',
+                method: 'POST',
+                headers: {},
+                fields: {
+                  api_key: '123456',
+                  timestamp: '1763352000',
+                  public_id: 'originals/user_maya/photo_uploaded_1',
+                  overwrite: 'true',
+                  signature: 'sig_123',
+                },
                 expiresAt: '2026-11-17T04:25:00.000Z',
               },
             ],
@@ -158,7 +165,7 @@ describe('HomePage Upload, Quota & Photo Gallery flow (Axios)', () => {
         );
       }
 
-      if (uri === 'https://r2.example.com/upload/photo_uploaded_1.png' && method === 'PUT') {
+      if (uri === 'https://api.cloudinary.com/v1_1/demo/image/upload' && method === 'POST') {
         return adapterResponse(config, null, 200);
       }
 
@@ -211,18 +218,20 @@ describe('HomePage Upload, Quota & Photo Gallery flow (Axios)', () => {
     await waitFor(() => {
       expect(screen.getByText('Ready')).toBeInTheDocument();
       const thumbImg = screen.getByAltText('sunset.png');
-      expect(thumbImg).toHaveAttribute('src', 'https://r2.example.com/thumb/sunset.webp');
+      expect(thumbImg).toHaveAttribute('src', 'https://res.cloudinary.com/demo/image/upload/thumb/sunset.webp');
       expect(thumbImg).toHaveAttribute('crossorigin', 'anonymous');
       expect(screen.getByText('2.0 KB / 5.00 GB')).toBeInTheDocument();
     });
 
-    // Verify direct R2 PUT did not leak Clerk JWT or app credentials
-    const r2Call = adapterSpy.mock.calls.find(
-      ([cfg]) => axios.getUri(cfg) === 'https://r2.example.com/upload/photo_uploaded_1.png'
+    // Verify direct Cloudinary POST did not leak Clerk JWT or app credentials
+    const storageCall = adapterSpy.mock.calls.find(
+      ([cfg]) => axios.getUri(cfg) === 'https://api.cloudinary.com/v1_1/demo/image/upload'
     );
-    expect(r2Call).toBeDefined();
-    expect(r2Call[0].withCredentials).toBe(false);
-    expect(r2Call[0].headers?.get?.('Authorization') ?? r2Call[0].headers?.Authorization).toBeUndefined();
+    expect(storageCall).toBeDefined();
+    expect(storageCall[0].withCredentials).toBe(false);
+    expect(storageCall[0].data).toBeInstanceOf(FormData);
+    expect(storageCall[0].data.get('public_id')).toBe('originals/user_maya/photo_uploaded_1');
+    expect(storageCall[0].headers?.get?.('Authorization') ?? storageCall[0].headers?.Authorization).toBeUndefined();
 
     // Open Lightbox and Move to Trash
     fireEvent.click(screen.getByRole('button', { name: /sunset\.png/i }));
@@ -230,7 +239,7 @@ describe('HomePage Upload, Quota & Photo Gallery flow (Axios)', () => {
     expect(dialog).toBeInTheDocument();
 
     const fullImg = dialog.querySelector('img');
-    expect(fullImg).toHaveAttribute('src', 'https://r2.example.com/orig/sunset.png');
+    expect(fullImg).toHaveAttribute('src', 'https://res.cloudinary.com/demo/image/upload/orig/sunset.png');
     expect(fullImg).toHaveAttribute('crossorigin', 'anonymous');
 
     fireEvent.click(screen.getByRole('button', { name: 'Move to Trash' }));

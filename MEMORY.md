@@ -6,10 +6,12 @@ Update this after major decisions, completed phases, or bugs that future agents 
 
 - Current task: Implemented Phase 3B-1 (**30-Day Trash View, Restore & Permanent Delete with Quota Reclamation** — `IMG-04`) across `packages/shared` (`endpoints.js`, `photos.js`), `apps/server` (`GET /api/photos?trashed=true|false`, `POST /api/photos/:id/restore`, `DELETE /api/photos/:id/permanent`), and `apps/client` (`HomePage.jsx` Library/Trash tabs, `PhotoGrid.jsx` retention badge, `PhotoLightbox.jsx` Restore & confirmed Delete Forever).
 - Current phase: Phase 3B-1 (`IMG-04` Complete in code/unit+integration tests) → Phase 3B-2 (`IMG-03` Metadata Edit & `SRCH` Date/EXIF Filters + 30-day Trash auto-purge worker).
-- Next step: Add Cloudflare `R2_*` credentials (with bucket CORS) alongside `DATABASE_URL` and Clerk keys in `.env`, run `npm run db:migrate -w apps/server`, test live Clerk login -> upload -> Trash -> Restore / Permanent Delete at `1280×800` & `390×844` (`npm run dev`), then plan Phase 3B-2 (`PATCH /api/photos/:id` metadata edit & `SRCH` filters).
-- Blocked by: Local PostgreSQL 18 (`postgresql-x64-18`) awaits `.env` `DATABASE_URL` password for live DB migration/E2E runs; live browser upload/lightbox checks await `.env` Clerk + Cloudflare R2 bucket credentials; Chrome remote debugging (`chrome://inspect/#remote-debugging`) is not enabled for automated browser inspection.
+- Next step: Add Cloudinary Free Tier `CLOUDINARY_*` credentials alongside `DATABASE_URL` and Clerk keys in `.env`, run `npm run db:migrate -w apps/server`, test live Clerk login -> upload -> Trash -> Restore / Permanent Delete at `1280×800` & `390×844` (`npm run dev`), then plan Phase 3B-2 (`PATCH /api/photos/:id` metadata edit & `SRCH` filters).
+- Blocked by: Local PostgreSQL 18 (`postgresql-x64-18`) awaits `.env` `DATABASE_URL` password for live DB migration/E2E runs; live browser upload/lightbox checks await `.env` Clerk + Cloudinary credentials; Chrome remote debugging (`chrome://inspect/#remote-debugging`) is not enabled for automated browser inspection.
 
 ## Decisions
+
+- 2026-11-26 Switched media storage from Cloudflare R2 to **Cloudinary Free Tier** (`CLOUDINARY_CLOUD_NAME`, `CLOUDINARY_API_KEY`, `CLOUDINARY_API_SECRET`) via signed `POST` `multipart/form-data` direct browser uploads and CDN delivery URLs (`apps/server/src/services/storage/cloudinary-storage.js`), removing `R2_*` env vars.
 
 - 2026-11-17 Approved `docs/PRD-PhotoStudio-MVP.md` and `docs/TechDesign-PhotoStudio-MVP.md` for PhotoStudio MVP (User level B — Developer).
 - 2026-11-17 Selected PERN stack in plain JavaScript (ESM) with Joi validation (no TypeScript / `typecheck`): React 19 + Vite PWA (`apps/client`), Express.js + Node.js 22 (`apps/server`), shared Joi schemas (`packages/shared`), and Render Managed PostgreSQL queried via `node-postgres` (`pg.Pool` + raw SQL migrations in `001_init.sql`, no Prisma).

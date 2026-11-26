@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { parseEnv } from './env.js';
+import { hasCloudinaryConfig, parseEnv } from './env.js';
 
 describe('parseEnv (Joi + Clerk)', () => {
   it('treats blank Clerk keys as undefined in development and sets default port', () => {
@@ -19,5 +19,27 @@ describe('parseEnv (Joi + Clerk)', () => {
         NODE_ENV: 'production',
       })
     ).toThrow(/DATABASE_URL.*CLERK_PUBLISHABLE_KEY.*CLERK_SECRET_KEY/);
+  });
+
+  it('detects Cloudinary credentials accurately via hasCloudinaryConfig', () => {
+    expect(hasCloudinaryConfig({})).toBe(false);
+    expect(
+      hasCloudinaryConfig(
+        parseEnv({
+          CLOUDINARY_CLOUD_NAME: 'demo',
+          CLOUDINARY_API_KEY: '   ',
+          CLOUDINARY_API_SECRET: 'secret',
+        })
+      )
+    ).toBe(false);
+    expect(
+      hasCloudinaryConfig(
+        parseEnv({
+          CLOUDINARY_CLOUD_NAME: 'demo',
+          CLOUDINARY_API_KEY: '123456',
+          CLOUDINARY_API_SECRET: 'secret',
+        })
+      )
+    ).toBe(true);
   });
 });

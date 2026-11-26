@@ -29,10 +29,9 @@ const envSchema = Joi.object({
     is: 'production',
     then: Joi.required(),
   }),
-  R2_ACCOUNT_ID: optionalNonEmpty,
-  R2_ACCESS_KEY_ID: optionalNonEmpty,
-  R2_SECRET_ACCESS_KEY: optionalNonEmpty,
-  R2_BUCKET: optionalNonEmpty,
+  CLOUDINARY_CLOUD_NAME: optionalNonEmpty,
+  CLOUDINARY_API_KEY: optionalNonEmpty,
+  CLOUDINARY_API_SECRET: optionalNonEmpty,
 }).unknown(true);
 
 /**
@@ -60,12 +59,11 @@ export function parseEnv(rawEnv = process.env) {
 
 export const env = parseEnv();
 
-/** Returns true when all Cloudflare R2 S3 credentials and bucket config are populated. */
-export function hasR2Config(config = env) {
+/** Returns true when all Cloudinary storage credentials are populated. */
+export function hasCloudinaryConfig(config = env) {
   return Boolean(
-    config.R2_ACCOUNT_ID &&
-      config.R2_ACCESS_KEY_ID &&
-      config.R2_SECRET_ACCESS_KEY &&
-      config.R2_BUCKET
+    config.CLOUDINARY_CLOUD_NAME &&
+      config.CLOUDINARY_API_KEY &&
+      config.CLOUDINARY_API_SECRET
   );
 }

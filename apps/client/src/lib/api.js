@@ -60,8 +60,9 @@ export function createPhotoStudioApi(client = createApiClient()) {
       uploadBinary(presignItem, file, options = {}) {
         return uploadExternal({
           url: presignItem.uploadUrl,
-          method: presignItem.method ?? 'PUT',
+          method: presignItem.method ?? 'POST',
           headers: presignItem.headers,
+          fields: presignItem.fields,
           body: file,
           onUploadProgress: options.onUploadProgress,
           signal: options.signal,

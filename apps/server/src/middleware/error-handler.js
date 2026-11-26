@@ -219,6 +219,15 @@ function classifyDevelopmentServerError(err) {
     };
   }
 
+  if (err?.storageProvider === 'cloudinary') {
+    return {
+      code: 'CLOUDINARY_STORAGE_ERROR',
+      message: `Cloudinary storage error: ${safeMessage}`,
+      trigger: 'cloudinary_storage',
+      hint: 'Check CLOUDINARY_CLOUD_NAME, CLOUDINARY_API_KEY, and CLOUDINARY_API_SECRET in .env',
+    };
+  }
+
   if (err?.$metadata || R2_ERROR_NAMES.has(err?.name)) {
     const sdkName = err?.name || 'S3Error';
     return {
