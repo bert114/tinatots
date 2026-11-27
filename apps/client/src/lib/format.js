@@ -9,6 +9,47 @@ const EXTENSION_TO_MIME = {
   heif: 'image/heif',
 };
 
+const MIME_LABELS = {
+  'image/jpeg': 'JPEG',
+  'image/jpg': 'JPEG',
+  'image/png': 'PNG',
+  'image/webp': 'WebP',
+  'image/heic': 'HEIC',
+  'image/heif': 'HEIF',
+};
+
+const FILTER_FORMAT_LABELS = {
+  jpeg: 'JPEG',
+  png: 'PNG',
+  webp: 'WebP',
+  heic: 'HEIC / HEIF',
+};
+
+const FILTER_SIZE_LABELS = {
+  lt_100kb: '< 100 KB',
+  '100kb_1mb': '100 KB – 1 MB',
+  gt_1mb: '> 1 MB',
+};
+
+const FILTER_ORIENTATION_LABELS = {
+  landscape: 'Landscape',
+  portrait: 'Portrait',
+  square: 'Square',
+};
+
+/** Formats an image MIME type into a concise user-facing label (e.g. `JPEG`, `HEIC`). */
+export function formatMimeLabel(mimeType) {
+  const normalized = String(mimeType ?? '').toLowerCase().trim();
+  if (!normalized) {
+    return '—';
+  }
+  if (MIME_LABELS[normalized]) {
+    return MIME_LABELS[normalized];
+  }
+  const subtype = normalized.split('/')[1];
+  return (subtype || normalized).toUpperCase();
+}
+
 /** Formats byte counts into readable B / KB / MB / GB labels. */
 export function formatBytes(bytes) {
   const value = Math.max(0, Number(bytes) || 0);
@@ -138,7 +179,51 @@ export function hasActivePhotoFilters(filters = DEFAULT_PHOTO_FILTERS) {
       filters.sizeBucket ||
       filters.orientation ||
       filters.from ||
-      filters.to ||
-      (filters.dateMode && filters.dateMode !== 'uploaded')
+      filters.to
   );
+}
+
+/** Builds removable display chips for currently active gallery filters. */
+export function getActivePhotoFilterChips(filters = DEFAULT_PHOTO_FILTERS) {
+  const chips = [];
+  const trimmedQ = filters.q?.trim();
+  if (trimmedQ) {
+    chips.push({ key: 'q', label: `Search: "${trimmedQ}"`, removePatch: { q: '' } });
+  }
+  if (filters.format) {
+    chips.push({
+      key: 'format',
+      label: `Format: ${FILTER_FORMAT_LABELS[filters.format] ?? filters.format.toUpperCase()}`,
+      removePatch: { format: '' },
+    });
+  }
+  if (filters.sizeBucket) {
+    chips.push({
+      key: 'sizeBucket',
+      label: `Size: ${FILTER_SIZE_LABELS[filters.sizeBucket] ?? filters.sizeBucket}`,
+      removePatch: { sizeBucket: '' },
+    });
+  }
+  if (filters.orientation) {
+    chips.push({
+      key: 'orientation',
+      label: `Orientation: ${FILTER_ORIENTATION_LABELS[filters.orientation] ?? filters.orientation}`,
+      removePatch: { orientation: '' },
+    });
+  }
+  if (filters.from || filters.to) {
+    const datePrefix = filters.dateMode === 'captured' ? 'Captured' : 'Uploaded';
+    const rangeLabel =
+      filters.from && filters.to
+        ? `${filters.from} – ${filters.to}`
+        : filters.from
+          ? `From ${filters.from}`
+          : `Until ${filters.to}`;
+    chips.push({
+      key: 'date',
+      label: `${datePrefix}: ${rangeLabel}`,
+      removePatch: { from: '', to: '' },
+    });
+  }
+  return chips;
 }

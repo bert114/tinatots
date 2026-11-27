@@ -67,8 +67,10 @@ describe('PhotoStudio Clerk Routing & Centralized Axios Homepage', () => {
 
     await waitFor(() => {
       expect(
-        screen.getByRole('heading', { level: 1, name: 'Welcome to PhotoStudio' })
+        screen.getByRole('heading', { level: 1, name: 'PhotoStudio' })
       ).toBeInTheDocument();
+      expect(screen.getByText('Unable to sync storage')).toBeInTheDocument();
+      expect(screen.queryByText('0 B / 5.00 GB')).not.toBeInTheDocument();
       expect(screen.getByRole('button', { name: 'Account Menu' })).toBeInTheDocument();
     });
 
@@ -79,5 +81,29 @@ describe('PhotoStudio Clerk Routing & Centralized Axios Homepage', () => {
     expect(
       meCall[0].headers?.get?.('Authorization') ?? meCall[0].headers?.Authorization
     ).toBe('Bearer clerk-jwt-token');
+  });
+
+  it('syncs workspace view tabs directly with /library, /albums, /booth, and /trash routes', async () => {
+    mockUseAuth.mockReturnValue({
+      isLoaded: true,
+      isSignedIn: true,
+      userId: 'user_2clerk123',
+      getToken: vi.fn().mockResolvedValue('clerk-jwt-token'),
+    });
+
+    axios.defaults.adapter = vi.fn(async (config) => ({
+      data: { photos: [], total: 0, albums: [] },
+      status: 200,
+      statusText: 'OK',
+      headers: {},
+      config,
+    }));
+
+    renderApp(['/trash']);
+
+    await waitFor(() => {
+      expect(screen.getByRole('tab', { name: 'Trash' })).toHaveAttribute('aria-selected', 'true');
+      expect(screen.getByRole('tabpanel')).toHaveAttribute('aria-labelledby', 'tab-trash');
+    });
   });
 });

@@ -32,7 +32,7 @@ export function PhotoFilterBar({ filters, onChange, onClear }) {
             Search photos
           </label>
           <Search
-            className="pointer-events-none absolute top-1/2 left-3 h-3.5 w-3.5 -translate-y-1/2 text-zinc-500"
+            className="pointer-events-none absolute top-1/2 left-3 h-3.5 w-3.5 -translate-y-1/2 text-zinc-400"
             aria-hidden="true"
           />
           <input
@@ -42,7 +42,7 @@ export function PhotoFilterBar({ filters, onChange, onClear }) {
             value={filters.q}
             placeholder="Search filename, caption, or tag..."
             onChange={(event) => updateField('q', event.target.value)}
-            className="w-full rounded-xl border border-zinc-800 bg-zinc-950 py-2 pr-3 pl-8 text-xs text-zinc-100 placeholder:text-zinc-500 focus:border-sky-500 focus:outline-none"
+            className="min-h-11 w-full rounded-xl border border-zinc-800 bg-zinc-950 py-2.5 pr-3 pl-9 text-base text-zinc-100 placeholder:text-zinc-400 focus:border-sky-500 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-sky-400 sm:text-xs"
           />
         </div>
 
@@ -55,7 +55,7 @@ export function PhotoFilterBar({ filters, onChange, onClear }) {
             aria-label="Filter by format"
             value={filters.format}
             onChange={(event) => updateField('format', event.target.value)}
-            className="w-full rounded-xl border border-zinc-800 bg-zinc-950 px-3 py-2 text-xs text-zinc-100 focus:border-sky-500 focus:outline-none"
+            className="min-h-11 w-full rounded-xl border border-zinc-800 bg-zinc-950 px-3 py-2.5 text-base text-zinc-100 focus:border-sky-500 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-sky-400 sm:text-xs"
           >
             <option value="">All Formats</option>
             <option value="jpeg">JPEG</option>
@@ -74,7 +74,7 @@ export function PhotoFilterBar({ filters, onChange, onClear }) {
             aria-label="Filter by file size"
             value={filters.sizeBucket}
             onChange={(event) => updateField('sizeBucket', event.target.value)}
-            className="w-full rounded-xl border border-zinc-800 bg-zinc-950 px-3 py-2 text-xs text-zinc-100 focus:border-sky-500 focus:outline-none"
+            className="min-h-11 w-full rounded-xl border border-zinc-800 bg-zinc-950 px-3 py-2.5 text-base text-zinc-100 focus:border-sky-500 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-sky-400 sm:text-xs"
           >
             <option value="">All Sizes</option>
             <option value="lt_100kb">&lt; 100 KB</option>
@@ -92,7 +92,7 @@ export function PhotoFilterBar({ filters, onChange, onClear }) {
             aria-label="Filter by orientation"
             value={filters.orientation}
             onChange={(event) => updateField('orientation', event.target.value)}
-            className="w-full rounded-xl border border-zinc-800 bg-zinc-950 px-3 py-2 text-xs text-zinc-100 focus:border-sky-500 focus:outline-none"
+            className="min-h-11 w-full rounded-xl border border-zinc-800 bg-zinc-950 px-3 py-2.5 text-base text-zinc-100 focus:border-sky-500 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-sky-400 sm:text-xs"
           >
             <option value="">All Orientations</option>
             <option value="landscape">Landscape</option>
@@ -104,7 +104,7 @@ export function PhotoFilterBar({ filters, onChange, onClear }) {
 
       <div className="flex flex-wrap items-center gap-2.5">
         <div className="flex items-center gap-2">
-          <label htmlFor={dateModeId} className="text-[11px] font-medium text-zinc-400">
+          <label htmlFor={dateModeId} className="text-xs font-medium text-zinc-400">
             Date By
           </label>
           <select
@@ -112,7 +112,7 @@ export function PhotoFilterBar({ filters, onChange, onClear }) {
             aria-label="Date filter mode"
             value={filters.dateMode}
             onChange={(event) => updateField('dateMode', event.target.value)}
-            className="rounded-xl border border-zinc-800 bg-zinc-950 px-2.5 py-1.5 text-xs text-zinc-100 focus:border-sky-500 focus:outline-none"
+            className="min-h-11 rounded-xl border border-zinc-800 bg-zinc-950 px-3 py-2 text-base text-zinc-100 focus:border-sky-500 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-sky-400 sm:text-xs"
           >
             <option value="uploaded">Upload Date</option>
             <option value="captured">Capture Date</option>
@@ -120,7 +120,7 @@ export function PhotoFilterBar({ filters, onChange, onClear }) {
         </div>
 
         <div className="flex items-center gap-1.5">
-          <label htmlFor={fromId} className="text-[11px] font-medium text-zinc-400">
+          <label htmlFor={fromId} className="text-xs font-medium text-zinc-400">
             From
           </label>
           <input
@@ -129,12 +129,12 @@ export function PhotoFilterBar({ filters, onChange, onClear }) {
             aria-label="From date"
             value={filters.from}
             onChange={(event) => updateField('from', event.target.value)}
-            className="rounded-xl border border-zinc-800 bg-zinc-950 px-2.5 py-1.5 text-xs text-zinc-100 focus:border-sky-500 focus:outline-none"
+            className="min-h-11 rounded-xl border border-zinc-800 bg-zinc-950 px-3 py-2 text-base text-zinc-100 focus:border-sky-500 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-sky-400 sm:text-xs"
           />
         </div>
 
         <div className="flex items-center gap-1.5">
-          <label htmlFor={toId} className="text-[11px] font-medium text-zinc-400">
+          <label htmlFor={toId} className="text-xs font-medium text-zinc-400">
             To
           </label>
           <input
@@ -143,7 +143,7 @@ export function PhotoFilterBar({ filters, onChange, onClear }) {
             aria-label="To date"
             value={filters.to}
             onChange={(event) => updateField('to', event.target.value)}
-            className="rounded-xl border border-zinc-800 bg-zinc-950 px-2.5 py-1.5 text-xs text-zinc-100 focus:border-sky-500 focus:outline-none"
+            className="min-h-11 rounded-xl border border-zinc-800 bg-zinc-950 px-3 py-2 text-base text-zinc-100 focus:border-sky-500 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-sky-400 sm:text-xs"
           />
         </div>
 
@@ -151,7 +151,7 @@ export function PhotoFilterBar({ filters, onChange, onClear }) {
           <button
             type="button"
             onClick={onClear}
-            className="ml-auto inline-flex items-center gap-1.5 rounded-xl border border-zinc-700 bg-zinc-900 px-3 py-1.5 text-xs font-medium text-zinc-200 transition hover:bg-zinc-800"
+            className="ml-auto inline-flex min-h-11 items-center gap-1.5 rounded-xl border border-zinc-700 bg-zinc-900 px-3.5 py-2 text-xs font-medium text-zinc-200 transition hover:bg-zinc-800 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-sky-400"
           >
             <X className="h-3.5 w-3.5" aria-hidden="true" />
             <span>Clear Filters</span>

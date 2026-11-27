@@ -11,6 +11,8 @@ Update this after major decisions, completed phases, or bugs that future agents 
 
 ## Decisions
 
+- 2026-11-27 Applied **Cozy Kawaii Stationery** theme to `HomePage.jsx` only (8 hex tokens, `border-2 border-[#C43670]` sticker borders, zero-blur `shadow-[0_2px_0_...]`, no `backdrop-blur`). Kept `gallery-popover-layer` / `gallery-popover-notch` / `gallery-popover-content` classes because `index.css` supplies positioning + enter/exit animations and `PhotoGallery.test.jsx` asserts them; Tailwind v4 utilities override the notch's dark colors. Child components and `index.css` are still dark-themed.
+
 - 2026-11-26 Implemented Phase 7C (`SHR-02`, `BOOTH-03`) Web Share API integration (`sharePhotoBlob` + `resolvePhotoExportFilename` in `apps/client/src/lib/web-share.js`): uses `navigator.canShare({ files })` + `navigator.share` with graceful `AbortError` handling, falls back to `ClipboardItem` + `navigator.clipboard.write` or blob download when unsupported, and wires Lightbox **Share** through `/api/photos/:id/download` (honoring `Strip GPS/EXIF` and `version`) plus Photo Booth post-capture **Share**.
 
 - 2026-11-26 Implemented Phase 7B (`EXP-02`, `SHR-03`) streaming batch `.zip` downloads (`POST /api/exports/zip`): installed `archiver@8.0.0` (ESM named export `ZipArchive`), validates `{ albumId } ^ { photoIds }` (`MAX_BATCH_FILES`), enforces Clerk + resource ownership + non-trashed status, streams objects sequentially (`zlib: { level: 1 }`) through `imageProcessor.prepareDownloadBuffer` (stripping EXIF/GPS by default), deduplicates colliding filenames, and adds Library **Select Multiple -> Download ZIP** plus Album **Download All (.zip)**.

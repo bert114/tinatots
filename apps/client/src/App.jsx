@@ -5,7 +5,7 @@ import { SignInView, SignUpView } from './components/auth/ClerkAuthViews';
 import { HomePage } from './components/home/HomePage';
 import { useApiClient } from './lib/api';
 
-function ProtectedHome() {
+function ProtectedHome({ view = 'library' }) {
   const { isLoaded, isSignedIn, userId } = useAuth();
   const api = useApiClient();
 
@@ -32,6 +32,7 @@ function ProtectedHome() {
 
   return (
     <HomePage
+      view={view}
       user={meQuery.data ?? null}
       isMeLoading={meQuery.isLoading}
       isMeError={meQuery.isError}
@@ -42,10 +43,14 @@ function ProtectedHome() {
 export function App() {
   return (
     <Routes>
-      <Route path="/" element={<ProtectedHome />} />
+      <Route path="/" element={<ProtectedHome view="library" />} />
+      <Route path="/library" element={<ProtectedHome view="library" />} />
+      <Route path="/albums" element={<ProtectedHome view="albums" />} />
+      <Route path="/booth" element={<ProtectedHome view="booth" />} />
+      <Route path="/trash" element={<ProtectedHome view="trash" />} />
       <Route path="/sign-in/*" element={<SignInView />} />
       <Route path="/sign-up/*" element={<SignUpView />} />
-      <Route path="*" element={<Navigate to="/" replace />} />
+      <Route path="*" element={<Navigate to="/library" replace />} />
     </Routes>
   );
 }

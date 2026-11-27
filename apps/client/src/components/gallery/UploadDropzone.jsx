@@ -1,15 +1,27 @@
 import { MAX_BATCH_FILES } from '@photostudio/shared';
 import { useQueryClient } from '@tanstack/react-query';
-import { AlertCircle, CheckCircle2, Loader2, Upload, X } from 'lucide-react';
-import { useId, useRef, useState } from 'react';
+import { AlertCircle, CheckCircle2, Loader2, RotateCw, Upload, X } from 'lucide-react';
+import { useEffect, useId, useRef, useState } from 'react';
 import { useApiClient } from '../../lib/api';
 import { validateClientPhotoFile } from '../../lib/format';
 
 const UPLOAD_CONCURRENCY = 3;
 
-export function UploadDropzone() {
+function isAbortError(err) {
+  return (
+    err?.name === 'AbortError' ||
+    err?.name === 'CanceledError' ||
+    err?.code === 'ERR_CANCELED'
+  );
+}
+
+export function UploadDropzone({ pendingFilesBatch = null, onPendingFilesHandled }) {
   const inputId = useId();
   const inputRef = useRef(null);
+  const dragDepthRef = useRef(0);
+  const lastBatchIdRef = useRef(null);
+  const handleFilesRef = useRef(null);
+  const abortControllerRef = useRef(null);
   const api = useApiClient();
   const queryClient = useQueryClient();
 
@@ -20,6 +32,110 @@ export function UploadDropzone() {
 
   function updateItem(id, patch) {
     setItems((prev) => prev.map((entry) => (entry.id === id ? { ...entry, ...patch } : entry)));
+  }
+
+  async function runUploadBatch(entriesToUpload) {
+    if (entriesToUpload.length === 0) {
+      return;
+    }
+
+    const controller = new AbortController();
+    abortControllerRef.current = controller;
+    const uploadIds = new Set(entriesToUpload.map((entry) => entry.id));
+
+    setBatchError(null);
+    setIsUploading(true);
+    try {
+      const { items: presigned } = await api.photos.presignBatch(
+        entriesToUpload.map((entry) => ({
+          filename: entry.file.name,
+          mimeType: entry.mimeType,
+          sizeBytes: entry.file.size,
+        })),
+        { signal: controller.signal }
+      );
+
+      let cursor = 0;
+      let anySucceeded = false;
+
+      async function runWorker() {
+        while (cursor < entriesToUpload.length) {
+          if (controller.signal.aborted) {
+            return;
+          }
+          const index = cursor;
+          cursor += 1;
+          const entry = entriesToUpload[index];
+          const signed = presigned[index];
+
+          try {
+            updateItem(entry.id, { status: 'uploading', message: 'Uploading to storage...' });
+            await api.photos.uploadBinary(signed, entry.file, { signal: controller.signal });
+
+            if (controller.signal.aborted) {
+              updateItem(entry.id, { status: 'cancelled', message: 'Cancelled' });
+              return;
+            }
+
+            updateItem(entry.id, { status: 'processing', message: 'Creating thumbnail...' });
+            await api.photos.complete(signed.photoId, { signal: controller.signal });
+
+            anySucceeded = true;
+            updateItem(entry.id, { status: 'done', message: 'Ready' });
+          } catch (err) {
+            if (controller.signal.aborted || isAbortError(err)) {
+              updateItem(entry.id, { status: 'cancelled', message: 'Cancelled' });
+            } else {
+              updateItem(entry.id, {
+                status: 'error',
+                message: err?.message ?? 'Upload failed',
+              });
+            }
+          }
+        }
+      }
+
+      const workers = Array.from(
+        { length: Math.min(UPLOAD_CONCURRENCY, entriesToUpload.length) },
+        () => runWorker()
+      );
+      await Promise.all(workers);
+
+      if (anySucceeded) {
+        await Promise.all([
+          queryClient.invalidateQueries({ queryKey: ['photos'] }),
+          queryClient.invalidateQueries({ queryKey: ['auth', 'me'] }),
+        ]);
+      }
+    } catch (err) {
+      if (controller.signal.aborted || isAbortError(err)) {
+        setItems((prev) =>
+          prev.map((entry) =>
+            uploadIds.has(entry.id) &&
+            (entry.status === 'queued' ||
+              entry.status === 'uploading' ||
+              entry.status === 'processing')
+              ? { ...entry, status: 'cancelled', message: 'Cancelled' }
+              : entry
+          )
+        );
+      } else {
+        const message = err?.message ?? 'Unable to start upload';
+        setBatchError(message);
+        setItems((prev) =>
+          prev.map((entry) =>
+            uploadIds.has(entry.id) && entry.status === 'queued'
+              ? { ...entry, status: 'error', message }
+              : entry
+          )
+        );
+      }
+    } finally {
+      if (abortControllerRef.current === controller) {
+        abortControllerRef.current = null;
+      }
+      setIsUploading(false);
+    }
   }
 
   async function handleFiles(fileList) {
@@ -61,76 +177,82 @@ export function UploadDropzone() {
       return;
     }
 
-    setIsUploading(true);
-    try {
-      const { items: presigned } = await api.photos.presignBatch(
-        validEntries.map((entry) => ({
-          filename: entry.file.name,
-          mimeType: entry.mimeType,
-          sizeBytes: entry.file.size,
-        }))
-      );
-
-      let cursor = 0;
-      let anySucceeded = false;
-
-      async function runWorker() {
-        while (cursor < validEntries.length) {
-          const index = cursor;
-          cursor += 1;
-          const entry = validEntries[index];
-          const signed = presigned[index];
-
-          try {
-            updateItem(entry.id, { status: 'uploading', message: 'Uploading to storage...' });
-            await api.photos.uploadBinary(signed, entry.file);
-
-            updateItem(entry.id, { status: 'processing', message: 'Creating thumbnail...' });
-            await api.photos.complete(signed.photoId);
-
-            anySucceeded = true;
-            updateItem(entry.id, { status: 'done', message: 'Ready' });
-          } catch (err) {
-            updateItem(entry.id, {
-              status: 'error',
-              message: err?.message ?? 'Upload failed',
-            });
-          }
-        }
-      }
-
-      const workers = Array.from(
-        { length: Math.min(UPLOAD_CONCURRENCY, validEntries.length) },
-        () => runWorker()
-      );
-      await Promise.all(workers);
-
-      if (anySucceeded) {
-        await Promise.all([
-          queryClient.invalidateQueries({ queryKey: ['photos'] }),
-          queryClient.invalidateQueries({ queryKey: ['auth', 'me'] }),
-        ]);
-      }
-    } catch (err) {
-      const message = err?.message ?? 'Unable to start upload';
-      setBatchError(message);
-      setItems((prev) =>
-        prev.map((entry) =>
-          entry.status === 'queued' ? { ...entry, status: 'error', message } : entry
-        )
-      );
-    } finally {
-      setIsUploading(false);
-    }
+    await runUploadBatch(validEntries);
   }
+
+  function handleCancelUpload() {
+    abortControllerRef.current?.abort();
+    setItems((prev) =>
+      prev.map((entry) =>
+        entry.status === 'queued' ||
+        entry.status === 'uploading' ||
+        entry.status === 'processing'
+          ? { ...entry, status: 'cancelled', message: 'Cancelled' }
+          : entry
+      )
+    );
+  }
+
+  async function handleRetryFailed() {
+    if (isUploading) {
+      return;
+    }
+    const retryable = items.filter(
+      (entry) => (entry.status === 'error' || entry.status === 'cancelled') && entry.file
+    );
+    if (retryable.length === 0) {
+      return;
+    }
+    const retryIds = new Set(retryable.map((entry) => entry.id));
+    setItems((prev) =>
+      prev.map((entry) =>
+        retryIds.has(entry.id) ? { ...entry, status: 'queued', message: 'Queued' } : entry
+      )
+    );
+    await runUploadBatch(retryable);
+  }
+
+  const retryableCount = items.filter(
+    (entry) => (entry.status === 'error' || entry.status === 'cancelled') && entry.file
+  ).length;
+
+  handleFilesRef.current = handleFiles;
+
+  useEffect(() => {
+    if (!pendingFilesBatch?.files?.length || pendingFilesBatch.id === lastBatchIdRef.current) {
+      return;
+    }
+    lastBatchIdRef.current = pendingFilesBatch.id;
+    onPendingFilesHandled?.();
+    handleFilesRef.current?.(pendingFilesBatch.files);
+  }, [pendingFilesBatch, onPendingFilesHandled]);
 
   function handleInputChange(event) {
     handleFiles(event.target.files);
     event.target.value = '';
   }
 
+  function handleDragEnter(event) {
+    event.preventDefault();
+    dragDepthRef.current += 1;
+    setIsDragging(true);
+  }
+
+  function handleDragOver(event) {
+    event.preventDefault();
+  }
+
+  function handleDragLeave(event) {
+    event.preventDefault();
+    dragDepthRef.current = Math.max(0, dragDepthRef.current - 1);
+    if (dragDepthRef.current === 0) {
+      setIsDragging(false);
+    }
+  }
+
   function handleDrop(event) {
     event.preventDefault();
+    dragDepthRef.current = 0;
     setIsDragging(false);
     if (!isUploading) {
       handleFiles(event.dataTransfer?.files);
@@ -140,13 +262,11 @@ export function UploadDropzone() {
   return (
     <section aria-label="Photo uploader" className="space-y-3">
       <div
-        onDragOver={(event) => {
-          event.preventDefault();
-          setIsDragging(true);
-        }}
-        onDragLeave={() => setIsDragging(false)}
+        onDragEnter={handleDragEnter}
+        onDragOver={handleDragOver}
+        onDragLeave={handleDragLeave}
         onDrop={handleDrop}
-        className={`flex flex-col items-center justify-between gap-4 rounded-2xl border border-dashed p-5 transition-colors sm:flex-row ${
+        className={`flex flex-col items-center justify-between gap-4 rounded-xl border border-dashed p-5 transition-colors sm:flex-row ${
           isDragging
             ? 'border-sky-400 bg-sky-950/30'
             : 'border-zinc-800 bg-zinc-900/60 hover:border-zinc-700'
@@ -177,7 +297,7 @@ export function UploadDropzone() {
             type="button"
             disabled={isUploading}
             onClick={() => inputRef.current?.click()}
-            className="inline-flex items-center gap-2 rounded-xl bg-sky-500 px-4 py-2.5 text-sm font-semibold text-zinc-950 transition hover:bg-sky-400 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-sky-400 disabled:cursor-not-allowed disabled:opacity-60"
+            className="inline-flex min-h-11 items-center gap-2 rounded-xl bg-sky-500 px-4 py-2.5 text-sm font-semibold text-zinc-950 transition hover:bg-sky-400 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-sky-400 disabled:cursor-not-allowed disabled:opacity-60"
           >
             {isUploading ? (
               <Loader2 className="h-4 w-4 animate-spin" aria-hidden="true" />
@@ -200,41 +320,72 @@ export function UploadDropzone() {
       ) : null}
 
       {items.length > 0 ? (
-        <div className="rounded-xl border border-zinc-800 bg-zinc-900/70 p-3">
-          <div className="mb-2 flex items-center justify-between">
-            <span className="text-xs font-medium text-zinc-300">
+        <div
+          aria-live="polite"
+          className="rounded-xl border border-zinc-800 bg-zinc-900/70 p-3"
+        >
+          <div className="mb-2 flex flex-wrap items-center justify-between gap-2">
+            <span className="tabular-nums text-xs font-medium text-zinc-300">
               Upload queue ({items.length})
             </span>
-            {!isUploading ? (
-              <button
-                type="button"
-                onClick={() => setItems([])}
-                className="inline-flex items-center gap-1 rounded px-1.5 py-0.5 text-xs text-zinc-400 hover:bg-zinc-800 hover:text-zinc-200"
-              >
-                <X className="h-3.5 w-3.5" aria-hidden="true" />
-                Clear
-              </button>
-            ) : null}
+            <div className="flex flex-wrap items-center gap-1.5">
+              {isUploading ? (
+                <button
+                  type="button"
+                  onClick={handleCancelUpload}
+                  className="inline-flex min-h-11 items-center gap-1.5 rounded-lg border border-rose-800/70 bg-rose-950/50 px-3 py-2 text-xs font-medium text-rose-200 transition hover:bg-rose-900/60 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-sky-400"
+                >
+                  <X className="h-3.5 w-3.5" aria-hidden="true" />
+                  <span>Cancel</span>
+                </button>
+              ) : (
+                <>
+                  {retryableCount > 0 ? (
+                    <button
+                      type="button"
+                      onClick={handleRetryFailed}
+                      className="inline-flex min-h-11 items-center gap-1.5 rounded-lg border border-sky-700/70 bg-sky-950/60 px-3 py-2 text-xs font-medium text-sky-200 transition hover:bg-sky-900/70 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-sky-400"
+                    >
+                      <RotateCw className="h-3.5 w-3.5" aria-hidden="true" />
+                      <span>Retry Failed ({retryableCount})</span>
+                    </button>
+                  ) : null}
+                  <button
+                    type="button"
+                    onClick={() => {
+                      setItems([]);
+                      setBatchError(null);
+                    }}
+                    className="inline-flex min-h-11 items-center gap-1 rounded-lg px-2.5 py-2 text-xs text-zinc-400 hover:bg-zinc-800 hover:text-zinc-200 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-sky-400"
+                  >
+                    <X className="h-3.5 w-3.5" aria-hidden="true" />
+                    <span>Clear</span>
+                  </button>
+                </>
+              )}
+            </div>
           </div>
           <ul className="space-y-1.5">
             {items.map((entry) => (
               <li
                 key={entry.id}
-                className="flex items-center justify-between gap-3 rounded-lg bg-zinc-950/60 px-3 py-1.5 text-xs"
+                className="flex min-w-0 items-center justify-between gap-3 rounded-lg bg-zinc-950/60 px-3 py-1.5 text-xs"
               >
-                <span className="truncate font-medium text-zinc-200">{entry.filename}</span>
+                <span className="min-w-0 truncate font-medium text-zinc-200">{entry.filename}</span>
                 <span
                   className={`inline-flex shrink-0 items-center gap-1.5 ${
                     entry.status === 'done'
                       ? 'text-emerald-400'
                       : entry.status === 'error'
                         ? 'text-rose-400'
-                        : 'text-sky-300'
+                        : entry.status === 'cancelled'
+                          ? 'text-amber-300'
+                          : 'text-sky-300'
                   }`}
                 >
                   {entry.status === 'done' ? (
                     <CheckCircle2 className="h-3.5 w-3.5" aria-hidden="true" />
-                  ) : entry.status === 'error' ? (
+                  ) : entry.status === 'error' || entry.status === 'cancelled' ? (
                     <AlertCircle className="h-3.5 w-3.5" aria-hidden="true" />
                   ) : (
                     <Loader2 className="h-3.5 w-3.5 animate-spin" aria-hidden="true" />

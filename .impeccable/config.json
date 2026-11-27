@@ -1,0 +1,17 @@
+{
+  "detector": {
+    "ignoreRules": [],
+    "ignoreFiles": [],
+    "ignoreValues": [
+      {
+        "rule": "border-accent-on-rounded",
+        "value": "*",
+        "files": [
+          "apps/client/src/components/home/HomePage.jsx"
+        ],
+        "createdAt": "2026-11-27T02:07:21.687Z",
+        "reason": "agent triage: L792 is the rotated popover pointer notch (top+left borders form the arrow); L875 uses border-t only on the unrounded mobile bar and a uniform 2px sticker border when rounded at md, per the approved Cozy Kawaii plan"
+      }
+    ]
+  }
+}

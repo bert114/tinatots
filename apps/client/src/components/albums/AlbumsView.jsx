@@ -283,16 +283,16 @@ export function AlbumsView({ onSelectPhoto }) {
             <div className="flex flex-wrap items-center gap-2">
               {photos.length > 0 ? (
                 <div className="flex flex-wrap items-center gap-2 rounded-xl border border-zinc-800 bg-zinc-900/70 px-3 py-1">
-                  <label className="inline-flex cursor-pointer items-center gap-1.5 text-xs text-zinc-300">
+                  <label className="inline-flex min-h-11 cursor-pointer items-center gap-2 px-1 text-xs text-zinc-300">
                     <input
                       type="checkbox"
-                      aria-label="Strip GPS/EXIF"
+                      aria-label="Remove location (GPS) & camera info"
                       checked={stripAlbumZipExif}
                       onChange={(event) => setStripAlbumZipExif(event.target.checked)}
                       disabled={downloadAlbumZipMutation.isPending}
-                      className="h-3.5 w-3.5 rounded border-zinc-700 bg-zinc-950 text-sky-500 focus:ring-sky-500"
+                      className="h-5 w-5 rounded border-zinc-700 bg-zinc-950 text-sky-500 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-sky-400"
                     />
-                    <span>Strip GPS/EXIF</span>
+                    <span>Remove location (GPS) &amp; camera info</span>
                   </label>
                   <button
                     type="button"
