@@ -1,0 +1,122 @@
+name: PhotoStudio CI/CD
+
+on:
+  push:
+    branches:
+      - '**'
+  pull_request:
+    branches:
+      - main
+      - master
+      - 'caniban*'
+  workflow_dispatch:
+
+concurrency:
+  group: ${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: true
+
+permissions:
+  contents: read
+
+jobs:
+  ci:
+    name: Lint, Migrate, Test & Build
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+
+    services:
+      postgres:
+        image: postgres:17-alpine
+        env:
+          POSTGRES_USER: postgres
+          POSTGRES_PASSWORD: postgres
+          POSTGRES_DB: photostudio_test
+        ports:
+          - 5432:5432
+        options: >-
+          --health-cmd="pg_isready -U postgres -d photostudio_test"
+          --health-interval=5s
+          --health-timeout=5s
+          --health-retries=10
+
+    env:
+      NODE_ENV: test
+      DATABASE_URL: postgres://postgres:postgres@localhost:5432/photostudio_test
+      APP_ORIGIN: http://localhost:5173
+      VITE_API_URL: /api
+      VITE_CLERK_PUBLISHABLE_KEY: ${{ vars.VITE_CLERK_PUBLISHABLE_KEY || 'pk_test_Y2xlcmsucGhvdG9zdHVkaW8ubG9jYWwk' }}
+
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Setup Node.js 22 LTS
+        uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+
+      - name: Install workspace dependencies
+        run: npm ci
+
+      - name: Run ESLint across workspaces
+        run: npm run lint
+
+      - name: Verify SQL migrations (idempotency check)
+        run: |
+          npm run db:migrate -w apps/server
+          npm run db:migrate -w apps/server
+
+      - name: Run unit and integration test suites
+        run: npm test
+
+      - name: Build production client PWA
+        env:
+          NODE_ENV: production
+        run: npm run build
+
+      - name: Upload built client artifact
+        uses: actions/upload-artifact@v4
+        with:
+          name: photostudio-client-dist
+          path: apps/client/dist
+          if-no-files-found: error
+          retention-days: 7
+
+  deploy:
+    name: Trigger Render CD
+    needs: ci
+    if: >-
+      github.event_name == 'push' &&
+      (github.ref == 'refs/heads/main' ||
+       github.ref == 'refs/heads/master' ||
+       startsWith(github.ref, 'refs/heads/caniban'))
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+
+    env:
+      RENDER_SERVER_DEPLOY_HOOK_URL: ${{ secrets.RENDER_SERVER_DEPLOY_HOOK_URL }}
+      RENDER_CLIENT_DEPLOY_HOOK_URL: ${{ secrets.RENDER_CLIENT_DEPLOY_HOOK_URL }}
+
+    steps:
+      - name: Trigger Render deploy hooks (when configured)
+        run: |
+          triggered=0
+
+          if [ -n "${RENDER_SERVER_DEPLOY_HOOK_URL}" ]; then
+            echo "Triggering Render deploy hook for photostudio-server..."
+            curl --fail --silent --show-error --retry 3 -X POST "${RENDER_SERVER_DEPLOY_HOOK_URL}"
+            triggered=1
+          fi
+
+          if [ -n "${RENDER_CLIENT_DEPLOY_HOOK_URL}" ]; then
+            echo "Triggering Render deploy hook for photostudio-client..."
+            curl --fail --silent --show-error --retry 3 -X POST "${RENDER_CLIENT_DEPLOY_HOOK_URL}"
+            triggered=1
+          fi
+
+          if [ "${triggered}" -eq 0 ]; then
+            echo "No RENDER_*_DEPLOY_HOOK_URL secrets configured; relying on Render Git auto-deploy after CI checks pass." >> "${GITHUB_STEP_SUMMARY}"
+          else
+            echo "Triggered configured Render deploy hook(s) for commit ${GITHUB_SHA}." >> "${GITHUB_STEP_SUMMARY}"
+          fi
