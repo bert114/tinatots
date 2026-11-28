@@ -3,10 +3,9 @@ services:
     name: photostudio-server
     runtime: node
     region: singapore
-    plan: starter
+    plan: free
     buildCommand: npm ci
-    preDeployCommand: npm run db:migrate -w apps/server
-    startCommand: npm run start -w apps/server
+    startCommand: npm run start:prod -w apps/server
     healthCheckPath: /api/health
     envVars:
       - key: NODE_ENV
@@ -14,9 +13,11 @@ services:
       - key: PORT
         value: 4000
       - key: DATABASE_URL
-        fromDatabase:
-          name: photostudio-db
-          property: connectionString
+        sync: false
+      - key: DEV_APP_ORIGIN
+        value: http://localhost:5173
+      - key: PROD_APP_ORIGIN
+        value: https://tinatots.onrender.com
       - key: APP_ORIGIN
         sync: false
       - key: CLERK_PUBLISHABLE_KEY
@@ -33,24 +34,21 @@ services:
   - type: web
     name: photostudio-client
     runtime: static
-    buildCommand: npm ci && npm run build
+    buildCommand: npm ci --include=dev && npm run build
     staticPublishPath: apps/client/dist
     envVars:
       - key: VITE_API_URL
         value: /api
+      - key: VITE_DEV_API_URL
+        value: http://localhost:4000/api
+      - key: VITE_PROD_API_URL
+        value: https://tinatots.onrender.com/api
       - key: VITE_CLERK_PUBLISHABLE_KEY
         sync: false
     routes:
       - type: rewrite
         source: /api/*
-        destination: https://photostudio-server.onrender.com/api/:splat
+        destination: https://tinatots.onrender.com/api/:splat
       - type: rewrite
         source: /*
         destination: /index.html
-
-databases:
-  - name: photostudio-db
-    region: singapore
-    plan: starter
-    databaseName: photostudio
-    user: photostudio

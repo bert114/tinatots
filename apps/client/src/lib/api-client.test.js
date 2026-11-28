@@ -16,6 +16,27 @@ function okResponse(config, data, status = 200) {
 describe('centralized Axios apiClient', () => {
   it('normalizes baseURL trailing slashes and attaches Clerk Bearer token unless auth=false', async () => {
     expect(resolveApiBaseUrl('http://localhost:4000/api///')).toBe('http://localhost:4000/api');
+    expect(resolveApiBaseUrl('https://tinatots.onrender.com/')).toBe(
+      'https://tinatots.onrender.com/api'
+    );
+    expect(
+      resolveApiBaseUrl(undefined, {
+        MODE: 'development',
+        DEV: true,
+        PROD: false,
+        VITE_DEV_API_URL: 'http://localhost:4000/',
+        VITE_PROD_API_URL: 'https://tinatots.onrender.com/',
+      })
+    ).toBe('http://localhost:4000/api');
+    expect(
+      resolveApiBaseUrl(undefined, {
+        MODE: 'production',
+        DEV: false,
+        PROD: true,
+        VITE_DEV_API_URL: 'http://localhost:4000/',
+        VITE_PROD_API_URL: 'https://tinatots.onrender.com/',
+      })
+    ).toBe('https://tinatots.onrender.com/api');
 
     const captured = [];
     const client = createApiClient({

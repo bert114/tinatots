@@ -43,7 +43,11 @@ jobs:
       NODE_ENV: test
       DATABASE_URL: postgres://postgres:postgres@localhost:5432/photostudio_test
       APP_ORIGIN: http://localhost:5173
+      DEV_APP_ORIGIN: http://localhost:5173
+      PROD_APP_ORIGIN: https://tinatots.onrender.com
       VITE_API_URL: /api
+      VITE_DEV_API_URL: http://localhost:4000/api
+      VITE_PROD_API_URL: https://tinatots.onrender.com/api
       VITE_CLERK_PUBLISHABLE_KEY: ${{ vars.VITE_CLERK_PUBLISHABLE_KEY || 'pk_test_Y2xlcmsucGhvdG9zdHVkaW8ubG9jYWwk' }}
 
     steps:

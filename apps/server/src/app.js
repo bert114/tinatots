@@ -69,9 +69,13 @@ export function createApp(options = {}) {
       referrerPolicy: { policy: 'no-referrer' },
     })
   );
+  const allowedOrigins = Array.isArray(env.APP_ORIGINS)
+    ? env.APP_ORIGINS
+    : [env.APP_ORIGIN].filter(Boolean);
+
   app.use(
     cors({
-      origin: env.APP_ORIGIN,
+      origin: allowedOrigins.length <= 1 ? allowedOrigins[0] : allowedOrigins,
       credentials: true,
     })
   );

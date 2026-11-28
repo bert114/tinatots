@@ -6,6 +6,7 @@
   "scripts": {
     "dev": "node --watch src/server.js",
     "start": "node src/server.js",
+    "start:prod": "node src/db/migrate.js && node src/server.js",
     "test": "vitest run",
     "db:migrate": "node src/db/migrate.js"
   },

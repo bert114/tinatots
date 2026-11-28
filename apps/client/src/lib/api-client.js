@@ -66,12 +66,39 @@ export function logApiErrorToConsole(error, config = {}, consoleImpl = console) 
   }
 }
 
-/** Normalizes base API URL by removing trailing slashes. */
-export function resolveApiBaseUrl(rawBaseUrl = import.meta.env.VITE_API_URL || API_PREFIX) {
-  const normalized = String(rawBaseUrl || API_PREFIX)
+/** Ensures an API base URL has no trailing slash and ends with `/api`. */
+export function ensureApiPrefix(rawUrl) {
+  const normalized = String(rawUrl || '')
     .trim()
     .replace(/\/+$/, '');
-  return normalized || API_PREFIX;
+  if (!normalized || normalized === API_PREFIX || normalized.endsWith(API_PREFIX)) {
+    return normalized || API_PREFIX;
+  }
+  return `${normalized}${API_PREFIX}`;
+}
+
+/**
+ * Resolves the API base URL from environment variables based on development vs production mode:
+ * - Production (`env.PROD` / `MODE === 'production'`): `env.VITE_PROD_API_URL || env.VITE_API_URL`
+ * - Development (`MODE === 'development'`): `env.VITE_DEV_API_URL || env.VITE_API_URL`
+ * - Test (`MODE === 'test'`): `env.VITE_API_URL || '/api'`
+ */
+export function resolveApiBaseUrl(rawBaseUrl, env = import.meta.env) {
+  if (typeof rawBaseUrl === 'string' && rawBaseUrl.trim() !== '') {
+    return ensureApiPrefix(rawBaseUrl);
+  }
+
+  const mode = env?.MODE;
+  const isProd = Boolean(env?.PROD || mode === 'production');
+  const isDev = mode === 'development' || (Boolean(env?.DEV) && mode !== 'test');
+
+  const selectedEnvUrl = isProd
+    ? env?.VITE_PROD_API_URL || env?.VITE_API_URL
+    : isDev
+      ? env?.VITE_DEV_API_URL || env?.VITE_API_URL
+      : env?.VITE_API_URL;
+
+  return ensureApiPrefix(selectedEnvUrl || API_PREFIX);
 }
 
 /** Structured error returned by the centralized Axios API connection layer. */
