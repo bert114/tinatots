@@ -18,6 +18,19 @@ import { useApiClient } from '../../lib/api';
 import { buildCssFilterString, renderBoothCaptureToBlob } from '../../lib/booth-filters';
 import { sharePhotoBlob } from '../../lib/web-share';
 
+// Cozy Kawaii Stationery tokens (DESIGN.md): Raspberry Rose ink outlines, zero-blur sticker shadows,
+// tactile press feedback, and Raspberry Rose focus rings. Camera stage stays neutral matte (#1E1E20).
+const PRESS_FX =
+  'transition-[transform,box-shadow,background-color,color] duration-150 ease-[cubic-bezier(0.16,1,0.3,1)] active:translate-y-[2px] active:shadow-none motion-reduce:transition-none motion-reduce:active:translate-y-0 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#C43670] disabled:cursor-not-allowed disabled:opacity-60 disabled:active:translate-y-0';
+
+function secondaryBtn(tone = 'bg-[#FBF4EB] hover:bg-[#FBC2D6] disabled:hover:bg-[#FBF4EB]') {
+  return `inline-flex min-h-11 items-center gap-1.5 rounded-xl border-2 border-[#C43670] px-3.5 py-2 text-xs font-bold text-[#6B1B3D] shadow-[0_2px_0_#C43670] ${tone} ${PRESS_FX}`;
+}
+
+const SECONDARY_BTN = secondaryBtn();
+
+const PRIMARY_BTN = `inline-flex min-h-11 items-center gap-2 rounded-xl border-2 border-[#C43670] bg-[#C43670] px-4 py-2.5 text-sm font-bold text-[#FBF4EB] shadow-[0_2px_0_#6B1B3D] hover:bg-[#F283AF] hover:text-[#6B1B3D] disabled:hover:bg-[#C43670] disabled:hover:text-[#FBF4EB] ${PRESS_FX}`;
+
 export function PhotoBoothView({ albums = [], onSavedToLibrary }) {
   const api = useApiClient();
   const queryClient = useQueryClient();
@@ -247,10 +260,10 @@ export function PhotoBoothView({ albums = [], onSavedToLibrary }) {
   const liveCssFilter = buildCssFilterString(presetId, intensity);
 
   return (
-    <div className="space-y-4">
-      <div className="grid grid-cols-1 gap-4 lg:grid-cols-3">
-        <div className="space-y-3 lg:col-span-2">
-          <div className="relative aspect-video w-full overflow-hidden rounded-2xl border border-zinc-800 bg-zinc-950">
+    <div className="space-y-4 text-[#6B1B3D]">
+      <div className="grid grid-cols-1 gap-4 sm:gap-5 lg:grid-cols-3">
+        <div className="space-y-4 lg:col-span-2">
+          <div className="relative aspect-video w-full overflow-hidden rounded-[24px] border-2 border-[#C43670] bg-[#1E1E20] shadow-[0_3px_0_#C43670]">
             <video
               ref={videoRef}
               autoPlay
@@ -272,43 +285,55 @@ export function PhotoBoothView({ albums = [], onSavedToLibrary }) {
               <img
                 src={captured.previewUrl}
                 alt="Photo Booth capture preview"
-                className="h-full w-full object-contain bg-zinc-950"
+                className="h-full w-full bg-[#1E1E20] object-contain"
               />
             ) : cameraStatus === 'loading' ? (
-              <div className="flex h-full items-center justify-center text-xs text-zinc-400">
-                Starting camera...
+              <div className="flex h-full items-center justify-center p-4">
+                <span
+                  role="status"
+                  className="inline-flex items-center gap-2 rounded-full border-2 border-[#C43670] bg-[#FBF4EB] px-4 py-2 text-xs font-bold text-[#6B1B3D] shadow-[0_2px_0_#C43670]"
+                >
+                  <Camera className="h-4 w-4 text-[#C43670]" aria-hidden="true" />
+                  Starting camera...
+                </span>
               </div>
             ) : cameraStatus === 'error' ? (
-              <div
-                role="alert"
-                className="flex h-full flex-col items-center justify-center gap-3 px-6 text-center"
-              >
-                <AlertCircle className="h-9 w-9 text-amber-400" aria-hidden="true" />
-                <div className="space-y-1">
-                  <p className="text-sm font-semibold text-zinc-100">Camera unavailable</p>
-                  <p className="max-w-sm text-xs text-zinc-400">{cameraError}</p>
-                </div>
-                <button
-                  type="button"
-                  onClick={() => {
-                    setCameraStatus('loading');
-                    setCameraError('');
-                    setCameraRetryKey((prev) => prev + 1);
-                  }}
-                  className="inline-flex items-center gap-1.5 rounded-xl border border-zinc-700 bg-zinc-900 px-3.5 py-2 text-xs font-medium text-zinc-100 transition hover:bg-zinc-800"
+              <div className="flex h-full items-center justify-center overflow-y-auto p-4">
+                <div
+                  role="alert"
+                  className="flex max-w-sm flex-col items-center gap-3 rounded-[20px] border-2 border-[#C43670] bg-[#FBF4EB] px-6 py-5 text-center shadow-[0_2px_0_#C43670]"
                 >
-                  <RefreshCw className="h-3.5 w-3.5" aria-hidden="true" />
-                  <span>Retry Camera</span>
-                </button>
+                  <span className="inline-flex h-12 w-12 items-center justify-center rounded-[16px] border-2 border-[#C43670] bg-[#F3CC97] shadow-[0_2px_0_#C43670]">
+                    <AlertCircle className="h-6 w-6 text-[#C43670]" aria-hidden="true" />
+                  </span>
+                  <div className="space-y-1">
+                    <p className="text-base font-extrabold tracking-tight text-[#C43670]">
+                      Camera unavailable
+                    </p>
+                    <p className="text-xs font-semibold text-[#6B1B3D]">{cameraError}</p>
+                  </div>
+                  <button
+                    type="button"
+                    onClick={() => {
+                      setCameraStatus('loading');
+                      setCameraError('');
+                      setCameraRetryKey((prev) => prev + 1);
+                    }}
+                    className={PRIMARY_BTN}
+                  >
+                    <RefreshCw className="h-4 w-4" aria-hidden="true" />
+                    <span>Retry Camera</span>
+                  </button>
+                </div>
               </div>
             ) : null}
 
             {activeCountdown !== null ? (
               <div
                 aria-live="assertive"
-                className="absolute inset-0 flex items-center justify-center bg-black/45"
+                className="absolute inset-0 flex items-center justify-center bg-[#1E1E20]/55"
               >
-                <span className="text-6xl font-bold text-white drop-shadow-lg">
+                <span className="flex h-24 w-24 items-center justify-center rounded-full border-2 border-[#C43670] bg-[#FBF4EB] text-5xl font-extrabold tracking-wider text-[#C43670] tabular-nums shadow-[0_4px_0_#C43670] sm:h-28 sm:w-28 sm:text-6xl">
                   {activeCountdown}
                 </span>
               </div>
@@ -316,30 +341,22 @@ export function PhotoBoothView({ albums = [], onSavedToLibrary }) {
           </div>
 
           {captured ? (
-            <div className="flex flex-wrap items-center justify-between gap-3 rounded-2xl border border-zinc-800 bg-zinc-900/60 p-3.5">
+            <div className="flex flex-wrap items-center justify-between gap-3 rounded-[22px] border-2 border-[#C43670] bg-[#FBD9E5] p-3.5 shadow-[0_2px_0_#C43670]">
               <div className="flex flex-wrap items-center gap-2">
-                <button
-                  type="button"
-                  onClick={handleRetake}
-                  className="inline-flex items-center gap-1.5 rounded-xl border border-zinc-700 bg-zinc-900 px-3.5 py-2 text-xs font-medium text-zinc-200 transition hover:bg-zinc-800"
-                >
-                  <RotateCcw className="h-3.5 w-3.5" aria-hidden="true" />
+                <button type="button" onClick={handleRetake} className={SECONDARY_BTN}>
+                  <RotateCcw className="h-3.5 w-3.5 text-[#C43670]" aria-hidden="true" />
                   <span>Retake</span>
                 </button>
-                <button
-                  type="button"
-                  onClick={handleDownload}
-                  className="inline-flex items-center gap-1.5 rounded-xl border border-zinc-700 bg-zinc-900 px-3.5 py-2 text-xs font-medium text-zinc-200 transition hover:bg-zinc-800"
-                >
-                  <Download className="h-3.5 w-3.5" aria-hidden="true" />
+                <button type="button" onClick={handleDownload} className={SECONDARY_BTN}>
+                  <Download className="h-3.5 w-3.5 text-[#C43670]" aria-hidden="true" />
                   <span>Download</span>
                 </button>
                 <button
                   type="button"
                   onClick={() => void handleShare()}
-                  className="inline-flex items-center gap-1.5 rounded-xl border border-indigo-700/70 bg-indigo-950/60 px-3.5 py-2 text-xs font-medium text-indigo-200 transition hover:bg-indigo-900/70"
+                  className={secondaryBtn('bg-[#F3CC97] hover:bg-[#F283AF]')}
                 >
-                  <Share2 className="h-3.5 w-3.5" aria-hidden="true" />
+                  <Share2 className="h-3.5 w-3.5 text-[#C43670]" aria-hidden="true" />
                   <span>Share</span>
                 </button>
               </div>
@@ -351,7 +368,7 @@ export function PhotoBoothView({ albums = [], onSavedToLibrary }) {
                     aria-label="Save to album"
                     value={selectedAlbumId}
                     onChange={(event) => setSelectedAlbumId(event.target.value)}
-                    className="rounded-xl border border-zinc-800 bg-zinc-950 px-3 py-2 text-xs text-zinc-100 focus:border-sky-500 focus:outline-none"
+                    className="min-h-11 rounded-xl border-2 border-[#C43670] bg-[#FBF4EB] px-3 py-2 text-base font-semibold text-[#6B1B3D] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#C43670] sm:text-xs"
                   >
                     <option value="">Library Only</option>
                     {albums.map((album) => (
@@ -366,9 +383,9 @@ export function PhotoBoothView({ albums = [], onSavedToLibrary }) {
                   type="button"
                   disabled={saveStatus === 'saving' || saveStatus === 'saved'}
                   onClick={handleSaveToVault}
-                  className="inline-flex items-center gap-1.5 rounded-xl bg-sky-500 px-4 py-2 text-xs font-semibold text-zinc-950 transition hover:bg-sky-400 disabled:opacity-60"
+                  className={PRIMARY_BTN}
                 >
-                  <Save className="h-3.5 w-3.5" aria-hidden="true" />
+                  <Save className="h-4 w-4" aria-hidden="true" />
                   <span>
                     {saveStatus === 'saving'
                       ? 'Saving...'
@@ -380,7 +397,7 @@ export function PhotoBoothView({ albums = [], onSavedToLibrary }) {
               </div>
             </div>
           ) : (
-            <div className="flex flex-wrap items-center justify-between gap-3 rounded-2xl border border-zinc-800 bg-zinc-900/60 p-3.5">
+            <div className="flex flex-wrap items-center justify-between gap-3 rounded-[22px] border-2 border-[#C43670] bg-[#FBD9E5] p-3.5 shadow-[0_2px_0_#C43670]">
               <div className="flex flex-wrap items-center gap-2">
                 <button
                   type="button"
@@ -388,9 +405,9 @@ export function PhotoBoothView({ albums = [], onSavedToLibrary }) {
                     setCameraStatus('loading');
                     setFacingMode((prev) => (prev === 'user' ? 'environment' : 'user'));
                   }}
-                  className="inline-flex items-center gap-1.5 rounded-xl border border-zinc-700 bg-zinc-900 px-3 py-2 text-xs font-medium text-zinc-200 transition hover:bg-zinc-800"
+                  className={SECONDARY_BTN}
                 >
-                  <SwitchCamera className="h-3.5 w-3.5" aria-hidden="true" />
+                  <SwitchCamera className="h-3.5 w-3.5 text-[#C43670]" aria-hidden="true" />
                   <span>{facingMode === 'user' ? 'Front Camera' : 'Rear Camera'}</span>
                 </button>
 
@@ -398,27 +415,27 @@ export function PhotoBoothView({ albums = [], onSavedToLibrary }) {
                   type="button"
                   aria-pressed={mirrored}
                   onClick={() => setMirrored((prev) => !prev)}
-                  className={`inline-flex items-center gap-1.5 rounded-xl border px-3 py-2 text-xs font-medium transition ${
-                    mirrored
-                      ? 'border-sky-600/70 bg-sky-950/60 text-sky-200'
-                      : 'border-zinc-700 bg-zinc-900 text-zinc-300 hover:bg-zinc-800'
-                  }`}
+                  className={mirrored ? secondaryBtn('bg-[#F283AF]') : SECONDARY_BTN}
                 >
-                  <FlipHorizontal className="h-3.5 w-3.5" aria-hidden="true" />
+                  <FlipHorizontal className="h-3.5 w-3.5 text-[#C43670]" aria-hidden="true" />
                   <span>Mirror Preview</span>
                 </button>
 
-                <div className="inline-flex items-center gap-1 rounded-xl border border-zinc-800 bg-zinc-950 p-1">
+                <div
+                  role="group"
+                  aria-label="Countdown timer"
+                  className="inline-flex min-h-11 items-center gap-1 rounded-xl border-2 border-[#C43670] bg-[#FBF4EB] p-1"
+                >
                   {BOOTH_COUNTDOWN_SECONDS.map((sec) => (
                     <button
                       key={sec}
                       type="button"
                       aria-pressed={countdownSec === sec}
                       onClick={() => setCountdownSec(sec)}
-                      className={`rounded-lg px-2.5 py-1 text-xs font-medium transition ${
+                      className={`min-h-8 min-w-10 rounded-lg border-2 px-2.5 py-1 text-xs font-bold tabular-nums text-[#6B1B3D] transition-colors duration-150 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#C43670] motion-reduce:transition-none ${
                         countdownSec === sec
-                          ? 'bg-zinc-800 text-white'
-                          : 'text-zinc-400 hover:text-zinc-200'
+                          ? 'border-[#C43670] bg-[#F3CC97]'
+                          : 'border-transparent hover:bg-[#FBD9E5]'
                       }`}
                     >
                       {sec === 0 ? 'Off' : `${sec}s`}
@@ -431,7 +448,7 @@ export function PhotoBoothView({ albums = [], onSavedToLibrary }) {
                 type="button"
                 disabled={cameraStatus !== 'ready' || activeCountdown !== null}
                 onClick={handleCaptureClick}
-                className="inline-flex items-center gap-2 rounded-xl bg-sky-500 px-4 py-2.5 text-xs font-semibold text-zinc-950 transition hover:bg-sky-400 disabled:cursor-not-allowed disabled:opacity-60"
+                className={PRIMARY_BTN}
               >
                 <Camera className="h-4 w-4" aria-hidden="true" />
                 <span>{activeCountdown !== null ? `Capturing in ${activeCountdown}...` : 'Capture Photo'}</span>
@@ -442,16 +459,14 @@ export function PhotoBoothView({ albums = [], onSavedToLibrary }) {
           {saveMessage ? (
             <div
               role={saveStatus === 'error' ? 'alert' : 'status'}
-              className={`flex items-center gap-2 rounded-xl border px-3.5 py-2.5 text-xs ${
-                saveStatus === 'error'
-                  ? 'border-rose-900/60 bg-rose-950/40 text-rose-200'
-                  : 'border-emerald-900/60 bg-emerald-950/40 text-emerald-200'
+              className={`flex items-center gap-2 rounded-xl border-2 border-[#C43670] px-3.5 py-2.5 text-xs font-semibold text-[#6B1B3D] shadow-[0_2px_0_#C43670] ${
+                saveStatus === 'error' ? 'bg-[#FBC2D6]' : 'bg-[#F3CC97]'
               }`}
             >
               {saveStatus === 'error' ? (
-                <AlertCircle className="h-4 w-4 shrink-0" aria-hidden="true" />
+                <AlertCircle className="h-4 w-4 shrink-0 text-[#C43670]" aria-hidden="true" />
               ) : (
-                <CheckCircle2 className="h-4 w-4 shrink-0" aria-hidden="true" />
+                <CheckCircle2 className="h-4 w-4 shrink-0 text-[#C43670]" aria-hidden="true" />
               )}
               <span>{saveMessage}</span>
             </div>
@@ -460,9 +475,9 @@ export function PhotoBoothView({ albums = [], onSavedToLibrary }) {
           {shareMessage ? (
             <div
               role="status"
-              className="flex items-center gap-2 rounded-xl border border-indigo-900/60 bg-indigo-950/40 px-3.5 py-2.5 text-xs text-indigo-200"
+              className="flex items-center gap-2 rounded-xl border-2 border-[#C43670] bg-[#FBF4EB] px-3.5 py-2.5 text-xs font-semibold text-[#6B1B3D] shadow-[0_2px_0_#C43670]"
             >
-              <Share2 className="h-4 w-4 shrink-0" aria-hidden="true" />
+              <Share2 className="h-4 w-4 shrink-0 text-[#C43670]" aria-hidden="true" />
               <span>{shareMessage}</span>
             </div>
           ) : null}
@@ -470,49 +485,51 @@ export function PhotoBoothView({ albums = [], onSavedToLibrary }) {
 
         <aside
           aria-label="Photo Booth filters"
-          className="space-y-4 rounded-2xl border border-zinc-800 bg-zinc-900/50 p-4"
+          className="self-start overflow-hidden rounded-[24px] border-2 border-[#C43670] bg-[#FBD9E5] shadow-[0_2px_0_#C43670]"
         >
-          <div className="flex items-center gap-2 text-xs font-semibold tracking-wide text-zinc-300 uppercase">
-            <Sliders className="h-4 w-4 text-sky-400" aria-hidden="true" />
-            <span>Live Filters</span>
+          <div className="flex items-center gap-2 border-b-2 border-[#C43670] bg-[#F3CC97] px-4 py-3">
+            <Sliders className="h-4 w-4 text-[#C43670]" aria-hidden="true" />
+            <h2 className="text-sm font-extrabold tracking-wide text-[#6B1B3D]">Live Filters</h2>
           </div>
 
-          <div className="space-y-1.5">
-            <div className="flex items-center justify-between text-xs">
-              <label htmlFor={intensityId} className="font-medium text-zinc-300">
-                Filter Intensity
-              </label>
-              <span className="tabular-nums text-zinc-400">{intensity}%</span>
-            </div>
-            <input
-              id={intensityId}
-              type="range"
-              min={0}
-              max={100}
-              value={intensity}
-              disabled={Boolean(captured)}
-              onChange={(event) => setIntensity(Number(event.target.value))}
-              className="w-full accent-sky-400"
-            />
-          </div>
-
-          <div className="grid grid-cols-2 gap-2">
-            {BOOTH_FILTER_PRESETS.map((preset) => (
-              <button
-                key={preset.id}
-                type="button"
+          <div className="space-y-4 p-4">
+            <div className="space-y-2 rounded-2xl border-2 border-[#C43670] bg-[#FBF4EB] p-3">
+              <div className="flex items-center justify-between text-xs">
+                <label htmlFor={intensityId} className="font-bold text-[#6B1B3D]">
+                  Filter Intensity
+                </label>
+                <span className="font-extrabold tabular-nums text-[#C43670]">{intensity}%</span>
+              </div>
+              <input
+                id={intensityId}
+                type="range"
+                min={0}
+                max={100}
+                value={intensity}
                 disabled={Boolean(captured)}
-                aria-pressed={presetId === preset.id}
-                onClick={() => setPresetId(preset.id)}
-                className={`rounded-xl border px-3 py-2 text-left text-xs font-medium transition disabled:opacity-60 ${
-                  presetId === preset.id
-                    ? 'border-sky-500/80 bg-sky-950/60 text-sky-200'
-                    : 'border-zinc-800 bg-zinc-950 text-zinc-300 hover:border-zinc-700'
-                }`}
-              >
-                {preset.label}
-              </button>
-            ))}
+                onChange={(event) => setIntensity(Number(event.target.value))}
+                className="w-full cursor-pointer accent-[#C43670] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#C43670] disabled:cursor-not-allowed disabled:opacity-60"
+              />
+            </div>
+
+            <div className="grid grid-cols-2 gap-2">
+              {BOOTH_FILTER_PRESETS.map((preset) => (
+                <button
+                  key={preset.id}
+                  type="button"
+                  disabled={Boolean(captured)}
+                  aria-pressed={presetId === preset.id}
+                  onClick={() => setPresetId(preset.id)}
+                  className={`min-h-11 rounded-[16px] border-2 border-[#C43670] px-3 py-2 text-left text-xs font-bold text-[#6B1B3D] ${PRESS_FX} ${
+                    presetId === preset.id
+                      ? 'bg-[#F283AF] shadow-[0_2px_0_#C43670]'
+                      : 'bg-[#FBF4EB] hover:bg-[#FBC2D6] disabled:hover:bg-[#FBF4EB]'
+                  }`}
+                >
+                  {preset.label}
+                </button>
+              ))}
+            </div>
           </div>
         </aside>
       </div>
