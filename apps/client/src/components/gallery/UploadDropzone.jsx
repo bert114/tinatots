@@ -313,17 +313,17 @@ export function UploadDropzone({
         onDragOver={handleDragOver}
         onDragLeave={handleDragLeave}
         onDrop={handleDrop}
-        className={`flex flex-col items-center justify-between gap-4 rounded-xl border border-dashed p-5 transition-colors sm:flex-row ${
+        className={`upload-dropzone-well flex flex-col items-center justify-between gap-4 rounded-[24px] border-2 border-[#C43670] p-5 transition-colors sm:flex-row ${
           isDragging
-            ? 'border-sky-400 bg-sky-950/30'
-            : 'border-zinc-800 bg-zinc-900/60 hover:border-zinc-700'
+            ? 'border-solid bg-[#F3CC97]'
+            : 'border-dashed bg-[#FBF4EB] hover:bg-[#FBD9E5]/40'
         }`}
       >
         <div className="space-y-1 text-center sm:text-left">
-          <p className="text-sm font-medium text-zinc-100">
+          <p className="text-sm font-extrabold text-[#6B1B3D]">
             Upload JPEG, PNG, WebP, or HEIC photos
           </p>
-          <p className="text-xs text-zinc-400">
+          <p className={`text-xs font-semibold ${isDragging ? 'text-[#6B1B3D]' : 'text-[#9B5672]'}`}>
             Up to 20 MB per photo and 25 files per batch inside your 5 GB vault.
           </p>
         </div>
@@ -344,10 +344,10 @@ export function UploadDropzone({
             type="button"
             disabled={isUploading}
             onClick={() => inputRef.current?.click()}
-            className="inline-flex min-h-11 items-center gap-2 rounded-xl bg-sky-500 px-4 py-2.5 text-sm font-semibold text-zinc-950 transition hover:bg-sky-400 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-sky-400 disabled:cursor-not-allowed disabled:opacity-60"
+            className="inline-flex min-h-11 items-center gap-2 rounded-[16px] border-2 border-[#C43670] bg-[#C43670] px-4 py-2.5 text-sm font-bold text-[#FBF4EB] shadow-[0_2px_0_#6B1B3D] transition-colors hover:bg-[#F283AF] hover:text-[#6B1B3D] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#C43670] disabled:cursor-not-allowed disabled:opacity-60"
           >
             {isUploading ? (
-              <Loader2 className="h-4 w-4 animate-spin" aria-hidden="true" />
+              <Loader2 className="h-4 w-4 animate-spin motion-reduce:animate-none" aria-hidden="true" />
             ) : (
               <Upload className="h-4 w-4" aria-hidden="true" />
             )}
@@ -377,9 +377,9 @@ export function UploadDropzone({
       {batchError ? (
         <div
           role="alert"
-          className="flex items-center gap-2 rounded-xl border border-rose-900/60 bg-rose-950/40 px-3.5 py-2.5 text-xs text-rose-200"
+          className="flex items-center gap-2 rounded-[16px] border-2 border-[#C43670] bg-[#FBC2D6] px-3.5 py-2.5 text-xs font-bold text-[#6B1B3D]"
         >
-          <AlertCircle className="h-4 w-4 shrink-0 text-rose-400" aria-hidden="true" />
+          <AlertCircle className="h-4 w-4 shrink-0 text-[#C43670]" aria-hidden="true" />
           <span>{batchError}</span>
         </div>
       ) : null}
@@ -387,10 +387,10 @@ export function UploadDropzone({
       {items.length > 0 ? (
         <div
           aria-live="polite"
-          className="rounded-xl border border-zinc-800 bg-zinc-900/70 p-3"
+          className="overflow-hidden rounded-[24px] border-2 border-[#C43670] bg-[#FBD9E5]"
         >
-          <div className="mb-2 flex flex-wrap items-center justify-between gap-2">
-            <span className="tabular-nums text-xs font-medium text-zinc-300">
+          <div className="flex flex-wrap items-center justify-between gap-2 border-b-2 border-[#C43670] bg-[#F3CC97] px-3.5 py-2">
+            <span className="tabular-nums text-xs font-extrabold text-[#6B1B3D]">
               Upload queue ({items.length})
             </span>
             <div className="flex flex-wrap items-center gap-1.5">
@@ -398,7 +398,7 @@ export function UploadDropzone({
                 <button
                   type="button"
                   onClick={handleCancelUpload}
-                  className="inline-flex min-h-11 items-center gap-1.5 rounded-lg border border-rose-800/70 bg-rose-950/50 px-3 py-2 text-xs font-medium text-rose-200 transition hover:bg-rose-900/60 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-sky-400"
+                  className="inline-flex min-h-11 items-center gap-1.5 rounded-[16px] border-2 border-[#6B1B3D] bg-[#6B1B3D] px-3 py-2 text-xs font-bold text-[#FBF4EB] shadow-[0_2px_0_#C43670] transition-colors hover:bg-[#FBC2D6] hover:text-[#6B1B3D] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#C43670]"
                 >
                   <X className="h-3.5 w-3.5" aria-hidden="true" />
                   <span>Cancel</span>
@@ -409,7 +409,7 @@ export function UploadDropzone({
                     <button
                       type="button"
                       onClick={handleRetryFailed}
-                      className="inline-flex min-h-11 items-center gap-1.5 rounded-lg border border-sky-700/70 bg-sky-950/60 px-3 py-2 text-xs font-medium text-sky-200 transition hover:bg-sky-900/70 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-sky-400"
+                      className="inline-flex min-h-11 items-center gap-1.5 rounded-[16px] border-2 border-[#C43670] bg-[#FBF4EB] px-3 py-2 text-xs font-bold text-[#6B1B3D] shadow-[0_2px_0_#C43670] transition-colors hover:bg-[#F283AF] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#C43670]"
                     >
                       <RotateCw className="h-3.5 w-3.5" aria-hidden="true" />
                       <span>Retry Failed ({retryableCount})</span>
@@ -422,7 +422,7 @@ export function UploadDropzone({
                       setBatchError(null);
                       setAlbumAttachStatus(null);
                     }}
-                    className="inline-flex min-h-11 items-center gap-1 rounded-lg px-2.5 py-2 text-xs text-zinc-400 hover:bg-zinc-800 hover:text-zinc-200 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-sky-400"
+                    className="inline-flex min-h-11 items-center gap-1 rounded-[16px] border-2 border-[#C43670] bg-[#FBF4EB] px-3 py-2 text-xs font-bold text-[#6B1B3D] transition-colors hover:bg-[#FBC2D6] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#C43670]"
                   >
                     <X className="h-3.5 w-3.5" aria-hidden="true" />
                     <span>Clear</span>
@@ -431,30 +431,30 @@ export function UploadDropzone({
               )}
             </div>
           </div>
-          <ul className="space-y-1.5">
+          <ul className="divide-y-2 divide-[#C43670]/20">
             {items.map((entry) => (
               <li
                 key={entry.id}
-                className="flex min-w-0 items-center justify-between gap-3 rounded-lg bg-zinc-950/60 px-3 py-1.5 text-xs"
+                className="flex min-w-0 items-center justify-between gap-3 px-3.5 py-2.5 text-xs odd:bg-[#FBF4EB] even:bg-[#FBD9E5]"
               >
-                <span className="min-w-0 truncate font-medium text-zinc-200">{entry.filename}</span>
+                <span className="min-w-0 truncate font-bold text-[#6B1B3D]">{entry.filename}</span>
                 <span
-                  className={`inline-flex shrink-0 items-center gap-1.5 ${
+                  className={`inline-flex shrink-0 items-center gap-1.5 font-bold ${
                     entry.status === 'done'
-                      ? 'text-emerald-400'
+                      ? 'text-[#6B1B3D]'
                       : entry.status === 'error'
-                        ? 'text-rose-400'
+                        ? 'rounded-full border-2 border-[#6B1B3D] bg-[#FBC2D6] px-2 py-0.5 text-[#6B1B3D]'
                         : entry.status === 'cancelled'
-                          ? 'text-amber-300'
-                          : 'text-sky-300'
+                          ? 'rounded-full border-2 border-[#C43670] bg-[#F3CC97] px-2 py-0.5 text-[#6B1B3D]'
+                          : 'text-[#6B1B3D]'
                   }`}
                 >
                   {entry.status === 'done' ? (
-                    <CheckCircle2 className="h-3.5 w-3.5" aria-hidden="true" />
+                    <CheckCircle2 className="h-3.5 w-3.5 text-[#C43670]" aria-hidden="true" />
                   ) : entry.status === 'error' || entry.status === 'cancelled' ? (
-                    <AlertCircle className="h-3.5 w-3.5" aria-hidden="true" />
+                    <AlertCircle className="h-3.5 w-3.5 text-[#6B1B3D]" aria-hidden="true" />
                   ) : (
-                    <Loader2 className="h-3.5 w-3.5 animate-spin" aria-hidden="true" />
+                    <Loader2 className="h-3.5 w-3.5 animate-spin text-[#C43670] motion-reduce:animate-none" aria-hidden="true" />
                   )}
                   <span>{entry.message}</span>
                 </span>

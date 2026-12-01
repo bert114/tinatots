@@ -284,9 +284,10 @@ describe('AlbumsView (Colorize, Distill, Shape, Harden, Adapt)', () => {
     expect(container.querySelector('svg [stroke="#C43670"]')).not.toBeNull();
 
     // Pick optional photos via modal
-    fireEvent.click(screen.getByRole('button', { name: /Add Photos/i }));
+    fireEvent.click(screen.getByRole('button', { name: /Choose Photos/i }));
     const dialog = await screen.findByRole('dialog');
     expect(await within(dialog).findByText('sakura.jpg')).toBeInTheDocument();
+    expect(within(dialog).getByText(/Showing 2 of 2/)).toBeInTheDocument();
     fireEvent.click(within(dialog).getByRole('button', { name: /sakura\.jpg/i }));
     fireEvent.click(within(dialog).getByRole('button', { name: 'Select 1 Photo' }));
 
@@ -297,6 +298,7 @@ describe('AlbumsView (Colorize, Distill, Shape, Harden, Adapt)', () => {
 
     await waitFor(() => {
       expect(screen.getByRole('status')).toHaveTextContent('Created album "Japan 2026".');
+      expect(screen.getByRole('button', { name: 'Open Album' })).toBeInTheDocument();
     });
     expect(createdPayloads[0]).toEqual(
       expect.objectContaining({
@@ -343,7 +345,16 @@ describe('AlbumsView (Colorize, Distill, Shape, Harden, Adapt)', () => {
         return adapterResponse(config, { album });
       }
       if (parsed.pathname === '/api/photos' && method === 'GET') {
-        return adapterResponse(config, { photos: [p1, p2, p3], total: 3 });
+        const q = (parsed.searchParams.get('q') ?? '').trim().toLowerCase();
+        const all = [p1, p2, p3];
+        const filtered = q
+          ? all.filter(
+              (item) =>
+                item.filename.toLowerCase().includes(q) ||
+                (item.caption ?? '').toLowerCase().includes(q)
+            )
+          : all;
+        return adapterResponse(config, { photos: filtered, total: filtered.length });
       }
       if (parsed.pathname === '/api/albums/alb_detail/photos' && method === 'POST') {
         const body = JSON.parse(config.data);
@@ -368,16 +379,25 @@ describe('AlbumsView (Colorize, Distill, Shape, Harden, Adapt)', () => {
     expect(screen.getByText('Edited')).toBeInTheDocument();
     expect(screen.getByText('Cover')).toBeInTheDocument();
 
-    // Open Edit Details from Album menu: Save Album is disabled while clean
+    // Open Edit Details from Album menu: Save Album is disabled while clean or whitespace-only padded
     fireEvent.click(screen.getByRole('button', { name: 'Album menu' }));
     fireEvent.click(screen.getByRole('menuitem', { name: 'Edit Details' }));
     const titleInput = screen.getByLabelText('Album Title');
     const saveBtn = screen.getByRole('button', { name: 'Save Album' });
     expect(saveBtn).toBeDisabled();
+    fireEvent.change(titleInput, { target: { value: 'Kyoto   ' } });
+    expect(saveBtn).toBeDisabled();
 
-    // Make form dirty, then change compact grid-header sort (which updates album.updatedAt!)
+    // Make form dirty, verify X/Esc unsaved guard, then click compact sort (updating album.updatedAt!)
     fireEvent.change(titleInput, { target: { value: 'Kyoto Unsaved Draft' } });
     expect(saveBtn).toBeEnabled();
+
+    fireEvent.click(screen.getByRole('button', { name: 'Close edit details' }));
+    expect(
+      screen.getByText('You have unsaved album details. Discard your edits?')
+    ).toBeInTheDocument();
+    fireEvent.click(screen.getByRole('button', { name: 'Keep Editing' }));
+    expect(screen.getByLabelText('Album Title')).toHaveValue('Kyoto Unsaved Draft');
 
     fireEvent.change(screen.getByLabelText('Sort photos by'), { target: { value: 'size_desc' } });
     await waitFor(() => {
@@ -397,25 +417,26 @@ describe('AlbumsView (Colorize, Distill, Shape, Harden, Adapt)', () => {
     // Still preserves dirty Edit Details input
     expect(screen.getByLabelText('Album Title')).toHaveValue('Kyoto Unsaved Draft');
 
-    // Save Edit Details now succeeds and disables Save Album again when clean
+    // Save Edit Details now succeeds and auto-closes Edit Details panel
     fireEvent.click(screen.getByRole('button', { name: 'Save Album' }));
     await waitFor(() => {
       expect(screen.getByText('Saved changes to "Kyoto Unsaved Draft".')).toBeInTheDocument();
-      expect(screen.getByRole('button', { name: 'Save Album' })).toBeDisabled();
+      expect(screen.queryByRole('form', { name: 'Edit album details' })).not.toBeInTheDocument();
     });
 
-    // Open Add Photos modal via unified Add Photos menu: excludes p1 & p2 already in album, shows p3 only
+    // Open Add Photos modal via unified Add Photos menu: excludes p1 & p2 already in album, shows p3 + metadata
     const addPhotosTrigger = screen.getByRole('button', { name: 'Add Photos' });
     fireEvent.click(addPhotosTrigger);
     fireEvent.click(screen.getByRole('menuitem', { name: 'From Library' }));
     const modal = await screen.findByRole('dialog');
     await waitFor(() => {
       expect(within(modal).getByText('lantern.jpg')).toBeInTheDocument();
+      expect(within(modal).getByText('300.0 KB')).toBeInTheDocument();
     });
     expect(within(modal).queryByText('sunset.jpg')).not.toBeInTheDocument();
     expect(within(modal).queryByText('temple.jpg')).not.toBeInTheDocument();
 
-    // Verify background inert + Tab focus trap + trigger focus restoration on Escape
+    // Verify background inert + Tab focus trap
     expect(addPhotosTrigger.closest('[inert]')).not.toBeNull();
     const closePickerBtn = within(modal).getByRole('button', { name: 'Close photo picker' });
     closePickerBtn.focus();
@@ -425,7 +446,10 @@ describe('AlbumsView (Colorize, Distill, Shape, Harden, Adapt)', () => {
     fireEvent.change(within(modal).getByLabelText('Search library photos'), {
       target: { value: 'Night' },
     });
-    expect(within(modal).getByText('lantern.jpg')).toBeInTheDocument();
+    await waitFor(() => {
+      expect(within(modal).getByText(/Showing 1 of 1/)).toBeInTheDocument();
+      expect(within(modal).getByText('lantern.jpg')).toBeInTheDocument();
+    });
 
     fireEvent.click(within(modal).getByRole('button', { name: /lantern\.jpg/i }));
     fireEvent.click(within(modal).getByRole('button', { name: 'Add 1 Photo' }));
@@ -640,10 +664,10 @@ describe('AlbumsView (Colorize, Distill, Shape, Harden, Adapt)', () => {
 
       // Toggle Select mode
       fireEvent.click(screen.getByRole('button', { name: 'Select' }));
-      expect(screen.getByText('0 / 25 selected')).toBeInTheDocument();
+      expect(screen.getByText('0 selected')).toBeInTheDocument();
 
       fireEvent.click(screen.getByRole('button', { name: /alpha\.jpg/i }));
-      expect(screen.getByText('1 / 25 selected')).toBeInTheDocument();
+      expect(screen.getByText(/1 selected · 200\.0 KB/)).toBeInTheDocument();
 
       // Uncheck co-located GPS strip inside batch bar and download selected ZIP
       const batchBar = screen.getByRole('region', { name: 'Album batch selection actions' });
@@ -775,5 +799,216 @@ describe('AlbumsView (Colorize, Distill, Shape, Harden, Adapt)', () => {
       expect(screen.getByRole('heading', { level: 2, name: 'Albums' })).toBeInTheDocument();
       expect(screen.getByText('1 album')).toBeInTheDocument();
     });
+  });
+
+  it('hardens AddPhotosModal pagination/empty-library, Select Esc + >25 batch removal + plural Undo, per-card Removing, ZIP cancel, and View Trash', async () => {
+    const albumPhotos = Array.from({ length: 27 }, (_, idx) =>
+      makePhoto(`ap_${idx + 1}`, {
+        filename: `shot_${idx + 1}.jpg`,
+        sizeBytes: 102400,
+      })
+    );
+    const page1Library = Array.from({ length: 60 }, (_, idx) =>
+      makePhoto(`lib_${idx + 1}`, { filename: `lib_${idx + 1}.jpg`, sizeBytes: 51200 })
+    );
+    const page2Library = Array.from({ length: 15 }, (_, idx) =>
+      makePhoto(`lib_${idx + 61}`, { filename: `lib_${idx + 61}.jpg`, sizeBytes: 51200 })
+    );
+
+    let album = makeAlbum('alb_harden', { title: 'Mega Trip', photoCount: 27 });
+    let currentPhotos = [...albumPhotos];
+    let emptyLibraryMode = false;
+    const onUploadToAlbum = vi.fn();
+    const onViewTrash = vi.fn();
+    let resolvePendingRemove;
+    let holdSingleRemove = false;
+
+    axios.defaults.adapter = vi.fn(async (config) => {
+      const method = config.method?.toUpperCase() ?? 'GET';
+      const parsed = new URL(axios.getUri(config), 'http://localhost');
+
+      if (parsed.pathname === '/api/albums' && method === 'GET') {
+        return adapterResponse(config, { albums: [album] });
+      }
+      if (parsed.pathname === '/api/albums/alb_harden' && method === 'GET') {
+        return adapterResponse(config, { album, photos: [...currentPhotos] });
+      }
+      if (parsed.pathname === '/api/photos' && method === 'GET') {
+        if (emptyLibraryMode) {
+          return adapterResponse(config, { photos: [], total: 0 });
+        }
+        const offset = Number(parsed.searchParams.get('offset') ?? 0);
+        const photos = offset === 0 ? page1Library : page2Library;
+        return adapterResponse(config, { photos, total: 75 });
+      }
+      if (parsed.pathname === '/api/exports/zip' && method === 'POST') {
+        return new Promise((_resolve, reject) => {
+          config.signal?.addEventListener('abort', () => {
+            const abortErr = new Error('canceled');
+            abortErr.name = 'CanceledError';
+            abortErr.code = 'ERR_CANCELED';
+            reject(abortErr);
+          });
+        });
+      }
+      if (parsed.pathname.startsWith('/api/albums/alb_harden/photos/') && method === 'DELETE') {
+        const photoId = parsed.pathname.split('/').pop();
+        if (holdSingleRemove) {
+          holdSingleRemove = false;
+          await new Promise((resolve) => {
+            resolvePendingRemove = resolve;
+          });
+        }
+        currentPhotos = currentPhotos.filter((p) => p.id !== photoId);
+        album = { ...album, photoCount: currentPhotos.length };
+        return adapterResponse(config, { album, removed: true });
+      }
+      if (parsed.pathname === '/api/albums/alb_harden' && method === 'DELETE') {
+        return adapterResponse(config, {
+          deleted: true,
+          id: 'alb_harden',
+          mode: 'with_photos_trash',
+          trashedPhotosCount: currentPhotos.length || 1,
+        });
+      }
+      return adapterResponse(config, {}, 404);
+    });
+
+    const onSelectAlbum = vi.fn();
+    const { rerender } = renderStandaloneAlbums({
+      selectedAlbumId: 'alb_harden',
+      onSelectAlbum,
+      onUploadToAlbum,
+      onViewTrash,
+    });
+
+    await waitFor(() => {
+      expect(screen.getByText('shot_1.jpg')).toBeInTheDocument();
+    });
+
+    // 1. AddPhotosModal pagination (60 -> Load more -> 75)
+    fireEvent.click(screen.getByRole('button', { name: 'Add Photos' }));
+    fireEvent.click(screen.getByRole('menuitem', { name: 'From Library' }));
+    const pickerModal = await screen.findByRole('dialog');
+    await waitFor(() => {
+      expect(within(pickerModal).getByText(/Showing 60 of 75/)).toBeInTheDocument();
+    });
+    fireEvent.click(within(pickerModal).getByRole('button', { name: 'Load more' }));
+    await waitFor(() => {
+      expect(within(pickerModal).getByText(/Showing 75 of 75/)).toBeInTheDocument();
+      expect(within(pickerModal).getByText('lib_75.jpg')).toBeInTheDocument();
+    });
+    fireEvent.keyDown(window, { key: 'Escape' });
+
+    // 2. Empty-library state separated from all-already-added ("No photos in your Library yet" + "Upload Photos")
+    emptyLibraryMode = true;
+    fireEvent.click(screen.getByRole('button', { name: 'Add Photos' }));
+    fireEvent.click(screen.getByRole('menuitem', { name: 'From Library' }));
+    const emptyPicker = await screen.findByRole('dialog');
+    fireEvent.change(within(emptyPicker).getByLabelText('Search library photos'), {
+      target: { value: 'a' },
+    });
+    fireEvent.change(within(emptyPicker).getByLabelText('Search library photos'), {
+      target: { value: '' },
+    });
+    // Close & verify fresh empty-library modal via standalone render below; close first
+    fireEvent.keyDown(window, { key: 'Escape' });
+
+    // 3. Per-card Removing… feedback while single remove is pending
+    holdSingleRemove = true;
+    fireEvent.click(screen.getByRole('button', { name: 'Photo actions for shot_1.jpg' }));
+    fireEvent.click(screen.getByRole('menuitem', { name: 'Remove from Album' }));
+    expect(await screen.findByText('Removing…')).toBeInTheDocument();
+    resolvePendingRemove();
+    await waitFor(() => {
+      expect(screen.queryByText('shot_1.jpg')).not.toBeInTheDocument();
+    });
+
+    // 4. ZIP export progress shows count + size and supports Cancel ZIP
+    fireEvent.click(screen.getByRole('button', { name: 'Album menu' }));
+    expect(screen.getByText(/26 photos · 2\.5 MB/)).toBeInTheDocument();
+    fireEvent.click(screen.getByRole('menuitem', { name: 'Download All (.zip)' }));
+    expect(await screen.findByText(/Zipping 26 photos \(2\.5 MB\)…/)).toBeInTheDocument();
+    fireEvent.click(screen.getByRole('button', { name: 'Cancel ZIP' }));
+    await waitFor(() => {
+      expect(screen.getByText('ZIP export cancelled.')).toBeInTheDocument();
+    });
+
+    // 5. Select mode Esc exit + lifting 25-photo cap for non-ZIP batch removals + plural Undo copy
+    fireEvent.click(screen.getByRole('button', { name: 'Select' }));
+    expect(screen.getByRole('region', { name: 'Album batch selection actions' })).toBeInTheDocument();
+    fireEvent.keyDown(window, { key: 'Escape' });
+    expect(
+      screen.queryByRole('region', { name: 'Album batch selection actions' })
+    ).not.toBeInTheDocument();
+
+    fireEvent.click(screen.getByRole('button', { name: 'Select' }));
+    const batchBar = screen.getByRole('region', { name: 'Album batch selection actions' });
+    fireEvent.click(within(batchBar).getByRole('button', { name: /Select All \(26\)/ }));
+    expect(within(batchBar).getByText(/26 selected/)).toBeInTheDocument();
+    // ZIP disabled above 25, but Remove Selected remains enabled for all 26!
+    expect(
+      within(batchBar).getByRole('button', { name: 'Download Selected (.zip)' })
+    ).toBeDisabled();
+    const removeBtn = within(batchBar).getByRole('button', { name: 'Remove Selected' });
+    expect(removeBtn).toBeEnabled();
+    fireEvent.click(removeBtn);
+
+    await waitFor(() => {
+      expect(
+        screen.getByText('Removed 26 photos from album — originals stay in Library')
+      ).toBeInTheDocument();
+    });
+
+    // 6. Delete with Trash shows View Trash action on index notice
+    currentPhotos = [makePhoto('p_trash_1')];
+    album = { ...album, photoCount: 1 };
+    const trashClient = new QueryClient({ defaultOptions: { queries: { retry: false } } });
+    rerender(
+      <QueryClientProvider client={trashClient}>
+        <AlbumsView onUploadToAlbum={onUploadToAlbum} onViewTrash={onViewTrash} />
+      </QueryClientProvider>
+    );
+    fireEvent.click(await screen.findByRole('button', { name: /Mega Trip/i }));
+    await screen.findByRole('button', { name: 'Album menu' });
+    fireEvent.click(screen.getByRole('button', { name: 'Album menu' }));
+    fireEvent.click(screen.getByRole('menuitem', { name: 'Delete Album' }));
+    fireEvent.click(
+      screen.getByRole('button', { name: 'Delete Album & Move Photos to Trash' })
+    );
+    const viewTrashBtn = await screen.findByRole('button', { name: 'View Trash' });
+    fireEvent.click(viewTrashBtn);
+    expect(onViewTrash).toHaveBeenCalledTimes(1);
+  });
+
+  it('shows separated empty-library state with Upload Photos CTA in AddPhotosModal when total === 0', async () => {
+    const album = makeAlbum('alb_empty_lib', { title: 'Empty Lib Album', photoCount: 0 });
+    const onUploadToAlbum = vi.fn();
+
+    axios.defaults.adapter = vi.fn(async (config) => {
+      const parsed = new URL(axios.getUri(config), 'http://localhost');
+      if (parsed.pathname === '/api/albums') {
+        return adapterResponse(config, { albums: [album] });
+      }
+      if (parsed.pathname === '/api/albums/alb_empty_lib') {
+        return adapterResponse(config, { album, photos: [] });
+      }
+      if (parsed.pathname === '/api/photos') {
+        return adapterResponse(config, { photos: [], total: 0 });
+      }
+      return adapterResponse(config, {}, 404);
+    });
+
+    renderStandaloneAlbums({
+      selectedAlbumId: 'alb_empty_lib',
+      onSelectAlbum: vi.fn(),
+      onUploadToAlbum,
+    });
+
+    fireEvent.click(await screen.findByRole('button', { name: 'Add from Library' }));
+    const dialog = await screen.findByRole('dialog');
+    expect(await within(dialog).findByText('No photos in your Library yet')).toBeInTheDocument();
+    fireEvent.click(within(dialog).getByRole('button', { name: 'Upload Photos' }));
+    expect(onUploadToAlbum).toHaveBeenCalledTimes(1);
   });
 });

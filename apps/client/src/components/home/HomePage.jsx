@@ -877,7 +877,7 @@ export function HomePage({ view = null, user = null, isMeLoading = false, isMeEr
                 className="gallery-popover-notch top-[0px] rounded-tl-[2px] border-t-2 border-l-2 border-[#C43670] bg-[#FBD9E5]"
                 aria-hidden="true"
               />
-              <div className="relative z-[1] space-y-3 rounded-[24px] border-2 border-[#C43670] bg-[#FBD9E5] p-4 text-[#6B1B3D] shadow-[0_2px_0_#C43670] sm:p-5 [&_[role=search]]:rounded-none [&_[role=search]]:border-0 [&_[role=search]]:bg-transparent [&_[role=search]]:p-0">
+              <div className="gallery-shelf-card relative z-[1] space-y-3 rounded-[24px] border-2 border-[#C43670] p-4 text-[#6B1B3D] shadow-[0_2px_0_#C43670] sm:p-5 [&_[role=search]]:rounded-none [&_[role=search]]:border-0 [&_[role=search]]:bg-transparent [&_[role=search]]:p-0">
                 <div className="flex items-center justify-between gap-3">
                   <h2 className="text-xs font-extrabold tracking-wider text-[#6B1B3D] uppercase">
                     {visibleShelfPanel === 'upload' ? 'Upload Photos' : 'Search & Filter'}
@@ -1178,6 +1178,7 @@ export function HomePage({ view = null, user = null, isMeLoading = false, isMeEr
               }
               onSelectPhoto={setSelectedPhoto}
               onUploadToAlbum={() => openShelfPanel('upload')}
+              onViewTrash={() => handleSelectView('trash')}
               onActiveAlbumChange={setActiveAlbumMeta}
             />
           ) : (

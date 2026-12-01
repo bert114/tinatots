@@ -1934,12 +1934,12 @@ describe('HomePage Upload, Quota & Photo Gallery flow (Axios)', () => {
       .getByText('Upload JPEG, PNG, WebP, or HEIC photos')
       .closest('div[class*="border-dashed"]');
     fireEvent.dragEnter(dropzone);
-    expect(dropzone.className).toContain('border-sky-400');
+    expect(dropzone.className).toContain('bg-[#F3CC97]');
     fireEvent.dragEnter(dropzone);
     fireEvent.dragLeave(dropzone);
-    expect(dropzone.className).toContain('border-sky-400');
+    expect(dropzone.className).toContain('bg-[#F3CC97]');
     fireEvent.dragLeave(dropzone);
-    expect(dropzone.className).not.toContain('border-sky-400');
+    expect(dropzone.className).not.toContain('bg-[#F3CC97]');
 
     // 7. Escape dismisses the controlled shelf panel
     fireEvent.keyDown(window, { key: 'Escape' });

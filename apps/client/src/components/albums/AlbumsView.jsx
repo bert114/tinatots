@@ -1,10 +1,11 @@
 import { useAuth } from '@clerk/react';
 import { MAX_BATCH_FILES, TRASH_RETENTION_DAYS } from '@photostudio/shared';
-import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
+import { useInfiniteQuery, useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import {
   AlertCircle,
   AlertTriangle,
   ArrowLeft,
+  ArrowRight,
   Calendar,
   Check,
   CheckCircle2,
@@ -14,6 +15,7 @@ import {
   FolderPlus,
   ImagePlus,
   Images,
+  Loader2,
   MoreHorizontal,
   Pencil,
   Plus,
@@ -37,6 +39,16 @@ const FOCUS_RING =
   'focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#C43670]';
 
 const EMPTY_IDS = [];
+const PICKER_PAGE_SIZE = 60;
+const PICKER_SEARCH_DEBOUNCE_MS = 250;
+
+function isAbortError(err) {
+  return (
+    err?.name === 'AbortError' ||
+    err?.name === 'CanceledError' ||
+    err?.code === 'ERR_CANCELED'
+  );
+}
 
 const PHOTO_SORT_OPTIONS = [
   { value: 'date_taken_desc', label: 'Date Taken' },
@@ -198,7 +210,14 @@ function DismissibleAlert({ message, onDismiss }) {
   );
 }
 
-function DismissibleStatus({ message, actionLabel, onAction, isActionPending = false, onDismiss }) {
+function DismissibleStatus({
+  message,
+  actionLabel,
+  actionIcon = 'undo',
+  onAction,
+  isActionPending = false,
+  onDismiss,
+}) {
   if (!message) {
     return null;
   }
@@ -221,7 +240,13 @@ function DismissibleStatus({ message, actionLabel, onAction, isActionPending = f
             onClick={onAction}
             className={`inline-flex min-h-11 items-center gap-1.5 rounded-[16px] border-2 border-[#C43670] bg-[#F3CC97] px-3.5 py-2 text-xs font-bold text-[#6B1B3D] shadow-[0_2px_0_#C43670] transition-colors hover:bg-[#F283AF] disabled:opacity-50 ${FOCUS_RING}`}
           >
-            <RotateCcw className="h-3.5 w-3.5" aria-hidden="true" />
+            {actionIcon === 'trash' ? (
+              <Trash2 className="h-3.5 w-3.5" aria-hidden="true" />
+            ) : actionIcon === 'arrow' ? (
+              <ArrowRight className="h-3.5 w-3.5" aria-hidden="true" />
+            ) : (
+              <RotateCcw className="h-3.5 w-3.5" aria-hidden="true" />
+            )}
             <span>{isActionPending ? 'Restoring…' : actionLabel}</span>
           </button>
         ) : null}
@@ -251,19 +276,21 @@ function AlbumSettingsForm({
   const titleId = useId();
   const descId = useId();
   const dateId = useId();
+  const keepEditingBtnRef = useRef(null);
 
   const [synced, setSynced] = useState(() => ({
-    title: album.title ?? '',
-    description: album.description ?? '',
+    title: (album.title ?? '').trim(),
+    description: (album.description ?? '').trim(),
     customDate: toDateInputValue(album.customDate),
   }));
-  const [title, setTitle] = useState(synced.title);
-  const [description, setDescription] = useState(synced.description);
-  const [customDate, setCustomDate] = useState(synced.customDate);
+  const [title, setTitle] = useState(album.title ?? '');
+  const [description, setDescription] = useState(album.description ?? '');
+  const [customDate, setCustomDate] = useState(toDateInputValue(album.customDate));
+  const [showDiscardGuard, setShowDiscardGuard] = useState(false);
 
   const isDirty =
-    title !== synced.title ||
-    description !== synced.description ||
+    title.trim() !== synced.title ||
+    description.trim() !== synced.description ||
     customDate !== synced.customDate;
 
   const isDirtyRef = useRef(isDirty);
@@ -272,17 +299,62 @@ function AlbumSettingsForm({
   // Keep form synced with server changes only when the user has no unsaved edits.
   useEffect(() => {
     const nextSynced = {
-      title: album.title ?? '',
-      description: album.description ?? '',
+      title: (album.title ?? '').trim(),
+      description: (album.description ?? '').trim(),
       customDate: toDateInputValue(album.customDate),
     };
     if (!isDirtyRef.current) {
       setSynced(nextSynced);
-      setTitle(nextSynced.title);
-      setDescription(nextSynced.description);
+      setTitle(album.title ?? '');
+      setDescription(album.description ?? '');
       setCustomDate(nextSynced.customDate);
     }
   }, [album.title, album.description, album.customDate]);
+
+  useEffect(() => {
+    if (!isDirty && showDiscardGuard) {
+      setShowDiscardGuard(false);
+    }
+  }, [isDirty, showDiscardGuard]);
+
+  useEffect(() => {
+    if (showDiscardGuard) {
+      keepEditingBtnRef.current?.focus?.();
+    }
+  }, [showDiscardGuard]);
+
+  const requestClose = useCallback(() => {
+    if (isSaving) {
+      return;
+    }
+    if (isDirtyRef.current) {
+      setShowDiscardGuard(true);
+      return;
+    }
+    onClose();
+  }, [isSaving, onClose]);
+
+  useEffect(() => {
+    function handleKeyDown(event) {
+      if (event.key !== 'Escape') {
+        return;
+      }
+      if (document.querySelector('[role="dialog"]')) {
+        return;
+      }
+      event.preventDefault();
+      if (showDiscardGuard) {
+        setShowDiscardGuard(false);
+        return;
+      }
+      requestClose();
+    }
+
+    window.addEventListener('keydown', handleKeyDown);
+    return () => {
+      window.removeEventListener('keydown', handleKeyDown);
+    };
+  }, [requestClose, showDiscardGuard]);
 
   async function handleSubmit(event) {
     event.preventDefault();
@@ -307,6 +379,8 @@ function AlbumSettingsForm({
       setTitle(committed.title);
       setDescription(committed.description);
       setCustomDate(committed.customDate);
+      setShowDiscardGuard(false);
+      onClose();
     } catch {
       // Error is surfaced through the dismissible alert banner.
     }
@@ -322,13 +396,46 @@ function AlbumSettingsForm({
         <h3 className="text-sm font-extrabold tracking-wide text-[#6B1B3D]">Edit Details</h3>
         <button
           type="button"
-          onClick={onClose}
+          onClick={requestClose}
+          disabled={isSaving}
           aria-label="Close edit details"
-          className={`inline-flex min-h-11 min-w-11 items-center justify-center rounded-full border-2 border-[#C43670] bg-[#FBF4EB] text-[#6B1B3D] transition-colors hover:bg-[#F283AF] ${FOCUS_RING}`}
+          className={`inline-flex min-h-11 min-w-11 items-center justify-center rounded-full border-2 border-[#C43670] bg-[#FBF4EB] text-[#6B1B3D] transition-colors hover:bg-[#F283AF] disabled:opacity-50 ${FOCUS_RING}`}
         >
           <X className="h-4 w-4" aria-hidden="true" />
         </button>
       </div>
+
+      {showDiscardGuard ? (
+        <div
+          role="alert"
+          className="flex flex-wrap items-center justify-between gap-3 rounded-[16px] border-2 border-dashed border-[#6B1B3D] bg-[#F3CC97] px-3.5 py-2.5 text-xs font-bold text-[#6B1B3D]"
+        >
+          <div className="flex min-w-0 items-center gap-2">
+            <AlertTriangle className="h-4 w-4 shrink-0 text-[#6B1B3D]" aria-hidden="true" />
+            <span>You have unsaved album details. Discard your edits?</span>
+          </div>
+          <div className="flex flex-wrap items-center gap-2">
+            <button
+              ref={keepEditingBtnRef}
+              type="button"
+              onClick={() => setShowDiscardGuard(false)}
+              className={`inline-flex min-h-11 items-center rounded-[16px] border-2 border-[#C43670] bg-[#FBF4EB] px-3.5 py-2 text-xs font-extrabold text-[#6B1B3D] shadow-[0_2px_0_#C43670] transition-colors hover:bg-[#FBC2D6] ${FOCUS_RING}`}
+            >
+              Keep Editing
+            </button>
+            <button
+              type="button"
+              onClick={() => {
+                setShowDiscardGuard(false);
+                onClose();
+              }}
+              className={`inline-flex min-h-11 items-center rounded-[16px] border-2 border-[#6B1B3D] bg-[#6B1B3D] px-3.5 py-2 text-xs font-bold text-[#FBF4EB] shadow-[0_2px_0_#C43670] transition-colors hover:bg-[#FBC2D6] hover:text-[#6B1B3D] ${FOCUS_RING}`}
+            >
+              Discard Changes
+            </button>
+          </div>
+        </div>
+      ) : null}
 
       {error ? (
         <DismissibleAlert
@@ -405,6 +512,7 @@ function AddPhotosModal({
   isSubmitting = false,
   submitError = null,
   returnFocusRef,
+  onUploadPhotos,
   onDismissError,
   onConfirm,
   onClose,
@@ -418,24 +526,53 @@ function AddPhotosModal({
   initialSelectedIdsRef.current = initialSelectedIds;
 
   const [searchTerm, setSearchTerm] = useState('');
+  const [debouncedQ, setDebouncedQ] = useState('');
   const [selectedIds, setSelectedIds] = useState(initialSelectedIds);
 
   const excludeSet = useMemo(() => new Set(excludePhotoIds), [excludePhotoIds]);
-
-  const libraryQuery = useQuery({
-    queryKey: ['photos', userId, 'album-picker'],
-    queryFn: () => api.photos.list({ trashed: false, limit: 100 }),
-    enabled: Boolean(userId && isOpen),
-    retry: false,
-  });
 
   useEffect(() => {
     if (!isOpen) {
       return;
     }
     setSearchTerm('');
+    setDebouncedQ('');
     setSelectedIds([...initialSelectedIdsRef.current]);
   }, [isOpen]);
+
+  useEffect(() => {
+    if (!isOpen) {
+      return undefined;
+    }
+    const trimmed = searchTerm.trim();
+    if (!trimmed) {
+      setDebouncedQ('');
+      return undefined;
+    }
+    const timer = window.setTimeout(() => {
+      setDebouncedQ(trimmed);
+    }, PICKER_SEARCH_DEBOUNCE_MS);
+    return () => window.clearTimeout(timer);
+  }, [isOpen, searchTerm]);
+
+  const libraryQuery = useInfiniteQuery({
+    queryKey: ['photos', userId, 'album-picker', debouncedQ],
+    queryFn: ({ pageParam = 0 }) =>
+      api.photos.list({
+        trashed: false,
+        ...(debouncedQ ? { q: debouncedQ } : {}),
+        limit: PICKER_PAGE_SIZE,
+        offset: pageParam,
+      }),
+    initialPageParam: 0,
+    getNextPageParam: (lastPage, allPages) => {
+      const loadedCount = allPages.reduce((sum, page) => sum + (page.photos?.length ?? 0), 0);
+      const total = lastPage?.total ?? 0;
+      return loadedCount < total && (lastPage?.photos?.length ?? 0) > 0 ? loadedCount : undefined;
+    },
+    enabled: Boolean(userId && isOpen),
+    retry: false,
+  });
 
   useDialogFocusTrap({
     isOpen,
@@ -446,25 +583,26 @@ function AddPhotosModal({
     isDisabled: isSubmitting,
   });
 
-  const availablePhotos = useMemo(() => {
-    const allPhotos = libraryQuery.data?.photos ?? [];
-    return allPhotos.filter((photo) => !excludeSet.has(photo.id));
-  }, [libraryQuery.data?.photos, excludeSet]);
-
-  const filteredPhotos = useMemo(() => {
-    const q = searchTerm.trim().toLowerCase();
-    if (!q) {
-      return availablePhotos;
+  const { loadedPhotos, totalLibraryCount } = useMemo(() => {
+    const pages = libraryQuery.data?.pages ?? [];
+    const seen = new Set();
+    const deduped = [];
+    for (const page of pages) {
+      for (const photo of page.photos ?? []) {
+        if (!seen.has(photo.id)) {
+          seen.add(photo.id);
+          deduped.push(photo);
+        }
+      }
     }
-    return availablePhotos.filter((photo) => {
-      const filenameMatch = photo.filename?.toLowerCase().includes(q);
-      const captionMatch = photo.caption?.toLowerCase().includes(q);
-      const tagMatch = Array.isArray(photo.tags)
-        ? photo.tags.some((tag) => String(tag).toLowerCase().includes(q))
-        : false;
-      return Boolean(filenameMatch || captionMatch || tagMatch);
-    });
-  }, [availablePhotos, searchTerm]);
+    const total = pages[0]?.total ?? deduped.length;
+    return { loadedPhotos: deduped, totalLibraryCount: total };
+  }, [libraryQuery.data?.pages]);
+
+  const availablePhotos = useMemo(
+    () => loadedPhotos.filter((photo) => !excludeSet.has(photo.id)),
+    [loadedPhotos, excludeSet]
+  );
 
   if (!isOpen) {
     return null;
@@ -481,6 +619,7 @@ function AddPhotosModal({
     count === 0
       ? `${confirmVerb} Photos`
       : `${confirmVerb} ${count} ${count === 1 ? 'Photo' : 'Photos'}`;
+  const isLibraryEmpty = !debouncedQ && !libraryQuery.isLoading && totalLibraryCount === 0;
 
   return (
     <div
@@ -503,7 +642,7 @@ function AddPhotosModal({
               {title}
             </h3>
             <p className="text-xs font-semibold tabular-nums text-[#6B1B3D]">
-              {count} selected · {availablePhotos.length} available
+              {count} selected · Showing {loadedPhotos.length} of {totalLibraryCount}
             </p>
           </div>
           <button
@@ -556,7 +695,7 @@ function AddPhotosModal({
                 />
               ))}
             </div>
-          ) : libraryQuery.error ? (
+          ) : libraryQuery.error && loadedPhotos.length === 0 ? (
             <div
               role="alert"
               className="flex flex-col items-center justify-center gap-3 rounded-[24px] border-2 border-[#C43670] bg-[#FBC2D6] p-6 text-center"
@@ -574,7 +713,43 @@ function AddPhotosModal({
                 <span>Retry</span>
               </button>
             </div>
-          ) : availablePhotos.length === 0 ? (
+          ) : isLibraryEmpty ? (
+            <div className="rounded-[24px] border-2 border-[#C43670] bg-[#FBF4EB] px-5 py-8 text-center">
+              <p className="text-sm font-extrabold text-[#6B1B3D]">
+                No photos in your Library yet
+              </p>
+              <p className="mt-1 text-xs font-semibold text-[#9B5672]">
+                Upload photos first to start adding them to albums.
+              </p>
+              {onUploadPhotos ? (
+                <button
+                  type="button"
+                  onClick={() => {
+                    onClose();
+                    onUploadPhotos();
+                  }}
+                  className={`mt-4 inline-flex min-h-11 items-center gap-1.5 rounded-[16px] border-2 border-[#C43670] bg-[#C43670] px-4 py-2 text-xs font-bold text-[#FBF4EB] shadow-[0_2px_0_#6B1B3D] transition-colors hover:bg-[#F283AF] hover:text-[#6B1B3D] ${FOCUS_RING}`}
+                >
+                  <Upload className="h-4 w-4" aria-hidden="true" />
+                  <span>Upload Photos</span>
+                </button>
+              ) : null}
+            </div>
+          ) : debouncedQ && availablePhotos.length === 0 ? (
+            <div className="rounded-[24px] border-2 border-[#C43670] bg-[#FBF4EB] px-5 py-8 text-center">
+              <p className="text-sm font-extrabold text-[#6B1B3D]">No matching photos</p>
+              <button
+                type="button"
+                onClick={() => {
+                  setSearchTerm('');
+                  setDebouncedQ('');
+                }}
+                className={`mt-3 inline-flex min-h-11 items-center rounded-[16px] border-2 border-[#C43670] bg-[#FBD9E5] px-4 py-2 text-xs font-bold text-[#6B1B3D] transition-colors hover:bg-[#F283AF] ${FOCUS_RING}`}
+              >
+                Clear search
+              </button>
+            </div>
+          ) : availablePhotos.length === 0 && !libraryQuery.hasNextPage ? (
             <div className="rounded-[24px] border-2 border-[#C43670] bg-[#FBF4EB] px-5 py-8 text-center">
               <p className="text-sm font-extrabold text-[#6B1B3D]">
                 All Library photos are already in this album
@@ -583,61 +758,100 @@ function AddPhotosModal({
                 Upload new photos to add them straight to this album.
               </p>
             </div>
-          ) : filteredPhotos.length === 0 ? (
-            <div className="rounded-[24px] border-2 border-[#C43670] bg-[#FBF4EB] px-5 py-8 text-center">
-              <p className="text-sm font-extrabold text-[#6B1B3D]">No matching photos</p>
-              <button
-                type="button"
-                onClick={() => setSearchTerm('')}
-                className={`mt-3 inline-flex min-h-11 items-center rounded-[16px] border-2 border-[#C43670] bg-[#FBD9E5] px-4 py-2 text-xs font-bold text-[#6B1B3D] transition-colors hover:bg-[#F283AF] ${FOCUS_RING}`}
-              >
-                Clear search
-              </button>
-            </div>
           ) : (
-            <div className="grid grid-cols-2 gap-3 sm:grid-cols-3 md:grid-cols-4">
-              {filteredPhotos.map((photo) => {
-                const isSelected = selectedIds.includes(photo.id);
-                const previewSrc = photo.thumbnailUrl ?? photo.viewUrl;
-                return (
-                  <button
-                    key={photo.id}
-                    type="button"
-                    aria-pressed={isSelected}
-                    onClick={() => toggleSelection(photo.id)}
-                    className={`group relative flex min-h-11 flex-col overflow-hidden rounded-[16px] border-2 border-[#C43670] text-left transition-colors ${FOCUS_RING} ${
-                      isSelected
-                        ? 'bg-[#F3CC97] shadow-[0_2px_0_#6B1B3D]'
-                        : 'bg-[#FBF4EB] hover:bg-[#FBC2D6]'
-                    }`}
-                  >
-                    <div className="relative aspect-square w-full overflow-hidden bg-[#1E1E20]">
-                      {previewSrc ? (
-                        <img
-                          src={previewSrc}
-                          alt={photo.filename}
-                          crossOrigin="anonymous"
-                          loading="lazy"
-                          className="h-full w-full object-cover transition duration-200 group-hover:scale-[1.03] motion-reduce:transform-none"
-                        />
-                      ) : null}
-                      <span
-                        aria-hidden="true"
-                        className={`absolute top-2 right-2 inline-flex h-6 w-6 items-center justify-center rounded-full border-2 border-[#C43670] ${
+            <div className="space-y-4">
+              {availablePhotos.length > 0 ? (
+                <div className="grid grid-cols-2 gap-3 sm:grid-cols-3 md:grid-cols-4">
+                  {availablePhotos.map((photo) => {
+                    const isSelected = selectedIds.includes(photo.id);
+                    const previewSrc = photo.thumbnailUrl ?? photo.viewUrl;
+                    const photoDate = formatShortDate(photo.capturedAt ?? photo.createdAt);
+                    return (
+                      <button
+                        key={photo.id}
+                        type="button"
+                        aria-pressed={isSelected}
+                        onClick={() => toggleSelection(photo.id)}
+                        className={`group relative flex min-h-11 flex-col overflow-hidden rounded-[16px] border-2 border-[#C43670] text-left transition-colors ${FOCUS_RING} ${
                           isSelected
-                            ? 'bg-[#F3CC97] text-[#6B1B3D]'
-                            : 'bg-[#FBF4EB] text-transparent'
+                            ? 'bg-[#F3CC97] shadow-[0_2px_0_#6B1B3D]'
+                            : 'bg-[#FBF4EB] hover:bg-[#FBC2D6]'
                         }`}
                       >
-                        <Check className="h-3.5 w-3.5" />
-                      </span>
-                    </div>
-                    <span className="truncate px-2.5 py-2 text-xs font-bold text-[#6B1B3D]">
-                      {photo.filename}
-                    </span>
+                        <div className="relative aspect-square w-full overflow-hidden bg-[#1E1E20]">
+                          {previewSrc ? (
+                            <img
+                              src={previewSrc}
+                              alt={photo.filename}
+                              crossOrigin="anonymous"
+                              loading="lazy"
+                              className="h-full w-full object-cover transition duration-200 group-hover:scale-[1.03] motion-reduce:transform-none"
+                            />
+                          ) : null}
+                          <span
+                            aria-hidden="true"
+                            className={`absolute top-2 right-2 inline-flex h-6 w-6 items-center justify-center rounded-full border-2 border-[#C43670] ${
+                              isSelected
+                                ? 'bg-[#F3CC97] text-[#6B1B3D]'
+                                : 'bg-[#FBF4EB] text-transparent'
+                            }`}
+                          >
+                            <Check className="h-3.5 w-3.5" />
+                          </span>
+                        </div>
+                        <div className="min-w-0 space-y-0.5 px-2.5 py-2">
+                          <span className="block truncate text-xs font-bold text-[#6B1B3D]">
+                            {photo.filename}
+                          </span>
+                          <span className="flex items-center gap-1 text-xs font-medium tabular-nums text-[#6B1B3D]">
+                            <span>{photoDate}</span>
+                            <span aria-hidden="true">·</span>
+                            <span>{formatBytes(photo.sizeBytes)}</span>
+                          </span>
+                        </div>
+                      </button>
+                    );
+                  })}
+                </div>
+              ) : (
+                <p className="text-center text-xs font-bold text-[#6B1B3D]">
+                  All loaded photos on this page are already in this album. Load more to check older Library photos.
+                </p>
+              )}
+
+              {libraryQuery.error ? (
+                <div
+                  role="alert"
+                  className="flex flex-wrap items-center justify-between gap-2 rounded-[16px] border-2 border-[#C43670] bg-[#FBC2D6] px-3.5 py-2.5 text-xs font-bold text-[#6B1B3D]"
+                >
+                  <span>{libraryQuery.error.message || 'Unable to load more photos'}</span>
+                  <button
+                    type="button"
+                    disabled={libraryQuery.isFetchingNextPage}
+                    onClick={() => libraryQuery.fetchNextPage()}
+                    className={`inline-flex min-h-11 items-center gap-1.5 rounded-[16px] border-2 border-[#C43670] bg-[#FBF4EB] px-3 py-1.5 text-xs font-bold text-[#6B1B3D] ${FOCUS_RING}`}
+                  >
+                    <RefreshCw className="h-3.5 w-3.5" aria-hidden="true" />
+                    <span>Retry</span>
                   </button>
-                );
-              })}
+                </div>
+              ) : null}
+
+              {libraryQuery.hasNextPage ? (
+                <div className="flex justify-center pt-1">
+                  <button
+                    type="button"
+                    disabled={libraryQuery.isFetchingNextPage}
+                    onClick={() => libraryQuery.fetchNextPage()}
+                    className={`inline-flex min-h-11 items-center gap-2 rounded-[16px] border-2 border-[#C43670] bg-[#FBF4EB] px-4 py-2 text-xs font-bold text-[#6B1B3D] shadow-[0_2px_0_#C43670] transition-colors hover:bg-[#FBC2D6] disabled:opacity-50 ${FOCUS_RING}`}
+                  >
+                    {libraryQuery.isFetchingNextPage ? (
+                      <Loader2 className="h-3.5 w-3.5 animate-spin motion-reduce:animate-none" aria-hidden="true" />
+                    ) : null}
+                    <span>{libraryQuery.isFetchingNextPage ? 'Loading more…' : 'Load more'}</span>
+                  </button>
+                </div>
+              ) : null}
             </div>
           )}
         </div>
@@ -786,6 +1000,7 @@ export function AlbumsView({
   onSelectAlbum,
   onSelectPhoto,
   onUploadToAlbum,
+  onViewTrash,
   onActiveAlbumChange,
 }) {
   const { userId } = useAuth();
@@ -836,8 +1051,8 @@ export function AlbumsView({
   const [undoRemoval, setUndoRemoval] = useState(null);
   const [isSelecting, setIsSelecting] = useState(false);
   const [selectedPhotoIds, setSelectedPhotoIds] = useState([]);
-  const [selectionLimitNotice, setSelectionLimitNotice] = useState(null);
   const [openMenu, setOpenMenu] = useState(null);
+  const zipAbortControllerRef = useRef(null);
 
   useEffect(() => {
     if (!openMenu) {
@@ -864,6 +1079,30 @@ export function AlbumsView({
     };
   }, [openMenu]);
 
+  // Escape exits in-album Select mode cleanly when no modal, menu, or Edit Details panel is open.
+  useEffect(() => {
+    if (!isSelecting) {
+      return undefined;
+    }
+
+    function handleSelectEscape(event) {
+      if (event.key !== 'Escape') {
+        return;
+      }
+      if (openMenu || isEditDetailsOpen || document.querySelector('[role="dialog"]')) {
+        return;
+      }
+      event.preventDefault();
+      setIsSelecting(false);
+      setSelectedPhotoIds([]);
+    }
+
+    window.addEventListener('keydown', handleSelectEscape);
+    return () => {
+      window.removeEventListener('keydown', handleSelectEscape);
+    };
+  }, [isSelecting, openMenu, isEditDetailsOpen]);
+
   const albumsQuery = useQuery({
     queryKey: ['albums', userId],
     queryFn: () => api.albums.list(),
@@ -881,13 +1120,24 @@ export function AlbumsView({
   const createMutation = useMutation({
     mutationFn: (payload) => api.albums.create(payload),
     onSuccess: async (data, variables) => {
-      const createdTitle = data?.album?.title ?? variables.title;
+      const createdAlbum = data?.album;
+      const createdTitle = createdAlbum?.title ?? variables.title;
       setNewTitle('');
       setNewDescription('');
       setNewCustomDate('');
       setNewPhotoIds([]);
       setNewAlbumManualOpen(false);
-      setIndexNotice(`Created album "${createdTitle}".`);
+      setIndexNotice({
+        message: `Created album "${createdTitle}".`,
+        actionLabel: createdAlbum?.id ? 'Open Album' : null,
+        actionIcon: 'arrow',
+        onAction: createdAlbum?.id
+          ? () => {
+              setIndexNotice(null);
+              setSelectedAlbumId(createdAlbum.id);
+            }
+          : null,
+      });
       await queryClient.invalidateQueries({ queryKey: ['albums'] });
     },
   });
@@ -967,15 +1217,18 @@ export function AlbumsView({
     onSuccess: async ({ albumId, removedIds, failedCount }) => {
       const removedSet = new Set(removedIds);
       setSelectedPhotoIds((prev) => prev.filter((id) => !removedSet.has(id)));
-      setSelectionLimitNotice(null);
       setDetailNotice(null);
+      const count = removedIds.length;
+      const pluralNoun = count === 1 ? 'photo' : 'photos';
       setUndoRemoval({
         albumId,
         photoIds: removedIds,
         message:
           failedCount > 0
-            ? `Removed ${removedIds.length} from album (${failedCount} failed) — originals stay in Library`
-            : 'Removed from album — original stays in Library',
+            ? `Removed ${count} ${pluralNoun} from album (${failedCount} failed) — originals stay in Library`
+            : count === 1
+              ? 'Removed from album — original stays in Library'
+              : `Removed ${count} photos from album — originals stay in Library`,
       });
       await Promise.all([
         queryClient.invalidateQueries({ queryKey: ['albums'] }),
@@ -991,13 +1244,23 @@ export function AlbumsView({
       const trashedCount = data?.trashedPhotosCount ?? 0;
       setConfirmDelete(false);
       setNewAlbumManualOpen(null);
-      setIndexNotice(
-        variables.mode === 'with_photos_trash' && trashedCount > 0
+      const movedToTrash = variables.mode === 'with_photos_trash' && trashedCount > 0;
+      setIndexNotice({
+        message: movedToTrash
           ? `Deleted album "${deletedTitle}" and moved ${trashedCount} ${
               trashedCount === 1 ? 'photo' : 'photos'
             } to Trash.`
-          : `Deleted album "${deletedTitle}".`
-      );
+          : `Deleted album "${deletedTitle}".`,
+        actionLabel: movedToTrash && onViewTrash ? 'View Trash' : null,
+        actionIcon: 'trash',
+        onAction:
+          movedToTrash && onViewTrash
+            ? () => {
+                setIndexNotice(null);
+                onViewTrash();
+              }
+            : null,
+      });
       setSelectedAlbumId(null);
       await Promise.all([
         queryClient.invalidateQueries({ queryKey: ['albums'] }),
@@ -1007,20 +1270,43 @@ export function AlbumsView({
   });
 
   const downloadAlbumZipMutation = useMutation({
-    mutationFn: ({ albumId, photoIds, stripExif }) =>
-      photoIds
-        ? api.exports.downloadZip({ photoIds, stripExif })
-        : api.exports.downloadZip({ albumId, stripExif }),
-    onSuccess: (blob, { albumTitle, photoIds }) => {
+    mutationFn: async ({ albumId, photoIds, stripExif }) => {
+      zipAbortControllerRef.current?.abort();
+      const controller = new AbortController();
+      zipAbortControllerRef.current = controller;
+      try {
+        const blob = photoIds
+          ? await api.exports.downloadZip({ photoIds, stripExif }, { signal: controller.signal })
+          : await api.exports.downloadZip({ albumId, stripExif }, { signal: controller.signal });
+        return { blob, cancelled: false };
+      } catch (err) {
+        if (controller.signal.aborted || isAbortError(err)) {
+          return { blob: null, cancelled: true };
+        }
+        throw err;
+      } finally {
+        if (zipAbortControllerRef.current === controller) {
+          zipAbortControllerRef.current = null;
+        }
+      }
+    },
+    onSuccess: (result, { albumTitle, photoIds }) => {
+      if (result?.cancelled || !result?.blob) {
+        setUndoRemoval(null);
+        setDetailNotice('ZIP export cancelled.');
+        return;
+      }
       const safeTitle = sanitizeZipFilename(albumTitle, 'album');
       const filename = photoIds ? `${safeTitle}-selected.zip` : `${safeTitle}.zip`;
-      triggerBlobDownload(blob, filename);
+      triggerBlobDownload(result.blob, filename);
       setUndoRemoval(null);
       setDetailNotice(`Downloaded "${filename}".`);
     },
   });
 
   const resetDetailState = useCallback(() => {
+    zipAbortControllerRef.current?.abort();
+    zipAbortControllerRef.current = null;
     setConfirmDelete(false);
     setIsEditDetailsOpen(false);
     setIsAddPhotosOpen(false);
@@ -1029,7 +1315,6 @@ export function AlbumsView({
     setUndoRemoval(null);
     setIsSelecting(false);
     setSelectedPhotoIds([]);
-    setSelectionLimitNotice(null);
     setOpenMenu(null);
     updateMutation.reset();
     addPhotosMutation.reset();
@@ -1095,31 +1380,13 @@ export function AlbumsView({
   }
 
   function togglePhotoSelection(photoId) {
-    if (selectedPhotoIds.includes(photoId)) {
-      setSelectionLimitNotice(null);
-      setSelectedPhotoIds((prev) => prev.filter((id) => id !== photoId));
-      return;
-    }
-    if (selectedPhotoIds.length >= MAX_BATCH_FILES) {
-      setSelectionLimitNotice(
-        `Selection limit reached (${MAX_BATCH_FILES} photos per ZIP export). Deselect a photo to pick another.`
-      );
-      return;
-    }
-    setSelectionLimitNotice(null);
-    setSelectedPhotoIds((prev) => [...prev, photoId]);
+    setSelectedPhotoIds((prev) =>
+      prev.includes(photoId) ? prev.filter((id) => id !== photoId) : [...prev, photoId]
+    );
   }
 
   function handleSelectAllAlbumPhotos(photos) {
-    const nextIds = photos.slice(0, MAX_BATCH_FILES).map((photo) => photo.id);
-    setSelectedPhotoIds(nextIds);
-    if (photos.length > MAX_BATCH_FILES) {
-      setSelectionLimitNotice(
-        `Selected the first ${MAX_BATCH_FILES} photos (maximum per batch).`
-      );
-    } else {
-      setSelectionLimitNotice(null);
-    }
+    setSelectedPhotoIds(photos.map((photo) => photo.id));
   }
 
   const albums = albumsQuery.data?.albums ?? [];
@@ -1198,6 +1465,25 @@ export function AlbumsView({
       : album
         ? `Created: ${formatShortDate(album.createdAt)}`
         : '';
+    const totalAlbumBytes = photos.reduce((sum, photo) => sum + (Number(photo.sizeBytes) || 0), 0);
+    const selectedIdSet = new Set(selectedPhotoIds);
+    const selectedBytes = photos.reduce(
+      (sum, photo) => sum + (selectedIdSet.has(photo.id) ? Number(photo.sizeBytes) || 0 : 0),
+      0
+    );
+    const exceedsZipLimit = selectedPhotoIds.length > MAX_BATCH_FILES;
+    const removingPhotoId = removePhotoMutation.isPending
+      ? removePhotoMutation.variables?.photoId ?? null
+      : null;
+    const batchRemovingIdSet = batchRemoveMutation.isPending
+      ? new Set(batchRemoveMutation.variables?.photoIds ?? [])
+      : null;
+    const activeZipSummary = downloadAlbumZipMutation.isPending
+      ? {
+          count: downloadAlbumZipMutation.variables?.itemCount ?? photos.length,
+          bytes: downloadAlbumZipMutation.variables?.totalBytes ?? totalAlbumBytes,
+        }
+      : null;
 
     const handleSortChange = (nextSort) => {
       if (!album || nextSort === (album.sortPreference ?? 'date_taken_desc')) {
@@ -1285,7 +1571,6 @@ export function AlbumsView({
                 if (isSelecting) {
                   setIsSelecting(false);
                   setSelectedPhotoIds([]);
-                  setSelectionLimitNotice(null);
                 } else {
                   setIsSelecting(true);
                 }
@@ -1338,6 +1623,9 @@ export function AlbumsView({
 
                 {photos.length > 0 ? (
                   <div className="space-y-1.5 rounded-[16px] border-2 border-[#C43670] bg-[#FBD9E5] p-2">
+                    <p className="px-1 text-xs font-bold tabular-nums text-[#6B1B3D]">
+                      {photos.length} {photos.length === 1 ? 'photo' : 'photos'} · {formatBytes(totalAlbumBytes)}
+                    </p>
                     <label className="flex min-h-11 cursor-pointer items-center gap-2 px-1 text-xs font-semibold text-[#6B1B3D]">
                       <input
                         type="checkbox"
@@ -1359,6 +1647,8 @@ export function AlbumsView({
                           albumId: album.id,
                           albumTitle: album.title,
                           stripExif: stripAlbumZipExif,
+                          itemCount: photos.length,
+                          totalBytes: totalAlbumBytes,
                         });
                       }}
                       className={`flex min-h-11 w-full items-center justify-center gap-2 rounded-[16px] border-2 border-[#C43670] bg-[#F3CC97] px-3 py-2 text-xs font-bold text-[#6B1B3D] shadow-[0_2px_0_#C43670] transition-colors hover:bg-[#F283AF] disabled:opacity-50 ${FOCUS_RING}`}
@@ -1412,9 +1702,9 @@ export function AlbumsView({
       </label>
     );
 
-    const renderPhotoOverflowMenu = (photo, isCover, placement = 'inline') => {
+    const renderPhotoOverflowMenu = (photo, isCover, isRemoving = false, placement = 'inline') => {
       const menuKey = `photo:${photo.id}`;
-      const isMenuOpen = openMenu === menuKey;
+      const isMenuOpen = openMenu === menuKey && !isRemoving;
       return (
         <div
           className={placement === 'corner' ? 'absolute top-2 right-2 z-20' : 'relative shrink-0'}
@@ -1422,6 +1712,7 @@ export function AlbumsView({
         >
           <button
             type="button"
+            disabled={isRemoving}
             aria-label={`Photo actions for ${photo.filename}`}
             aria-haspopup="menu"
             aria-expanded={isMenuOpen}
@@ -1429,13 +1720,17 @@ export function AlbumsView({
               event.stopPropagation();
               setOpenMenu((prev) => (prev === menuKey ? null : menuKey));
             }}
-            className={`inline-flex min-h-11 min-w-11 items-center justify-center rounded-full border-2 border-[#C43670] text-[#6B1B3D] transition-colors ${FOCUS_RING} ${
+            className={`inline-flex min-h-11 min-w-11 items-center justify-center rounded-full border-2 border-[#C43670] text-[#6B1B3D] transition-colors disabled:opacity-50 ${FOCUS_RING} ${
               isMenuOpen
                 ? 'bg-[#F283AF] shadow-[0_2px_0_#C43670]'
                 : 'bg-[#FBF4EB] hover:bg-[#FBC2D6]'
             }`}
           >
-            <MoreHorizontal className="h-4 w-4" aria-hidden="true" />
+            {isRemoving ? (
+              <Loader2 className="h-4 w-4 animate-spin motion-reduce:animate-none" aria-hidden="true" />
+            ) : (
+              <MoreHorizontal className="h-4 w-4" aria-hidden="true" />
+            )}
           </button>
 
           {isMenuOpen ? (
@@ -1502,7 +1797,8 @@ export function AlbumsView({
           <div className="mx-auto flex max-w-7xl flex-col gap-2.5 md:flex-row md:flex-wrap md:items-center md:justify-between">
             <div className="flex flex-wrap items-center justify-between gap-2 md:justify-start">
               <span className="rounded-full border-2 border-[#C43670] bg-[#FBF4EB] px-3 py-1 font-extrabold tabular-nums text-[#6B1B3D]">
-                {selectedPhotoIds.length} / {MAX_BATCH_FILES} selected
+                {selectedPhotoIds.length} selected
+                {selectedPhotoIds.length > 0 ? ` · ${formatBytes(selectedBytes)}` : ''}
               </span>
               <div className="flex flex-wrap items-center gap-2">
                 <button
@@ -1512,16 +1808,13 @@ export function AlbumsView({
                   className={`inline-flex min-h-11 items-center gap-1.5 rounded-[16px] border-2 border-[#C43670] bg-[#FBF4EB] px-3 py-2 font-bold text-[#6B1B3D] transition-colors hover:bg-[#FBC2D6] disabled:opacity-50 ${FOCUS_RING}`}
                 >
                   <CheckSquare className="h-3.5 w-3.5" aria-hidden="true" />
-                  <span>Select All</span>
+                  <span>Select All ({photos.length})</span>
                 </button>
                 {selectedPhotoIds.length > 0 ? (
                   <button
                     type="button"
                     disabled={isBatchBusy}
-                    onClick={() => {
-                      setSelectedPhotoIds([]);
-                      setSelectionLimitNotice(null);
-                    }}
+                    onClick={() => setSelectedPhotoIds([])}
                     className={`inline-flex min-h-11 items-center rounded-[16px] border-2 border-[#C43670] bg-[#FBF4EB] px-3 py-2 font-bold text-[#6B1B3D] transition-colors hover:bg-[#FBC2D6] disabled:opacity-50 ${FOCUS_RING}`}
                   >
                     Clear
@@ -1545,15 +1838,17 @@ export function AlbumsView({
 
               <button
                 type="button"
-                disabled={selectedPhotoIds.length === 0 || isBatchBusy}
+                disabled={selectedPhotoIds.length === 0 || exceedsZipLimit || isBatchBusy}
                 onClick={() =>
                   downloadAlbumZipMutation.mutate({
                     albumTitle: album.title,
                     photoIds: selectedPhotoIds,
                     stripExif: stripAlbumZipExif,
+                    itemCount: selectedPhotoIds.length,
+                    totalBytes: selectedBytes,
                   })
                 }
-                className={`inline-flex min-h-11 items-center gap-1.5 rounded-[16px] border-2 border-[#C43670] bg-[#FBF4EB] px-3.5 py-2 font-bold text-[#6B1B3D] shadow-[0_2px_0_#C43670] transition-colors hover:bg-[#F283AF] disabled:opacity-50 ${FOCUS_RING}`}
+                className={`inline-flex min-h-11 items-center gap-1.5 rounded-[16px] border-2 border-[#C43670] bg-[#FBF4EB] px-3.5 py-2 font-bold text-[#6B1B3D] shadow-[0_2px_0_#C43670] transition-colors hover:bg-[#F283AF] disabled:cursor-not-allowed disabled:opacity-50 ${FOCUS_RING}`}
               >
                 <Download className="h-4 w-4" aria-hidden="true" />
                 <span>
@@ -1581,13 +1876,15 @@ export function AlbumsView({
             </div>
           </div>
 
-          {selectionLimitNotice ? (
+          {exceedsZipLimit ? (
             <p
               role="status"
               aria-live="polite"
-              className="mx-auto max-w-7xl rounded-[16px] border-2 border-[#C43670] bg-[#FBF4EB] px-3 py-2 text-xs font-semibold text-[#6B1B3D]"
+              className="mx-auto max-w-7xl rounded-[16px] border-2 border-[#C43670] bg-[#FBF4EB] px-3 py-2 text-xs font-semibold tabular-nums text-[#6B1B3D]"
             >
-              {selectionLimitNotice}
+              ZIP export supports up to {MAX_BATCH_FILES} photos at a time — deselect{' '}
+              {selectedPhotoIds.length - MAX_BATCH_FILES} to download, or remove all{' '}
+              {selectedPhotoIds.length} photos now.
             </p>
           ) : null}
         </div>
@@ -1630,6 +1927,30 @@ export function AlbumsView({
             message={downloadAlbumZipMutation.error.message || 'Unable to export album ZIP'}
             onDismiss={() => downloadAlbumZipMutation.reset()}
           />
+        ) : null}
+        {activeZipSummary ? (
+          <div
+            role="status"
+            aria-live="polite"
+            className="flex flex-wrap items-center justify-between gap-3 rounded-[16px] border-2 border-[#C43670] bg-[#F3CC97] px-4 py-2.5 text-xs font-bold text-[#6B1B3D]"
+          >
+            <div className="flex min-w-0 items-center gap-2 tabular-nums">
+              <Loader2 className="h-4 w-4 shrink-0 animate-spin text-[#6B1B3D] motion-reduce:animate-none" aria-hidden="true" />
+              <span>
+                Zipping {activeZipSummary.count}{' '}
+                {activeZipSummary.count === 1 ? 'photo' : 'photos'} (
+                {formatBytes(activeZipSummary.bytes)})…
+              </span>
+            </div>
+            <button
+              type="button"
+              onClick={() => zipAbortControllerRef.current?.abort()}
+              className={`inline-flex min-h-11 items-center gap-1.5 rounded-[16px] border-2 border-[#6B1B3D] bg-[#6B1B3D] px-3.5 py-2 text-xs font-bold text-[#FBF4EB] shadow-[0_2px_0_#C43670] transition-colors hover:bg-[#FBF4EB] hover:text-[#6B1B3D] ${FOCUS_RING}`}
+            >
+              <X className="h-3.5 w-3.5" aria-hidden="true" />
+              <span>Cancel ZIP</span>
+            </button>
+          </div>
         ) : null}
         {undoRemoval ? (
           <DismissibleStatus
@@ -1721,6 +2042,7 @@ export function AlbumsView({
           isSubmitting={addPhotosMutation.isPending}
           submitError={addPhotosMutation.error}
           returnFocusRef={activeAddPhotosReturnRef}
+          onUploadPhotos={onUploadToAlbum}
           onDismissError={() => addPhotosMutation.reset()}
           onConfirm={(photoIds) =>
             addPhotosMutation.mutate({
@@ -1876,12 +2198,17 @@ export function AlbumsView({
                     const isCover = photo.id === effectiveCoverPhotoId;
                     const isEdited = (photo.editedBytes ?? 0) > 0;
                     const isSelected = selectedPhotoIds.includes(photo.id);
+                    const isRemoving =
+                      removingPhotoId === photo.id || Boolean(batchRemovingIdSet?.has(photo.id));
                     const photoDate = formatShortDate(photo.capturedAt ?? photo.createdAt);
 
                     return (
                       <article
                         key={photo.id}
+                        aria-busy={isRemoving || undefined}
                         className={`group relative flex flex-col rounded-[24px] border-2 border-[#C43670] transition-colors ${
+                          isRemoving ? 'opacity-70' : ''
+                        } ${
                           isSelecting && isSelected
                             ? 'bg-[#F3CC97] shadow-[0_2px_0_#6B1B3D]'
                             : 'bg-[#FBF4EB]'
@@ -1890,6 +2217,7 @@ export function AlbumsView({
                         <div className="relative aspect-[4/3] w-full overflow-hidden rounded-t-[22px] bg-[#1E1E20]">
                           <button
                             type="button"
+                            disabled={isRemoving}
                             aria-pressed={isSelecting ? isSelected : undefined}
                             onClick={() => {
                               if (isSelecting) {
@@ -1912,6 +2240,15 @@ export function AlbumsView({
                           </button>
 
                           <div className="pointer-events-none absolute top-2 left-2 flex flex-wrap items-center gap-1.5">
+                            {isRemoving ? (
+                              <span
+                                role="status"
+                                className="inline-flex items-center gap-1 rounded-full border-2 border-[#6B1B3D] bg-[#FBF4EB] px-2.5 py-0.5 text-xs font-extrabold text-[#6B1B3D]"
+                              >
+                                <Loader2 className="h-3 w-3 animate-spin motion-reduce:animate-none" aria-hidden="true" />
+                                <span>Removing…</span>
+                              </span>
+                            ) : null}
                             {isCover ? (
                               <span className="inline-flex items-center gap-1 rounded-full border-2 border-[#C43670] bg-[#F3CC97] px-2.5 py-0.5 text-xs font-extrabold text-[#6B1B3D]">
                                 <Star className="h-3 w-3 fill-current" aria-hidden="true" />
@@ -1951,7 +2288,7 @@ export function AlbumsView({
                               <span>{formatBytes(photo.sizeBytes)}</span>
                             </p>
                           </div>
-                          {!isSelecting ? renderPhotoOverflowMenu(photo, isCover) : null}
+                          {!isSelecting ? renderPhotoOverflowMenu(photo, isCover, isRemoving) : null}
                         </div>
                       </article>
                     );
@@ -2026,57 +2363,51 @@ export function AlbumsView({
       </div>
 
       {indexNotice ? (
-        <DismissibleStatus message={indexNotice} onDismiss={() => setIndexNotice(null)} />
+        <DismissibleStatus
+          message={typeof indexNotice === 'string' ? indexNotice : indexNotice.message}
+          actionLabel={typeof indexNotice === 'string' ? undefined : indexNotice.actionLabel}
+          actionIcon={typeof indexNotice === 'string' ? undefined : indexNotice.actionIcon}
+          onAction={typeof indexNotice === 'string' ? undefined : indexNotice.onAction}
+          onDismiss={() => setIndexNotice(null)}
+        />
       ) : null}
 
       {isNewAlbumOpen ? (
         <form
           onSubmit={handleCreateAlbum}
           aria-label="Create album"
-          className="album-new-dock space-y-3 rounded-[24px] border-2 border-[#C43670] bg-[#FBD9E5] p-4"
+          className={`${
+            isEmptyIndex ? '' : 'album-new-dock'
+          } space-y-4 rounded-[24px] border-2 border-[#C43670] bg-[#FBD9E5] p-4 sm:p-5`}
         >
-          <div className="flex items-center justify-between gap-2">
-            <div className="flex items-center gap-2">
-              <span className="inline-flex h-7 w-7 items-center justify-center rounded-full border-2 border-[#C43670] bg-[#F3CC97]">
-                <FolderPlus className="h-3.5 w-3.5 text-[#6B1B3D]" aria-hidden="true" />
-              </span>
-              <h3 className="text-sm font-extrabold text-[#6B1B3D]">New Album</h3>
+          {isEmptyIndex ? (
+            <div className="flex flex-col items-center gap-2 border-b-2 border-[#C43670]/25 pb-4 text-center sm:flex-row sm:text-left">
+              <StationeryAlbumIllustration variant="index" />
+              <div className="space-y-1">
+                <h3 className="text-base font-extrabold text-[#6B1B3D]">No albums yet</h3>
+                <p className="max-w-md text-xs font-semibold text-[#6B1B3D]">
+                  Create your first album below to group photos by trip, event, or custom date.
+                </p>
+              </div>
             </div>
-            <div className="flex items-center gap-2">
-              <button
-                ref={newAlbumPickerTriggerRef}
-                type="button"
-                onClick={() => setIsNewAlbumPickerOpen(true)}
-                className={`inline-flex min-h-11 items-center gap-1.5 rounded-[16px] border-2 border-[#C43670] bg-[#FBF4EB] px-3 py-2 text-xs font-bold text-[#6B1B3D] transition-colors hover:bg-[#FBC2D6] ${FOCUS_RING}`}
-              >
-                <ImagePlus className="h-3.5 w-3.5" aria-hidden="true" />
-                <span>
-                  {newPhotoIds.length > 0
-                    ? `Selected Photos (${newPhotoIds.length})`
-                    : 'Add Photos'}
+          ) : (
+            <div className="flex items-center justify-between gap-2">
+              <div className="flex items-center gap-2">
+                <span className="inline-flex h-7 w-7 items-center justify-center rounded-full border-2 border-[#C43670] bg-[#F3CC97]">
+                  <FolderPlus className="h-3.5 w-3.5 text-[#6B1B3D]" aria-hidden="true" />
                 </span>
+                <h3 className="text-sm font-extrabold text-[#6B1B3D]">New Album</h3>
+              </div>
+              <button
+                type="button"
+                aria-label="Close new album form"
+                onClick={() => setNewAlbumManualOpen(false)}
+                className={`inline-flex min-h-11 min-w-11 items-center justify-center rounded-full border-2 border-[#C43670] bg-[#FBF4EB] text-[#6B1B3D] transition-colors hover:bg-[#F283AF] ${FOCUS_RING}`}
+              >
+                <X className="h-4 w-4" aria-hidden="true" />
               </button>
-              {newPhotoIds.length > 0 ? (
-                <button
-                  type="button"
-                  onClick={() => setNewPhotoIds([])}
-                  className={`inline-flex min-h-11 items-center rounded-[16px] border-2 border-[#C43670] bg-[#FBF4EB] px-3 py-2 text-xs font-bold text-[#6B1B3D] transition-colors hover:bg-[#FBC2D6] ${FOCUS_RING}`}
-                >
-                  Clear selected
-                </button>
-              ) : null}
-              {albums.length > 0 ? (
-                <button
-                  type="button"
-                  aria-label="Close new album form"
-                  onClick={() => setNewAlbumManualOpen(false)}
-                  className={`inline-flex min-h-11 min-w-11 items-center justify-center rounded-full border-2 border-[#C43670] bg-[#FBF4EB] text-[#6B1B3D] transition-colors hover:bg-[#F283AF] ${FOCUS_RING}`}
-                >
-                  <X className="h-4 w-4" aria-hidden="true" />
-                </button>
-              ) : null}
             </div>
-          </div>
+          )}
 
           {createMutation.error ? (
             <DismissibleAlert
@@ -2085,8 +2416,8 @@ export function AlbumsView({
             />
           ) : null}
 
-          <div className="flex flex-col gap-2.5 lg:flex-row lg:items-end">
-            <div className="flex-1 space-y-1">
+          <div className="grid grid-cols-1 gap-3 sm:grid-cols-2 lg:grid-cols-3">
+            <div className="space-y-1">
               <label htmlFor={newTitleId} className="block text-xs font-bold text-[#6B1B3D]">
                 Album Title
               </label>
@@ -2102,7 +2433,7 @@ export function AlbumsView({
               />
             </div>
 
-            <div className="flex-1 space-y-1">
+            <div className="space-y-1">
               <label htmlFor={newDescId} className="block text-xs font-bold text-[#6B1B3D]">
                 Description (optional)
               </label>
@@ -2117,7 +2448,7 @@ export function AlbumsView({
               />
             </div>
 
-            <div className="space-y-1 lg:w-44">
+            <div className="space-y-1 sm:col-span-2 lg:col-span-1">
               <label htmlFor={newDateId} className="block text-xs font-bold text-[#6B1B3D]">
                 Event Date (optional)
               </label>
@@ -2129,11 +2460,38 @@ export function AlbumsView({
                 className={`min-h-11 w-full rounded-[16px] border-2 border-[#C43670] bg-[#FBF4EB] px-3.5 py-2 text-base font-semibold tabular-nums text-[#6B1B3D] sm:text-xs ${FOCUS_RING}`}
               />
             </div>
+          </div>
 
+          <div className="flex flex-wrap items-center gap-2">
+            <button
+              ref={newAlbumPickerTriggerRef}
+              type="button"
+              onClick={() => setIsNewAlbumPickerOpen(true)}
+              className={`inline-flex min-h-11 items-center gap-1.5 rounded-[16px] border-2 border-[#C43670] bg-[#FBF4EB] px-3.5 py-2 text-xs font-bold text-[#6B1B3D] shadow-[0_2px_0_#C43670] transition-colors hover:bg-[#FBC2D6] ${FOCUS_RING}`}
+            >
+              <ImagePlus className="h-4 w-4" aria-hidden="true" />
+              <span>
+                {newPhotoIds.length > 0
+                  ? `Selected Photos (${newPhotoIds.length})`
+                  : 'Choose Photos (optional)'}
+              </span>
+            </button>
+            {newPhotoIds.length > 0 ? (
+              <button
+                type="button"
+                onClick={() => setNewPhotoIds([])}
+                className={`inline-flex min-h-11 items-center rounded-[16px] border-2 border-[#C43670] bg-[#FBF4EB] px-3 py-2 text-xs font-bold text-[#6B1B3D] transition-colors hover:bg-[#FBC2D6] ${FOCUS_RING}`}
+              >
+                Clear selected
+              </button>
+            ) : null}
+          </div>
+
+          <div className="flex flex-wrap items-center justify-end gap-2 border-t-2 border-[#C43670]/25 pt-3">
             <button
               type="submit"
               disabled={createMutation.isPending || !newTitle.trim()}
-              className={`inline-flex min-h-11 shrink-0 items-center justify-center gap-1.5 rounded-[16px] border-2 border-[#C43670] bg-[#C43670] px-4 py-2 text-xs font-bold text-[#FBF4EB] shadow-[0_2px_0_#6B1B3D] transition-colors hover:bg-[#F283AF] hover:text-[#6B1B3D] disabled:cursor-not-allowed disabled:opacity-50 ${FOCUS_RING}`}
+              className={`inline-flex min-h-11 w-full items-center justify-center gap-1.5 rounded-[16px] border-2 border-[#C43670] bg-[#C43670] px-5 py-2 text-xs font-bold text-[#FBF4EB] shadow-[0_2px_0_#6B1B3D] transition-colors hover:bg-[#F283AF] hover:text-[#6B1B3D] disabled:cursor-not-allowed disabled:opacity-50 sm:w-auto ${FOCUS_RING}`}
             >
               <FolderPlus className="h-4 w-4" aria-hidden="true" />
               <span>{createMutation.isPending ? 'Creating…' : 'Create Album'}</span>
@@ -2175,13 +2533,23 @@ export function AlbumsView({
           </button>
         </div>
       ) : albums.length === 0 ? (
-        <div className="flex flex-col items-center justify-center rounded-[24px] border-2 border-[#C43670] bg-[#FBD9E5] px-6 py-10 text-center">
-          <StationeryAlbumIllustration variant="index" />
-          <h3 className="mt-2 text-base font-extrabold text-[#6B1B3D]">No albums yet</h3>
-          <p className="mt-1 max-w-sm text-xs font-semibold text-[#6B1B3D]">
-            Create an album above to group photos by trip, event, or custom date.
-          </p>
-        </div>
+        !isNewAlbumOpen ? (
+          <div className="flex flex-col items-center justify-center rounded-[24px] border-2 border-[#C43670] bg-[#FBD9E5] px-6 py-10 text-center">
+            <StationeryAlbumIllustration variant="index" />
+            <h3 className="mt-2 text-base font-extrabold text-[#6B1B3D]">No albums yet</h3>
+            <p className="mt-1 max-w-sm text-xs font-semibold text-[#6B1B3D]">
+              Create an album to group photos by trip, event, or custom date.
+            </p>
+            <button
+              type="button"
+              onClick={() => setNewAlbumManualOpen(true)}
+              className={`mt-4 inline-flex min-h-11 items-center gap-1.5 rounded-[16px] border-2 border-[#C43670] bg-[#C43670] px-4 py-2 text-xs font-bold text-[#FBF4EB] shadow-[0_2px_0_#6B1B3D] transition-colors hover:bg-[#F283AF] hover:text-[#6B1B3D] ${FOCUS_RING}`}
+            >
+              <Plus className="h-4 w-4" aria-hidden="true" />
+              <span>Create First Album</span>
+            </button>
+          </div>
+        ) : null
       ) : filteredAndSortedAlbums.length === 0 ? (
         <div className="flex flex-col items-center justify-center rounded-[24px] border-2 border-[#C43670] bg-[#FBD9E5] px-6 py-10 text-center">
           <h3 className="text-base font-extrabold text-[#6B1B3D]">No matching albums</h3>
@@ -2258,6 +2626,7 @@ export function AlbumsView({
         confirmVerb="Select"
         initialSelectedIds={newPhotoIds}
         returnFocusRef={newAlbumPickerTriggerRef}
+        onUploadPhotos={onUploadToAlbum}
         onConfirm={(pickedIds) => {
           setNewPhotoIds(pickedIds);
           setIsNewAlbumPickerOpen(false);

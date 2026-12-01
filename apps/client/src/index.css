@@ -111,6 +111,10 @@ a {
     animation: gallery-popover-content-swap 160ms cubic-bezier(0.16, 1, 0.3, 1) both;
   }
 
+  .gallery-shelf-card {
+    background-color: color-mix(in srgb, #FBC2D6 30%, #FBD9E5);
+  }
+
   .album-new-dock {
     position: fixed;
     inset-inline: 1rem;
