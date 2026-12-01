@@ -796,11 +796,12 @@ describe('HomePage Upload, Quota & Photo Gallery flow (Axios)', () => {
     fireEvent.click(screen.getByRole('button', { name: /Boracay/i }));
 
     await waitFor(() => {
-      expect(screen.getByRole('button', { name: 'Edit Details' })).toBeInTheDocument();
+      expect(screen.getByRole('button', { name: 'Album menu' })).toBeInTheDocument();
       expect(screen.getByAltText('beach.jpg')).toBeInTheDocument();
     });
 
-    fireEvent.click(screen.getByRole('button', { name: 'Edit Details' }));
+    fireEvent.click(screen.getByRole('button', { name: 'Album menu' }));
+    fireEvent.click(screen.getByRole('menuitem', { name: 'Edit Details' }));
     fireEvent.change(screen.getByLabelText('Album Title'), { target: { value: 'Boracay 2026' } });
     fireEvent.click(screen.getByRole('button', { name: 'Save Album' }));
 
@@ -808,17 +809,19 @@ describe('HomePage Upload, Quota & Photo Gallery flow (Axios)', () => {
       expect(screen.getByRole('heading', { name: 'Boracay 2026' })).toBeInTheDocument();
     });
 
-    fireEvent.click(screen.getByRole('button', { name: 'Name A–Z' }));
+    fireEvent.change(screen.getByLabelText('Sort photos by'), { target: { value: 'name_asc' } });
     await waitFor(() => {
       expect(screen.getByText('Sorted photos by Name A–Z.')).toBeInTheDocument();
     });
 
-    fireEvent.click(screen.getByRole('button', { name: 'Remove beach.jpg from album' }));
+    fireEvent.click(screen.getByRole('button', { name: 'Photo actions for beach.jpg' }));
+    fireEvent.click(screen.getByRole('menuitem', { name: 'Remove from Album' }));
     await waitFor(() => {
       expect(screen.getByText('This album has no photos yet')).toBeInTheDocument();
     });
 
-    fireEvent.click(screen.getByRole('button', { name: 'Delete Album' }));
+    fireEvent.click(screen.getByRole('button', { name: 'Album menu' }));
+    fireEvent.click(screen.getByRole('menuitem', { name: 'Delete Album' }));
     fireEvent.click(screen.getByRole('button', { name: 'Delete Album Only (Keep Photos)' }));
 
     await waitFor(() => {
@@ -1630,16 +1633,18 @@ describe('HomePage Upload, Quota & Photo Gallery flow (Axios)', () => {
       });
       expect(anchorClickSpy).toHaveBeenCalledTimes(1);
 
-      // 2. Switch to Albums tab -> open album -> uncheck Strip GPS/EXIF -> Download All (.zip)
+      // 2. Switch to Albums tab -> open album -> open Album menu -> uncheck Strip GPS/EXIF -> Download All (.zip)
       fireEvent.click(screen.getByRole('tab', { name: 'Albums' }));
       fireEvent.click(await screen.findByRole('button', { name: /Island Trip/i }));
 
+      const albumMenuBtn = await screen.findByRole('button', { name: 'Album menu' });
+      fireEvent.click(albumMenuBtn);
       const albumStripCheckbox = await screen.findByLabelText('Remove location (GPS) & camera info');
       expect(albumStripCheckbox).toBeChecked();
       fireEvent.click(albumStripCheckbox);
       expect(albumStripCheckbox).not.toBeChecked();
 
-      fireEvent.click(screen.getByRole('button', { name: 'Download All (.zip)' }));
+      fireEvent.click(screen.getByRole('menuitem', { name: 'Download All (.zip)' }));
 
       await waitFor(() => {
         expect(adapterSpy).toHaveBeenCalledWith(

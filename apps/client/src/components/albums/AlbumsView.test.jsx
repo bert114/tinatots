@@ -201,11 +201,19 @@ describe('AlbumsView (Colorize, Distill, Shape, Harden, Adapt)', () => {
     expect(newAlbumBtn.className).toContain('min-h-11');
     expect(newAlbumBtn.className).toContain('focus-visible:outline-[#C43670]');
 
-    // Album cards distinguish Event: vs Created: and show 2-line clamped description
+    // Album cards distinguish Event: vs Created:, show 2-line clamped description, and use AA+ Deep Berry Ink (#6B1B3D) on Blush/Cherry surfaces
     expect(screen.getByText(/Event:/i)).toBeInTheDocument();
     expect(screen.getByText(/Created:/i)).toBeInTheDocument();
     const descEl = screen.getByText('Morning drive through the savanna plains');
     expect(descEl.className).toContain('line-clamp-2');
+    expect(descEl.className).toContain('text-[#6B1B3D]');
+    expect(descEl.className).not.toContain('text-[#9B5672]');
+    for (const blushEl of container.querySelectorAll('[class*="bg-[#FBD9E5]"], [class*="bg-[#FBC2D6]"], [class*="bg-[#F3CC97]"]')) {
+      for (const mutedEl of blushEl.querySelectorAll('[class*="text-[#9B5672]"]')) {
+        // #9B5672 is only WCAG AA on Champagne (#FBF4EB) surfaces
+        expect(mutedEl.closest('[class*="bg-[#FBF4EB]"]')).not.toBeNull();
+      }
+    }
 
     // Sort albums by Name A–Z and Most Photos
     const sortSelect = screen.getByLabelText('Sort albums by');
@@ -276,7 +284,7 @@ describe('AlbumsView (Colorize, Distill, Shape, Harden, Adapt)', () => {
     expect(container.querySelector('svg [stroke="#C43670"]')).not.toBeNull();
 
     // Pick optional photos via modal
-    fireEvent.click(screen.getByRole('button', { name: /Choose Photos/i }));
+    fireEvent.click(screen.getByRole('button', { name: /Add Photos/i }));
     const dialog = await screen.findByRole('dialog');
     expect(await within(dialog).findByText('sakura.jpg')).toBeInTheDocument();
     fireEvent.click(within(dialog).getByRole('button', { name: /sakura\.jpg/i }));
@@ -360,17 +368,18 @@ describe('AlbumsView (Colorize, Distill, Shape, Harden, Adapt)', () => {
     expect(screen.getByText('Edited')).toBeInTheDocument();
     expect(screen.getByText('Cover')).toBeInTheDocument();
 
-    // Open Edit Details: Save Album is disabled while clean
-    fireEvent.click(screen.getByRole('button', { name: 'Edit Details' }));
+    // Open Edit Details from Album menu: Save Album is disabled while clean
+    fireEvent.click(screen.getByRole('button', { name: 'Album menu' }));
+    fireEvent.click(screen.getByRole('menuitem', { name: 'Edit Details' }));
     const titleInput = screen.getByLabelText('Album Title');
     const saveBtn = screen.getByRole('button', { name: 'Save Album' });
     expect(saveBtn).toBeDisabled();
 
-    // Make form dirty, then click instant sort pill (which updates album.updatedAt!)
+    // Make form dirty, then change compact grid-header sort (which updates album.updatedAt!)
     fireEvent.change(titleInput, { target: { value: 'Kyoto Unsaved Draft' } });
     expect(saveBtn).toBeEnabled();
 
-    fireEvent.click(screen.getByRole('button', { name: 'File Size' }));
+    fireEvent.change(screen.getByLabelText('Sort photos by'), { target: { value: 'size_desc' } });
     await waitFor(() => {
       expect(screen.getByText('Sorted photos by File Size.')).toBeInTheDocument();
     });
@@ -378,8 +387,9 @@ describe('AlbumsView (Colorize, Distill, Shape, Harden, Adapt)', () => {
     // Dirty draft MUST NOT be wiped out when album.updatedAt updated!
     expect(screen.getByLabelText('Album Title')).toHaveValue('Kyoto Unsaved Draft');
 
-    // Visual cover button updates coverPhotoId and shows status notice
-    fireEvent.click(screen.getByRole('button', { name: 'Set temple.jpg as album cover' }));
+    // Visual cover action inside single per-card overflow menu updates coverPhotoId and shows status notice
+    fireEvent.click(screen.getByRole('button', { name: 'Photo actions for temple.jpg' }));
+    fireEvent.click(screen.getByRole('menuitem', { name: 'Set as Cover' }));
     await waitFor(() => {
       expect(screen.getByText('Updated cover photo to "temple.jpg".')).toBeInTheDocument();
     });
@@ -394,14 +404,23 @@ describe('AlbumsView (Colorize, Distill, Shape, Harden, Adapt)', () => {
       expect(screen.getByRole('button', { name: 'Save Album' })).toBeDisabled();
     });
 
-    // Open Add Photos modal: excludes p1 & p2 already in album, shows p3 only
-    fireEvent.click(screen.getByRole('button', { name: 'Add Photos' }));
+    // Open Add Photos modal via unified Add Photos menu: excludes p1 & p2 already in album, shows p3 only
+    const addPhotosTrigger = screen.getByRole('button', { name: 'Add Photos' });
+    fireEvent.click(addPhotosTrigger);
+    fireEvent.click(screen.getByRole('menuitem', { name: 'From Library' }));
     const modal = await screen.findByRole('dialog');
     await waitFor(() => {
       expect(within(modal).getByText('lantern.jpg')).toBeInTheDocument();
     });
     expect(within(modal).queryByText('sunset.jpg')).not.toBeInTheDocument();
     expect(within(modal).queryByText('temple.jpg')).not.toBeInTheDocument();
+
+    // Verify background inert + Tab focus trap + trigger focus restoration on Escape
+    expect(addPhotosTrigger.closest('[inert]')).not.toBeNull();
+    const closePickerBtn = within(modal).getByRole('button', { name: 'Close photo picker' });
+    closePickerBtn.focus();
+    fireEvent.keyDown(window, { key: 'Tab', shiftKey: true });
+    expect(within(modal).getByRole('button', { name: 'Cancel' })).toHaveFocus();
 
     fireEvent.change(within(modal).getByLabelText('Search library photos'), {
       target: { value: 'Night' },
@@ -415,6 +434,9 @@ describe('AlbumsView (Colorize, Distill, Shape, Harden, Adapt)', () => {
       expect(addPayloads).toEqual([{ photoIds: ['p3'] }]);
       expect(screen.getByText('Added 1 photo to "Kyoto Unsaved Draft".')).toBeInTheDocument();
     });
+    // Background inert is cleaned up and focus restored to Add Photos trigger
+    expect(addPhotosTrigger.closest('[inert]')).toBeNull();
+    expect(addPhotosTrigger).toHaveFocus();
   });
 
   it('surfaces swallowed remove/delete errors, retries failed queries, handles safe Delete dialog, and supports photo removal Undo', async () => {
@@ -495,7 +517,8 @@ describe('AlbumsView (Colorize, Distill, Shape, Harden, Adapt)', () => {
     });
 
     // 3. Previously swallowed removePhotoMutation.error shows dismissible alert
-    fireEvent.click(screen.getByRole('button', { name: 'Remove one.jpg from album' }));
+    fireEvent.click(screen.getByRole('button', { name: 'Photo actions for one.jpg' }));
+    fireEvent.click(screen.getByRole('menuitem', { name: 'Remove from Album' }));
     const removeAlert = await screen.findByRole('alert');
     expect(removeAlert).toHaveTextContent('Could not detach photo');
     fireEvent.click(screen.getByRole('button', { name: 'Dismiss error' }));
@@ -504,7 +527,8 @@ describe('AlbumsView (Colorize, Distill, Shape, Harden, Adapt)', () => {
     });
 
     // 4. Successful remove shows Undo banner & empty album state with Trash option hidden in Delete dialog
-    fireEvent.click(screen.getByRole('button', { name: 'Remove one.jpg from album' }));
+    fireEvent.click(screen.getByRole('button', { name: 'Photo actions for one.jpg' }));
+    fireEvent.click(screen.getByRole('menuitem', { name: 'Remove from Album' }));
     await waitFor(() => {
       expect(
         screen.getByText('Removed from album — original stays in Library')
@@ -512,16 +536,32 @@ describe('AlbumsView (Colorize, Distill, Shape, Harden, Adapt)', () => {
       expect(screen.getByText('This album has no photos yet')).toBeInTheDocument();
     });
 
-    // Open Delete dialog when photos.length === 0: Trash option hidden, Cancel focused, Escape closes
-    fireEvent.click(screen.getByRole('button', { name: 'Delete Album' }));
+    // Open Delete dialog when photos.length === 0: Trash option hidden, Cancel focused, Tab trapped, background inert, Escape restores focus to trigger
+    const albumMenuTrigger = screen.getByRole('button', { name: 'Album menu' });
+    fireEvent.click(albumMenuTrigger);
+    fireEvent.click(screen.getByRole('menuitem', { name: 'Delete Album' }));
     const emptyDialog = await screen.findByRole('dialog');
+    expect(albumMenuTrigger.closest('[inert]')).not.toBeNull();
     expect(within(emptyDialog).getByText(/0 photos/i)).toBeInTheDocument();
     expect(
       within(emptyDialog).queryByRole('button', { name: /Move Photos to Trash/i })
     ).not.toBeInTheDocument();
-    expect(within(emptyDialog).getByRole('button', { name: 'Cancel' })).toHaveFocus();
+    const cancelBtn = within(emptyDialog).getByRole('button', { name: 'Cancel' });
+    const keepPhotosBtn = within(emptyDialog).getByRole('button', {
+      name: 'Delete Album Only (Keep Photos)',
+    });
+    expect(cancelBtn).toHaveFocus();
+    // Shift+Tab from first button wraps to last button inside dialog
+    fireEvent.keyDown(window, { key: 'Tab', shiftKey: true });
+    expect(keepPhotosBtn).toHaveFocus();
+    // Tab from last button wraps back to first button
+    fireEvent.keyDown(window, { key: 'Tab' });
+    expect(cancelBtn).toHaveFocus();
+
     fireEvent.keyDown(window, { key: 'Escape' });
     expect(screen.queryByRole('dialog')).not.toBeInTheDocument();
+    expect(albumMenuTrigger.closest('[inert]')).toBeNull();
+    expect(albumMenuTrigger).toHaveFocus();
 
     // 5. Click Undo to restore photo back to album
     fireEvent.click(screen.getByRole('button', { name: 'Undo' }));
@@ -531,13 +571,16 @@ describe('AlbumsView (Colorize, Distill, Shape, Harden, Adapt)', () => {
       expect(screen.getByText('one.jpg')).toBeInTheDocument();
     });
 
-    // 6. Open Delete dialog when photos.length === 1: Trash option & 30-day recovery visible, delete error alerted
-    fireEvent.click(screen.getByRole('button', { name: 'Delete Album' }));
+    // 6. Open Delete dialog when photos.length === 1: distinct danger treatment separated from positive #C43670 CTA
+    fireEvent.click(screen.getByRole('button', { name: 'Album menu' }));
+    fireEvent.click(screen.getByRole('menuitem', { name: 'Delete Album' }));
     const dialog = await screen.findByRole('dialog');
     expect(within(dialog).getByText(/30 days/i)).toBeInTheDocument();
-    expect(
-      within(dialog).getByRole('button', { name: 'Delete Album & Move Photos to Trash' })
-    ).toBeInTheDocument();
+    const deleteWithTrashBtn = within(dialog).getByRole('button', {
+      name: 'Delete Album & Move Photos to Trash',
+    });
+    expect(deleteWithTrashBtn.className).toContain('bg-[#6B1B3D]');
+    expect(deleteWithTrashBtn.className).not.toContain('bg-[#C43670]');
 
     fireEvent.click(within(dialog).getByRole('button', { name: 'Delete Album Only (Keep Photos)' }));
     const deleteAlert = await within(dialog).findByRole('alert');
@@ -602,9 +645,10 @@ describe('AlbumsView (Colorize, Distill, Shape, Harden, Adapt)', () => {
       fireEvent.click(screen.getByRole('button', { name: /alpha\.jpg/i }));
       expect(screen.getByText('1 / 25 selected')).toBeInTheDocument();
 
-      // Uncheck GPS strip and download selected ZIP
-      fireEvent.click(screen.getByLabelText('Remove location (GPS) & camera info'));
-      fireEvent.click(screen.getByRole('button', { name: 'Download Selected (.zip)' }));
+      // Uncheck co-located GPS strip inside batch bar and download selected ZIP
+      const batchBar = screen.getByRole('region', { name: 'Album batch selection actions' });
+      fireEvent.click(within(batchBar).getByLabelText('Remove location (GPS) & camera info'));
+      fireEvent.click(within(batchBar).getByRole('button', { name: 'Download Selected (.zip)' }));
 
       await waitFor(() => {
         expect(zipPayloads).toEqual([{ photoIds: ['p1'], stripExif: false }]);
@@ -612,8 +656,11 @@ describe('AlbumsView (Colorize, Distill, Shape, Harden, Adapt)', () => {
       });
       expect(clickSpy).toHaveBeenCalledTimes(1);
 
-      // Remove Selected
-      fireEvent.click(screen.getByRole('button', { name: 'Remove Selected' }));
+      // Remove Selected uses distinct danger styling separated from positive #C43670 CTA
+      const removeSelectedBtn = within(batchBar).getByRole('button', { name: 'Remove Selected' });
+      expect(removeSelectedBtn.className).toContain('bg-[#6B1B3D]');
+      expect(removeSelectedBtn.className).not.toContain('bg-[#C43670]');
+      fireEvent.click(removeSelectedBtn);
       await waitFor(() => {
         expect(removedIds).toEqual(['p1']);
         expect(

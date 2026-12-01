@@ -111,6 +111,17 @@ a {
     animation: gallery-popover-content-swap 160ms cubic-bezier(0.16, 1, 0.3, 1) both;
   }
 
+  .album-new-dock {
+    position: fixed;
+    inset-inline: 1rem;
+    bottom: max(1.25rem, env(safe-area-inset-bottom));
+    z-index: 35;
+    margin-inline: auto;
+    max-width: 58rem;
+    box-shadow: 0 4px 0 #6B1B3D;
+    animation: album-dock-rise 240ms cubic-bezier(0.16, 1, 0.3, 1) both;
+  }
+
   /* Scoped PhotoGrid card metadata: subtle hover-enhanced scrim on desktop, persistent footer on touch */
   .photo-card-meta {
     position: absolute;
@@ -228,6 +239,17 @@ a {
   }
 }
 
+@keyframes album-dock-rise {
+  from {
+    opacity: 0;
+    transform: translate3d(0, 20px, 0) scale(0.985);
+  }
+  to {
+    opacity: 1;
+    transform: translate3d(0, 0, 0) scale(1);
+  }
+}
+
 @media (prefers-reduced-motion: reduce) {
   *,
   *::before,
@@ -256,5 +278,9 @@ a {
 
   .gallery-popover-notch {
     transition: none !important;
+  }
+
+  .album-new-dock {
+    animation: gallery-popover-fade-in 120ms ease-out both !important;
   }
 }

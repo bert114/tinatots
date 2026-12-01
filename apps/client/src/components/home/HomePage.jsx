@@ -1227,7 +1227,7 @@ export function HomePage({ view = null, user = null, isMeLoading = false, isMeEr
                 ? `Drop photos to upload into "${uploadTargetAlbum.title}"`
                 : 'Drop photos anywhere to upload'}
             </p>
-            <p className="text-xs font-semibold text-[#9B5672]">
+            <p className="text-xs font-semibold text-[#6B1B3D]">
               JPEG, PNG, WebP, or HEIC · up to {MAX_BATCH_FILES} files, 20 MB each
             </p>
           </div>
