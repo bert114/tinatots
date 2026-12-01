@@ -115,6 +115,135 @@ a {
     background-color: color-mix(in srgb, #FBC2D6 30%, #FBD9E5);
   }
 
+  .gallery-floating-dock-wrap {
+    display: flex;
+    justify-content: center;
+    width: 100%;
+  }
+
+  .gallery-floating-dock {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    width: min(100%, 468px);
+    min-height: 60px;
+    gap: 0.5rem;
+    border-radius: 9999px;
+    border: 2px solid #C43670;
+    background: #FBF4EB;
+    padding: 0.3rem 0.45rem;
+    box-shadow: 0 3px 0 #C43670;
+  }
+
+  .gallery-dock-track {
+    display: grid;
+    grid-template-columns: repeat(4, 44px);
+    gap: 0.25rem;
+    padding: 0.2rem;
+    border-radius: 9999px;
+    background: #FBD9E5;
+    flex-shrink: 0;
+  }
+
+  .gallery-dock-pill {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    width: 44px;
+    height: 44px;
+    border-radius: 9999px;
+    border: 2px solid transparent;
+    background: transparent;
+    color: #6B1B3D;
+    transition: transform 150ms cubic-bezier(0.16, 1, 0.3, 1), background-color 150ms ease, border-color 150ms ease, box-shadow 150ms ease;
+    cursor: pointer;
+  }
+
+  .gallery-dock-pill:hover {
+    background: #FBF4EB;
+  }
+
+  .gallery-dock-pill:active {
+    transform: translateY(2px);
+    box-shadow: none;
+  }
+
+  .gallery-dock-pill[data-active="true"] {
+    border-color: #C43670;
+    background: #F283AF;
+    box-shadow: 0 2px 0 #C43670;
+  }
+
+  .gallery-dock-bay {
+    display: flex;
+    align-items: center;
+    justify-content: flex-end;
+    gap: 0.375rem;
+    min-width: 176px;
+    flex-shrink: 0;
+  }
+
+  .gallery-dock-action {
+    position: relative;
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    width: 44px;
+    height: 44px;
+    border-radius: 9999px;
+    border: 2px solid #C43670;
+    background: #FBF4EB;
+    color: #6B1B3D;
+    box-shadow: 0 2px 0 #C43670;
+    transition: transform 150ms cubic-bezier(0.16, 1, 0.3, 1), box-shadow 150ms ease, background-color 150ms ease, color 150ms ease;
+    cursor: pointer;
+  }
+
+  .gallery-dock-action:hover {
+    background: #FBC2D6;
+  }
+
+  .gallery-dock-action:active {
+    transform: translateY(2px);
+    box-shadow: none;
+  }
+
+  .gallery-dock-action[data-active="true"] {
+    background: #F283AF;
+  }
+
+  .gallery-dock-action[data-kind="select"][data-active="true"] {
+    background: #F3CC97;
+  }
+
+  .gallery-dock-action[data-kind="upload"] {
+    background: #C43670;
+    color: #FBF4EB;
+    box-shadow: 0 2px 0 #6B1B3D;
+  }
+
+  .gallery-dock-action[data-kind="upload"]:hover,
+  .gallery-dock-action[data-kind="upload"][data-active="true"] {
+    background: #F283AF;
+    color: #6B1B3D;
+  }
+
+  .gallery-dock-badge {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    min-width: 1.75rem;
+    height: 1.75rem;
+    padding: 0 0.5rem;
+    border-radius: 9999px;
+    border: 2px solid #C43670;
+    background: #FBF4EB;
+    color: #6B1B3D;
+    font-size: 0.75rem;
+    font-weight: 800;
+    font-variant-numeric: tabular-nums;
+  }
+
   .album-new-dock {
     position: fixed;
     inset-inline: 1rem;
@@ -286,5 +415,10 @@ a {
 
   .album-new-dock {
     animation: gallery-popover-fade-in 120ms ease-out both !important;
+  }
+
+  .gallery-dock-pill:active,
+  .gallery-dock-action:active {
+    transform: none !important;
   }
 }

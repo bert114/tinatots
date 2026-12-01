@@ -58,6 +58,94 @@ function resolveViewFromPathname(pathname) {
   return 'library';
 }
 
+function ViewTabIcon({ tabId }) {
+  if (tabId === 'library') {
+    return (
+      <svg viewBox="0 0 24 24" className="h-5 w-5 shrink-0" aria-hidden="true">
+        <rect x="3" y="4" width="18" height="16" rx="4" fill="#FBF4EB" stroke="#C43670" strokeWidth="2" />
+        <circle cx="8.5" cy="9.5" r="2" fill="#F3CC97" stroke="#C43670" strokeWidth="1.5" />
+        <path
+          d="M5.5 17.5 10.5 12.5 14 15.5 16.5 13 19 17.5Z"
+          fill="#F283AF"
+          stroke="#C43670"
+          strokeWidth="1.5"
+          strokeLinejoin="round"
+        />
+      </svg>
+    );
+  }
+  if (tabId === 'albums') {
+    return (
+      <svg viewBox="0 0 24 24" className="h-5 w-5 shrink-0" aria-hidden="true">
+        <path
+          d="M4 7.5A2.5 2.5 0 0 1 6.5 5h3.2l1.8 2H17.5A2.5 2.5 0 0 1 20 9.5v8A2.5 2.5 0 0 1 17.5 20h-11A2.5 2.5 0 0 1 4 17.5v-10Z"
+          fill="#F3CC97"
+          stroke="#C43670"
+          strokeWidth="2"
+          strokeLinejoin="round"
+        />
+        <path
+          d="M12 15.8s-2.6-1.6-2.6-3.3a1.55 1.55 0 0 1 2.6-1.1 1.55 1.55 0 0 1 2.6 1.1c0 1.7-2.6 3.3-2.6 3.3Z"
+          fill="#F283AF"
+          stroke="#C43670"
+          strokeWidth="1.4"
+          strokeLinejoin="round"
+        />
+      </svg>
+    );
+  }
+  if (tabId === 'booth') {
+    return (
+      <svg viewBox="0 0 24 24" className="h-5 w-5 shrink-0" aria-hidden="true">
+        <path
+          d="M4 9.5A2.5 2.5 0 0 1 6.5 7h2l1.2-2h4.6l1.2 2h2A2.5 2.5 0 0 1 20 9.5v8A2.5 2.5 0 0 1 17.5 20h-11A2.5 2.5 0 0 1 4 17.5v-8Z"
+          fill="#FBD9E5"
+          stroke="#C43670"
+          strokeWidth="2"
+          strokeLinejoin="round"
+        />
+        <circle cx="12" cy="13.2" r="3.4" fill="#F3CC97" stroke="#C43670" strokeWidth="1.8" />
+        <circle cx="16.8" cy="10" r="1" fill="#C43670" />
+      </svg>
+    );
+  }
+  return (
+    <svg viewBox="0 0 24 24" className="h-5 w-5 shrink-0" aria-hidden="true">
+      <path d="M5 7h14" stroke="#C43670" strokeWidth="2" strokeLinecap="round" />
+      <path
+        d="M9 7V5.5A1.5 1.5 0 0 1 10.5 4h3A1.5 1.5 0 0 1 15 5.5V7"
+        fill="#F3CC97"
+        stroke="#C43670"
+        strokeWidth="1.8"
+      />
+      <path
+        d="M7 7h10l-.8 11.2A2 2 0 0 1 14.2 20H9.8a2 2 0 0 1-2-1.8L7 7Z"
+        fill="#FBF4EB"
+        stroke="#C43670"
+        strokeWidth="2"
+        strokeLinejoin="round"
+      />
+      <path d="M10.5 11v5M13.5 11v5" stroke="#C43670" strokeWidth="1.6" strokeLinecap="round" />
+    </svg>
+  );
+}
+
+function formatCompactCountBadge(label) {
+  const text = String(label ?? '');
+  const fractionMatch = text.match(/(\d+)\s+of\s+(\d+)/i);
+  if (fractionMatch) {
+    return `${fractionMatch[1]}/${fractionMatch[2]}`;
+  }
+  const singleMatch = text.match(/\d+/);
+  if (singleMatch) {
+    return singleMatch[0];
+  }
+  if (/loading/i.test(text)) {
+    return '…';
+  }
+  return '—';
+}
+
 export function HomePage({ view = null, user = null, isMeLoading = false, isMeError = false }) {
   const { userId } = useAuth();
   const api = useApiClient();
@@ -700,9 +788,8 @@ export function HomePage({ view = null, user = null, isMeLoading = false, isMeEr
   if (isAlbumsView) {
     if (activeAlbumId) {
       if (activeAlbumSummary) {
-        toolbarCountLabel = `${activeAlbumSummary.photoCount} ${
-          activeAlbumSummary.photoCount === 1 ? 'photo' : 'photos'
-        }`;
+        toolbarCountLabel = `${activeAlbumSummary.photoCount} ${activeAlbumSummary.photoCount === 1 ? 'photo' : 'photos'
+          }`;
       } else if (isActiveAlbumError) {
         toolbarCountLabel = 'Album unavailable';
       } else {
@@ -716,9 +803,8 @@ export function HomePage({ view = null, user = null, isMeLoading = false, isMeEr
     } else if ((albumsQuery.error || albumIndexSummary?.isError) && albumsList.length === 0) {
       toolbarCountLabel = 'Albums unavailable';
     } else if (albumIndexSummary?.isFiltered) {
-      toolbarCountLabel = `${albumIndexSummary.visibleCount} of ${albumIndexSummary.totalCount} ${
-        albumIndexSummary.totalCount === 1 ? 'album' : 'albums'
-      }`;
+      toolbarCountLabel = `${albumIndexSummary.visibleCount} of ${albumIndexSummary.totalCount} ${albumIndexSummary.totalCount === 1 ? 'album' : 'albums'
+        }`;
     } else {
       const totalAlbums = albumIndexSummary?.totalCount ?? albumsList.length;
       toolbarCountLabel = `${totalAlbums} ${totalAlbums === 1 ? 'album' : 'albums'}`;
@@ -757,137 +843,133 @@ export function HomePage({ view = null, user = null, isMeLoading = false, isMeEr
       </header>
 
       <main
-        className={`mx-auto w-full max-w-7xl px-4 sm:px-6 ${
-          isBoothView
+        className={`mx-auto w-full max-w-7xl px-4 sm:px-6 ${isBoothView
             ? 'space-y-3 py-3 sm:space-y-4 sm:py-4'
             : 'space-y-5 py-5 sm:py-6'
-        } ${isSelectionBarOpen ? 'pb-52 md:pb-12' : ''}`}
+          } ${isSelectionBarOpen ? 'pb-52 md:pb-12' : ''}`}
       >
         <div ref={toolbarShellRef} className="relative z-[25]">
-          <div
-            className={`flex flex-col gap-3 rounded-[24px] border-2 border-[#C43670] bg-[#FBD9E5] lg:flex-row lg:items-center lg:justify-between lg:px-4 lg:py-2.5 ${
-              isBoothView ? 'p-2 sm:p-2.5' : 'p-2.5 sm:p-3'
-            }`}
-          >
-            <div
-              role="tablist"
-              aria-label="Gallery view"
-              className="flex items-center gap-1 overflow-x-auto sm:flex-wrap sm:gap-1.5 sm:overflow-visible"
-            >
-              {VIEW_TABS.map((tab, index) => {
-                const isSelectedTab = activeView === tab.id;
-                return (
-                  <button
-                    key={tab.id}
-                    ref={(node) => {
-                      tabRefs.current[tab.id] = node;
-                    }}
-                    id={`tab-${tab.id}`}
-                    type="button"
-                    role="tab"
-                    aria-selected={isSelectedTab}
-                    aria-controls={`panel-${tab.id}`}
-                    tabIndex={isSelectedTab ? 0 : -1}
-                    onClick={() => handleSelectView(tab.id)}
-                    onKeyDown={(event) => handleTabKeyDown(event, index)}
-                    className={`inline-flex min-h-11 min-w-11 shrink-0 items-center justify-center whitespace-nowrap rounded-full border-2 px-3 py-2 text-xs text-[#6B1B3D] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#C43670] sm:px-4 sm:text-sm ${TACTILE_PRESS} ${
-                      isSelectedTab
-                        ? 'border-[#C43670] bg-[#F283AF] font-bold shadow-[0_2px_0_#C43670]'
-                        : 'border-transparent bg-transparent font-semibold hover:border-[#C43670] hover:bg-[#FBF4EB]'
-                    }`}
-                  >
-                    {tab.label}
-                  </button>
-                );
-              })}
-            </div>
-
-            {!isBoothView ? (
-              <div className="flex flex-wrap items-center gap-2 text-sm">
-                <span
-                  aria-live="polite"
-                  className="rounded-full border-2 border-[#C43670] bg-[#FBF4EB] px-3 py-1 text-sm font-semibold tabular-nums text-[#9B5672]"
-                >
-                  {toolbarCountLabel}
-                </span>
-
-                {!isAlbumsView && !isTrashView && (photosQuery.data?.photos?.length ?? 0) > 0 ? (
-                  <button
-                    type="button"
-                    aria-pressed={isSelecting}
-                    onClick={() => {
-                      if (isSelecting) {
-                        resetSelectionMode();
-                      } else {
-                        setIsSelecting(true);
-                      }
-                    }}
-                  className={`inline-flex min-h-11 min-w-11 items-center justify-center gap-1.5 rounded-[16px] border-2 border-[#C43670] px-3.5 py-2 text-sm font-semibold text-[#6B1B3D] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#C43670] ${TACTILE_PRESS} ${
-                    isSelecting
-                      ? 'bg-[#F3CC97] shadow-[0_2px_0_#C43670]'
-                      : 'bg-[#FBF4EB] hover:bg-[#FBC2D6]'
-                  }`}
-                >
-                  {isSelecting ? 'Done' : 'Select'}
-                </button>
-              ) : null}
-
-                {!isAlbumsView ? (
-                  <button
-                    ref={filterTriggerRef}
-                    type="button"
-                    aria-expanded={activeShelfPanel === 'filters'}
-                    aria-controls="gallery-shelf-panel"
-                    onClick={() => handleTogglePanel('filters')}
-                    className={`inline-flex min-h-11 min-w-11 items-center justify-center gap-1.5 rounded-[16px] border-2 border-[#C43670] px-3.5 py-2 text-sm font-semibold text-[#6B1B3D] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#C43670] ${TACTILE_PRESS} ${
-                      activeShelfPanel === 'filters'
-                        ? 'bg-[#F283AF] shadow-[0_2px_0_#C43670]'
-                        : activeFilterChips.length > 0
-                          ? 'bg-[#FBC2D6] hover:bg-[#F283AF]'
-                          : 'bg-[#FBF4EB] hover:bg-[#FBC2D6]'
-                    }`}
-                  >
-                    <SlidersHorizontal className="h-3.5 w-3.5" aria-hidden="true" />
-                    <span>
-                      Search &amp; Filter
-                      {activeFilterChips.length > 0 ? ` (${activeFilterChips.length})` : ''}
-                    </span>
-                    <ChevronDown
-                      className={`h-3.5 w-3.5 text-[#6B1B3D] transition-transform duration-200 motion-reduce:transition-none ${
-                        activeShelfPanel === 'filters' ? 'rotate-180' : ''
-                      }`}
-                      aria-hidden="true"
-                    />
-                  </button>
-                ) : null}
-
-                {!isTrashView ? (
-                  <button
-                    ref={uploadTriggerRef}
-                    type="button"
-                    aria-expanded={activeShelfPanel === 'upload'}
-                    aria-controls="gallery-shelf-panel"
-                    onClick={() => handleTogglePanel('upload')}
-                    className={`group inline-flex min-h-11 items-center gap-2 rounded-[16px] border-2 border-[#C43670] px-4 py-2 text-sm font-bold shadow-[0_2px_0_#6B1B3D] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#C43670] ${TACTILE_PRESS} ${
-                      activeShelfPanel === 'upload'
-                        ? 'bg-[#F283AF] text-[#6B1B3D]'
-                        : 'bg-[#C43670] text-[#FBF4EB] hover:bg-[#F283AF] hover:text-[#6B1B3D]'
-                    }`}
-                  >
-                    <Upload className="h-4 w-4" aria-hidden="true" />
-                    <span>Upload</span>
-                    <ChevronDown
-                      className={`h-3.5 w-3.5 transition-transform duration-200 motion-reduce:transition-none ${
-                        activeShelfPanel === 'upload'
-                          ? 'rotate-180 text-[#6B1B3D]'
-                          : 'text-[#FBF4EB] group-hover:text-[#6B1B3D]'
-                      }`}
-                      aria-hidden="true"
-                    />
-                  </button>
-                ) : null}
+          <div className="gallery-floating-dock-wrap">
+            <div className="gallery-floating-dock">
+              <div role="tablist" aria-label="Gallery view" className="gallery-dock-track">
+                {VIEW_TABS.map((tab, index) => {
+                  const isSelectedTab = activeView === tab.id;
+                  return (
+                    <button
+                      key={tab.id}
+                      ref={(node) => {
+                        tabRefs.current[tab.id] = node;
+                      }}
+                      id={`tab-${tab.id}`}
+                      type="button"
+                      role="tab"
+                      aria-label={tab.label}
+                      title={tab.label}
+                      aria-selected={isSelectedTab}
+                      aria-controls={`panel-${tab.id}`}
+                      tabIndex={isSelectedTab ? 0 : -1}
+                      data-active={isSelectedTab ? 'true' : 'false'}
+                      onClick={() => handleSelectView(tab.id)}
+                      onKeyDown={(event) => handleTabKeyDown(event, index)}
+                      className="gallery-dock-pill focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#C43670]"
+                    >
+                      <ViewTabIcon tabId={tab.id} />
+                    </button>
+                  );
+                })}
               </div>
-            ) : null}
+
+              <div className="gallery-dock-bay">
+                {isBoothView ? (
+                  <span className="gallery-dock-badge">booth</span>
+                ) : (
+                  <>
+                    <span
+                      className="gallery-dock-badge"
+                      aria-live="polite"
+                      title={toolbarCountLabel}
+                    >
+                      <span aria-hidden="true">{formatCompactCountBadge(toolbarCountLabel)}</span>
+                      <span className="sr-only">{toolbarCountLabel}</span>
+                    </span>
+
+                    {!isAlbumsView && !isTrashView && (photosQuery.data?.photos?.length ?? 0) > 0 ? (
+                      <button
+                        type="button"
+                        aria-label={isSelecting ? 'Done' : 'Select'}
+                        title={isSelecting ? 'Done' : 'Select'}
+                        aria-pressed={isSelecting}
+                        data-kind="select"
+                        data-active={isSelecting ? 'true' : 'false'}
+                        onClick={() => {
+                          if (isSelecting) {
+                            resetSelectionMode();
+                          } else {
+                            setIsSelecting(true);
+                          }
+                        }}
+                        className="gallery-dock-action focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#C43670]"
+                      >
+                        <CheckSquare className="h-4 w-4" aria-hidden="true" />
+                      </button>
+                    ) : null}
+
+                    {!isAlbumsView ? (
+                      <button
+                        ref={filterTriggerRef}
+                        type="button"
+                        aria-label={
+                          activeFilterChips.length > 0
+                            ? `Search & Filter (${activeFilterChips.length})`
+                            : 'Search & Filter'
+                        }
+                        title={
+                          activeFilterChips.length > 0
+                            ? `Search & Filter (${activeFilterChips.length})`
+                            : 'Search & Filter'
+                        }
+                        aria-expanded={activeShelfPanel === 'filters'}
+                        aria-controls="gallery-shelf-panel"
+                        data-active={
+                          activeShelfPanel === 'filters' || activeFilterChips.length > 0
+                            ? 'true'
+                            : 'false'
+                        }
+                        onClick={() => handleTogglePanel('filters')}
+                        className="gallery-dock-action focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#C43670]"
+                      >
+                        <SlidersHorizontal className="h-4 w-4" aria-hidden="true" />
+                        {activeFilterChips.length > 0 ? (
+                          <span
+                            aria-hidden="true"
+                            className="absolute -top-1 -right-1 inline-flex h-5 min-w-5 items-center justify-center rounded-full border-2 border-[#C43670] bg-[#F3CC97] px-1 text-[10px] font-extrabold tabular-nums text-[#6B1B3D]"
+                          >
+                            {activeFilterChips.length}
+                          </span>
+                        ) : null}
+                      </button>
+                    ) : null}
+
+                    {!isTrashView ? (
+                      <button
+                        ref={uploadTriggerRef}
+                        type="button"
+                        aria-label="Upload"
+                        title="Upload"
+                        aria-expanded={activeShelfPanel === 'upload'}
+                        aria-controls="gallery-shelf-panel"
+                        data-kind="upload"
+                        data-active={activeShelfPanel === 'upload' ? 'true' : 'false'}
+                        onClick={() => handleTogglePanel('upload')}
+                        className="gallery-dock-action focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#C43670]"
+                      >
+                        <Upload className="h-4 w-4" aria-hidden="true" />
+                      </button>
+                    ) : null}
+                  </>
+                )}
+              </div>
+            </div>
           </div>
 
           {visibleShelfPanel ? (
