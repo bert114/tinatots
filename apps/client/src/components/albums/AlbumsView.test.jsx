@@ -5,8 +5,8 @@ import axios from 'axios';
 import { MemoryRouter } from 'react-router';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { App } from '../../App';
-import { formatCalendarDate, formatShortDate } from '../../lib/format';
-import { AlbumsView, sanitizeZipFilename } from './AlbumsView';
+import { formatCalendarDate, formatShortDate, sanitizeZipFilename } from '../../lib/format';
+import { AlbumsView } from './AlbumsView';
 
 const mockUseAuth = vi.fn();
 const originalAdapter = axios.defaults.adapter;
@@ -134,6 +134,9 @@ describe('AlbumsView utilities', () => {
     expect(sanitizeZipFilename('Tokyo 🌸 2026 / Day:1?')).toBe('Tokyo-🌸-2026-Day1');
     expect(sanitizeZipFilename('日本語 アルバム 🎌')).toBe('日本語-アルバム-🎌');
     expect(sanitizeZipFilename('a*b"c<d>e|f\\g')).toBe('abcdefg');
+    expect(sanitizeZipFilename(`bad${String.fromCharCode(0)}name${String.fromCharCode(31)}`)).toBe(
+      'badname'
+    );
     expect(sanitizeZipFilename('???')).toBe('album');
   });
 });

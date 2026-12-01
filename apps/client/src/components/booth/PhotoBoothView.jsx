@@ -20,7 +20,7 @@ import {
   Upload,
   X,
 } from 'lucide-react';
-import { useEffect, useId, useRef, useState } from 'react';
+import { useCallback, useEffect, useId, useRef, useState } from 'react';
 import { useApiClient } from '../../lib/api';
 import {
   buildCssFilterString,
@@ -381,12 +381,12 @@ export function PhotoBoothView({
     onUnsavedCaptureChangeRef.current?.(nextUnsaved);
   }
 
-  function clearReviewStreamTimer() {
+  const clearReviewStreamTimer = useCallback(() => {
     if (reviewStreamTimerRef.current) {
       clearTimeout(reviewStreamTimerRef.current);
       reviewStreamTimerRef.current = null;
     }
-  }
+  }, []);
 
   function hasWarmLiveStream() {
     if (!streamRef.current) {
@@ -396,7 +396,7 @@ export function PhotoBoothView({
     return tracks.some((track) => track?.readyState !== 'ended');
   }
 
-  function stopActiveStream() {
+  const stopActiveStream = useCallback(() => {
     clearReviewStreamTimer();
     const hadStream = Boolean(streamRef.current);
     if (streamRef.current) {
@@ -408,7 +408,7 @@ export function PhotoBoothView({
     if (hadStream && videoRef.current && 'srcObject' in videoRef.current) {
       videoRef.current.srcObject = null;
     }
-  }
+  }, [clearReviewStreamTimer]);
 
   function pauseActiveStreamForReview() {
     clearReviewStreamTimer();
@@ -487,7 +487,7 @@ export function PhotoBoothView({
       revokeActivePreviewUrl();
       onUnsavedCaptureChangeRef.current?.(false);
     };
-  }, []);
+  }, [stopActiveStream]);
 
   useEffect(() => {
     onUnsavedCaptureChangeRef.current?.(hasUnsavedCapture);
@@ -702,7 +702,7 @@ export function PhotoBoothView({
       cancelled = true;
       stopActiveStream();
     };
-  }, [facingMode, selectedDeviceId, cameraRetryKey, cameraReconnectToken]);
+  }, [facingMode, selectedDeviceId, cameraRetryKey, cameraReconnectToken, stopActiveStream]);
 
   useEffect(() => {
     if (!isComparingOriginal) {

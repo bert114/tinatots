@@ -32,7 +32,12 @@ import {
 import { useCallback, useEffect, useId, useMemo, useRef, useState } from 'react';
 import { useApiClient } from '../../lib/api';
 import { triggerBlobDownload } from '../../lib/download';
-import { formatBytes, formatCalendarDate, formatShortDate } from '../../lib/format';
+import {
+  formatBytes,
+  formatCalendarDate,
+  formatShortDate,
+  sanitizeZipFilename,
+} from '../../lib/format';
 import { useDialogFocusTrap } from '../../lib/use-dialog-focus-trap';
 
 const FOCUS_RING =
@@ -70,17 +75,6 @@ function toDateInputValue(isoValue) {
   }
   const match = String(isoValue).match(/^(\d{4}-\d{2}-\d{2})/);
   return match ? match[1] : '';
-}
-
-/** Sanitizes a ZIP filename while preserving Unicode and emoji characters safely. */
-export function sanitizeZipFilename(name, fallback = 'album') {
-  const cleaned = String(name || fallback)
-    .replace(/[/\\:*?"<>|\u0000-\u001f]/g, '')
-    .trim()
-    .replace(/\s+/g, '-')
-    .replace(/^[._-]+|[._-]+$/g, '')
-    .slice(0, 80);
-  return cleaned || fallback;
 }
 
 function StationeryAlbumIllustration({ variant = 'index' }) {
@@ -1389,7 +1383,7 @@ export function AlbumsView({
     setSelectedPhotoIds(photos.map((photo) => photo.id));
   }
 
-  const albums = albumsQuery.data?.albums ?? [];
+  const albums = useMemo(() => albumsQuery.data?.albums ?? [], [albumsQuery.data?.albums]);
 
   const filteredAndSortedAlbums = useMemo(() => {
     const q = indexSearch.trim().toLowerCase();

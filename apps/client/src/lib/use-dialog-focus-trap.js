@@ -37,7 +37,6 @@ export function useDialogFocusTrap({
   onCloseRef.current = onClose;
   const isDisabledRef = useRef(isDisabled);
   isDisabledRef.current = isDisabled;
-  const previouslyFocusedRef = useRef(null);
 
   useEffect(() => {
     if (!isOpen) {
@@ -49,7 +48,8 @@ export function useDialogFocusTrap({
       return undefined;
     }
 
-    previouslyFocusedRef.current =
+    const returnFocusNode = returnFocusRef?.current ?? null;
+    const previouslyFocusedNode =
       document.activeElement instanceof HTMLElement ? document.activeElement : null;
 
     const restoredNodes = [];
@@ -132,8 +132,8 @@ export function useDialogFocusTrap({
       }
 
       const restoreTarget =
-        (returnFocusRef?.current?.isConnected ? returnFocusRef.current : null) ??
-        (previouslyFocusedRef.current?.isConnected ? previouslyFocusedRef.current : null);
+        (returnFocusNode?.isConnected ? returnFocusNode : null) ??
+        (previouslyFocusedNode?.isConnected ? previouslyFocusedNode : null);
       restoreTarget?.focus?.();
     };
   }, [isOpen, dialogRef, initialFocusRef, returnFocusRef]);

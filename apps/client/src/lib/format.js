@@ -166,6 +166,23 @@ export function formatCalendarDate(isoValue) {
   return formatShortDate(isoValue, { utc: true });
 }
 
+/** Sanitizes a ZIP filename while preserving Unicode and emoji characters safely. */
+export function sanitizeZipFilename(name, fallback = 'album') {
+  const withoutControlChars = Array.from(String(name || fallback))
+    .filter((ch) => {
+      const codePoint = ch.codePointAt(0) ?? 0;
+      return codePoint >= 0x20 && codePoint !== 0x7f;
+    })
+    .join('');
+  const cleaned = withoutControlChars
+    .replace(/[/\\:*?"<>|]/g, '')
+    .trim()
+    .replace(/\s+/g, '-')
+    .replace(/^[._-]+|[._-]+$/g, '')
+    .slice(0, 80);
+  return cleaned || fallback;
+}
+
 /** Default empty state for gallery search and metadata filters. */
 export const DEFAULT_PHOTO_FILTERS = {
   q: '',
