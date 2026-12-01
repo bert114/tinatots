@@ -34,7 +34,7 @@ import { sharePhotoBlob } from '../../lib/web-share';
 const SHUTTER_FLASH_MS = 150;
 const POST_CAPTURE_RENDER_DEBOUNCE_MS = 100;
 export const REVIEW_WARM_STREAM_TIMEOUT_MS = 15_000;
-
+//test cd 
 const FILTER_GROUP_SPECS = [
   { id: 'natural', label: 'Natural', presetIds: ['original', 'vivid', 'soft_glow'] },
   { id: 'color_film', label: 'Color & Film', presetIds: ['warm', 'cool', 'vintage', 'retro_film'] },
@@ -440,7 +440,7 @@ export function PhotoBoothView({
       if ('srcObject' in videoRef.current && videoRef.current.srcObject !== streamRef.current) {
         videoRef.current.srcObject = streamRef.current;
       }
-      void videoRef.current.play?.()?.catch?.(() => {});
+      void videoRef.current.play?.()?.catch?.(() => { });
     }
     return true;
   }
@@ -682,7 +682,7 @@ export function PhotoBoothView({
         }
         if (videoRef.current) {
           videoRef.current.srcObject = stream;
-          await videoRef.current.play?.()?.catch?.(() => {});
+          await videoRef.current.play?.()?.catch?.(() => { });
         }
         setCameraError(null);
         setBoothNotice(null);
@@ -778,12 +778,12 @@ export function PhotoBoothView({
         presetId === 'original' || intensity === 0
           ? rawEncoded
           : await renderFilteredCanvasToBlob({
-              sourceCanvas: rawCanvasRef.current,
-              outputCanvas: canvasRef.current,
-              presetId,
-              intensity,
-              filename: rawEncoded.filename,
-            });
+            sourceCanvas: rawCanvasRef.current,
+            outputCanvas: canvasRef.current,
+            presetId,
+            intensity,
+            filename: rawEncoded.filename,
+          });
 
       if (!isMountedRef.current) {
         return;
@@ -805,10 +805,10 @@ export function PhotoBoothView({
       setBoothNotice(
         initialExport.filterAppliedVia === 'unsupported'
           ? {
-              tone: 'info',
-              kind: 'capture',
-              text: 'Live filter preview could not be applied to the exported file in this browser.',
-            }
+            tone: 'info',
+            kind: 'capture',
+            text: 'Live filter preview could not be applied to the exported file in this browser.',
+          }
           : null
       );
       pauseActiveStreamForReview();
@@ -865,15 +865,15 @@ export function PhotoBoothView({
         setCaptured((prev) =>
           prev
             ? {
-                ...prev,
-                blob: rendered.blob,
-                width: rendered.width,
-                height: rendered.height,
-                filename: rendered.filename,
-                mimeType: rendered.mimeType,
-                renderedPresetId: presetId,
-                renderedIntensity: intensity,
-              }
+              ...prev,
+              blob: rendered.blob,
+              width: rendered.width,
+              height: rendered.height,
+              filename: rendered.filename,
+              mimeType: rendered.mimeType,
+              renderedPresetId: presetId,
+              renderedIntensity: intensity,
+            }
             : prev
         );
       } catch (err) {
@@ -1361,9 +1361,8 @@ export function PhotoBoothView({
             setBoothNotice({
               tone: 'error',
               kind: 'album',
-              text: `Created "${createdAlbum.title}", but could not add photo: ${
-                assignErr?.message || 'Please try Add to Album.'
-              }`,
+              text: `Created "${createdAlbum.title}", but could not add photo: ${assignErr?.message || 'Please try Add to Album.'
+                }`,
             });
           }
         }
@@ -1475,13 +1474,12 @@ export function PhotoBoothView({
     presetId === 'original' ? activePreset.label : `${activePreset.label} ${intensity}%`;
   const isFilterRenderStale = Boolean(
     captured &&
-      !savedPhoto &&
-      (captured.renderedPresetId !== presetId || captured.renderedIntensity !== intensity)
+    !savedPhoto &&
+    (captured.renderedPresetId !== presetId || captured.renderedIntensity !== intensity)
   );
   const captureSpecsLabel = captured
-    ? `${captured.width} × ${captured.height} · ${
-        isFilterRenderStale ? 'Updating…' : formatBytes(captured.blob.size)
-      } · ${capturePresetSpec}`
+    ? `${captured.width} × ${captured.height} · ${isFilterRenderStale ? 'Updating…' : formatBytes(captured.blob.size)
+    } · ${capturePresetSpec}`
     : '';
   const swatchPreviewIntensity = intensity > 0 ? intensity : 100;
   const stageStatusPill = isCountdownActive
@@ -1508,20 +1506,18 @@ export function PhotoBoothView({
       <h2 className="sr-only">Photo Booth</h2>
 
       <div
-        className={`grid grid-cols-1 gap-4 ${
-          showFiltersPanel
-            ? 'lg:grid-cols-[minmax(0,1fr)_312px] lg:items-start lg:gap-6'
-            : 'mx-auto max-w-4xl'
-        }`}
+        className={`grid grid-cols-1 gap-4 ${showFiltersPanel
+          ? 'lg:grid-cols-[minmax(0,1fr)_312px] lg:items-start lg:gap-6'
+          : 'mx-auto max-w-4xl'
+          }`}
       >
         <div className="min-w-0 space-y-3 lg:space-y-4">
           <div
             ref={viewfinderRef}
-            className={`relative w-full overflow-hidden rounded-[24px] border-2 border-[#C43670] bg-[#1E1E20] ${
-              !captured && cameraStatus === 'error'
-                ? 'min-h-[340px]'
-                : 'aspect-[3/4] min-h-[240px] max-h-[50dvh] sm:aspect-[4/3] sm:max-h-[54dvh] lg:aspect-video lg:max-h-[calc(100dvh-336px)]'
-            }`}
+            className={`relative w-full overflow-hidden rounded-[24px] border-2 border-[#C43670] bg-[#1E1E20] ${!captured && cameraStatus === 'error'
+              ? 'min-h-[340px]'
+              : 'aspect-[3/4] min-h-[240px] max-h-[50dvh] sm:aspect-[4/3] sm:max-h-[54dvh] lg:aspect-video lg:max-h-[calc(100dvh-336px)]'
+              }`}
           >
             <video
               ref={videoRef}
@@ -1533,9 +1529,8 @@ export function PhotoBoothView({
                 filter: displayedCssFilter,
                 transform: mirrored ? 'scaleX(-1)' : 'none',
               }}
-              className={`h-full w-full object-cover object-center ${
-                captured || cameraStatus !== 'ready' ? 'hidden' : 'block'
-              }`}
+              className={`h-full w-full object-cover object-center ${captured || cameraStatus !== 'ready' ? 'hidden' : 'block'
+                }`}
             />
 
             <canvas ref={rawCanvasRef} className="hidden" aria-hidden="true" />
@@ -1637,9 +1632,8 @@ export function PhotoBoothView({
             <div
               aria-hidden="true"
               data-shutter-flash={isShutterFlashing ? 'active' : 'idle'}
-              className={`pointer-events-none absolute inset-0 bg-[#FBF4EB] transition-opacity duration-150 ease-out motion-reduce:hidden ${
-                isShutterFlashing ? 'opacity-85' : 'opacity-0'
-              }`}
+              className={`pointer-events-none absolute inset-0 bg-[#FBF4EB] transition-opacity duration-150 ease-out motion-reduce:hidden ${isShutterFlashing ? 'opacity-85' : 'opacity-0'
+                }`}
             />
 
             {isCountdownActive ? (
@@ -2139,11 +2133,10 @@ export function PhotoBoothView({
                           }
                           setCountdownSec(sec);
                         }}
-                        className={`min-h-11 min-w-11 rounded-[16px] border-2 px-3 py-2 text-xs font-bold tabular-nums text-[#6B1B3D] transition-colors duration-150 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#C43670] disabled:cursor-not-allowed disabled:opacity-60 motion-reduce:transition-none ${
-                          countdownSec === sec
-                            ? 'border-[#C43670] bg-[#F3CC97] shadow-[0_2px_0_#C43670]'
-                            : 'border-transparent hover:bg-[#FBD9E5] disabled:hover:bg-transparent'
-                        }`}
+                        className={`min-h-11 min-w-11 rounded-[16px] border-2 px-3 py-2 text-xs font-bold tabular-nums text-[#6B1B3D] transition-colors duration-150 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#C43670] disabled:cursor-not-allowed disabled:opacity-60 motion-reduce:transition-none ${countdownSec === sec
+                          ? 'border-[#C43670] bg-[#F3CC97] shadow-[0_2px_0_#C43670]'
+                          : 'border-transparent hover:bg-[#FBD9E5] disabled:hover:bg-transparent'
+                          }`}
                       >
                         {sec === 0 ? 'Off' : `${sec}s`}
                       </button>
@@ -2165,13 +2158,12 @@ export function PhotoBoothView({
               <div
                 data-booth-notice="true"
                 role={boothNotice.tone === 'error' ? 'alert' : 'status'}
-                className={`flex items-center justify-between gap-2 rounded-[16px] border-2 border-[#C43670] py-1.5 pr-1.5 pl-3.5 text-xs font-semibold text-[#6B1B3D] ${
-                  boothNotice.tone === 'error'
-                    ? 'bg-[#FBC2D6]'
-                    : boothNotice.tone === 'success'
-                      ? 'bg-[#F3CC97]'
-                      : 'bg-[#FBF4EB]'
-                }`}
+                className={`flex items-center justify-between gap-2 rounded-[16px] border-2 border-[#C43670] py-1.5 pr-1.5 pl-3.5 text-xs font-semibold text-[#6B1B3D] ${boothNotice.tone === 'error'
+                  ? 'bg-[#FBC2D6]'
+                  : boothNotice.tone === 'success'
+                    ? 'bg-[#F3CC97]'
+                    : 'bg-[#FBF4EB]'
+                  }`}
               >
                 <div className="flex min-w-0 items-center gap-2">
                   {boothNotice.tone === 'error' ? (
@@ -2253,11 +2245,10 @@ export function PhotoBoothView({
                         type="button"
                         aria-pressed={isActiveGroup}
                         onClick={() => setActiveMobileFilterGroupId(group.id)}
-                        className={`inline-flex min-h-11 shrink-0 items-center justify-center whitespace-nowrap rounded-full border-2 border-[#C43670] px-3 py-1.5 text-xs font-bold text-[#6B1B3D] ${PRESS_FX} ${
-                          isActiveGroup
-                            ? 'bg-[#F3CC97] shadow-[0_2px_0_#C43670]'
-                            : 'bg-[#FBF4EB] hover:bg-[#FBC2D6]'
-                        }`}
+                        className={`inline-flex min-h-11 shrink-0 items-center justify-center whitespace-nowrap rounded-full border-2 border-[#C43670] px-3 py-1.5 text-xs font-bold text-[#6B1B3D] ${PRESS_FX} ${isActiveGroup
+                          ? 'bg-[#F3CC97] shadow-[0_2px_0_#C43670]'
+                          : 'bg-[#FBF4EB] hover:bg-[#FBC2D6]'
+                          }`}
                       >
                         {group.label}
                       </button>
@@ -2271,9 +2262,8 @@ export function PhotoBoothView({
                       key={group.id}
                       role="group"
                       aria-label={group.label}
-                      className={`${
-                        activeMobileFilterGroupId === group.id ? 'block' : 'hidden'
-                      } space-y-1.5 lg:block`}
+                      className={`${activeMobileFilterGroupId === group.id ? 'block' : 'hidden'
+                        } space-y-1.5 lg:block`}
                     >
                       <h3 className="hidden text-xs font-extrabold tracking-wide text-[#6B1B3D] uppercase lg:block">
                         {group.label}
@@ -2288,11 +2278,10 @@ export function PhotoBoothView({
                               disabled={areFilterControlsLocked}
                               aria-pressed={isSelected}
                               onClick={() => handleSelectPreset(preset.id)}
-                              className={`flex min-h-11 min-w-[88px] flex-col overflow-hidden rounded-[16px] border-2 border-[#C43670] text-left text-xs font-bold text-[#6B1B3D] ${PRESS_FX} ${
-                                isSelected
-                                  ? 'bg-[#F3CC97] shadow-[0_2px_0_#C43670]'
-                                  : 'bg-[#FBF4EB] hover:bg-[#FBC2D6] disabled:hover:bg-[#FBF4EB]'
-                              }`}
+                              className={`flex min-h-11 min-w-[88px] flex-col overflow-hidden rounded-[16px] border-2 border-[#C43670] text-left text-xs font-bold text-[#6B1B3D] ${PRESS_FX} ${isSelected
+                                ? 'bg-[#F3CC97] shadow-[0_2px_0_#C43670]'
+                                : 'bg-[#FBF4EB] hover:bg-[#FBC2D6] disabled:hover:bg-[#FBF4EB]'
+                                }`}
                             >
                               <span className="relative block h-11 w-full border-b-2 border-[#C43670]/40 bg-[#1E1E20]">
                                 <FilterSwatchPreview
@@ -2419,11 +2408,10 @@ export function PhotoBoothView({
                         comparePointerIdRef.current = null;
                         setIsComparingOriginal(false);
                       }}
-                      className={`w-full touch-none justify-center select-none ${
-                        isComparingOriginal
-                          ? secondaryBtn('bg-[#F3CC97] disabled:hover:bg-[#F3CC97]')
-                          : SECONDARY_BTN
-                      }`}
+                      className={`w-full touch-none justify-center select-none ${isComparingOriginal
+                        ? secondaryBtn('bg-[#F3CC97] disabled:hover:bg-[#F3CC97]')
+                        : SECONDARY_BTN
+                        }`}
                     >
                       <Eye className="h-3.5 w-3.5 text-[#6B1B3D]" aria-hidden="true" />
                       <span>
