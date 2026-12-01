@@ -145,7 +145,7 @@ export function formatAspectRatio(width, height) {
 }
 
 /** Formats an ISO timestamp into a readable short date string or `—` if empty. */
-export function formatShortDate(isoValue) {
+export function formatShortDate(isoValue, { utc = false } = {}) {
   if (!isoValue) {
     return '—';
   }
@@ -157,7 +157,13 @@ export function formatShortDate(isoValue) {
     year: 'numeric',
     month: 'short',
     day: 'numeric',
+    ...(utc ? { timeZone: 'UTC' } : {}),
   });
+}
+
+/** Formats a calendar-only ISO date (e.g. UTC-midnight event date) without local timezone drift. */
+export function formatCalendarDate(isoValue) {
+  return formatShortDate(isoValue, { utc: true });
 }
 
 /** Default empty state for gallery search and metadata filters. */

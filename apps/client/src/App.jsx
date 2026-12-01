@@ -51,6 +51,7 @@ export function App() {
       <Route path="/" element={<ProtectedHome view="library" />} />
       <Route path="/library" element={<ProtectedHome view="library" />} />
       <Route path="/albums" element={<ProtectedHome view="albums" />} />
+      <Route path="/albums/:albumId" element={<ProtectedHome view="albums" />} />
       <Route path="/booth" element={<ProtectedHome view="booth" />} />
       <Route path="/trash" element={<ProtectedHome view="trash" />} />
       <Route path="/sign-in/*" element={<SignInView />} />

@@ -1,6 +1,6 @@
 import { MAX_BATCH_FILES } from '@photostudio/shared';
 import { useQueryClient } from '@tanstack/react-query';
-import { AlertCircle, CheckCircle2, Loader2, RotateCw, Upload, X } from 'lucide-react';
+import { AlertCircle, CheckCircle2, FolderPlus, Loader2, RotateCw, Upload, X } from 'lucide-react';
 import { useEffect, useId, useRef, useState } from 'react';
 import { useApiClient } from '../../lib/api';
 import { validateClientPhotoFile } from '../../lib/format';
@@ -15,19 +15,26 @@ function isAbortError(err) {
   );
 }
 
-export function UploadDropzone({ pendingFilesBatch = null, onPendingFilesHandled }) {
+export function UploadDropzone({
+  pendingFilesBatch = null,
+  onPendingFilesHandled,
+  targetAlbum = null,
+}) {
   const inputId = useId();
   const inputRef = useRef(null);
   const dragDepthRef = useRef(0);
   const lastBatchIdRef = useRef(null);
   const handleFilesRef = useRef(null);
   const abortControllerRef = useRef(null);
+  const targetAlbumRef = useRef(targetAlbum);
+  targetAlbumRef.current = targetAlbum;
   const api = useApiClient();
   const queryClient = useQueryClient();
 
   const [isDragging, setIsDragging] = useState(false);
   const [isUploading, setIsUploading] = useState(false);
   const [batchError, setBatchError] = useState(null);
+  const [albumAttachStatus, setAlbumAttachStatus] = useState(null);
   const [items, setItems] = useState([]);
 
   function updateItem(id, patch) {
@@ -41,9 +48,11 @@ export function UploadDropzone({ pendingFilesBatch = null, onPendingFilesHandled
 
     const controller = new AbortController();
     abortControllerRef.current = controller;
+    const activeTargetAlbum = targetAlbumRef.current;
     const uploadIds = new Set(entriesToUpload.map((entry) => entry.id));
 
     setBatchError(null);
+    setAlbumAttachStatus(null);
     setIsUploading(true);
     try {
       const { items: presigned } = await api.photos.presignBatch(
@@ -57,6 +66,7 @@ export function UploadDropzone({ pendingFilesBatch = null, onPendingFilesHandled
 
       let cursor = 0;
       let anySucceeded = false;
+      const completedPhotoIds = [];
 
       async function runWorker() {
         while (cursor < entriesToUpload.length) {
@@ -81,6 +91,7 @@ export function UploadDropzone({ pendingFilesBatch = null, onPendingFilesHandled
             await api.photos.complete(signed.photoId, { signal: controller.signal });
 
             anySucceeded = true;
+            completedPhotoIds.push(signed.photoId);
             updateItem(entry.id, { status: 'done', message: 'Ready' });
           } catch (err) {
             if (controller.signal.aborted || isAbortError(err)) {
@@ -101,10 +112,36 @@ export function UploadDropzone({ pendingFilesBatch = null, onPendingFilesHandled
       );
       await Promise.all(workers);
 
+      if (activeTargetAlbum?.id && completedPhotoIds.length > 0 && !controller.signal.aborted) {
+        try {
+          await api.albums.addPhotos(activeTargetAlbum.id, completedPhotoIds, {
+            signal: controller.signal,
+          });
+          setAlbumAttachStatus(
+            `Added ${completedPhotoIds.length} ${
+              completedPhotoIds.length === 1 ? 'photo' : 'photos'
+            } to "${activeTargetAlbum.title}".`
+          );
+        } catch (attachErr) {
+          if (!controller.signal.aborted && !isAbortError(attachErr)) {
+            setBatchError(
+              attachErr?.message ??
+                `Photos uploaded to Library, but could not be added to "${activeTargetAlbum.title}".`
+            );
+          }
+        }
+      }
+
       if (anySucceeded) {
         await Promise.all([
           queryClient.invalidateQueries({ queryKey: ['photos'] }),
           queryClient.invalidateQueries({ queryKey: ['auth', 'me'] }),
+          ...(activeTargetAlbum?.id
+            ? [
+                queryClient.invalidateQueries({ queryKey: ['albums'] }),
+                queryClient.invalidateQueries({ queryKey: ['album'] }),
+              ]
+            : []),
         ]);
       }
     } catch (err) {
@@ -261,6 +298,16 @@ export function UploadDropzone({ pendingFilesBatch = null, onPendingFilesHandled
 
   return (
     <section aria-label="Photo uploader" className="space-y-3">
+      {targetAlbum ? (
+        <div
+          role="note"
+          className="flex items-center gap-2 rounded-[16px] border-2 border-[#C43670] bg-[#F3CC97] px-3.5 py-2 text-xs font-bold text-[#6B1B3D]"
+        >
+          <FolderPlus className="h-4 w-4 shrink-0 text-[#6B1B3D]" aria-hidden="true" />
+          <span>{`Uploading into "${targetAlbum.title}"`}</span>
+        </div>
+      ) : null}
+
       <div
         onDragEnter={handleDragEnter}
         onDragOver={handleDragOver}
@@ -309,6 +356,24 @@ export function UploadDropzone({ pendingFilesBatch = null, onPendingFilesHandled
         </div>
       </div>
 
+      {albumAttachStatus ? (
+        <div
+          role="status"
+          aria-live="polite"
+          className="flex items-center justify-between gap-2 rounded-[16px] border-2 border-[#C43670] bg-[#FBF4EB] px-3.5 py-2 text-xs font-semibold text-[#6B1B3D]"
+        >
+          <span>{albumAttachStatus}</span>
+          <button
+            type="button"
+            aria-label="Dismiss album upload notice"
+            onClick={() => setAlbumAttachStatus(null)}
+            className="inline-flex min-h-11 min-w-11 items-center justify-center rounded-full text-[#6B1B3D] transition-colors hover:bg-[#FBD9E5] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#C43670]"
+          >
+            <X className="h-3.5 w-3.5" aria-hidden="true" />
+          </button>
+        </div>
+      ) : null}
+
       {batchError ? (
         <div
           role="alert"
@@ -355,6 +420,7 @@ export function UploadDropzone({ pendingFilesBatch = null, onPendingFilesHandled
                     onClick={() => {
                       setItems([]);
                       setBatchError(null);
+                      setAlbumAttachStatus(null);
                     }}
                     className="inline-flex min-h-11 items-center gap-1 rounded-lg px-2.5 py-2 text-xs text-zinc-400 hover:bg-zinc-800 hover:text-zinc-200 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-sky-400"
                   >

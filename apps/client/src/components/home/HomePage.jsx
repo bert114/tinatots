@@ -13,7 +13,7 @@ import {
   X,
 } from 'lucide-react';
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
-import { useLocation, useNavigate } from 'react-router';
+import { useLocation, useNavigate, useParams } from 'react-router';
 import { useApiClient } from '../../lib/api';
 import { triggerBlobDownload } from '../../lib/download';
 import {
@@ -61,12 +61,15 @@ export function HomePage({ view = null, user = null, isMeLoading = false, isMeEr
   const queryClient = useQueryClient();
   const location = useLocation();
   const navigate = useNavigate();
+  const { albumId: routeAlbumId } = useParams();
   const tabRefs = useRef({});
   const toolbarShellRef = useRef(null);
   const filterTriggerRef = useRef(null);
   const uploadTriggerRef = useRef(null);
   const panelCloseTimerRef = useRef(null);
   const activeView = view ?? resolveViewFromPathname(location.pathname);
+  const activeAlbumId = activeView === 'albums' && routeAlbumId ? routeAlbumId : null;
+  const [activeAlbumMeta, setActiveAlbumMeta] = useState(null);
   const [openPanel, setOpenPanel] = useState(null);
   const [renderedPanel, setRenderedPanel] = useState(null);
   const [isPanelClosing, setIsPanelClosing] = useState(false);
@@ -597,6 +600,11 @@ export function HomePage({ view = null, user = null, isMeLoading = false, isMeEr
 
   function handleSelectView(nextView, { force = false } = {}) {
     if (nextView === activeView) {
+      if (nextView === 'albums' && location.pathname !== '/albums') {
+        resetLightboxState();
+        navigate('/albums');
+        return true;
+      }
       return false;
     }
     if (isBoothView && (hasUnsavedBoothCapture || hasUnsavedBoothCaptureRef.current) && !force) {
@@ -669,6 +677,15 @@ export function HomePage({ view = null, user = null, isMeLoading = false, isMeEr
 
   const isSelectionBarOpen = Boolean(!isBoothView && !isAlbumsView && !isTrashView && isSelecting);
   const albumsList = albumsQuery.data?.albums ?? [];
+  const activeAlbumSummary = activeAlbumId
+    ? activeAlbumMeta?.id === activeAlbumId
+      ? activeAlbumMeta
+      : albumsList.find((item) => item.id === activeAlbumId) ?? null
+    : null;
+  const uploadTargetAlbum =
+    isAlbumsView && activeAlbumSummary?.id
+      ? { id: activeAlbumSummary.id, title: activeAlbumSummary.title }
+      : null;
   const effectiveBatchAlbumId = batchAlbumId || albumsList[0]?.id || '';
   const batchError =
     batchDownloadZipMutation.error ||
@@ -748,7 +765,11 @@ export function HomePage({ view = null, user = null, isMeLoading = false, isMeEr
               <div className="flex flex-wrap items-center gap-2 text-sm">
                 <span className="rounded-full border-2 border-[#C43670] bg-[#FBF4EB] px-3 py-1 text-sm font-semibold tabular-nums text-[#9B5672]">
                   {isAlbumsView
-                    ? `${albumsList.length} ${albumsList.length === 1 ? 'album' : 'albums'}`
+                    ? activeAlbumId
+                      ? `${activeAlbumSummary?.photoCount ?? 0} ${
+                          (activeAlbumSummary?.photoCount ?? 0) === 1 ? 'photo' : 'photos'
+                        }`
+                      : `${albumsList.length} ${albumsList.length === 1 ? 'album' : 'albums'}`
                     : `${photosQuery.data?.total ?? 0} ${
                         (photosQuery.data?.total ?? 0) === 1 ? 'photo' : 'photos'
                       }`}
@@ -876,6 +897,7 @@ export function HomePage({ view = null, user = null, isMeLoading = false, isMeEr
                     <UploadDropzone
                       pendingFilesBatch={pendingDropBatch}
                       onPendingFilesHandled={() => setPendingDropBatch(null)}
+                      targetAlbum={uploadTargetAlbum}
                     />
                   ) : (
                     <PhotoFilterBar
@@ -1149,7 +1171,15 @@ export function HomePage({ view = null, user = null, isMeLoading = false, isMeEr
               onUnsavedCaptureChange={handleBoothUnsavedCaptureChange}
             />
           ) : isAlbumsView ? (
-            <AlbumsView onSelectPhoto={setSelectedPhoto} />
+            <AlbumsView
+              selectedAlbumId={activeAlbumId}
+              onSelectAlbum={(nextAlbumId) =>
+                navigate(nextAlbumId ? `/albums/${nextAlbumId}` : '/albums')
+              }
+              onSelectPhoto={setSelectedPhoto}
+              onUploadToAlbum={() => openShelfPanel('upload')}
+              onActiveAlbumChange={setActiveAlbumMeta}
+            />
           ) : (
             <PhotoGrid
               photos={photosQuery.data?.photos ?? []}
@@ -1192,7 +1222,11 @@ export function HomePage({ view = null, user = null, isMeLoading = false, isMeEr
             <span className="inline-flex h-16 w-16 items-center justify-center rounded-[16px] border-2 border-[#C43670] bg-[#F3CC97]">
               <Upload className="h-8 w-8 text-[#C43670]" aria-hidden="true" />
             </span>
-            <p className="text-base font-extrabold text-[#6B1B3D]">Drop photos anywhere to upload</p>
+            <p className="text-base font-extrabold text-[#6B1B3D]">
+              {uploadTargetAlbum
+                ? `Drop photos to upload into "${uploadTargetAlbum.title}"`
+                : 'Drop photos anywhere to upload'}
+            </p>
             <p className="text-xs font-semibold text-[#9B5672]">
               JPEG, PNG, WebP, or HEIC · up to {MAX_BATCH_FILES} files, 20 MB each
             </p>

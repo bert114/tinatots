@@ -762,7 +762,7 @@ describe('HomePage Upload, Quota & Photo Gallery flow (Axios)', () => {
       expect(screen.getByText('No albums yet')).toBeInTheDocument();
     });
 
-    fireEvent.change(screen.getByLabelText('Album Name'), { target: { value: 'Boracay' } });
+    fireEvent.change(screen.getByLabelText('Album Title'), { target: { value: 'Boracay' } });
     fireEvent.change(screen.getByLabelText('Event Date (optional)'), {
       target: { value: '2026-11-10' },
     });
@@ -796,16 +796,21 @@ describe('HomePage Upload, Quota & Photo Gallery flow (Axios)', () => {
     fireEvent.click(screen.getByRole('button', { name: /Boracay/i }));
 
     await waitFor(() => {
-      expect(screen.getByText('Customize Album')).toBeInTheDocument();
+      expect(screen.getByRole('button', { name: 'Edit Details' })).toBeInTheDocument();
       expect(screen.getByAltText('beach.jpg')).toBeInTheDocument();
     });
 
+    fireEvent.click(screen.getByRole('button', { name: 'Edit Details' }));
     fireEvent.change(screen.getByLabelText('Album Title'), { target: { value: 'Boracay 2026' } });
-    fireEvent.change(screen.getByLabelText('Sort Photos By'), { target: { value: 'name_asc' } });
     fireEvent.click(screen.getByRole('button', { name: 'Save Album' }));
 
     await waitFor(() => {
       expect(screen.getByRole('heading', { name: 'Boracay 2026' })).toBeInTheDocument();
+    });
+
+    fireEvent.click(screen.getByRole('button', { name: 'Name A–Z' }));
+    await waitFor(() => {
+      expect(screen.getByText('Sorted photos by Name A–Z.')).toBeInTheDocument();
     });
 
     fireEvent.click(screen.getByRole('button', { name: 'Remove beach.jpg from album' }));
