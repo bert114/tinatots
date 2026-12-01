@@ -33,6 +33,9 @@ import { UploadDropzone } from '../gallery/UploadDropzone';
 
 const SEARCH_DEBOUNCE_MS = 250;
 
+const TACTILE_PRESS =
+  'transition-[transform,box-shadow,background-color,color,border-color] duration-150 ease-out active:translate-y-[2px] active:shadow-none disabled:active:translate-y-0 motion-reduce:transition-none motion-reduce:active:translate-y-0';
+
 const VIEW_TABS = [
   { id: 'library', label: 'Library', path: '/library' },
   { id: 'albums', label: 'Albums', path: '/albums' },
@@ -70,6 +73,7 @@ export function HomePage({ view = null, user = null, isMeLoading = false, isMeEr
   const activeView = view ?? resolveViewFromPathname(location.pathname);
   const activeAlbumId = activeView === 'albums' && routeAlbumId ? routeAlbumId : null;
   const [activeAlbumMeta, setActiveAlbumMeta] = useState(null);
+  const [albumIndexSummary, setAlbumIndexSummary] = useState(null);
   const [openPanel, setOpenPanel] = useState(null);
   const [renderedPanel, setRenderedPanel] = useState(null);
   const [isPanelClosing, setIsPanelClosing] = useState(false);
@@ -678,14 +682,51 @@ export function HomePage({ view = null, user = null, isMeLoading = false, isMeEr
   const isSelectionBarOpen = Boolean(!isBoothView && !isAlbumsView && !isTrashView && isSelecting);
   const albumsList = albumsQuery.data?.albums ?? [];
   const activeAlbumSummary = activeAlbumId
-    ? activeAlbumMeta?.id === activeAlbumId
+    ? activeAlbumMeta?.id === activeAlbumId && activeAlbumMeta?.status === 'ready'
       ? activeAlbumMeta
       : albumsList.find((item) => item.id === activeAlbumId) ?? null
     : null;
+  const isActiveAlbumError =
+    Boolean(activeAlbumId) &&
+    !activeAlbumSummary &&
+    activeAlbumMeta?.id === activeAlbumId &&
+    activeAlbumMeta?.status === 'error';
   const uploadTargetAlbum =
-    isAlbumsView && activeAlbumSummary?.id
+    isAlbumsView && activeAlbumSummary?.id && activeAlbumSummary?.title
       ? { id: activeAlbumSummary.id, title: activeAlbumSummary.title }
       : null;
+
+  let toolbarCountLabel;
+  if (isAlbumsView) {
+    if (activeAlbumId) {
+      if (activeAlbumSummary) {
+        toolbarCountLabel = `${activeAlbumSummary.photoCount} ${
+          activeAlbumSummary.photoCount === 1 ? 'photo' : 'photos'
+        }`;
+      } else if (isActiveAlbumError) {
+        toolbarCountLabel = 'Album unavailable';
+      } else {
+        toolbarCountLabel = 'Loading…';
+      }
+    } else if (
+      (albumsQuery.isLoading && albumsList.length === 0) ||
+      (albumIndexSummary?.isLoading && albumsList.length === 0)
+    ) {
+      toolbarCountLabel = 'Loading…';
+    } else if ((albumsQuery.error || albumIndexSummary?.isError) && albumsList.length === 0) {
+      toolbarCountLabel = 'Albums unavailable';
+    } else if (albumIndexSummary?.isFiltered) {
+      toolbarCountLabel = `${albumIndexSummary.visibleCount} of ${albumIndexSummary.totalCount} ${
+        albumIndexSummary.totalCount === 1 ? 'album' : 'albums'
+      }`;
+    } else {
+      const totalAlbums = albumIndexSummary?.totalCount ?? albumsList.length;
+      toolbarCountLabel = `${totalAlbums} ${totalAlbums === 1 ? 'album' : 'albums'}`;
+    }
+  } else {
+    const totalPhotos = photosQuery.data?.total ?? 0;
+    toolbarCountLabel = `${totalPhotos} ${totalPhotos === 1 ? 'photo' : 'photos'}`;
+  }
   const effectiveBatchAlbumId = batchAlbumId || albumsList[0]?.id || '';
   const batchError =
     batchDownloadZipMutation.error ||
@@ -749,7 +790,7 @@ export function HomePage({ view = null, user = null, isMeLoading = false, isMeEr
                     tabIndex={isSelectedTab ? 0 : -1}
                     onClick={() => handleSelectView(tab.id)}
                     onKeyDown={(event) => handleTabKeyDown(event, index)}
-                    className={`inline-flex min-h-11 min-w-11 shrink-0 items-center justify-center whitespace-nowrap rounded-full border-2 px-3 py-2 text-xs text-[#6B1B3D] transition-colors focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#C43670] sm:px-4 sm:text-sm ${
+                    className={`inline-flex min-h-11 min-w-11 shrink-0 items-center justify-center whitespace-nowrap rounded-full border-2 px-3 py-2 text-xs text-[#6B1B3D] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#C43670] sm:px-4 sm:text-sm ${TACTILE_PRESS} ${
                       isSelectedTab
                         ? 'border-[#C43670] bg-[#F283AF] font-bold shadow-[0_2px_0_#C43670]'
                         : 'border-transparent bg-transparent font-semibold hover:border-[#C43670] hover:bg-[#FBF4EB]'
@@ -763,16 +804,11 @@ export function HomePage({ view = null, user = null, isMeLoading = false, isMeEr
 
             {!isBoothView ? (
               <div className="flex flex-wrap items-center gap-2 text-sm">
-                <span className="rounded-full border-2 border-[#C43670] bg-[#FBF4EB] px-3 py-1 text-sm font-semibold tabular-nums text-[#9B5672]">
-                  {isAlbumsView
-                    ? activeAlbumId
-                      ? `${activeAlbumSummary?.photoCount ?? 0} ${
-                          (activeAlbumSummary?.photoCount ?? 0) === 1 ? 'photo' : 'photos'
-                        }`
-                      : `${albumsList.length} ${albumsList.length === 1 ? 'album' : 'albums'}`
-                    : `${photosQuery.data?.total ?? 0} ${
-                        (photosQuery.data?.total ?? 0) === 1 ? 'photo' : 'photos'
-                      }`}
+                <span
+                  aria-live="polite"
+                  className="rounded-full border-2 border-[#C43670] bg-[#FBF4EB] px-3 py-1 text-sm font-semibold tabular-nums text-[#9B5672]"
+                >
+                  {toolbarCountLabel}
                 </span>
 
                 {!isAlbumsView && !isTrashView && (photosQuery.data?.photos?.length ?? 0) > 0 ? (
@@ -786,7 +822,7 @@ export function HomePage({ view = null, user = null, isMeLoading = false, isMeEr
                         setIsSelecting(true);
                       }
                     }}
-                  className={`inline-flex min-h-11 min-w-11 items-center justify-center gap-1.5 rounded-[16px] border-2 border-[#C43670] px-3.5 py-2 text-sm font-semibold text-[#6B1B3D] transition-colors focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#C43670] ${
+                  className={`inline-flex min-h-11 min-w-11 items-center justify-center gap-1.5 rounded-[16px] border-2 border-[#C43670] px-3.5 py-2 text-sm font-semibold text-[#6B1B3D] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#C43670] ${TACTILE_PRESS} ${
                     isSelecting
                       ? 'bg-[#F3CC97] shadow-[0_2px_0_#C43670]'
                       : 'bg-[#FBF4EB] hover:bg-[#FBC2D6]'
@@ -803,7 +839,7 @@ export function HomePage({ view = null, user = null, isMeLoading = false, isMeEr
                     aria-expanded={activeShelfPanel === 'filters'}
                     aria-controls="gallery-shelf-panel"
                     onClick={() => handleTogglePanel('filters')}
-                    className={`inline-flex min-h-11 min-w-11 items-center justify-center gap-1.5 rounded-[16px] border-2 border-[#C43670] px-3.5 py-2 text-sm font-semibold text-[#6B1B3D] transition-colors focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#C43670] ${
+                    className={`inline-flex min-h-11 min-w-11 items-center justify-center gap-1.5 rounded-[16px] border-2 border-[#C43670] px-3.5 py-2 text-sm font-semibold text-[#6B1B3D] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#C43670] ${TACTILE_PRESS} ${
                       activeShelfPanel === 'filters'
                         ? 'bg-[#F283AF] shadow-[0_2px_0_#C43670]'
                         : activeFilterChips.length > 0
@@ -832,7 +868,7 @@ export function HomePage({ view = null, user = null, isMeLoading = false, isMeEr
                     aria-expanded={activeShelfPanel === 'upload'}
                     aria-controls="gallery-shelf-panel"
                     onClick={() => handleTogglePanel('upload')}
-                    className={`group inline-flex min-h-11 items-center gap-2 rounded-[16px] border-2 border-[#C43670] px-4 py-2 text-sm font-bold shadow-[0_2px_0_#6B1B3D] transition-colors focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#C43670] ${
+                    className={`group inline-flex min-h-11 items-center gap-2 rounded-[16px] border-2 border-[#C43670] px-4 py-2 text-sm font-bold shadow-[0_2px_0_#6B1B3D] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#C43670] ${TACTILE_PRESS} ${
                       activeShelfPanel === 'upload'
                         ? 'bg-[#F283AF] text-[#6B1B3D]'
                         : 'bg-[#C43670] text-[#FBF4EB] hover:bg-[#F283AF] hover:text-[#6B1B3D]'
@@ -929,7 +965,7 @@ export function HomePage({ view = null, user = null, isMeLoading = false, isMeEr
                     ...chip.removePatch,
                   }))
                 }
-                className="inline-flex min-h-11 items-center gap-1.5 rounded-full border-2 border-[#C43670] bg-[#FBC2D6] px-3.5 py-2 font-semibold text-[#6B1B3D] shadow-[0_2px_0_#C43670] transition-colors hover:bg-[#F283AF] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#C43670]"
+                className={`inline-flex min-h-11 items-center gap-1.5 rounded-full border-2 border-[#C43670] bg-[#FBC2D6] px-3.5 py-2 font-semibold text-[#6B1B3D] shadow-[0_2px_0_#C43670] hover:bg-[#F283AF] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#C43670] ${TACTILE_PRESS}`}
               >
                 <span>{chip.label}</span>
                 <X className="h-3.5 w-3.5 text-[#6B1B3D]" aria-hidden="true" />
@@ -1021,7 +1057,7 @@ export function HomePage({ view = null, user = null, isMeLoading = false, isMeEr
                           photoIds: selectedPhotoIds,
                         })
                       }
-                      className="inline-flex min-h-11 items-center gap-1.5 rounded-[16px] border-2 border-[#C43670] bg-[#FBC2D6] px-3 py-2 font-semibold text-[#6B1B3D] shadow-[0_2px_0_#C43670] transition-colors hover:bg-[#F283AF] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#C43670] disabled:opacity-50"
+                      className={`inline-flex min-h-11 items-center gap-1.5 rounded-[16px] border-2 border-[#C43670] bg-[#FBC2D6] px-3 py-2 font-semibold text-[#6B1B3D] shadow-[0_2px_0_#C43670] hover:bg-[#F283AF] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#C43670] disabled:opacity-50 ${TACTILE_PRESS}`}
                     >
                       <FolderPlus className="h-3.5 w-3.5" aria-hidden="true" />
                       <span>
@@ -1033,7 +1069,7 @@ export function HomePage({ view = null, user = null, isMeLoading = false, isMeEr
                   <button
                     type="button"
                     onClick={() => handleSelectView('albums')}
-                    className="inline-flex min-h-11 items-center gap-1.5 rounded-[16px] border-2 border-[#C43670] bg-[#FBC2D6] px-3 py-2 font-semibold text-[#6B1B3D] shadow-[0_2px_0_#C43670] transition-colors hover:bg-[#F283AF] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#C43670]"
+                    className={`inline-flex min-h-11 items-center gap-1.5 rounded-[16px] border-2 border-[#C43670] bg-[#FBC2D6] px-3 py-2 font-semibold text-[#6B1B3D] shadow-[0_2px_0_#C43670] hover:bg-[#F283AF] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#C43670] ${TACTILE_PRESS}`}
                   >
                     <FolderPlus className="h-3.5 w-3.5" aria-hidden="true" />
                     <span>Add to Album</span>
@@ -1061,7 +1097,7 @@ export function HomePage({ view = null, user = null, isMeLoading = false, isMeEr
                       stripExif: batchStripExif,
                     })
                   }
-                  className="inline-flex min-h-11 items-center gap-1.5 rounded-[16px] border-2 border-[#C43670] bg-[#F3CC97] px-3.5 py-2 font-semibold text-[#6B1B3D] shadow-[0_2px_0_#C43670] transition-colors hover:bg-[#F283AF] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#C43670] disabled:opacity-50"
+                  className={`inline-flex min-h-11 items-center gap-1.5 rounded-[16px] border-2 border-[#C43670] bg-[#F3CC97] px-3.5 py-2 font-semibold text-[#6B1B3D] shadow-[0_2px_0_#C43670] hover:bg-[#F283AF] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#C43670] disabled:opacity-50 ${TACTILE_PRESS}`}
                 >
                   <Download className="h-3.5 w-3.5" aria-hidden="true" />
                   <span>{batchDownloadZipMutation.isPending ? 'Zipping…' : 'Download ZIP'}</span>
@@ -1071,7 +1107,7 @@ export function HomePage({ view = null, user = null, isMeLoading = false, isMeEr
                   type="button"
                   disabled={selectedPhotoIds.length === 0 || isBatchBusy}
                   onClick={() => batchTrashMutation.mutate(selectedPhotoIds)}
-                  className="inline-flex min-h-11 items-center gap-1.5 rounded-[16px] border-2 border-[#C43670] bg-[#C43670] px-3.5 py-2 font-bold text-[#FBF4EB] shadow-[0_2px_0_#6B1B3D] transition-colors hover:bg-[#F283AF] hover:text-[#6B1B3D] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#C43670] disabled:opacity-50"
+                  className={`inline-flex min-h-11 items-center gap-1.5 rounded-[16px] border-2 border-[#C43670] bg-[#C43670] px-3.5 py-2 font-bold text-[#FBF4EB] shadow-[0_2px_0_#6B1B3D] hover:bg-[#F283AF] hover:text-[#6B1B3D] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#C43670] disabled:opacity-50 ${TACTILE_PRESS}`}
                 >
                   <Trash2 className="h-3.5 w-3.5" aria-hidden="true" />
                   <span>{batchTrashMutation.isPending ? 'Moving…' : 'Move to Trash'}</span>
@@ -1130,14 +1166,14 @@ export function HomePage({ view = null, user = null, isMeLoading = false, isMeEr
                   setPendingViewSwitch(null);
                   tabRefs.current.booth?.focus?.();
                 }}
-                className="inline-flex min-h-11 items-center rounded-[16px] border-2 border-[#C43670] bg-[#FBF4EB] px-3.5 py-2 text-xs font-bold text-[#6B1B3D] shadow-[0_2px_0_#C43670] transition-colors hover:bg-[#FBC2D6] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#C43670]"
+                className={`inline-flex min-h-11 items-center rounded-[16px] border-2 border-[#C43670] bg-[#FBF4EB] px-3.5 py-2 text-sm font-bold text-[#6B1B3D] shadow-[0_2px_0_#C43670] hover:bg-[#FBC2D6] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#C43670] ${TACTILE_PRESS}`}
               >
                 Stay in Photo Booth
               </button>
               <button
                 type="button"
                 onClick={() => handleSelectView(activePendingViewSwitch, { force: true })}
-                className="inline-flex min-h-11 items-center rounded-[16px] border-2 border-[#C43670] bg-[#C43670] px-3.5 py-2 text-xs font-bold text-[#FBF4EB] shadow-[0_2px_0_#6B1B3D] transition-colors hover:bg-[#F283AF] hover:text-[#6B1B3D] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#C43670]"
+                className={`inline-flex min-h-11 items-center rounded-[16px] border-2 border-[#C43670] bg-[#C43670] px-3.5 py-2 text-sm font-bold text-[#FBF4EB] shadow-[0_2px_0_#6B1B3D] hover:bg-[#F283AF] hover:text-[#6B1B3D] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#C43670] ${TACTILE_PRESS}`}
               >
                 Discard &amp; Leave
               </button>
@@ -1180,6 +1216,7 @@ export function HomePage({ view = null, user = null, isMeLoading = false, isMeEr
               onUploadToAlbum={() => openShelfPanel('upload')}
               onViewTrash={() => handleSelectView('trash')}
               onActiveAlbumChange={setActiveAlbumMeta}
+              onIndexSummaryChange={setAlbumIndexSummary}
             />
           ) : (
             <PhotoGrid

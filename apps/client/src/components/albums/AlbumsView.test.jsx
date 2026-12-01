@@ -1014,4 +1014,181 @@ describe('AlbumsView (Colorize, Distill, Shape, Harden, Adapt)', () => {
     fireEvent.click(within(dialog).getByRole('button', { name: 'Upload Photos' }));
     expect(onUploadToAlbum).toHaveBeenCalledTimes(1);
   });
+
+  it('enforces 14px body/control typography, 24px break-words detail heading, tactile press physics, title tooltips, stationery sort select, and zero variant scaffolding', async () => {
+    const longTitle = 'SuperLongUnbrokenAlbumTitleForOverflowProtection2026';
+    const longFilename = '2026-passport-id-600x600-185kb-compressed-final.jpg';
+    const p1 = makePhoto('p_pol_1', { filename: longFilename, sizeBytes: 189440 });
+    const p2 = makePhoto('p_pol_2', { filename: 'library-extra-photo-2026.jpg', sizeBytes: 102400 });
+    const album = makeAlbum('alb_polish', {
+      title: longTitle,
+      description: 'Stationery keepsake album description for testing line-clamp tooltip and body size.',
+      photoCount: 1,
+    });
+
+    axios.defaults.adapter = vi.fn(async (config) => {
+      const parsed = new URL(axios.getUri(config), 'http://localhost');
+      if (parsed.pathname === '/api/albums') {
+        return adapterResponse(config, { albums: [album] });
+      }
+      if (parsed.pathname === '/api/albums/alb_polish') {
+        return adapterResponse(config, { album, photos: [p1] });
+      }
+      if (parsed.pathname === '/api/photos') {
+        return adapterResponse(config, { photos: [p1, p2], total: 2 });
+      }
+      return adapterResponse(config, {}, 404);
+    });
+
+    const { container } = renderStandaloneAlbums();
+
+    const albumTitleHeading = await screen.findByRole('heading', { level: 3, name: longTitle });
+    expect(albumTitleHeading).toHaveAttribute('title', longTitle);
+    expect(albumTitleHeading.className).toContain('text-base');
+
+    const albumDesc = screen.getByText(/Stationery keepsake album description/);
+    expect(albumDesc).toHaveAttribute(
+      'title',
+      'Stationery keepsake album description for testing line-clamp tooltip and body size.'
+    );
+    expect(albumDesc.className).toContain('text-sm');
+
+    // No leftover impeccable-variants scaffolding anywhere
+    expect(container.innerHTML).not.toContain('data-impeccable-variants');
+
+    // Index card & New Album button apply DESIGN.md §7 tactile press physics
+    const albumCardBtn = albumTitleHeading.closest('button');
+    expect(albumCardBtn.className).toContain('active:translate-y-[2px]');
+    expect(albumCardBtn.className).toContain('active:shadow-none');
+    expect(albumCardBtn.className).toContain('motion-reduce:active:translate-y-0');
+
+    const newAlbumBtn = screen.getByRole('button', { name: 'New Album' });
+    expect(newAlbumBtn.className).toContain('text-sm');
+    expect(newAlbumBtn.className).toContain('active:translate-y-[2px]');
+    expect(newAlbumBtn.className).toContain('active:shadow-none');
+
+    // Index sort control is visually aligned with stationery system (appearance-none + sticker shadow + sm:text-sm)
+    const indexSortSelect = screen.getByLabelText('Sort albums by');
+    expect(indexSortSelect.className).toContain('appearance-none');
+    expect(indexSortSelect.className).toContain('shadow-[0_2px_0_#C43670]');
+    expect(indexSortSelect.className).toContain('sm:text-sm');
+
+    // Open album detail
+    fireEvent.click(albumCardBtn);
+    const detailHeading = await screen.findByRole('heading', { level: 2, name: longTitle });
+    expect(detailHeading.className).toContain('text-2xl');
+    expect(detailHeading.className).toContain('break-words');
+
+    // Detail photo filename uses text-sm and exposes hover title tooltip
+    const photoFilenameEl = screen.getByText(longFilename);
+    expect(photoFilenameEl).toHaveAttribute('title', longFilename);
+    expect(photoFilenameEl.className).toContain('text-sm');
+
+    // Detail sort select shares stationery styling
+    const detailSortSelect = screen.getByLabelText('Sort photos by');
+    expect(detailSortSelect.className).toContain('appearance-none');
+    expect(detailSortSelect.className).toContain('sm:text-sm');
+
+    // AddPhotosModal exposes title tooltip on truncated filenames
+    fireEvent.click(screen.getByRole('button', { name: 'Add Photos' }));
+    fireEvent.click(screen.getByRole('menuitem', { name: 'From Library' }));
+    const pickerDialog = await screen.findByRole('dialog');
+    const pickerFilename = await within(pickerDialog).findByText('library-extra-photo-2026.jpg');
+    expect(pickerFilename).toHaveAttribute('title', 'library-extra-photo-2026.jpg');
+    expect(pickerFilename.className).toContain('text-sm');
+    fireEvent.keyDown(window, { key: 'Escape' });
+
+    // DeleteAlbumDialog body copy is lifted to text-sm and heading uses break-words
+    fireEvent.click(screen.getByRole('button', { name: 'Album menu' }));
+    fireEvent.click(screen.getByRole('menuitem', { name: 'Delete Album' }));
+    const deleteDialog = await screen.findByRole('dialog');
+    const deleteHeading = within(deleteDialog).getByRole('heading', { level: 3 });
+    expect(deleteHeading.className).toContain('break-words');
+    expect(within(deleteDialog).getByText(/This album contains/i).className).toContain('text-sm');
+  });
+
+  it('prevents cold deep-link 0 photos flicker and updates HomePage toolbar pill while filtering albums', async () => {
+    const p1 = makePhoto('p_deep_1', { filename: 'coast.jpg' });
+    const p2 = makePhoto('p_deep_2', { filename: 'reef.jpg' });
+    const palawan = makeAlbum('alb_deep', {
+      title: 'Palawan Coast',
+      description: 'El Nido lagoons',
+      photoCount: 2,
+    });
+    const baguio = makeAlbum('alb_baguio', {
+      title: 'Baguio Pines',
+      description: 'Cool mountain fog',
+      photoCount: 1,
+    });
+
+    let resolveAlbums;
+    let resolveDetail;
+    const albumsDeferred = new Promise((resolve) => {
+      resolveAlbums = resolve;
+    });
+    const detailDeferred = new Promise((resolve) => {
+      resolveDetail = resolve;
+    });
+
+    axios.defaults.adapter = vi.fn(async (config) => {
+      const parsed = new URL(axios.getUri(config), 'http://localhost');
+      if (parsed.pathname === '/api/auth/me') {
+        return adapterResponse(config, {
+          user: {
+            id: 'user_albums_1',
+            email: 'u@example.com',
+            username: 'u',
+            storageUsedBytes: 1000,
+            storageQuotaBytes: DEFAULT_QUOTA_BYTES,
+            createdAt: '2026-11-01T00:00:00.000Z',
+          },
+        });
+      }
+      if (parsed.pathname === '/api/albums') {
+        await albumsDeferred;
+        return adapterResponse(config, { albums: [palawan, baguio] });
+      }
+      if (parsed.pathname === '/api/albums/alb_deep') {
+        await detailDeferred;
+        return adapterResponse(config, { album: palawan, photos: [p1, p2] });
+      }
+      return adapterResponse(config, { photos: [], total: 0 });
+    });
+
+    renderRoutedApp(['/albums/alb_deep']);
+
+    // Cold deep-link must NOT flash "0 photos" while loading
+    expect(screen.queryByText('0 photos')).not.toBeInTheDocument();
+    expect(screen.getByText('Loading…')).toBeInTheDocument();
+
+    resolveDetail();
+    resolveAlbums();
+
+    await waitFor(() => {
+      expect(screen.getByRole('heading', { level: 2, name: 'Palawan Coast' })).toBeInTheDocument();
+      expect(screen.getAllByText('2 photos').length).toBeGreaterThanOrEqual(2);
+    });
+
+    // Return to /albums index and verify toolbar pill reflects filtered search counts
+    fireEvent.click(screen.getByRole('button', { name: 'Back to Albums' }));
+    await waitFor(() => {
+      expect(screen.getByText('2 albums')).toBeInTheDocument();
+    });
+
+    const searchInput = screen.getByLabelText('Search albums');
+    fireEvent.change(searchInput, { target: { value: 'lagoons' } });
+    await waitFor(() => {
+      expect(screen.getByText('1 of 2 albums')).toBeInTheDocument();
+    });
+
+    fireEvent.change(searchInput, { target: { value: 'no-match-xyz' } });
+    await waitFor(() => {
+      expect(screen.getByText('0 of 2 albums')).toBeInTheDocument();
+    });
+
+    fireEvent.click(screen.getByRole('button', { name: 'Clear search' }));
+    await waitFor(() => {
+      expect(screen.getByText('2 albums')).toBeInTheDocument();
+    });
+  });
 });
