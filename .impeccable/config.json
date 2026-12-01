@@ -11,6 +11,15 @@
         ],
         "createdAt": "2026-11-27T02:07:21.687Z",
         "reason": "agent triage: L792 is the rotated popover pointer notch (top+left borders form the arrow); L875 uses border-t only on the unrounded mobile bar and a uniform 2px sticker border when rounded at md, per the approved Cozy Kawaii plan"
+      },
+      {
+        "rule": "cream-palette",
+        "value": "*",
+        "files": [
+          "apps/client/index.html"
+        ],
+        "createdAt": "2026-11-30T04:36:36.155Z",
+        "reason": "user confirmed: DESIGN.md Champagne #FBF4EB body background explicitly requested"
       }
     ]
   }

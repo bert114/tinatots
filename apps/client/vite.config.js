@@ -22,8 +22,8 @@ export default defineConfig({
         short_name: 'PhotoStudio',
         description:
           'Non-destructive photo vault, live-filter Photo Booth, Studio Editor, and Target-KB compressor.',
-        theme_color: '#09090b',
-        background_color: '#09090b',
+        theme_color: '#FBD9E5',
+        background_color: '#FBF4EB',
         display: 'standalone',
         icons: [
           {

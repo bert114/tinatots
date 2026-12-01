@@ -821,14 +821,36 @@ describe('HomePage Upload, Quota & Photo Gallery flow (Axios)', () => {
     });
   });
 
-  it('renders Photo Booth, handles camera permission errors gracefully, applies live filters, captures a photo, and saves it to the vault and an album', async () => {
+  it('renders Photo Booth, handles camera permission errors gracefully, pauses camera during review, saves JPEG to vault & album, and hands off 1-click to Studio Editor', async () => {
     vi.spyOn(HTMLMediaElement.prototype, 'play').mockResolvedValue(undefined);
+    const canvasCtx = {
+      filter: '',
+      fillStyle: '',
+      fillRect: vi.fn(),
+      save: vi.fn(),
+      restore: vi.fn(),
+      translate: vi.fn(),
+      scale: vi.fn(),
+      drawImage: vi.fn(),
+    };
+    vi.spyOn(HTMLCanvasElement.prototype, 'getContext').mockReturnValue(canvasCtx);
+    vi.spyOn(HTMLCanvasElement.prototype, 'toBlob').mockImplementation((cb, type) => {
+      cb(new Blob(['captured-jpeg-bytes'], { type: type || 'image/jpeg' }));
+    });
+    const videoWidthSpy = vi
+      .spyOn(HTMLVideoElement.prototype, 'videoWidth', 'get')
+      .mockReturnValue(1280);
+    const videoHeightSpy = vi
+      .spyOn(HTMLVideoElement.prototype, 'videoHeight', 'get')
+      .mockReturnValue(720);
+
     const stopTrackSpy = vi.fn();
+    const mockBoothTrack = { enabled: true, readyState: 'live', stop: stopTrackSpy };
     const getUserMediaMock = vi
       .fn()
       .mockRejectedValueOnce(new Error('Permission denied'))
       .mockResolvedValue({
-        getTracks: () => [{ stop: stopTrackSpy }],
+        getTracks: () => [mockBoothTrack],
       });
 
     Object.defineProperty(navigator, 'mediaDevices', {
@@ -849,8 +871,39 @@ describe('HomePage Upload, Quota & Photo Gallery flow (Axios)', () => {
         createdAt: '2026-11-20T04:00:00.000Z',
         updatedAt: '2026-11-20T04:00:00.000Z',
       },
+      {
+        id: 'album_booth_2',
+        title: 'Summer Friends',
+        description: null,
+        customDate: null,
+        coverPhotoId: null,
+        coverThumbnailUrl: null,
+        sortPreference: 'date_taken_desc',
+        photoCount: 0,
+        createdAt: '2026-11-21T04:00:00.000Z',
+        updatedAt: '2026-11-21T04:00:00.000Z',
+      },
     ];
-    let addedToAlbumCalls = 0;
+    let addedAlbumIds = [];
+    let presignPayload = null;
+    const completedPhotoDto = {
+      id: 'photo_booth_1',
+      filename: 'photobooth-1.jpg',
+      mimeType: 'image/jpeg',
+      sizeBytes: 19,
+      editedBytes: 0,
+      width: 1280,
+      height: 720,
+      capturedAt: '2026-11-26T04:00:00.000Z',
+      caption: null,
+      tags: [],
+      isTrashed: false,
+      trashedAt: null,
+      createdAt: '2026-11-26T04:00:00.000Z',
+      updatedAt: '2026-11-26T04:00:00.000Z',
+      thumbnailUrl: 'https://res.cloudinary.com/demo/image/upload/thumb/booth.webp',
+      viewUrl: 'https://res.cloudinary.com/demo/image/upload/orig/booth.jpg',
+    };
 
     const adapterSpy = vi.fn(async (config) => {
       const uri = axios.getUri(config);
@@ -875,20 +928,21 @@ describe('HomePage Upload, Quota & Photo Gallery flow (Axios)', () => {
       }
 
       if (parsed.pathname === '/api/photos' && method === 'GET') {
-        return adapterResponse(config, { photos: [], total: 0 });
+        return adapterResponse(config, { photos: [completedPhotoDto], total: 1 });
       }
 
       if (parsed.pathname === '/api/photos/presign-batch' && method === 'POST') {
+        presignPayload = JSON.parse(config.data);
         return adapterResponse(
           config,
           {
             items: [
               {
                 photoId: 'photo_booth_1',
-                filename: 'photobooth-1.png',
-                mimeType: 'image/png',
-                sizeBytes: 1024,
-                objectKey: 'originals/user_maya/photo_booth_1.png',
+                filename: presignPayload.files[0].filename,
+                mimeType: presignPayload.files[0].mimeType,
+                sizeBytes: presignPayload.files[0].sizeBytes,
+                objectKey: 'originals/user_maya/photo_booth_1.jpg',
                 uploadUrl: 'https://api.cloudinary.com/v1_1/demo/image/upload',
                 method: 'POST',
                 headers: {},
@@ -913,86 +967,139 @@ describe('HomePage Upload, Quota & Photo Gallery flow (Axios)', () => {
 
       if (parsed.pathname === '/api/photos/photo_booth_1/complete' && method === 'POST') {
         return adapterResponse(config, {
-          photo: {
-            id: 'photo_booth_1',
-            filename: 'photobooth-1.png',
-            mimeType: 'image/png',
-            sizeBytes: 1024,
-            editedBytes: 0,
-            width: 1280,
-            height: 720,
-            capturedAt: '2026-11-26T04:00:00.000Z',
-            caption: null,
-            tags: [],
-            isTrashed: false,
-            trashedAt: null,
-            createdAt: '2026-11-26T04:00:00.000Z',
-            updatedAt: '2026-11-26T04:00:00.000Z',
-            thumbnailUrl: 'https://res.cloudinary.com/demo/image/upload/thumb/booth.webp',
-            viewUrl: 'https://res.cloudinary.com/demo/image/upload/orig/booth.png',
-          },
+          photo: completedPhotoDto,
           user: {
             id: 'user_maya',
             email: 'maya@example.com',
             username: 'maya',
-            storageUsedBytes: 1024,
+            storageUsedBytes: 19,
             storageQuotaBytes: DEFAULT_QUOTA_BYTES,
             createdAt: '2026-11-17T04:00:00.000Z',
           },
         });
       }
 
-      if (parsed.pathname === '/api/albums/album_booth_1/photos' && method === 'POST') {
-        addedToAlbumCalls += 1;
-        return adapterResponse(config, { album: albumsList[0], addedCount: 1 });
+      if (parsed.pathname === '/api/photos/photo_booth_1/editor' && method === 'GET') {
+        return adapterResponse(config, { photo: completedPhotoDto, project: null });
+      }
+
+      if (parsed.pathname.startsWith('/api/albums/') && parsed.pathname.endsWith('/photos') && method === 'POST') {
+        const albumId = parsed.pathname.split('/')[3];
+        addedAlbumIds.push(albumId);
+        const album = albumsList.find((item) => item.id === albumId) ?? albumsList[0];
+        return adapterResponse(config, { album, addedCount: 1 });
       }
 
       return adapterResponse(config, {}, 404);
     });
     axios.defaults.adapter = adapterSpy;
 
-    renderAuthenticatedApp();
+    try {
+      renderAuthenticatedApp();
 
-    fireEvent.click(screen.getByRole('tab', { name: 'Photo Booth' }));
+      fireEvent.click(screen.getByRole('tab', { name: 'Photo Booth' }));
 
-    // 1. Permission error fallback
-    await waitFor(() => {
-      expect(screen.getByText('Camera unavailable')).toBeInTheDocument();
-      expect(screen.getByText('Permission denied')).toBeInTheDocument();
-    });
+      // 1. Permission error fallback shows plain-language unblock instructions + Upload fallback
+      await waitFor(() => {
+        expect(screen.getByText('Camera permission blocked')).toBeInTheDocument();
+        expect(
+          screen.getByText(/Click the camera or lock icon in your address bar/i)
+        ).toBeInTheDocument();
+        expect(
+          screen.getByRole('button', { name: 'Upload a Photo Instead' })
+        ).toBeInTheDocument();
+      });
 
-    // 2. Retry succeeds
-    fireEvent.click(screen.getByRole('button', { name: 'Retry Camera' }));
-    await waitFor(() => {
-      expect(screen.getByRole('button', { name: 'Capture Photo' })).not.toBeDisabled();
-    });
+      // 2. Retry succeeds
+      fireEvent.click(screen.getByRole('button', { name: 'Retry Camera' }));
+      await waitFor(() => {
+        expect(screen.getByRole('button', { name: 'Capture Photo' })).not.toBeDisabled();
+      });
+      expect(
+        screen.getByText('Camera stays on-device · Exports exclude GPS location')
+      ).toBeInTheDocument();
 
-    // 3. Apply Vintage preset + 80% intensity + Mirror toggle + Capture
-    fireEvent.click(screen.getByRole('button', { name: 'Vintage' }));
-    fireEvent.change(screen.getByLabelText('Filter Intensity'), { target: { value: '80' } });
-    fireEvent.click(screen.getByRole('button', { name: 'Mirror Preview' }));
-    fireEvent.click(screen.getByRole('button', { name: 'Capture Photo' }));
+      // 3. Apply Vintage preset + 80% intensity + Mirror toggle + Capture
+      fireEvent.click(screen.getByRole('button', { name: 'Vintage' }));
+      fireEvent.change(screen.getByLabelText('Filter Intensity'), { target: { value: '80' } });
+      fireEvent.click(screen.getByRole('button', { name: 'Mirror: On' }));
+      fireEvent.click(screen.getByRole('button', { name: 'Capture Photo' }));
 
-    await waitFor(() => {
-      expect(screen.getByAltText('Photo Booth capture preview')).toBeInTheDocument();
-    });
+      await waitFor(() => {
+        expect(screen.getByAltText('Photo Booth capture preview')).toBeInTheDocument();
+      });
 
-    // Trigger post-capture Share fallback in jsdom
-    fireEvent.click(screen.getByRole('button', { name: 'Share' }));
-    await waitFor(() => {
-      expect(screen.getByText('Downloaded image for sharing')).toBeInTheDocument();
-    });
+      // Camera stream paused warmly during unsaved review (released immediately on Save)
+      expect(mockBoothTrack.enabled).toBe(false);
+      expect(stopTrackSpy).not.toHaveBeenCalled();
 
-    // 4. Select album and save to vault
-    fireEvent.change(screen.getByLabelText('Save to album'), {
-      target: { value: 'album_booth_1' },
-    });
-    fireEvent.click(screen.getByRole('button', { name: 'Save to Vault' }));
+      // Unsaved tab-switch guard blocks accidental exit and transfers focus to Stay in Photo Booth
+      fireEvent.click(screen.getByRole('tab', { name: 'Library' }));
+      expect(screen.getByText(/unsaved Photo Booth capture/i)).toBeInTheDocument();
+      const stayInBoothBtn = screen.getByRole('button', { name: 'Stay in Photo Booth' });
+      expect(document.activeElement).toBe(stayInBoothBtn);
+      expect(screen.getByRole('tab', { name: 'Photo Booth' })).toHaveAttribute('aria-selected', 'true');
+      fireEvent.click(stayInBoothBtn);
+      expect(screen.queryByText(/unsaved Photo Booth capture/i)).not.toBeInTheDocument();
+      expect(document.activeElement).toBe(screen.getByRole('tab', { name: 'Photo Booth' }));
 
-    await waitFor(() => {
-      expect(screen.getByText('Saved to your vault and added to album.')).toBeInTheDocument();
-    });
-    expect(addedToAlbumCalls).toBe(1);
+      // Trigger post-capture Share fallback in jsdom
+      fireEvent.click(screen.getByRole('button', { name: 'Share' }));
+      await waitFor(() => {
+        expect(screen.getByText('Downloaded image for sharing')).toBeInTheDocument();
+      });
+
+      // 4. Select album and save JPEG to library
+      fireEvent.change(screen.getByLabelText('Album'), {
+        target: { value: 'album_booth_1' },
+      });
+      fireEvent.click(screen.getByRole('button', { name: 'Save to Library' }));
+
+      await waitFor(() => {
+        expect(
+          screen.getByText('Saved to your library and added to "Party Booth".')
+        ).toBeInTheDocument();
+      });
+      expect(stopTrackSpy).toHaveBeenCalledTimes(1);
+      expect(presignPayload.files[0].mimeType).toBe('image/jpeg');
+      expect(presignPayload.files[0].filename).toMatch(/^photostudio-\d{4}-\d{2}-\d{2}-\d{4}\.jpg$/);
+      expect(addedAlbumIds).toEqual(['album_booth_1']);
+
+      // Active post-save next steps replace disabled Saved dead end and disabled filter wall
+      expect(screen.queryByRole('button', { name: 'Saved' })).not.toBeInTheDocument();
+      expect(screen.getByText('In Album')).toBeInTheDocument();
+      expect(screen.getByRole('button', { name: 'Take Another' })).toBeInTheDocument();
+      expect(screen.getByRole('button', { name: 'View in Library' })).toBeInTheDocument();
+      expect(screen.getByRole('heading', { level: 2, name: 'Saved Filter' })).toBeInTheDocument();
+
+      // Post-save album assignment to a second album works without re-uploading
+      fireEvent.change(screen.getByLabelText('Album'), {
+        target: { value: 'album_booth_2' },
+      });
+      fireEvent.click(screen.getByRole('button', { name: 'Add to Album' }));
+      await waitFor(() => {
+        expect(screen.getByText('Added to "Summer Friends".')).toBeInTheDocument();
+      });
+      expect(addedAlbumIds).toEqual(['album_booth_1', 'album_booth_2']);
+
+      // 1-click Edit in Studio opens StudioEditorModal immediately without re-uploading
+      fireEvent.click(screen.getByRole('button', { name: 'Edit in Studio' }));
+      await waitFor(() => {
+        expect(
+          screen.getByRole('dialog', { name: 'Studio Editor: photobooth-1.jpg' })
+        ).toBeInTheDocument();
+      });
+      const closeEditorBtn = await screen.findByRole('button', { name: 'Close Studio Editor' });
+      fireEvent.click(closeEditorBtn);
+      expect(screen.queryByRole('dialog')).not.toBeInTheDocument();
+
+      // View in Library switches cleanly without unsaved prompt
+      fireEvent.click(screen.getByRole('button', { name: 'View in Library' }));
+      expect(screen.getByRole('tab', { name: 'Library' })).toHaveAttribute('aria-selected', 'true');
+    } finally {
+      videoWidthSpy.mockRestore();
+      videoHeightSpy.mockRestore();
+    }
   });
 
   it('opens Studio Editor from Lightbox, adjusts tone/transform, adds text and searchable emoji layers, uses Undo/Redo and Before/After, and saves edit_projects via PUT /api/photos/:id/editor', async () => {
@@ -1299,7 +1406,7 @@ describe('HomePage Upload, Quota & Photo Gallery flow (Axios)', () => {
     URL.revokeObjectURL = vi.fn();
     const anchorClickSpy = vi
       .spyOn(HTMLAnchorElement.prototype, 'click')
-      .mockImplementation(() => {});
+      .mockImplementation(() => { });
 
     try {
       const adapterSpy = vi.fn(async (config) => {
@@ -1442,7 +1549,7 @@ describe('HomePage Upload, Quota & Photo Gallery flow (Axios)', () => {
     URL.revokeObjectURL = vi.fn();
     const anchorClickSpy = vi
       .spyOn(HTMLAnchorElement.prototype, 'click')
-      .mockImplementation(() => {});
+      .mockImplementation(() => { });
 
     try {
       const adapterSpy = vi.fn(async (config) => {
@@ -1991,10 +2098,11 @@ describe('HomePage Upload, Quota & Photo Gallery flow (Axios)', () => {
       expect(screen.getByText('beta.jpg')).toBeInTheDocument();
     });
 
-    // 1. WAI-ARIA tablist arrow-key navigation + role="tabpanel"
+    // 1. WAI-ARIA tablist arrow-key navigation + role="tabpanel" (no redundant tabIndex stop)
     const libraryTab = screen.getByRole('tab', { name: 'Library' });
     expect(libraryTab).toHaveAttribute('tabindex', '0');
     expect(screen.getByRole('tabpanel')).toHaveAttribute('aria-labelledby', 'tab-library');
+    expect(screen.getByRole('tabpanel')).not.toHaveAttribute('tabindex');
 
     fireEvent.keyDown(libraryTab, { key: 'ArrowRight' });
     const albumsTab = screen.getByRole('tab', { name: 'Albums' });

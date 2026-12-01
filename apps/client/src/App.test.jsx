@@ -35,6 +35,22 @@ afterEach(() => {
 });
 
 describe('PhotoStudio Clerk Routing & Centralized Axios Homepage', () => {
+  it('renders Cozy Kawaii Stationery session loader while Clerk auth is initializing', () => {
+    mockUseAuth.mockReturnValue({
+      isLoaded: false,
+      isSignedIn: false,
+      userId: null,
+      getToken: vi.fn().mockResolvedValue(null),
+    });
+
+    renderApp(['/booth']);
+
+    const status = screen.getByRole('status');
+    expect(status).toHaveTextContent('Loading PhotoStudio...');
+    expect(status.className).toContain('bg-[#FBF4EB]');
+    expect(status.className).not.toContain('bg-zinc-950');
+  });
+
   it('redirects unauthenticated visitors from / to Clerk /sign-in', async () => {
     mockUseAuth.mockReturnValue({
       isLoaded: true,

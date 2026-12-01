@@ -20,8 +20,13 @@ function ProtectedHome({ view = 'library' }) {
 
   if (!isLoaded) {
     return (
-      <div className="flex min-h-screen items-center justify-center bg-zinc-950 text-sm text-zinc-400">
-        Loading session...
+      <div
+        role="status"
+        className="flex min-h-screen items-center justify-center bg-[#FBF4EB] p-6 text-sm font-bold text-[#6B1B3D]"
+      >
+        <span className="inline-flex items-center gap-2 rounded-full border-2 border-[#C43670] bg-[#FBD9E5] px-5 py-2.5">
+          Loading PhotoStudio...
+        </span>
       </div>
     );
   }

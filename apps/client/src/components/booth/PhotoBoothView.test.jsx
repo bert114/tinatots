@@ -1,0 +1,990 @@
+import { DEFAULT_QUOTA_BYTES } from '@photostudio/shared';
+import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
+import { act, fireEvent, render, screen, waitFor } from '@testing-library/react';
+import axios from 'axios';
+import { afterEach, describe, expect, it, vi } from 'vitest';
+import { PhotoBoothView, REVIEW_WARM_STREAM_TIMEOUT_MS } from './PhotoBoothView';
+
+const originalAdapter = axios.defaults.adapter;
+
+vi.mock('@clerk/react', () => ({
+  useAuth: () => ({
+    isLoaded: true,
+    isSignedIn: true,
+    userId: 'user_maya',
+    getToken: vi.fn().mockResolvedValue('clerk-jwt-token'),
+  }),
+}));
+
+function adapterResponse(config, data, status = 200) {
+  return { data, status, statusText: 'OK', headers: {}, config };
+}
+
+function renderBooth(props = {}) {
+  const client = new QueryClient({
+    defaultOptions: { queries: { retry: false } },
+  });
+  return render(
+    <QueryClientProvider client={client}>
+      <PhotoBoothView {...props} />
+    </QueryClientProvider>
+  );
+}
+
+function mockWorkingCameraAndCanvas({ width = 1280, height = 720, toBlobResult = 'valid' } = {}) {
+  vi.spyOn(HTMLMediaElement.prototype, 'play').mockResolvedValue(undefined);
+  vi.spyOn(HTMLMediaElement.prototype, 'pause').mockImplementation(() => {});
+
+  const stopTrackSpy = vi.fn();
+  const mockTrack = { enabled: true, readyState: 'live', stop: stopTrackSpy };
+  const getUserMediaMock = vi.fn().mockResolvedValue({
+    getTracks: () => [mockTrack],
+  });
+  Object.defineProperty(navigator, 'mediaDevices', {
+    configurable: true,
+    value: { getUserMedia: getUserMediaMock },
+  });
+
+  vi.spyOn(HTMLVideoElement.prototype, 'videoWidth', 'get').mockReturnValue(width);
+  vi.spyOn(HTMLVideoElement.prototype, 'videoHeight', 'get').mockReturnValue(height);
+
+  vi.spyOn(HTMLCanvasElement.prototype, 'getContext').mockReturnValue({
+    filter: '',
+    fillStyle: '',
+    fillRect: vi.fn(),
+    save: vi.fn(),
+    restore: vi.fn(),
+    translate: vi.fn(),
+    scale: vi.fn(),
+    drawImage: vi.fn(),
+  });
+  vi.spyOn(HTMLCanvasElement.prototype, 'toBlob').mockImplementation((cb, type) => {
+    if (toBlobResult === null) {
+      cb(null);
+      return;
+    }
+    cb(new Blob(['valid-jpeg-bytes'], { type: type || 'image/jpeg' }));
+  });
+
+  return { stopTrackSpy, getUserMediaMock, mockTrack };
+}
+
+afterEach(() => {
+  axios.defaults.adapter = originalAdapter;
+  vi.restoreAllMocks();
+});
+
+describe('PhotoBoothView hardening', () => {
+  it('surfaces real capture errors on 0x0 frames without entering review state', async () => {
+    mockWorkingCameraAndCanvas({ width: 0, height: 0 });
+
+    renderBooth();
+
+    const captureBtn = await screen.findByRole('button', { name: 'Capture Photo' });
+    await waitFor(() => expect(captureBtn).not.toBeDisabled());
+
+    fireEvent.click(captureBtn);
+
+    const alert = await screen.findByRole('alert');
+    expect(alert).toHaveTextContent(/Camera frame is not ready yet/i);
+    expect(alert.textContent).not.toContain('0×0');
+    expect(screen.queryByAltText('Photo Booth capture preview')).not.toBeInTheDocument();
+  });
+
+  it('guards destructive Retake on unsaved captures, resumes warm stream with deterministic focus, and revokes blob URLs on unmount', async () => {
+    const { stopTrackSpy, getUserMediaMock, mockTrack } = mockWorkingCameraAndCanvas();
+    const originalCreateObjectUrl = URL.createObjectURL;
+    const originalRevokeObjectUrl = URL.revokeObjectURL;
+    let urlSeq = 0;
+    URL.createObjectURL = vi.fn(() => `blob:http://localhost/booth-${++urlSeq}`);
+    URL.revokeObjectURL = vi.fn();
+
+    const onUnsavedCaptureChange = vi.fn();
+    const anchorClickSpy = vi
+      .spyOn(HTMLAnchorElement.prototype, 'click')
+      .mockImplementation(() => {});
+
+    try {
+      const { unmount } = renderBooth({ onUnsavedCaptureChange });
+
+      const captureBtn = await screen.findByRole('button', { name: 'Capture Photo' });
+      await waitFor(() => expect(captureBtn).not.toBeDisabled());
+      expect(getUserMediaMock).toHaveBeenCalledTimes(1);
+
+      fireEvent.click(captureBtn);
+      await screen.findByAltText('Photo Booth capture preview');
+
+      // Camera track paused warmly during unsaved review, focus transfers to primary Save CTA
+      expect(mockTrack.enabled).toBe(false);
+      expect(stopTrackSpy).not.toHaveBeenCalled();
+      expect(document.activeElement).toBe(screen.getByRole('button', { name: 'Save to Library' }));
+      expect(onUnsavedCaptureChange).toHaveBeenLastCalledWith(true);
+
+      // Download uses triggerBlobDownload (mounts, clicks, removes, revokes its own blob URL)
+      // and surfaces a dismissible download confirmation banner
+      fireEvent.click(screen.getByRole('button', { name: 'Download' }));
+      expect(anchorClickSpy).toHaveBeenCalledTimes(1);
+      expect(URL.revokeObjectURL).toHaveBeenCalledWith('blob:http://localhost/booth-2');
+      expect(screen.getByText(/Downloaded photostudio-.*\.jpg/i)).toBeInTheDocument();
+      fireEvent.click(screen.getByRole('button', { name: 'Dismiss notification' }));
+      expect(screen.queryByText(/Downloaded photostudio-/i)).not.toBeInTheDocument();
+
+      // Retake requires explicit confirmation while unsaved and focuses Keep Photo
+      const retakeBtn = screen.getByRole('button', { name: 'Retake' });
+      fireEvent.click(retakeBtn);
+      expect(screen.getByText(/Discard this unsaved photo/i)).toBeInTheDocument();
+      expect(document.activeElement).toBe(screen.getByRole('button', { name: 'Keep Photo' }));
+
+      // Keep Photo dismisses guard without discarding capture and returns focus to Retake
+      fireEvent.click(screen.getByRole('button', { name: 'Keep Photo' }));
+      expect(screen.queryByText(/Discard this unsaved photo/i)).not.toBeInTheDocument();
+      expect(screen.getByAltText('Photo Booth capture preview')).toBeInTheDocument();
+      expect(document.activeElement).toBe(retakeBtn);
+
+      // Confirming Discard & Retake revokes preview URL, resumes warm stream without cold reconnect,
+      // and restores keyboard focus to Capture Photo
+      fireEvent.click(retakeBtn);
+      fireEvent.click(screen.getByRole('button', { name: 'Discard & Retake' }));
+
+      await waitFor(() => {
+        expect(screen.queryByAltText('Photo Booth capture preview')).not.toBeInTheDocument();
+        expect(mockTrack.enabled).toBe(true);
+      });
+      expect(getUserMediaMock).toHaveBeenCalledTimes(1);
+      expect(document.activeElement).toBe(screen.getByRole('button', { name: 'Capture Photo' }));
+      expect(URL.revokeObjectURL).toHaveBeenCalledWith('blob:http://localhost/booth-1');
+      expect(onUnsavedCaptureChange).toHaveBeenLastCalledWith(false);
+
+      // Capture again, then unmount -> warm stream stopped and preview blob URL revoked
+      const captureAgainBtn = await screen.findByRole('button', { name: 'Capture Photo' });
+      await waitFor(() => expect(captureAgainBtn).not.toBeDisabled());
+      fireEvent.click(captureAgainBtn);
+      await screen.findByAltText('Photo Booth capture preview');
+
+      unmount();
+      expect(stopTrackSpy).toHaveBeenCalledTimes(1);
+      expect(URL.revokeObjectURL).toHaveBeenCalledWith('blob:http://localhost/booth-3');
+      expect(onUnsavedCaptureChange).toHaveBeenLastCalledWith(false);
+    } finally {
+      URL.createObjectURL = originalCreateObjectUrl;
+      URL.revokeObjectURL = originalRevokeObjectUrl;
+    }
+  });
+
+  it('auto-saves and launches Studio Editor in 1 click from an unsaved capture without duplicating uploads', async () => {
+    mockWorkingCameraAndCanvas();
+
+    let presignCalls = 0;
+    const savedDto = {
+      id: 'photo_editor_handoff',
+      filename: 'photobooth-handoff.jpg',
+      mimeType: 'image/jpeg',
+      sizeBytes: 16,
+      editedBytes: 0,
+      width: 1280,
+      height: 720,
+      capturedAt: '2026-11-30T04:00:00.000Z',
+      caption: null,
+      tags: [],
+      isTrashed: false,
+      trashedAt: null,
+      createdAt: '2026-11-30T04:00:00.000Z',
+      updatedAt: '2026-11-30T04:00:00.000Z',
+      thumbnailUrl: 'https://res.cloudinary.com/demo/image/upload/thumb/handoff.webp',
+      viewUrl: 'https://res.cloudinary.com/demo/image/upload/orig/handoff.jpg',
+    };
+
+    axios.defaults.adapter = vi.fn(async (config) => {
+      const uri = axios.getUri(config);
+      const method = config.method?.toUpperCase();
+      const parsed = new URL(uri, 'http://localhost');
+
+      if (parsed.pathname === '/api/photos/presign-batch' && method === 'POST') {
+        presignCalls += 1;
+        return adapterResponse(
+          config,
+          {
+            items: [
+              {
+                photoId: 'photo_editor_handoff',
+                filename: 'photobooth-handoff.jpg',
+                mimeType: 'image/jpeg',
+                sizeBytes: 16,
+                objectKey: 'originals/user_maya/photo_editor_handoff.jpg',
+                uploadUrl: 'https://api.cloudinary.com/v1_1/demo/image/upload',
+                method: 'POST',
+                headers: {},
+                fields: { api_key: '123', timestamp: '1', public_id: 'p1', signature: 'sig' },
+                expiresAt: '2026-11-30T05:00:00.000Z',
+              },
+            ],
+          },
+          201
+        );
+      }
+
+      if (uri === 'https://api.cloudinary.com/v1_1/demo/image/upload' && method === 'POST') {
+        return adapterResponse(config, null, 200);
+      }
+
+      if (parsed.pathname === '/api/photos/photo_editor_handoff/complete' && method === 'POST') {
+        return adapterResponse(config, {
+          photo: savedDto,
+          user: {
+            id: 'user_maya',
+            email: 'maya@example.com',
+            username: 'maya',
+            storageUsedBytes: 16,
+            storageQuotaBytes: DEFAULT_QUOTA_BYTES,
+            createdAt: '2026-11-17T04:00:00.000Z',
+          },
+        });
+      }
+
+      return adapterResponse(config, {}, 404);
+    });
+
+    const onOpenInEditor = vi.fn();
+    const onSavedToLibrary = vi.fn();
+    renderBooth({ onOpenInEditor, onSavedToLibrary });
+
+    const captureBtn = await screen.findByRole('button', { name: 'Capture Photo' });
+    await waitFor(() => expect(captureBtn).not.toBeDisabled());
+    fireEvent.click(captureBtn);
+    await screen.findByAltText('Photo Booth capture preview');
+
+    // Pre-save: Save to Library is the primary CTA; Studio handoff is labeled Save & Edit in Studio
+    const saveBtn = screen.getByRole('button', { name: 'Save to Library' });
+    expect(saveBtn.className).toContain('bg-[#C43670]');
+    const saveAndEditBtn = screen.getByRole('button', { name: 'Save & Edit in Studio' });
+    expect(saveAndEditBtn.className).toContain('bg-[#FBF4EB]');
+
+    // Clicking Save & Edit in Studio saves once, replaces disabled filters with Saved Filter summary,
+    // and invokes onOpenInEditor with the saved photo
+    fireEvent.click(saveAndEditBtn);
+    await waitFor(() => {
+      expect(onOpenInEditor).toHaveBeenCalledTimes(1);
+      expect(onOpenInEditor).toHaveBeenCalledWith(savedDto);
+    });
+    expect(onSavedToLibrary).toHaveBeenCalledWith(savedDto);
+    expect(presignCalls).toBe(1);
+    expect(screen.getByRole('heading', { level: 2, name: 'Saved Filter' })).toBeInTheDocument();
+    expect(screen.getByText(/Saved with Original/i)).toBeInTheDocument();
+    expect(screen.queryByRole('button', { name: 'Vintage' })).not.toBeInTheDocument();
+
+    // Post-save: Edit in Studio is promoted to primary and opens immediately with no second upload
+    const postSaveEditBtn = screen.getByRole('button', { name: 'Edit in Studio' });
+    expect(postSaveEditBtn.className).toContain('bg-[#C43670]');
+    fireEvent.click(postSaveEditBtn);
+    expect(onOpenInEditor).toHaveBeenCalledTimes(2);
+    expect(presignCalls).toBe(1);
+  });
+
+  it('locks setup and filter controls while unready and mid-countdown, keeps aria-live mounted, and supports Cancel + Esc countdown abort', async () => {
+    vi.spyOn(HTMLMediaElement.prototype, 'play').mockResolvedValue(undefined);
+    let resolveCamera;
+    const stopTrackSpy = vi.fn();
+    Object.defineProperty(navigator, 'mediaDevices', {
+      configurable: true,
+      value: {
+        getUserMedia: vi.fn(
+          () =>
+            new Promise((resolve) => {
+              resolveCamera = () => resolve({ getTracks: () => [{ stop: stopTrackSpy }] });
+            })
+        ),
+      },
+    });
+    vi.spyOn(HTMLVideoElement.prototype, 'videoWidth', 'get').mockReturnValue(1280);
+    vi.spyOn(HTMLVideoElement.prototype, 'videoHeight', 'get').mockReturnValue(720);
+
+    const { container } = renderBooth();
+
+    // Stage heading is sr-only (active tab titles the view), status pill sits in viewfinder corner,
+    // polite live region is permanently mounted, shutter exposes aria-keyshortcuts="Space",
+    // and countdown buttons are >=44x44px
+    const stageHeading = screen.getByRole('heading', { level: 2, name: 'Photo Booth' });
+    expect(stageHeading).toBeInTheDocument();
+    expect(stageHeading.className).toContain('sr-only');
+    const connectingPill = container.querySelector('[data-stage-status-pill="true"]');
+    expect(connectingPill).toHaveTextContent('Connecting camera');
+    const liveRegion = container.querySelector('[aria-live="polite"]');
+    expect(liveRegion).not.toBeNull();
+    expect(liveRegion.textContent).toBe('');
+    expect(screen.getByRole('button', { name: 'Capture Photo' })).toHaveAttribute(
+      'aria-keyshortcuts',
+      'Space'
+    );
+
+    for (const label of ['Off', '3s', '5s', '10s']) {
+      const btn = screen.getByRole('button', { name: label });
+      expect(btn.className).toContain('min-h-11');
+      expect(btn.className).toContain('min-w-11');
+      expect(btn).toBeDisabled();
+    }
+
+    // Setup controls locked and filters collapsed while camera is connecting
+    expect(screen.getByRole('button', { name: 'Switch to Rear' })).toBeDisabled();
+    expect(screen.getByRole('button', { name: 'Mirror: On' })).toBeDisabled();
+    expect(screen.queryByLabelText('Photo Booth filters')).not.toBeInTheDocument();
+
+    // Resolve camera -> controls unlock, 3 filter groups + mobile category pills appear,
+    // Filter Intensity hidden on Original, active checkmark marks Original
+    resolveCamera();
+    await waitFor(() => {
+      expect(screen.getByRole('button', { name: 'Capture Photo' })).not.toBeDisabled();
+    });
+    expect(screen.getByRole('button', { name: 'Switch to Rear' })).not.toBeDisabled();
+    expect(screen.getByRole('group', { name: 'Filter categories' })).toBeInTheDocument();
+    expect(screen.getByRole('group', { name: 'Natural' })).toBeInTheDocument();
+    expect(screen.getByRole('group', { name: 'Color & Film' })).toBeInTheDocument();
+    expect(screen.getByRole('group', { name: 'Monochrome' })).toBeInTheDocument();
+    expect(
+      screen.getByRole('button', { name: 'Original' }).querySelector('[data-selected-check="true"]')
+    ).not.toBeNull();
+    expect(screen.queryByLabelText('Filter Intensity')).not.toBeInTheDocument();
+    expect(container.querySelector('[data-active-filter-pill="true"]')).toHaveTextContent(
+      'Original'
+    );
+
+    // Select Vintage -> Filter Intensity reveals BELOW filter grid (zero layout jump),
+    // with 44px hit box, aria-valuetext, active checkmark, and Hold to Compare Original
+    const vintageBtn = screen.getByRole('button', { name: 'Vintage' });
+    expect(vintageBtn.className).toContain('min-w-[88px]');
+    fireEvent.click(vintageBtn);
+    expect(vintageBtn.querySelector('[data-selected-check="true"]')).not.toBeNull();
+    const filterGroupsEl = container.querySelector('[data-filter-groups="true"]');
+    const intensitySection = container.querySelector('[data-filter-intensity-section="true"]');
+    expect(
+      Boolean(
+        filterGroupsEl.compareDocumentPosition(intensitySection) & Node.DOCUMENT_POSITION_FOLLOWING
+      )
+    ).toBe(true);
+    const slider = screen.getByLabelText('Filter Intensity');
+    expect(slider).toHaveAttribute('aria-valuetext', '100%');
+    expect(slider.className).toContain('min-h-11');
+    expect(container.querySelector('[data-active-filter-pill="true"]')).toHaveTextContent(
+      'Vintage · 100%'
+    );
+
+    // Adjust intensity -> Reset button appears and snaps back to 100%
+    fireEvent.change(slider, { target: { value: '60' } });
+    expect(slider).toHaveAttribute('aria-valuetext', '60%');
+    fireEvent.click(screen.getByRole('button', { name: 'Reset filter intensity to 100%' }));
+    expect(slider).toHaveAttribute('aria-valuetext', '100%');
+
+    // Press-and-hold Compare Original previews raw unfiltered video and releases cleanly on cancel/up
+    const compareBtn = screen.getByRole('button', { name: 'Hold to Compare Original' });
+    const liveVideo = screen.getByLabelText('Live camera preview');
+    expect(liveVideo.style.filter).toContain('sepia');
+    fireEvent.pointerDown(compareBtn, { pointerId: 1 });
+    expect(liveVideo.style.filter).toBe('none');
+    expect(container.querySelector('[data-active-filter-pill="true"]')).toHaveTextContent(
+      'Original (Comparing)'
+    );
+    fireEvent.pointerCancel(compareBtn);
+    expect(liveVideo.style.filter).toContain('sepia');
+
+    // Start 3s countdown -> controls lock, polite live region announces start, focus moves to Cancel
+    fireEvent.click(screen.getByRole('button', { name: '3s' }));
+    fireEvent.click(screen.getByRole('button', { name: 'Capture Photo' }));
+
+    const cancelBtn = screen.getByRole('button', { name: 'Cancel' });
+    expect(cancelBtn).toHaveAttribute('aria-keyshortcuts', 'Escape');
+    expect(document.activeElement).toBe(cancelBtn);
+    expect(liveRegion.textContent).toContain('Capturing in 3 seconds');
+    expect(screen.getByRole('button', { name: 'Switch to Rear' })).toBeDisabled();
+    expect(screen.getByRole('button', { name: 'Mirror: On' })).toBeDisabled();
+    expect(screen.getByRole('button', { name: 'Off' })).toBeDisabled();
+    expect(screen.getByLabelText('Filter Intensity')).toBeDisabled();
+    expect(screen.getByRole('button', { name: 'Vintage' })).toBeDisabled();
+
+    fireEvent.click(cancelBtn);
+    expect(liveRegion.textContent).toBe('Countdown cancelled');
+    expect(screen.getByRole('button', { name: 'Switch to Rear' })).not.toBeDisabled();
+    expect(screen.getByRole('button', { name: 'Vintage' })).not.toBeDisabled();
+    expect(document.activeElement).toBe(screen.getByRole('button', { name: 'Capture Photo' }));
+
+    // Start 3s countdown again -> Escape cancels cleanly
+    fireEvent.click(screen.getByRole('button', { name: 'Capture Photo' }));
+    expect(screen.getByRole('button', { name: 'Cancel' })).toBeInTheDocument();
+    fireEvent.keyDown(window, { key: 'Escape' });
+    expect(screen.queryByRole('button', { name: 'Cancel' })).not.toBeInTheDocument();
+    expect(screen.getByRole('button', { name: 'Capture Photo' })).not.toBeDisabled();
+  });
+
+  it('supports Space capture shortcut (without hijacking focused buttons), WYSIWYG cover framing, and 150ms motion-reduce-safe shutter flash', async () => {
+    mockWorkingCameraAndCanvas();
+
+    const { container } = renderBooth();
+
+    const captureBtn = await screen.findByRole('button', { name: 'Capture Photo' });
+    await waitFor(() => expect(captureBtn).not.toBeDisabled());
+
+    // Viewfinder uses responsive portrait/desktop aspect ratio, viewport height caps, and object-cover
+    const videoEl = screen.getByLabelText('Live camera preview');
+    const viewfinderEl = videoEl.parentElement;
+    expect(videoEl.className).toContain('object-cover');
+    expect(viewfinderEl.className).toContain('aspect-[3/4]');
+    expect(viewfinderEl.className).toContain('max-h-[50dvh]');
+    expect(viewfinderEl.className).toContain('lg:aspect-video');
+    expect(viewfinderEl.className).toContain('lg:max-h-[calc(100dvh-336px)]');
+
+    // Shutter controls deck precedes filters <aside> in DOM order so mobile thumb-zone stays above the fold
+    const controlsDeck = container.querySelector('[data-booth-controls-deck="true"]');
+    const filtersAside = screen.getByLabelText('Photo Booth filters');
+    expect(controlsDeck).not.toBeNull();
+    expect(controlsDeck.contains(captureBtn)).toBe(true);
+    expect(
+      Boolean(controlsDeck.compareDocumentPosition(filtersAside) & Node.DOCUMENT_POSITION_FOLLOWING)
+    ).toBe(true);
+
+    // Desktop shortcut hint (· Space) is hidden on touch-only devices via hover/pointer media query
+    const shortcutHint = container.querySelector('[data-desktop-shortcut-hint="true"]');
+    expect(shortcutHint).not.toBeNull();
+    expect(shortcutHint.textContent).toContain('Space');
+    expect(shortcutHint.className).toContain('hidden');
+    expect(shortcutHint.className).toContain('[@media(hover:hover)_and_(pointer:fine)]:inline');
+
+    // Space dispatched from another interactive button does NOT fire global shutter capture
+    const mirrorBtn = screen.getByRole('button', { name: 'Mirror: On' });
+    fireEvent.keyDown(mirrorBtn, { key: ' ', code: 'Space' });
+    expect(screen.queryByAltText('Photo Booth capture preview')).not.toBeInTheDocument();
+
+    // Space on non-interactive page surface triggers capture + 150ms shutter flash
+    const flashEl = container.querySelector('[data-shutter-flash]');
+    expect(flashEl).not.toBeNull();
+    expect(flashEl.className).toContain('motion-reduce:hidden');
+    expect(flashEl).toHaveAttribute('data-shutter-flash', 'idle');
+
+    fireEvent.keyDown(document.body, { key: ' ', code: 'Space' });
+
+    const previewImg = await screen.findByAltText('Photo Booth capture preview');
+    expect(previewImg.className).toContain('object-cover');
+    expect(flashEl).toHaveAttribute('data-shutter-flash', 'active');
+
+    await waitFor(() => {
+      expect(flashEl).toHaveAttribute('data-shutter-flash', 'idle');
+    });
+  });
+
+  it('collapses filters on camera error, resets 0% intensity when switching presets, and supports non-destructive post-capture filtering with capture specs', async () => {
+    vi.spyOn(HTMLMediaElement.prototype, 'play').mockResolvedValue(undefined);
+    const stopTrackSpy = vi.fn();
+    const getUserMediaMock = vi
+      .fn()
+      .mockRejectedValueOnce(new Error('Permission denied'))
+      .mockResolvedValue({
+        getTracks: () => [{ stop: stopTrackSpy }],
+      });
+    Object.defineProperty(navigator, 'mediaDevices', {
+      configurable: true,
+      value: { getUserMedia: getUserMediaMock },
+    });
+    vi.spyOn(HTMLVideoElement.prototype, 'videoWidth', 'get').mockReturnValue(1280);
+    vi.spyOn(HTMLVideoElement.prototype, 'videoHeight', 'get').mockReturnValue(720);
+
+    const appliedFilters = [];
+    vi.spyOn(HTMLCanvasElement.prototype, 'getContext').mockReturnValue({
+      _filter: '',
+      set filter(val) {
+        this._filter = val;
+        appliedFilters.push(val);
+      },
+      get filter() {
+        return this._filter;
+      },
+      fillStyle: '',
+      fillRect: vi.fn(),
+      save: vi.fn(),
+      restore: vi.fn(),
+      translate: vi.fn(),
+      scale: vi.fn(),
+      drawImage: vi.fn(),
+    });
+    vi.spyOn(HTMLCanvasElement.prototype, 'toBlob').mockImplementation((cb, type) => {
+      cb(new Blob(['0123456789abcdef'], { type: type || 'image/jpeg' }));
+    });
+
+    const { container } = renderBooth();
+
+    // Camera error -> filter panel collapses completely, status pill moves to corner, and viewfinder avoids height clipping
+    await screen.findByText('Camera permission blocked');
+    expect(screen.queryByLabelText('Photo Booth filters')).not.toBeInTheDocument();
+    const offlinePill = container.querySelector('[data-stage-status-pill="true"]');
+    expect(offlinePill).toHaveTextContent('Camera offline');
+    expect(offlinePill.parentElement.className).toContain('min-h-[340px]');
+    expect(offlinePill.parentElement.className).not.toContain('max-h-[50dvh]');
+
+    // Retry succeeds -> live filter swatches render
+    fireEvent.click(screen.getByRole('button', { name: 'Retry Camera' }));
+    const captureBtn = await screen.findByRole('button', { name: 'Capture Photo' });
+    await waitFor(() => expect(captureBtn).not.toBeDisabled());
+
+    // Switching from 0% intensity to another non-original preset resets intensity to 100%
+    fireEvent.click(screen.getByRole('button', { name: 'Warm' }));
+    fireEvent.change(screen.getByLabelText('Filter Intensity'), { target: { value: '0' } });
+    expect(screen.getByLabelText('Filter Intensity')).toHaveAttribute('aria-valuetext', '0%');
+
+    fireEvent.click(screen.getByRole('button', { name: 'Sepia' }));
+    expect(screen.getByLabelText('Filter Intensity')).toHaveAttribute('aria-valuetext', '100%');
+
+    // Capture -> filters remain interactive post-capture for non-destructive adjustment
+    fireEvent.click(captureBtn);
+    const previewImg = await screen.findByAltText('Photo Booth capture preview');
+    expect(screen.getByRole('heading', { level: 2, name: 'Adjust Filter' })).toBeInTheDocument();
+    expect(container.querySelector('[data-capture-specs="true"]')).toHaveTextContent(
+      '1280 × 720 · 16 B · Sepia 100%'
+    );
+
+    // Switch filter & intensity AFTER snapping -> preview, corner pill, specs, and export update
+    fireEvent.click(screen.getByRole('button', { name: 'B&W' }));
+    fireEvent.change(screen.getByLabelText('Filter Intensity'), { target: { value: '50' } });
+
+    expect(previewImg.style.filter).toContain('grayscale(0.50)');
+    expect(container.querySelector('[data-active-filter-pill="true"]')).toHaveTextContent(
+      'B&W · 50%'
+    );
+    expect(container.querySelector('[data-capture-specs="true"]')).toHaveTextContent(
+      '1280 × 720 · Updating… · B&W 50%'
+    );
+
+    // Wait for debounced non-destructive re-render to bake B&W 50% onto canvas and refresh size readout
+    await waitFor(() => {
+      expect(appliedFilters.some((f) => f.includes('grayscale(0.50)'))).toBe(true);
+      expect(container.querySelector('[data-capture-specs="true"]')).toHaveTextContent(
+        '1280 × 720 · 16 B · B&W 50%'
+      );
+    });
+  });
+
+  it('maps camera err.name codes to plain-language guidance, hides camera switch on single-camera devices, shows New Album when empty, and renders privacy cue', async () => {
+    vi.spyOn(HTMLMediaElement.prototype, 'play').mockResolvedValue(undefined);
+    const makeDomError = (name, message) => {
+      const err = new Error(message);
+      err.name = name;
+      return err;
+    };
+
+    const getUserMediaMock = vi
+      .fn()
+      .mockRejectedValueOnce(makeDomError('NotFoundError', 'Requested device not found'))
+      .mockRejectedValueOnce(makeDomError('NotReadableError', 'Could not start video source'))
+      .mockRejectedValueOnce(makeDomError('OverconstrainedError', 'Constraints not satisfied'))
+      .mockResolvedValue({
+        getTracks: () => [{ stop: vi.fn() }],
+      });
+
+    const enumerateDevicesMock = vi.fn().mockResolvedValue([
+      { kind: 'videoinput', deviceId: 'cam_1' },
+      { kind: 'audioinput', deviceId: 'mic_1' },
+    ]);
+
+    Object.defineProperty(navigator, 'mediaDevices', {
+      configurable: true,
+      value: {
+        getUserMedia: getUserMediaMock,
+        enumerateDevices: enumerateDevicesMock,
+      },
+    });
+    vi.spyOn(HTMLVideoElement.prototype, 'videoWidth', 'get').mockReturnValue(1280);
+    vi.spyOn(HTMLVideoElement.prototype, 'videoHeight', 'get').mockReturnValue(720);
+    vi.spyOn(HTMLCanvasElement.prototype, 'getContext').mockReturnValue({
+      filter: '',
+      fillStyle: '',
+      fillRect: vi.fn(),
+      save: vi.fn(),
+      restore: vi.fn(),
+      translate: vi.fn(),
+      scale: vi.fn(),
+      drawImage: vi.fn(),
+    });
+    vi.spyOn(HTMLCanvasElement.prototype, 'toBlob').mockImplementation((cb, type) => {
+      cb(new Blob(['jpeg-bytes'], { type: type || 'image/jpeg' }));
+    });
+
+    const onUploadInstead = vi.fn();
+    renderBooth({ albums: [], onUploadInstead });
+
+    // 1. NotFoundError -> plain language + perched stationery camera accent + Upload a Photo Instead fallback
+    expect(await screen.findByText('No camera detected')).toBeInTheDocument();
+    expect(document.querySelector('[data-stationery-accent="camera"]')).not.toBeNull();
+    fireEvent.click(screen.getByRole('button', { name: 'Upload a Photo Instead' }));
+    expect(onUploadInstead).toHaveBeenCalledTimes(1);
+
+    // 2. NotReadableError -> busy in another app
+    fireEvent.click(screen.getByRole('button', { name: 'Retry Camera' }));
+    expect(await screen.findByText('Camera is busy in another app')).toBeInTheDocument();
+
+    // 3. OverconstrainedError -> lens unavailable
+    fireEvent.click(screen.getByRole('button', { name: 'Retry Camera' }));
+    expect(await screen.findByText('Selected camera lens unavailable')).toBeInTheDocument();
+
+    // 4. Retry succeeds on single-camera device -> Switch camera hidden, Mirror: On + privacy cue shown
+    fireEvent.click(screen.getByRole('button', { name: 'Retry Camera' }));
+    const captureBtn = await screen.findByRole('button', { name: 'Capture Photo' });
+    await waitFor(() => expect(captureBtn).not.toBeDisabled());
+
+    expect(screen.queryByRole('button', { name: /Switch to/i })).not.toBeInTheDocument();
+    expect(screen.getByRole('button', { name: 'Mirror: On' })).toBeInTheDocument();
+    expect(
+      screen.getByText('Camera stays on-device · Exports exclude GPS location')
+    ).toBeInTheDocument();
+
+    // 5. Post-capture with empty albums opens inline quick-create album without leaving Photo Booth
+    fireEvent.click(captureBtn);
+    await screen.findByAltText('Photo Booth capture preview');
+    expect(screen.getByRole('button', { name: 'Save to Library' })).toBeInTheDocument();
+    fireEvent.click(screen.getByRole('button', { name: 'New Album' }));
+    expect(screen.getByRole('region', { name: 'Create new album' })).toBeInTheDocument();
+    expect(screen.getByAltText('Photo Booth capture preview')).toBeInTheDocument();
+  });
+
+  it('creates an album inline without discarding an unsaved capture, preserves input on API error, and auto-attaches when already saved', async () => {
+    mockWorkingCameraAndCanvas();
+
+    let createAttempts = 0;
+    const createdPayloads = [];
+    const albumAddCalls = [];
+    const savedPhotoDto = {
+      id: 'photo_inline_album_1',
+      filename: 'photostudio-2026-11-30-1330.jpg',
+      mimeType: 'image/jpeg',
+      sizeBytes: 16,
+      editedBytes: 0,
+      width: 1280,
+      height: 720,
+      capturedAt: '2026-11-30T05:30:00.000Z',
+      caption: null,
+      tags: [],
+      isTrashed: false,
+      trashedAt: null,
+      createdAt: '2026-11-30T05:30:00.000Z',
+      updatedAt: '2026-11-30T05:30:00.000Z',
+      thumbnailUrl: 'https://res.cloudinary.com/demo/image/upload/thumb/inline.webp',
+      viewUrl: 'https://res.cloudinary.com/demo/image/upload/orig/inline.jpg',
+    };
+
+    axios.defaults.adapter = vi.fn(async (config) => {
+      const uri = axios.getUri(config);
+      const method = config.method?.toUpperCase();
+      const parsed = new URL(uri, 'http://localhost');
+
+      if (parsed.pathname === '/api/albums' && method === 'POST') {
+        createAttempts += 1;
+        const body = JSON.parse(config.data);
+        createdPayloads.push(body);
+        if (createAttempts === 1) {
+          throw new axios.AxiosError('Album service busy', 'ERR_BAD_RESPONSE', config, null, {
+            status: 500,
+            statusText: 'Internal Server Error',
+            headers: {},
+            config,
+            data: { error: { code: 'ALBUM_FAILED', message: 'Album service busy' } },
+          });
+        }
+        const id = createAttempts === 2 ? 'album_inline_1' : 'album_inline_2';
+        return adapterResponse(
+          config,
+          {
+            album: {
+              id,
+              title: body.title,
+              description: null,
+              customDate: body.customDate ?? null,
+              coverPhotoId: null,
+              coverThumbnailUrl: null,
+              sortPreference: 'date_taken_desc',
+              photoCount: 0,
+              createdAt: '2026-11-30T05:30:00.000Z',
+              updatedAt: '2026-11-30T05:30:00.000Z',
+            },
+          },
+          201
+        );
+      }
+
+      if (parsed.pathname === '/api/photos/presign-batch' && method === 'POST') {
+        return adapterResponse(
+          config,
+          {
+            items: [
+              {
+                photoId: savedPhotoDto.id,
+                filename: savedPhotoDto.filename,
+                mimeType: 'image/jpeg',
+                sizeBytes: 16,
+                objectKey: 'originals/user_maya/photo_inline_album_1.jpg',
+                uploadUrl: 'https://api.cloudinary.com/v1_1/demo/image/upload',
+                method: 'POST',
+                headers: {},
+                fields: { api_key: '123', timestamp: '1', public_id: 'p1', signature: 'sig' },
+                expiresAt: '2026-11-30T06:00:00.000Z',
+              },
+            ],
+          },
+          201
+        );
+      }
+
+      if (uri === 'https://api.cloudinary.com/v1_1/demo/image/upload' && method === 'POST') {
+        return adapterResponse(config, null, 200);
+      }
+
+      if (parsed.pathname === `/api/photos/${savedPhotoDto.id}/complete` && method === 'POST') {
+        return adapterResponse(config, {
+          photo: savedPhotoDto,
+          user: {
+            id: 'user_maya',
+            email: 'maya@example.com',
+            username: 'maya',
+            storageUsedBytes: 16,
+            storageQuotaBytes: DEFAULT_QUOTA_BYTES,
+            createdAt: '2026-11-17T04:00:00.000Z',
+          },
+        });
+      }
+
+      if (/^\/api\/albums\/[^/]+\/photos$/.test(parsed.pathname) && method === 'POST') {
+        const albumId = parsed.pathname.split('/')[3];
+        const body = JSON.parse(config.data);
+        albumAddCalls.push({ albumId, photoIds: body.photoIds });
+        return adapterResponse(config, {
+          album: {
+            id: albumId,
+            title: albumId === 'album_inline_1' ? 'Graduation Night 🎉' : 'After Party',
+            description: null,
+            customDate: null,
+            coverPhotoId: savedPhotoDto.id,
+            coverThumbnailUrl: savedPhotoDto.thumbnailUrl,
+            sortPreference: 'date_taken_desc',
+            photoCount: 1,
+            createdAt: '2026-11-30T05:30:00.000Z',
+            updatedAt: '2026-11-30T05:30:00.000Z',
+          },
+          addedCount: 1,
+        });
+      }
+
+      return adapterResponse(config, {}, 404);
+    });
+
+    const onAlbumCreated = vi.fn();
+    renderBooth({ albums: [], onAlbumCreated });
+
+    const captureBtn = await screen.findByRole('button', { name: 'Capture Photo' });
+    await waitFor(() => expect(captureBtn).not.toBeDisabled());
+    fireEvent.click(captureBtn);
+    await screen.findByAltText('Photo Booth capture preview');
+
+    // Open inline album form -> focuses title input
+    fireEvent.click(screen.getByRole('button', { name: 'New Album' }));
+    const titleInput = screen.getByLabelText('Album Title');
+    expect(document.activeElement).toBe(titleInput);
+
+    // Blank submission validates inline
+    fireEvent.click(screen.getByRole('button', { name: 'Create Album' }));
+    expect(screen.getByText('Enter an album title to continue.')).toBeInTheDocument();
+
+    // Fill emoji title + date -> first API failure preserves user input
+    fireEvent.change(titleInput, { target: { value: 'Graduation Night 🎉' } });
+    fireEvent.change(screen.getByLabelText('Event Date (optional)'), {
+      target: { value: '2026-11-30' },
+    });
+    fireEvent.click(screen.getByRole('button', { name: 'Create Album' }));
+    expect(await screen.findByText('Album service busy')).toBeInTheDocument();
+    expect(titleInput).toHaveValue('Graduation Night 🎉');
+
+    // Retry succeeds -> album auto-selected, unsaved capture intact
+    fireEvent.click(screen.getByRole('button', { name: 'Create Album' }));
+    await waitFor(() => {
+      expect(screen.queryByRole('region', { name: 'Create new album' })).not.toBeInTheDocument();
+    });
+    expect(screen.getByAltText('Photo Booth capture preview')).toBeInTheDocument();
+    expect(screen.getByLabelText('Album')).toHaveValue('album_inline_1');
+    expect(onAlbumCreated).toHaveBeenCalledTimes(1);
+    expect(createdPayloads[1]).toEqual({
+      title: 'Graduation Night 🎉',
+      customDate: '2026-11-30T00:00:00.000Z',
+    });
+
+    // Save photo -> saves directly into newly created album
+    fireEvent.click(screen.getByRole('button', { name: 'Save to Library' }));
+    await waitFor(() => {
+      expect(
+        screen.getByText('Saved to your library and added to "Graduation Night 🎉".')
+      ).toBeInTheDocument();
+    });
+    expect(albumAddCalls).toEqual([{ albumId: 'album_inline_1', photoIds: [savedPhotoDto.id] }]);
+
+    // Creating a second inline album post-save automatically attaches the saved photo
+    fireEvent.click(screen.getByRole('button', { name: 'New Album' }));
+    fireEvent.change(screen.getByLabelText('Album Title'), { target: { value: 'After Party' } });
+    fireEvent.click(screen.getByRole('button', { name: 'Create Album' }));
+    await waitFor(() => {
+      expect(screen.getByText('Created "After Party" and added your photo.')).toBeInTheDocument();
+    });
+    expect(albumAddCalls).toEqual([
+      { albumId: 'album_inline_1', photoIds: [savedPhotoDto.id] },
+      { albumId: 'album_inline_2', photoIds: [savedPhotoDto.id] },
+    ]);
+  });
+
+  it('auto-disables mirroring on Rear camera (remembering Front preference) and cycles deviceId on multi-webcam desktops', async () => {
+    vi.spyOn(HTMLMediaElement.prototype, 'play').mockResolvedValue(undefined);
+    const getUserMediaMock = vi.fn().mockResolvedValue({
+      getTracks: () => [{ stop: vi.fn() }],
+    });
+    const enumerateDevicesMock = vi.fn().mockResolvedValue([
+      { kind: 'videoinput', deviceId: 'front' },
+      { kind: 'videoinput', deviceId: 'rear' },
+    ]);
+
+    Object.defineProperty(navigator, 'mediaDevices', {
+      configurable: true,
+      value: {
+        getUserMedia: getUserMediaMock,
+        enumerateDevices: enumerateDevicesMock,
+      },
+    });
+
+    const { unmount } = renderBooth();
+
+    const switchBtn = await screen.findByRole('button', { name: 'Switch to Rear' });
+    await waitFor(() => expect(switchBtn).not.toBeDisabled());
+    const mirrorBtn = screen.getByRole('button', { name: 'Mirror: On' });
+    expect(mirrorBtn).toHaveAttribute('aria-pressed', 'true');
+
+    // Switch to Rear -> requests environment lens and automatically disables mirroring (Mirror: Off)
+    fireEvent.click(switchBtn);
+    const switchToFrontBtn = await screen.findByRole('button', { name: 'Switch to Front' });
+    await waitFor(() => expect(switchToFrontBtn).not.toBeDisabled());
+    expect(getUserMediaMock).toHaveBeenLastCalledWith({
+      video: { facingMode: 'environment' },
+      audio: false,
+    });
+    expect(screen.getByRole('button', { name: 'Mirror: Off' })).toHaveAttribute(
+      'aria-pressed',
+      'false'
+    );
+
+    // Switch back to Front -> restores remembered Front mirror preference (Mirror: On)
+    fireEvent.click(switchToFrontBtn);
+    const switchToRearAgain = await screen.findByRole('button', { name: 'Switch to Rear' });
+    await waitFor(() => expect(switchToRearAgain).not.toBeDisabled());
+    expect(screen.getByRole('button', { name: 'Mirror: On' })).toHaveAttribute(
+      'aria-pressed',
+      'true'
+    );
+
+    // User turns off Front mirror -> Rear -> Front remembers Mirror: Off
+    fireEvent.click(screen.getByRole('button', { name: 'Mirror: On' }));
+    expect(screen.getByRole('button', { name: 'Mirror: Off' })).toHaveAttribute(
+      'aria-pressed',
+      'false'
+    );
+    fireEvent.click(switchToRearAgain);
+    const backToFrontBtn = await screen.findByRole('button', { name: 'Switch to Front' });
+    await waitFor(() => expect(backToFrontBtn).not.toBeDisabled());
+    fireEvent.click(backToFrontBtn);
+    await waitFor(() =>
+      expect(screen.getByRole('button', { name: 'Switch to Rear' })).not.toBeDisabled()
+    );
+    expect(screen.getByRole('button', { name: 'Mirror: Off' })).toHaveAttribute(
+      'aria-pressed',
+      'false'
+    );
+    unmount();
+
+    // Multi-webcam desktop: cycles explicit deviceId via enumerateDevices + track.getSettings()
+    const desktopGetUserMedia = vi
+      .fn()
+      .mockResolvedValueOnce({
+        getTracks: () => [{ stop: vi.fn() }],
+        getVideoTracks: () => [{ getSettings: () => ({ deviceId: 'cam_builtin' }) }],
+      })
+      .mockResolvedValueOnce({
+        getTracks: () => [{ stop: vi.fn() }],
+        getVideoTracks: () => [{ getSettings: () => ({ deviceId: 'cam_usb_c920' }) }],
+      });
+    Object.defineProperty(navigator, 'mediaDevices', {
+      configurable: true,
+      value: {
+        getUserMedia: desktopGetUserMedia,
+        enumerateDevices: vi.fn().mockResolvedValue([
+          { kind: 'videoinput', deviceId: 'cam_builtin', label: 'Built-in Webcam' },
+          { kind: 'videoinput', deviceId: 'cam_usb_c920', label: 'Logitech C920' },
+        ]),
+      },
+    });
+
+    renderBooth();
+
+    const desktopSwitchBtn = await screen.findByRole('button', { name: 'Switch Camera' });
+    await waitFor(() => expect(desktopSwitchBtn).not.toBeDisabled());
+    fireEvent.click(desktopSwitchBtn);
+
+    await waitFor(() => {
+      expect(desktopGetUserMedia).toHaveBeenLastCalledWith({
+        video: { deviceId: { exact: 'cam_usb_c920' } },
+        audio: false,
+      });
+    });
+  });
+
+  it('announces 10s countdown politely (start + final 3-2-1) and releases warm stream after idle review timeout', async () => {
+    vi.useFakeTimers();
+    try {
+      const { stopTrackSpy } = mockWorkingCameraAndCanvas();
+      const { container } = renderBooth();
+
+      // Flush getUserMedia promise microtasks
+      await act(async () => {
+        await vi.advanceTimersByTimeAsync(0);
+      });
+      const captureBtn = screen.getByRole('button', { name: 'Capture Photo' });
+      expect(captureBtn).not.toBeDisabled();
+
+      const liveRegion = container.querySelector('[aria-live="polite"]');
+      fireEvent.click(screen.getByRole('button', { name: '10s' }));
+      fireEvent.click(captureBtn);
+
+      expect(liveRegion.textContent).toContain('Capturing in 10 seconds');
+
+      // Advancing 6 seconds (to 4s remaining) does NOT spam intermediate ticks
+      await act(async () => {
+        await vi.advanceTimersByTimeAsync(6000);
+      });
+      expect(liveRegion.textContent).toContain('Capturing in 10 seconds');
+
+      // Final 3, 2, 1 cues announce politely
+      await act(async () => {
+        await vi.advanceTimersByTimeAsync(1000);
+      });
+      expect(liveRegion.textContent).toBe('3');
+      await act(async () => {
+        await vi.advanceTimersByTimeAsync(1000);
+      });
+      expect(liveRegion.textContent).toBe('2');
+      await act(async () => {
+        await vi.advanceTimersByTimeAsync(1000);
+      });
+      expect(liveRegion.textContent).toBe('1');
+
+      // Capture completes at 0 -> warm stream is paused, not stopped yet
+      await act(async () => {
+        await vi.advanceTimersByTimeAsync(1000);
+      });
+      expect(screen.getByAltText('Photo Booth capture preview')).toBeInTheDocument();
+      expect(stopTrackSpy).not.toHaveBeenCalled();
+
+      // After idle review timeout, hardware stream is released automatically
+      await act(async () => {
+        await vi.advanceTimersByTimeAsync(REVIEW_WARM_STREAM_TIMEOUT_MS);
+      });
+      expect(stopTrackSpy).toHaveBeenCalledTimes(1);
+    } finally {
+      vi.useRealTimers();
+    }
+  });
+});
