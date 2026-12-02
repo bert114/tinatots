@@ -16,6 +16,19 @@ export default defineConfig({
       registerType: 'autoUpdate',
       workbox: {
         navigateFallbackDenylist: [/^\/api\//],
+        runtimeCaching: [
+          {
+            urlPattern: /^\/memes\/.*\.(?:jpg|jpeg|png|webp|gif)$/i,
+            handler: 'CacheFirst',
+            options: {
+              cacheName: 'photostudio-meme-assets',
+              expiration: {
+                maxEntries: 64,
+                maxAgeSeconds: 30 * 24 * 60 * 60,
+              },
+            },
+          },
+        ],
       },
       manifest: {
         name: 'PhotoStudio',

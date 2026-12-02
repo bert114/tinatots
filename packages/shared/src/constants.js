@@ -93,3 +93,25 @@ export const COMPRESS_OUTPUT_FORMATS = ['image/jpeg', 'image/webp'];
 
 /** Allowed version persistence modes for POST /api/photos/:id/save-version (IMG-03). */
 export const SAVE_VERSION_MODES = ['overwrite', 'copy', 'revert'];
+
+/** Allowed player counts for Photo Booth Meme Challenge. */
+export const MEME_CHALLENGE_PLAYERS = ['solo', 'duo'];
+
+/** Allowed shot counts for Photo Booth Meme Challenge (Single, 3-shot strip, 4-shot strip). */
+export const MEME_CHALLENGE_SHOT_COUNTS = [1, 3, 4];
+
+/** Multi-shot reference selection modes (auto-advance roulette vs. repeating same meme). */
+export const MEME_CHALLENGE_STRIP_MODES = ['roulette', 'same_meme'];
+
+/** Final output layout styles combining reference meme(s) and recreation(s). */
+export const MEME_CHALLENGE_LAYOUTS = ['side_by_side', 'vertical_strip', 'grid_2x2'];
+
+/** Selectable decorative frame themes for composed Meme Challenge outputs. */
+export const MEME_CHALLENGE_FRAME_THEMES = [
+  'blush_stationery',
+  'classic_cream',
+  'midnight_film',
+];
+
+/** Allowed randomization pool scopes for Photo Booth Meme Challenge. */
+export const MEME_CHALLENGE_DECK_SCOPES = ['builtin', 'uploads', 'custom', 'album'];

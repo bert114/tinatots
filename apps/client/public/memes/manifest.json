@@ -1,0 +1,114 @@
+{
+  "version": 1,
+  "memes": [
+    {
+      "id": "photo_solo_side_eye",
+      "title": "Suspicious Side-Eye",
+      "caption": "Criminally offensive side-eye",
+      "packId": "solo_photos",
+      "players": "solo",
+      "poseTip": "Turn your chin slightly left and lock both eyes hard to the side.",
+      "file": "solo-side-eye.jpg"
+    },
+    {
+      "id": "photo_solo_mind_blown",
+      "title": "Mind Blown",
+      "caption": "Brain officially left the chat",
+      "packId": "solo_photos",
+      "players": "solo",
+      "poseTip": "Hold both hands beside your temples and burst fingers outward with wide eyes.",
+      "file": "solo-mind-blown.jpg"
+    },
+    {
+      "id": "photo_solo_shocked_gasp",
+      "title": "Plot Twist Gasp",
+      "caption": "NO WAY that just happened",
+      "packId": "solo_photos",
+      "players": "solo",
+      "poseTip": "Clap both palms to your cheeks, open your eyes wide, and gasp!",
+      "file": "solo-shocked-gasp.jpg"
+    },
+    {
+      "id": "photo_solo_thinking_hard",
+      "title": "Big Brain Math",
+      "caption": "Calculating at 200% brainpower",
+      "packId": "solo_photos",
+      "players": "solo",
+      "poseTip": "Rest your index finger on your chin and squint thoughtfully upward.",
+      "file": "solo-thinking-hard.jpg"
+    },
+    {
+      "id": "photo_solo_smug_sip",
+      "title": "Unbothered Tea Sip",
+      "caption": "Not my drama, just sipping tea",
+      "packId": "solo_photos",
+      "players": "solo",
+      "poseTip": "Sip an imaginary (or real) mug with one raised brow and a smirk.",
+      "file": "solo-smug-sip.jpg"
+    },
+    {
+      "id": "photo_solo_chaos_smile",
+      "title": "Smiling Through Chaos",
+      "caption": "Everything is totally fine",
+      "packId": "solo_photos",
+      "players": "solo",
+      "poseTip": "Grip both sides of your head with wide panicked eyes and a huge forced grin.",
+      "file": "solo-chaos-smile.jpg"
+    },
+    {
+      "id": "photo_duo_pointing_standoff",
+      "title": "Pointing Standoff",
+      "caption": "Wait... who did it?!",
+      "packId": "duo_photos",
+      "players": "duo",
+      "poseTip": "Stand left & right, lean in dramatically, and point straight at each other!",
+      "p1Hint": "P1 (Left): Point hard right & accuse!",
+      "p2Hint": "P2 (Right): Point hard left & gasp!",
+      "file": "duo-pointing-standoff.jpg"
+    },
+    {
+      "id": "photo_duo_whisper_gossip",
+      "title": "Spilling The Tea",
+      "caption": "Wait till you hear THIS",
+      "packId": "duo_photos",
+      "players": "duo",
+      "poseTip": "P1 cups a hand to whisper into P2's ear while P2 drops their jaw in shock.",
+      "p1Hint": "P1: Cup hand & lean in to whisper",
+      "p2Hint": "P2: Wide eyes & jaw-drop shock",
+      "file": "duo-whisper-gossip.jpg"
+    },
+    {
+      "id": "photo_duo_caught_looking",
+      "title": "Caught Looking",
+      "caption": "Uh oh... busted in 4K",
+      "packId": "duo_photos",
+      "players": "duo",
+      "poseTip": "P1 looks off-frame in awe while P2 turns straight to P1 with a stern glare.",
+      "p1Hint": "P1: Look away in starry-eyed awe",
+      "p2Hint": "P2: Stare hard at P1, brow furrowed",
+      "file": "duo-caught-looking.jpg"
+    },
+    {
+      "id": "photo_duo_sunshine_deadpan",
+      "title": "Sunshine & Deadpan",
+      "caption": "Every iconic duo dynamic ever",
+      "packId": "duo_photos",
+      "players": "duo",
+      "poseTip": "P1 beams with max happy energy while P2 delivers stone-faced deadpan.",
+      "p1Hint": "P1: Biggest smile + jazz hands!",
+      "p2Hint": "P2: Zero expression, staring straight",
+      "file": "duo-sunshine-deadpan.jpg"
+    },
+    {
+      "id": "photo_duo_half_heart",
+      "title": "Half-Heart Besties",
+      "caption": "Complete the heart in the center!",
+      "packId": "duo_photos",
+      "players": "duo",
+      "poseTip": "Each person lifts one curved hand to meet in the middle and form a heart.",
+      "p1Hint": "P1: Left half of heart in center",
+      "p2Hint": "P2: Right half of heart to match!",
+      "file": "duo-half-heart.jpg"
+    }
+  ]
+}

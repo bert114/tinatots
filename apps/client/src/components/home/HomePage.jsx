@@ -1273,6 +1273,15 @@ export function HomePage({ view = null, user = null, isMeLoading = false, isMeEr
           {isBoothView ? (
             <PhotoBoothView
               albums={albumsQuery.data?.albums ?? []}
+              initialMode={
+                new URLSearchParams(location.search).get('mode') === 'meme' ? 'meme' : 'classic'
+              }
+              onModeChange={(nextMode) => {
+                const targetUrl = nextMode === 'meme' ? '/booth?mode=meme' : '/booth';
+                if (`${location.pathname}${location.search}` !== targetUrl) {
+                  navigate(targetUrl, { replace: true });
+                }
+              }}
               onSavedToLibrary={() => {
                 setPendingViewSwitch(null);
               }}
