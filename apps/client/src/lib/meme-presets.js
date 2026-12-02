@@ -49,6 +49,7 @@ export const MEME_PACKS = [
 export const SYSTEM_PHOTO_MEMES = Object.freeze([
   {
     id: 'photo_solo_side_eye',
+    conceptId: 'side_eye',
     title: 'Suspicious Side-Eye',
     caption: 'Criminally offensive side-eye',
     packId: 'solo_photos',
@@ -60,6 +61,7 @@ export const SYSTEM_PHOTO_MEMES = Object.freeze([
   },
   {
     id: 'photo_solo_mind_blown',
+    conceptId: 'mind_blown',
     title: 'Mind Blown',
     caption: 'Brain officially left the chat',
     packId: 'solo_photos',
@@ -71,6 +73,7 @@ export const SYSTEM_PHOTO_MEMES = Object.freeze([
   },
   {
     id: 'photo_solo_shocked_gasp',
+    conceptId: 'plot_twist_gasp',
     title: 'Plot Twist Gasp',
     caption: 'NO WAY that just happened',
     packId: 'solo_photos',
@@ -82,6 +85,7 @@ export const SYSTEM_PHOTO_MEMES = Object.freeze([
   },
   {
     id: 'photo_solo_thinking_hard',
+    conceptId: 'big_brain_math',
     title: 'Big Brain Math',
     caption: 'Calculating at 200% brainpower',
     packId: 'solo_photos',
@@ -93,6 +97,7 @@ export const SYSTEM_PHOTO_MEMES = Object.freeze([
   },
   {
     id: 'photo_solo_smug_sip',
+    conceptId: 'smug_sip',
     title: 'Unbothered Tea Sip',
     caption: 'Not my drama, just sipping tea',
     packId: 'solo_photos',
@@ -104,6 +109,7 @@ export const SYSTEM_PHOTO_MEMES = Object.freeze([
   },
   {
     id: 'photo_solo_chaos_smile',
+    conceptId: 'chaos_smile',
     title: 'Smiling Through Chaos',
     caption: 'Everything is totally fine',
     packId: 'solo_photos',
@@ -115,6 +121,7 @@ export const SYSTEM_PHOTO_MEMES = Object.freeze([
   },
   {
     id: 'photo_duo_pointing_standoff',
+    conceptId: 'pointing_standoff',
     title: 'Pointing Standoff',
     caption: 'Wait... who did it?!',
     packId: 'duo_photos',
@@ -128,6 +135,7 @@ export const SYSTEM_PHOTO_MEMES = Object.freeze([
   },
   {
     id: 'photo_duo_whisper_gossip',
+    conceptId: 'spilling_the_tea',
     title: 'Spilling The Tea',
     caption: 'Wait till you hear THIS',
     packId: 'duo_photos',
@@ -141,6 +149,7 @@ export const SYSTEM_PHOTO_MEMES = Object.freeze([
   },
   {
     id: 'photo_duo_caught_looking',
+    conceptId: 'caught_looking',
     title: 'Caught Looking',
     caption: 'Uh oh... busted in 4K',
     packId: 'duo_photos',
@@ -154,6 +163,7 @@ export const SYSTEM_PHOTO_MEMES = Object.freeze([
   },
   {
     id: 'photo_duo_sunshine_deadpan',
+    conceptId: 'sunshine_deadpan',
     title: 'Sunshine & Deadpan',
     caption: 'Every iconic duo dynamic ever',
     packId: 'duo_photos',
@@ -167,6 +177,7 @@ export const SYSTEM_PHOTO_MEMES = Object.freeze([
   },
   {
     id: 'photo_duo_half_heart',
+    conceptId: 'half_heart_besties',
     title: 'Half-Heart Besties',
     caption: 'Complete the heart in the center!',
     packId: 'duo_photos',
@@ -295,6 +306,7 @@ const RAW_MEME_PRESETS = [
   // ======================== SOLO: CLASSIC REACTIONS ========================
   {
     id: 'solo_side_eye',
+    conceptId: 'side_eye',
     title: 'Bombastic Side-Eye',
     caption: 'Criminally offensive side-eye',
     packId: 'solo_reactions',
@@ -328,7 +340,8 @@ const RAW_MEME_PRESETS = [
   },
   {
     id: 'solo_mind_blown',
-    title: 'Mind Blown',
+    conceptId: 'mind_blown',
+    title: 'Mind Blown (Doodle)',
     caption: 'Brain officially left the chat',
     packId: 'solo_reactions',
     players: 'solo',
@@ -369,7 +382,8 @@ const RAW_MEME_PRESETS = [
   },
   {
     id: 'solo_thinking',
-    title: 'Big Brain Math',
+    conceptId: 'big_brain_math',
+    title: 'Big Brain Math (Doodle)',
     caption: 'Calculating at 200% brainpower',
     packId: 'solo_reactions',
     players: 'solo',
@@ -405,7 +419,8 @@ const RAW_MEME_PRESETS = [
   },
   {
     id: 'solo_shocked_gasp',
-    title: 'Plot Twist Gasp',
+    conceptId: 'plot_twist_gasp',
+    title: 'Plot Twist Gasp (Doodle)',
     caption: 'NO WAY that just happened',
     packId: 'solo_reactions',
     players: 'solo',
@@ -438,6 +453,7 @@ const RAW_MEME_PRESETS = [
   },
   {
     id: 'solo_smug_sip',
+    conceptId: 'smug_sip',
     title: 'Unbothered Sip',
     caption: 'Not my drama, just sipping tea',
     packId: 'solo_reactions',
@@ -646,6 +662,7 @@ const RAW_MEME_PRESETS = [
   // ======================== DUO: ICONIC DUOS ========================
   {
     id: 'duo_pointing',
+    conceptId: 'pointing_standoff',
     title: 'The Pointing Standoff',
     caption: 'Wait... who did it?!',
     packId: 'duo_iconic',
@@ -686,7 +703,8 @@ const RAW_MEME_PRESETS = [
   },
   {
     id: 'duo_gossip',
-    title: 'Spilling The Tea',
+    conceptId: 'spilling_the_tea',
+    title: 'Spilling The Tea (Doodle)',
     caption: 'Wait till you hear THIS',
     packId: 'duo_iconic',
     players: 'duo',
@@ -756,7 +774,8 @@ const RAW_MEME_PRESETS = [
   },
   {
     id: 'duo_caught_looking',
-    title: 'Caught Looking',
+    conceptId: 'caught_looking',
+    title: 'Caught Looking (Doodle)',
     caption: 'Uh oh... busted in 4K',
     packId: 'duo_iconic',
     players: 'duo',
@@ -826,7 +845,8 @@ const RAW_MEME_PRESETS = [
   },
   {
     id: 'duo_golden_black_cat',
-    title: 'Sunshine & Deadpan',
+    conceptId: 'sunshine_deadpan',
+    title: 'Sunshine & Deadpan (Doodle)',
     caption: 'Every iconic duo dynamic ever',
     packId: 'duo_iconic',
     players: 'duo',
@@ -863,7 +883,8 @@ const RAW_MEME_PRESETS = [
   // ======================== DUO: BESTIE CHAOS ========================
   {
     id: 'duo_half_heart',
-    title: 'Half-Heart Besties',
+    conceptId: 'half_heart_besties',
+    title: 'Half-Heart Besties (Doodle)',
     caption: 'Complete the heart in the center!',
     packId: 'duo_chaos',
     players: 'duo',
@@ -1215,7 +1236,27 @@ export function buildMemeChallengeQueue({
     remaining[j] = tmp;
   }
 
-  const orderedUnique = selectedInPool ? [selectedInPool, ...remaining] : remaining;
+  // Prefer distinct pose concepts first so photo & illustrated twins never repeat in one strip
+  const seenConcepts = new Set();
+  if (selectedInPool?.conceptId) {
+    seenConcepts.add(selectedInPool.conceptId);
+  }
+  const distinctConceptItems = [];
+  const duplicateConceptItems = [];
+  for (const item of remaining) {
+    if (item.conceptId && seenConcepts.has(item.conceptId)) {
+      duplicateConceptItems.push(item);
+    } else {
+      if (item.conceptId) {
+        seenConcepts.add(item.conceptId);
+      }
+      distinctConceptItems.push(item);
+    }
+  }
+
+  const orderedUnique = selectedInPool
+    ? [selectedInPool, ...distinctConceptItems, ...duplicateConceptItems]
+    : [...distinctConceptItems, ...duplicateConceptItems];
   return Array.from({ length: count }, (_, idx) => orderedUnique[idx % orderedUnique.length]);
 }
 

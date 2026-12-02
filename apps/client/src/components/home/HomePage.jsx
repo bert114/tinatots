@@ -878,7 +878,7 @@ export function HomePage({ view = null, user = null, isMeLoading = false, isMeEr
                 })}
               </div>
 
-              <div className="gallery-dock-bay">
+              <div className={`gallery-dock-bay ${isBoothView ? 'hidden sm:flex' : ''}`}>
                 {isBoothView ? (
                   <span className="gallery-dock-badge">booth</span>
                 ) : (

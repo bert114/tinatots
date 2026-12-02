@@ -121,33 +121,34 @@ export function computeMemeLayoutGeometry({ shotCount = 1, layout = 'side_by_sid
       layout: 'vertical_strip',
       width: 1080,
       height: 1920,
-      headerHeight: 170,
-      footerHeight: 128,
+      headerHeight: 148,
+      footerHeight: 108,
+      slotRadius: 20,
       slots: [
         {
           index: 0,
-          memeRect: { x: 72, y: 198, w: 936, h: 736 },
-          photoRect: { x: 72, y: 996, w: 936, h: 736 },
-          captionRect: { x: 72, y: 944, w: 936, h: 40 },
+          memeRect: { x: 72, y: 172, w: 936, h: 774 },
+          photoRect: { x: 72, y: 1008, w: 936, h: 774 },
+          captionRect: { x: 72, y: 954, w: 936, h: 46 },
         },
       ],
     };
   }
 
   if (resolvedLayout === 'grid_2x2' && count === 4) {
-    const width = 1440;
-    const height = 1620;
-    const headerHeight = 146;
-    const footerHeight = 114;
-    const padX = 56;
-    const gapX = 48;
-    const gapY = 40;
-    const cellW = 640;
-    const cellH = 620;
-    const innerPad = 18;
-    const innerGap = 16;
+    const width = 1600;
+    const height = 1176;
+    const headerHeight = 122;
+    const footerHeight = 102;
+    const padX = 48;
+    const gapX = 32;
+    const gapY = 28;
+    const cellW = 736;
+    const cellH = 438;
+    const innerPad = 16;
+    const innerGap = 14;
     const slotW = (cellW - innerPad * 2 - innerGap) / 2;
-    const slotH = 516;
+    const slotH = slotW;
     const startY = headerHeight + 24;
 
     const slots = Array.from({ length: 4 }, (_, index) => {
@@ -169,12 +170,12 @@ export function computeMemeLayoutGeometry({ shotCount = 1, layout = 'side_by_sid
           x: cardX + innerPad,
           y: cardY + innerPad + slotH + 14,
           w: cellW - innerPad * 2,
-          h: 48,
+          h: 47,
         },
       };
     });
 
-    return { layout: 'grid_2x2', width, height, headerHeight, footerHeight, slots };
+    return { layout: 'grid_2x2', width, height, headerHeight, footerHeight, slotRadius: 14, slots };
   }
 
   if (resolvedLayout === 'side_by_side') {
@@ -394,10 +395,10 @@ function drawFilmSprockets(ctx, width, height, color) {
   }
 }
 
-function drawMemeImageInSlot(ctx, memeImage, rect, theme) {
-  fillRoundedBox(ctx, rect.x, rect.y, rect.w, rect.h, 20, theme.slotBg);
+function drawMemeImageInSlot(ctx, memeImage, rect, theme, slotRadius = 20) {
+  fillRoundedBox(ctx, rect.x, rect.y, rect.w, rect.h, slotRadius, theme.slotBg);
   if (!memeImage) {
-    fillRoundedBox(ctx, rect.x, rect.y, rect.w, rect.h, 20, null, theme.border, 4);
+    fillRoundedBox(ctx, rect.x, rect.y, rect.w, rect.h, slotRadius, null, theme.border, 4);
     return;
   }
 
@@ -407,7 +408,7 @@ function drawMemeImageInSlot(ctx, memeImage, rect, theme) {
 
   ctx.save?.();
   try {
-    if (drawRoundedRectPath(ctx, rect.x, rect.y, rect.w, rect.h, 20)) {
+    if (drawRoundedRectPath(ctx, rect.x, rect.y, rect.w, rect.h, slotRadius)) {
       ctx.clip?.();
     }
     if ('filter' in ctx) {
@@ -418,7 +419,7 @@ function drawMemeImageInSlot(ctx, memeImage, rect, theme) {
     ctx.restore?.();
   }
 
-  fillRoundedBox(ctx, rect.x, rect.y, rect.w, rect.h, 20, null, theme.border, 4);
+  fillRoundedBox(ctx, rect.x, rect.y, rect.w, rect.h, slotRadius, null, theme.border, 4);
 }
 
 function renderFilteredPhotoSource({ rawCanvas, presetId, intensity, createScratchCanvas }) {
@@ -463,11 +464,11 @@ function drawUserPhotoInSlot(
   rawCanvas,
   rect,
   theme,
-  { presetId, intensity, useNativeFilter, createScratchCanvas }
+  { presetId, intensity, useNativeFilter, createScratchCanvas, slotRadius = 20 }
 ) {
-  fillRoundedBox(ctx, rect.x, rect.y, rect.w, rect.h, 20, theme.slotBg);
+  fillRoundedBox(ctx, rect.x, rect.y, rect.w, rect.h, slotRadius, theme.slotBg);
   if (!rawCanvas) {
-    fillRoundedBox(ctx, rect.x, rect.y, rect.w, rect.h, 20, null, theme.border, 4);
+    fillRoundedBox(ctx, rect.x, rect.y, rect.w, rect.h, slotRadius, null, theme.border, 4);
     return 'none';
   }
 
@@ -494,7 +495,7 @@ function drawUserPhotoInSlot(
 
   ctx.save?.();
   try {
-    if (drawRoundedRectPath(ctx, rect.x, rect.y, rect.w, rect.h, 20)) {
+    if (drawRoundedRectPath(ctx, rect.x, rect.y, rect.w, rect.h, slotRadius)) {
       ctx.clip?.();
     }
     if (hasFilter && useNativeFilter) {
@@ -510,7 +511,7 @@ function drawUserPhotoInSlot(
     ctx.restore?.();
   }
 
-  fillRoundedBox(ctx, rect.x, rect.y, rect.w, rect.h, 20, null, theme.border, 4);
+  fillRoundedBox(ctx, rect.x, rect.y, rect.w, rect.h, slotRadius, null, theme.border, 4);
   return filterAppliedVia;
 }
 
@@ -626,15 +627,16 @@ export async function composeMemeChallengeToBlob({
     // Header title
     const headerTitle =
       playersMode === 'duo'
-        ? 'PHOTOSTUDIO · DUO MEME CHALLENGE'
-        : 'PHOTOSTUDIO · MEME CHALLENGE';
-    drawClampedText(ctx, headerTitle, geometry.width / 2, geometry.headerHeight / 2 - 4, geometry.width - 140, {
+        ? 'PhotoStudio · Duo Meme Challenge'
+        : 'PhotoStudio · Meme Challenge';
+    drawClampedText(ctx, headerTitle, geometry.width / 2, geometry.headerHeight / 2 - 2, geometry.width - 140, {
       align: 'center',
       font: `900 ${geometry.width >= 1400 ? 34 : 30}px ${CANVAS_FONT_FAMILY}`,
       color: theme.ink,
     });
 
     let filterAppliedVia = 'none';
+    const slotRadius = geometry.slotRadius ?? 20;
 
     for (const slot of geometry.slots) {
       const shot = shots[slot.index];
@@ -657,7 +659,7 @@ export async function composeMemeChallengeToBlob({
       }
 
       // Draw reference meme (never filtered)
-      drawMemeImageInSlot(ctx, shot.memeImage, slot.memeRect, theme);
+      drawMemeImageInSlot(ctx, shot.memeImage, slot.memeRect, theme, slotRadius);
 
       // Draw user recreation (filtered with active booth preset + intensity)
       const applied = drawUserPhotoInSlot(ctx, shot.rawCanvas, slot.photoRect, theme, {
@@ -665,6 +667,7 @@ export async function composeMemeChallengeToBlob({
         intensity,
         useNativeFilter,
         createScratchCanvas,
+        slotRadius,
       });
       if (applied !== 'none') {
         filterAppliedVia = applied;

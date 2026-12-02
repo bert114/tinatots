@@ -182,21 +182,22 @@ describe('Photo Booth Meme Challenge', () => {
       await waitFor(() => expect(classicCaptureBtn).not.toBeDisabled());
       expect(getUserMediaMock).toHaveBeenCalledTimes(1);
 
-      // Switch to Meme Challenge -> camera stays warm, full-width mobile camera + collapsible PiP card + slim mobile bar
+      // Switch to Meme Challenge -> camera stays warm, camera-dominant sm+ grid + docked mobile reference strip
       fireEvent.click(screen.getByRole('button', { name: 'Meme Challenge' }));
       expect(onModeChange).toHaveBeenCalledWith('meme');
       expect(getUserMediaMock).toHaveBeenCalledTimes(1);
       const splitStage = container.querySelector('[data-meme-split-stage="true"]');
       expect(splitStage).not.toBeNull();
-      expect(splitStage.className).toContain('sm:grid-cols-2');
+      expect(splitStage.className).toContain('sm:grid-cols-[minmax(0,0.82fr)_minmax(0,1.18fr)]');
       expect(splitStage.className.split(/\s+/)).not.toContain('grid-cols-2');
+      expect(container.querySelector('[data-mobile-docked-reference="true"]')).not.toBeNull();
       expect(screen.queryByRole('button', { name: /Spin Random/i })).not.toBeInTheDocument();
       expect(screen.getByAltText(/Reference meme: Suspicious Side-Eye/i)).toBeInTheDocument();
       expect(container.querySelector('[data-deck-scope-badge="true"]')).toHaveTextContent(
         'Built-in · 6'
       );
 
-      // Mobile PiP meme card defaults collapsed (~104px thumb), expands on tap, and collapses via Collapse button
+      // Mobile docked reference strip expands on tap and collapses cleanly via Collapse button
       const refStage = container.querySelector('[data-meme-reference-stage="true"]');
       expect(refStage).toHaveAttribute('data-mobile-pip-expanded', 'false');
       fireEvent.click(screen.getByRole('button', { name: 'Expand reference meme' }));
@@ -204,9 +205,9 @@ describe('Photo Booth Meme Challenge', () => {
       fireEvent.click(screen.getByRole('button', { name: 'Collapse reference meme' }));
       expect(refStage).toHaveAttribute('data-mobile-pip-expanded', 'false');
 
-      // Mobile live controls bar stays single-row (grid-cols-[1fr_auto_1fr]) with cycle timer and hidden mobile filter pill
+      // Mobile live controls bar stays single-row zero-overflow grid with cycle timer and hidden mobile filter pill
       const liveBar = container.querySelector('[data-live-controls-bar="true"]');
-      expect(liveBar.className).toContain('grid-cols-[1fr_auto_1fr]');
+      expect(liveBar.className).toContain('grid-cols-[minmax(0,1fr)_auto_minmax(0,1fr)]');
       const activeFilterPill = container.querySelector('[data-active-filter-pill="true"]');
       expect(activeFilterPill.className).toContain('hidden');
       expect(activeFilterPill.className).toContain('sm:inline-flex');
@@ -215,34 +216,37 @@ describe('Photo Booth Meme Challenge', () => {
       expect(screen.getByRole('button', { name: /Countdown timer: 3s\. Tap to cycle/i })).toBeInTheDocument();
       fireEvent.click(screen.getByRole('button', { name: 'Off' }));
 
-      // Mobile deck bottom sheet opens from Deck button, moves focus inside, traps Tab, restores focus on Escape,
-      // and auto-closes cleanly when resized to desktop (>= 1024px)
-      const deckTrigger = screen.getByRole('button', { name: 'Deck' });
-      deckTrigger.focus();
-      fireEvent.click(deckTrigger);
-      const drawer = container.querySelector('#meme-deck-drawer');
-      expect(drawer).toHaveAttribute('data-mobile-sheet-open', 'true');
-      expect(drawer).toHaveAttribute('role', 'dialog');
-      expect(drawer).toHaveAttribute('aria-modal', 'true');
-      const doneBtn = screen.getByRole('button', { name: 'Done' });
-      expect(document.activeElement).toBe(doneBtn);
-      // Shift+Tab from first focusable wraps inside drawer instead of escaping
-      fireEvent.keyDown(window, { key: 'Tab', shiftKey: true });
-      expect(drawer.contains(document.activeElement)).toBe(true);
-      expect(document.activeElement).not.toBe(doneBtn);
-      // Escape closes drawer and returns focus to Deck trigger
-      fireEvent.keyDown(window, { key: 'Escape' });
-      expect(drawer).toHaveAttribute('data-mobile-sheet-open', 'false');
-      expect(drawer).not.toHaveAttribute('role', 'dialog');
-      await waitFor(() => expect(document.activeElement).toBe(deckTrigger));
-
-      // Redundant Change Meme button and duplicate sidebar deck count are removed
-      expect(screen.queryByRole('button', { name: 'Change meme deck' })).not.toBeInTheDocument();
-      expect(container.querySelector('[data-active-deck-count="true"]')).toBeNull();
-
-      // Resizing from mobile -> desktop (>= 1024px) auto-closes the modal sheet so Space capture keeps working
+      // P0 Desktop guard: at >=1024px, Deck never traps desktop in aria-modal;
+      // on mobile (<1024px), bottom sheet opens, moves focus inside, traps Tab, restores focus on Escape,
+      // and auto-closes cleanly when resized back to desktop (>= 1024px)
       const originalInnerWidth = window.innerWidth;
+      const deckTrigger = screen.getByRole('button', { name: 'Deck' });
+      const drawer = container.querySelector('#meme-deck-drawer');
       try {
+        Object.defineProperty(window, 'innerWidth', { configurable: true, value: 1280 });
+        fireEvent.click(deckTrigger);
+        expect(drawer).toHaveAttribute('data-mobile-sheet-open', 'false');
+        expect(drawer).not.toHaveAttribute('aria-modal');
+
+        Object.defineProperty(window, 'innerWidth', { configurable: true, value: 390 });
+        deckTrigger.focus();
+        fireEvent.click(deckTrigger);
+        expect(drawer).toHaveAttribute('data-mobile-sheet-open', 'true');
+        expect(drawer).toHaveAttribute('role', 'dialog');
+        expect(drawer).toHaveAttribute('aria-modal', 'true');
+        const doneBtn = screen.getByRole('button', { name: 'Done' });
+        expect(document.activeElement).toBe(doneBtn);
+        // Shift+Tab from first focusable wraps inside drawer instead of escaping
+        fireEvent.keyDown(window, { key: 'Tab', shiftKey: true });
+        expect(drawer.contains(document.activeElement)).toBe(true);
+        expect(document.activeElement).not.toBe(doneBtn);
+        // Escape closes drawer and returns focus to Deck trigger
+        fireEvent.keyDown(window, { key: 'Escape' });
+        expect(drawer).toHaveAttribute('data-mobile-sheet-open', 'false');
+        expect(drawer).not.toHaveAttribute('role', 'dialog');
+        await waitFor(() => expect(document.activeElement).toBe(deckTrigger));
+
+        // Resizing from mobile -> desktop (>= 1024px) auto-closes the modal sheet so Space capture keeps working
         fireEvent.click(deckTrigger);
         expect(drawer).toHaveAttribute('aria-modal', 'true');
         Object.defineProperty(window, 'innerWidth', { configurable: true, value: 1280 });
@@ -253,12 +257,16 @@ describe('Photo Booth Meme Challenge', () => {
         Object.defineProperty(window, 'innerWidth', { configurable: true, value: originalInnerWidth });
       }
 
+      // Redundant Change Meme button and duplicate sidebar deck count are removed
+      expect(screen.queryByRole('button', { name: 'Change meme deck' })).not.toBeInTheDocument();
+      expect(container.querySelector('[data-active-deck-count="true"]')).toBeNull();
+
       // "All" pack pill meets >=44px width touch target and centering
       const allPackPill = screen.getByRole('button', { name: 'All' });
       expect(allPackPill.className).toContain('min-w-11');
       expect(allPackPill.className).toContain('justify-center');
 
-      // Filter Reset link uses accessible Deep Berry Ink (#6B1B3D, 8.74:1 on #FBD9E5)
+      // Filter Reset link uses accessible Deep Berry Ink (#6B1B3D, 8.74:1 on #FBD9E5) and explicit min-w-11
       fireEvent.click(screen.getByRole('tab', { name: 'Filters' }));
       fireEvent.click(screen.getByRole('button', { name: /Warm/i }));
       fireEvent.change(screen.getByLabelText('Filter Intensity'), { target: { value: '60' } });
@@ -266,15 +274,16 @@ describe('Photo Booth Meme Challenge', () => {
         name: 'Reset filter intensity to 100%',
       });
       expect(resetIntensityBtn.className).toContain('text-[#6B1B3D]');
+      expect(resetIntensityBtn.className).toContain('min-w-11');
       expect(resetIntensityBtn.className).not.toContain('text-[#C43670]');
       fireEvent.click(screen.getByRole('button', { name: 'Original' }));
-      fireEvent.click(screen.getByRole('tab', { name: 'Deck' }));
+      fireEvent.click(screen.getByRole('tab', { name: 'Meme Deck' }));
 
       // Session setup collapses into compact trigger + popover (Solo · 1 Shot)
       expect(screen.queryByRole('button', { name: 'Duo (2)' })).not.toBeInTheDocument();
-      const setupTrigger = screen.getByRole('button', { name: /Session setup: Solo · 1 Shot/i });
+      const setupTrigger = screen.getByRole('button', { name: /Session setup:.*Solo · 1 Shot/i });
       fireEvent.click(setupTrigger);
-      expect(screen.getByRole('dialog', { name: 'Meme Challenge session setup' })).toBeInTheDocument();
+      expect(screen.getByRole('dialog', { name: 'Session Setup' })).toBeInTheDocument();
 
       // Switch to Duo -> Duo Photo Reactions pack loads + P1|P2 guide toggles cleanly inside popover
       fireEvent.click(screen.getByRole('button', { name: 'Duo (2)' }));
@@ -291,23 +300,14 @@ describe('Photo Booth Meme Challenge', () => {
 
       // Escape closes setup popover and restores focus to setup trigger
       fireEvent.keyDown(window, { key: 'Escape' });
-      expect(
-        screen.queryByRole('dialog', { name: 'Meme Challenge session setup' })
-      ).not.toBeInTheDocument();
+      expect(screen.queryByRole('dialog', { name: 'Session Setup' })).not.toBeInTheDocument();
       await waitFor(() => expect(document.activeElement).toBe(setupTrigger));
 
-      // Upload a batch of 3 custom meme photos via unified Uploads tab -> active deck becomes Uploads · 3
+      // Non-destructive browsing: switching to empty Uploads tab keeps staged meme intact on stage!
       const uploadsTab = screen.getByRole('tab', { name: 'Uploads' });
       fireEvent.click(uploadsTab);
       expect(uploadsTab).toHaveAttribute('aria-selected', 'true');
-
-      // Opening drawer from empty-stage Upload Memes returns focus specifically to Upload Memes on Done
-      const uploadStageBtn = screen.getByRole('button', { name: 'Upload Memes' });
-      fireEvent.click(uploadStageBtn);
-      expect(drawer).toHaveAttribute('data-mobile-sheet-open', 'true');
-      fireEvent.click(screen.getByRole('button', { name: 'Done' }));
-      expect(drawer).toHaveAttribute('data-mobile-sheet-open', 'false');
-      await waitFor(() => expect(document.activeElement).toBe(uploadStageBtn));
+      expect(screen.getByAltText(/Reference meme: Pointing Standoff/i)).toBeInTheDocument();
 
       // Upload dropzone flattens nested border-2
       const dropzone = container.querySelector('[data-upload-dropzone="true"]');
@@ -328,7 +328,7 @@ describe('Photo Booth Meme Challenge', () => {
         'Uploads · 3'
       );
       expect(screen.getByAltText('Reference meme: cat stare')).toBeInTheDocument();
-      // Uploads unified onto MemeTile cards with labeled Mix buttons and corner delete
+      // Uploads unified onto MemeTile cards with labeled Add to Mix buttons and corner delete
       const uploadsGrid = container.querySelector('[data-uploads-tile-grid="true"]');
       expect(uploadsGrid).not.toBeNull();
       expect(uploadsGrid.querySelectorAll('[data-meme-tile="true"]').length).toBe(3);
@@ -345,49 +345,65 @@ describe('Photo Booth Meme Challenge', () => {
         expect(allowedUploadAlts.has(img.getAttribute('alt'))).toBe(true);
       }
 
-      // Clear All uses #6B1B3D contrast, opens alertdialog focusing Keep Uploads,
+      // Clear All uses #6B1B3D contrast, opens alertdialog with aria-describedby focusing Keep Uploads,
       // and Escape dismisses ONLY Clear All (leaving mobile drawer open) and restores focus to Clear All
       const clearAllBtn = screen.getByRole('button', { name: 'Clear All' });
       expect(clearAllBtn.className).toContain('text-[#6B1B3D]');
       expect(clearAllBtn.className).not.toContain('text-[#C43670]');
-      fireEvent.click(screen.getByRole('button', { name: 'Deck' }));
-      expect(container.querySelector('#meme-deck-drawer')).toHaveAttribute(
-        'data-mobile-sheet-open',
-        'true'
-      );
-      fireEvent.click(screen.getByRole('button', { name: 'Clear All' }));
-      expect(screen.getByRole('alertdialog', { name: 'Confirm clear all uploads' })).toBeInTheDocument();
-      expect(document.activeElement).toBe(screen.getByRole('button', { name: 'Keep Uploads' }));
-      fireEvent.keyDown(window, { key: 'Escape' });
-      expect(screen.queryByRole('alertdialog')).not.toBeInTheDocument();
-      expect(container.querySelector('#meme-deck-drawer')).toHaveAttribute(
-        'data-mobile-sheet-open',
-        'true'
-      );
-      await waitFor(() =>
-        expect(document.activeElement).toBe(screen.getByRole('button', { name: 'Clear All' }))
-      );
-      fireEvent.click(screen.getByRole('button', { name: 'Clear All' }));
-      fireEvent.click(screen.getByRole('button', { name: 'Keep Uploads' }));
-      expect(screen.queryByRole('alertdialog')).not.toBeInTheDocument();
-      await waitFor(() =>
-        expect(document.activeElement).toBe(screen.getByRole('button', { name: 'Clear All' }))
-      );
-      fireEvent.keyDown(window, { key: 'Escape' });
-      expect(container.querySelector('#meme-deck-drawer')).toHaveAttribute(
-        'data-mobile-sheet-open',
-        'false'
-      );
+      try {
+        Object.defineProperty(window, 'innerWidth', { configurable: true, value: 390 });
+        fireEvent.click(screen.getByRole('button', { name: 'Deck' }));
+        expect(container.querySelector('#meme-deck-drawer')).toHaveAttribute(
+          'data-mobile-sheet-open',
+          'true'
+        );
+        fireEvent.click(screen.getByRole('button', { name: 'Clear All' }));
+        const clearAllDialog = screen.getByRole('alertdialog', {
+          name: 'Confirm clear all uploads',
+        });
+        expect(clearAllDialog).toBeInTheDocument();
+        expect(clearAllDialog).toHaveAttribute('aria-describedby');
+        expect(document.activeElement).toBe(screen.getByRole('button', { name: 'Keep Uploads' }));
+        fireEvent.keyDown(window, { key: 'Escape' });
+        expect(screen.queryByRole('alertdialog')).not.toBeInTheDocument();
+        expect(container.querySelector('#meme-deck-drawer')).toHaveAttribute(
+          'data-mobile-sheet-open',
+          'true'
+        );
+        await waitFor(() =>
+          expect(document.activeElement).toBe(screen.getByRole('button', { name: 'Clear All' }))
+        );
+        fireEvent.click(screen.getByRole('button', { name: 'Clear All' }));
+        fireEvent.click(screen.getByRole('button', { name: 'Keep Uploads' }));
+        expect(screen.queryByRole('alertdialog')).not.toBeInTheDocument();
+        await waitFor(() =>
+          expect(document.activeElement).toBe(screen.getByRole('button', { name: 'Clear All' }))
+        );
+        fireEvent.keyDown(window, { key: 'Escape' });
+        expect(container.querySelector('#meme-deck-drawer')).toHaveAttribute(
+          'data-mobile-sheet-open',
+          'false'
+        );
+      } finally {
+        Object.defineProperty(window, 'innerWidth', { configurable: true, value: originalInnerWidth });
+      }
 
-      // Remove one upload -> revokes its object URL and updates Uploads count to 2
+      // Single-tile delete supports 1-tap Undo before permanent removal
       fireEvent.click(screen.getByRole('button', { name: 'Remove cat stare' }));
-      expect(URL.revokeObjectURL).toHaveBeenCalledWith('blob:http://localhost/meme-1');
+      expect(container.querySelector('[data-deck-scope-badge="true"]')).toHaveTextContent(
+        'Uploads · 2'
+      );
+      fireEvent.click(screen.getByRole('button', { name: 'Undo' }));
+      expect(container.querySelector('[data-deck-scope-badge="true"]')).toHaveTextContent(
+        'Uploads · 3'
+      );
+      fireEvent.click(screen.getByRole('button', { name: 'Remove cat stare' }));
       expect(container.querySelector('[data-deck-scope-badge="true"]')).toHaveTextContent(
         'Uploads · 2'
       );
 
-      // Add an Upload + a Library photo into My Mix without ripping user away from active browse tab,
-      // then activate My Mix 5th tab -> accurate tablist/tabpanel ARIA + #6B1B3D Clear My Mix contrast
+      // Add an Upload + a Library photo into My Mix without wiping stage,
+      // then open My Mix 4th tab and click Use Pool -> switches active deck to My Mix · 2
       fireEvent.click(screen.getByRole('button', { name: 'Add dog shock to My Mix' }));
       fireEvent.click(screen.getByRole('tab', { name: 'Library' }));
       const addLibBtn = await screen.findByRole('button', {
@@ -404,12 +420,14 @@ describe('Photo Booth Meme Challenge', () => {
       const clearMixBtn = screen.getByRole('button', { name: 'Clear My Mix' });
       expect(clearMixBtn.className).toContain('text-[#6B1B3D]');
       expect(clearMixBtn.className).not.toContain('text-[#C43670]');
+      fireEvent.click(screen.getByRole('button', { name: 'Use Pool' }));
       expect(container.querySelector('[data-deck-scope-badge="true"]')).toHaveTextContent(
         'My Mix · 2'
       );
 
-      // Load an Album into the unified deck -> Album: Trip Memes · 2
-      fireEvent.click(screen.getByRole('tab', { name: 'Albums' }));
+      // Load an Album inside the Library tab -> Album: Trip Memes · 2
+      fireEvent.click(screen.getByRole('tab', { name: 'Library' }));
+      fireEvent.click(screen.getByRole('button', { name: /Albums \(1\)/i }));
       fireEvent.click(screen.getByRole('button', { name: /Trip Memes/i }));
       await waitFor(() => {
         expect(container.querySelector('[data-deck-scope-badge="true"]')).toHaveTextContent(
@@ -419,6 +437,7 @@ describe('Photo Booth Meme Challenge', () => {
       expect(screen.getByAltText('Reference meme: funny face 1')).toBeInTheDocument();
 
       unmount();
+      expect(URL.revokeObjectURL).toHaveBeenCalledWith('blob:http://localhost/meme-1');
     } finally {
       URL.createObjectURL = originalCreateObjectUrl;
       URL.revokeObjectURL = originalRevokeObjectUrl;
@@ -669,12 +688,23 @@ describe('Photo Booth Meme Challenge', () => {
     });
     expect(presignFilename).toMatch(/^photostudio-meme-solo-1shot-.*\.jpg$/);
 
-    // Post-save: MemeReviewControls remain interactive so user can switch layouts and save a new copy
+    // Post-save: MemeReviewControls sit cleanly inside Frame & Layout sidebar tab,
+    // and editing layout after saving arms the Take Another discard guard
+    expect(screen.getByRole('tab', { name: 'Frame & Layout' })).toHaveAttribute(
+      'aria-selected',
+      'true'
+    );
     expect(container.querySelector('[data-meme-review-controls="true"]')).not.toBeNull();
     fireEvent.click(screen.getByRole('button', { name: 'Side-by-Side' }));
     expect(screen.getByRole('button', { name: 'Save New Copy' })).toBeInTheDocument();
+    fireEvent.click(screen.getByRole('button', { name: 'Take Another' }));
+    expect(
+      screen.getByText('Discard your unsaved layout, frame, or filter edits?')
+    ).toBeInTheDocument();
+    fireEvent.click(screen.getByRole('button', { name: 'Keep Photo' }));
 
-    // Non-original filter in Meme Review restores Hold to Compare Original
+    // Switching to Filters tab in Meme Review exposes Vintage + Hold to Compare Original
+    fireEvent.click(screen.getByRole('tab', { name: 'Filters' }));
     fireEvent.click(screen.getByRole('button', { name: 'Vintage' }));
     expect(screen.getByRole('button', { name: 'Hold to Compare Original' })).toBeInTheDocument();
   });
@@ -696,7 +726,7 @@ describe('Photo Booth Meme Challenge', () => {
       });
 
       // Open compact session setup popover -> Duo guide stays visible during countdown
-      const setupTrigger = screen.getByRole('button', { name: /Session setup: Solo · 1 Shot/i });
+      const setupTrigger = screen.getByRole('button', { name: /Session setup:.*Solo · 1 Shot/i });
       fireEvent.click(setupTrigger);
       fireEvent.click(screen.getByRole('button', { name: 'Duo (2)' }));
       expect(container.querySelector('[data-duo-framing-guide="true"]')).not.toBeNull();
@@ -811,5 +841,93 @@ describe('Photo Booth Meme Challenge', () => {
       URL.createObjectURL = originalCreateObjectUrl;
       URL.revokeObjectURL = originalRevokeObjectUrl;
     }
+  });
+
+  it('preserves captured shots in paused state if loading a meme image fails mid-strip', async () => {
+    vi.useFakeTimers();
+    const originalCreateObjectUrl = URL.createObjectURL;
+    const originalRevokeObjectUrl = URL.revokeObjectURL;
+    let urlSeq = 0;
+    URL.createObjectURL = vi.fn(() => `blob:http://localhost/fail-strip-${++urlSeq}`);
+    URL.revokeObjectURL = vi.fn();
+
+    try {
+      mockCameraCanvasAndImages();
+      let imageLoadCount = 0;
+      class FailSecondMemeImage {
+        constructor() {
+          this.naturalWidth = 640;
+          this.naturalHeight = 640;
+          this.crossOrigin = '';
+        }
+        set src(val) {
+          this._src = val;
+          imageLoadCount += 1;
+          if (imageLoadCount === 2) {
+            queueMicrotask(() => this.onerror?.(new Error('network error')));
+          } else {
+            queueMicrotask(() => this.onload?.());
+          }
+        }
+        get src() {
+          return this._src;
+        }
+      }
+      globalThis.Image = FailSecondMemeImage;
+
+      renderBooth({ initialMode: 'meme' });
+      await act(async () => {
+        await vi.advanceTimersByTimeAsync(0);
+      });
+
+      const setupTrigger = screen.getByRole('button', { name: /Session setup:.*Solo · 1 Shot/i });
+      fireEvent.click(setupTrigger);
+      fireEvent.click(screen.getByRole('button', { name: '3-Strip' }));
+      fireEvent.click(screen.getByRole('button', { name: 'Close session setup' }));
+
+      fireEvent.click(screen.getByRole('button', { name: 'Start 3-Shot Strip' }));
+      // Shot #1 succeeds -> intermission
+      await act(async () => {
+        await vi.advanceTimersByTimeAsync(3000);
+      });
+      // Advance intermission -> Shot #2 countdown -> capture triggers FailSecondMemeImage (#2 fails)
+      await act(async () => {
+        await vi.advanceTimersByTimeAsync(MEME_INTERMISSION_MS + 3000);
+      });
+
+      // Strip must pause and preserve Shot #1 instead of silently discarding captured frames
+      expect(screen.getByRole('button', { name: 'Continue Strip' })).toBeInTheDocument();
+      const keepShotBtn = screen.getByRole('button', { name: 'Keep 1 Shot' });
+      expect(keepShotBtn).toBeInTheDocument();
+
+      // Keeping Shot #1 enters Review with the captured shot intact
+      fireEvent.click(keepShotBtn);
+      await act(async () => {
+        await vi.advanceTimersByTimeAsync(0);
+      });
+      expect(screen.getByAltText('Meme Challenge capture preview')).toBeInTheDocument();
+    } finally {
+      vi.useRealTimers();
+      URL.createObjectURL = originalCreateObjectUrl;
+      URL.revokeObjectURL = originalRevokeObjectUrl;
+    }
+  });
+
+  it('reconciles persisted empty Uploads scope cleanly on hydration without phantom Built-in meme', async () => {
+    mockCameraCanvasAndImages();
+    localStorage.setItem(
+      'photostudio:meme-deck-prefs:v1',
+      JSON.stringify({ deckScope: 'uploads' })
+    );
+
+    const { container } = renderBooth({ initialMode: 'meme' });
+
+    await waitFor(() => {
+      expect(screen.getByText('No memes in Uploads yet')).toBeInTheDocument();
+    });
+    expect(container.querySelector('[data-deck-scope-badge="true"]')).toHaveTextContent(
+      'Uploads · 0'
+    );
+    expect(container.querySelector('[data-meme-reference-stage="true"] img')).toBeNull();
   });
 });

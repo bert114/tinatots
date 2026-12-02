@@ -93,9 +93,11 @@ describe('meme-compositor', () => {
     expect(strip3.slots[1].memeRect.y).toBeGreaterThan(strip3.slots[0].memeRect.y);
 
     const grid4 = computeMemeLayoutGeometry({ shotCount: 4, layout: 'grid_2x2' });
-    expect(grid4).toMatchObject({ width: 1440, height: 1620, layout: 'grid_2x2' });
+    expect(grid4).toMatchObject({ width: 1600, height: 1176, layout: 'grid_2x2', slotRadius: 14 });
     expect(grid4.slots).toHaveLength(4);
     expect(grid4.slots[0].cardRect).toBeDefined();
+    // Square 1:1 slots keep desktop 4:3 Duo framing intact (<=25% crop instead of 57%)
+    expect(grid4.slots[0].photoRect.w / grid4.slots[0].photoRect.h).toBeCloseTo(1, 2);
   });
 
   it('computes contain rectangles that fit inside destination without distortion', () => {

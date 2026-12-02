@@ -118,6 +118,21 @@ describe('meme-presets catalog, manifest & Active Deck resolver', () => {
     });
     expect(sameQueue).toHaveLength(3);
     expect(sameQueue.every((m) => m.id === 'up_2')).toBe(true);
+
+    // Built-in All pack has zero duplicate titles and Roulette avoids repeating the same conceptId
+    const allSolo = getMemePool({ playersMode: 'solo', packId: 'all' });
+    const allDuo = getMemePool({ playersMode: 'duo', packId: 'all' });
+    expect(new Set(allSolo.map((m) => m.title)).size).toBe(allSolo.length);
+    expect(new Set(allDuo.map((m) => m.title)).size).toBe(allDuo.length);
+    const conceptQueue = buildMemeChallengeQueue({
+      pool: allSolo,
+      shotCount: 4,
+      stripMode: 'roulette',
+      selectedMeme: allSolo[0],
+      rng: () => 0.1,
+    });
+    const conceptIds = conceptQueue.map((m) => m.conceptId).filter(Boolean);
+    expect(new Set(conceptIds).size).toBe(conceptIds.length);
   });
 
   it('strictly isolates builtin, uploads, library, custom (My Mix), and album decks in resolveActiveMemeDeck', () => {
