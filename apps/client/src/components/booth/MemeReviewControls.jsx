@@ -52,7 +52,7 @@ export function MemeReviewControls({
                 className={`inline-flex min-h-11 items-center gap-1.5 rounded-[16px] border-2 border-[#C43670] px-3 py-1.5 text-xs font-bold text-[#6B1B3D] ${PRESS_FX} ${
                   active
                     ? 'bg-[#F3CC97] shadow-[0_2px_0_#C43670]'
-                    : 'bg-[#FBF4EB] hover:bg-[#FBD9E5] disabled:hover:bg-[#FBF4EB]'
+                    : 'bg-[#FBF4EB] hover:bg-[#FBC2D6] disabled:hover:bg-[#FBF4EB]'
                 }`}
               >
                 <LayoutIcon layout={layoutId} />
@@ -69,8 +69,8 @@ export function MemeReviewControls({
           onClick={() => onShowCaptionsChange?.(!showCaptions)}
           className={`inline-flex min-h-11 items-center gap-1.5 rounded-[16px] border-2 border-[#C43670] px-3 py-1.5 text-xs font-bold text-[#6B1B3D] ${PRESS_FX} ${
             showCaptions
-              ? 'bg-[#FBD9E5] shadow-[0_2px_0_#C43670]'
-              : 'bg-[#FBF4EB] hover:bg-[#FBD9E5] disabled:hover:bg-[#FBF4EB]'
+              ? 'bg-[#F3CC97] shadow-[0_2px_0_#C43670]'
+              : 'bg-[#FBF4EB] hover:bg-[#FBC2D6] disabled:hover:bg-[#FBF4EB]'
           }`}
         >
           <Tag className="h-3.5 w-3.5 text-[#C43670]" aria-hidden="true" />
@@ -100,7 +100,7 @@ export function MemeReviewControls({
                 className={`inline-flex min-h-11 items-center gap-1.5 rounded-full border-2 border-[#C43670] px-3 py-1 text-xs font-bold text-[#6B1B3D] ${PRESS_FX} ${
                   active
                     ? 'bg-[#F3CC97] shadow-[0_2px_0_#C43670]'
-                    : 'bg-[#FBF4EB] hover:bg-[#FBD9E5] disabled:hover:bg-[#FBF4EB]'
+                    : 'bg-[#FBF4EB] hover:bg-[#FBC2D6] disabled:hover:bg-[#FBF4EB]'
                 }`}
               >
                 <span
@@ -116,20 +116,41 @@ export function MemeReviewControls({
       </div>
 
       {shotCount > 1 && typeof onRetakeShot === 'function' ? (
-        <div className="flex flex-wrap items-center gap-1.5 border-t-2 border-[#C43670]/20 pt-2">
-          <span className="text-xs font-extrabold text-[#6B1B3D]">Re-shoot a frame:</span>
-          {shots.map((shot, idx) => (
-            <button
-              key={`${shot.meme?.id ?? 'shot'}-${idx}`}
-              type="button"
-              disabled={disabled}
-              onClick={() => onRetakeShot(idx)}
-              className={`inline-flex min-h-11 items-center gap-1 rounded-[16px] border-2 border-[#C43670] bg-[#FBD9E5] px-2.5 py-1 text-xs font-bold tabular-nums text-[#6B1B3D] shadow-[0_2px_0_#C43670] hover:bg-[#F283AF] disabled:hover:bg-[#FBD9E5] ${PRESS_FX}`}
-            >
-              <RotateCcw className="h-3 w-3 text-[#6B1B3D]" aria-hidden="true" />
-              <span>Retake #{idx + 1}</span>
-            </button>
-          ))}
+        <div className="space-y-1.5 border-t-2 border-[#C43670]/20 pt-2">
+          <span className="block text-xs font-extrabold text-[#6B1B3D]">Re-shoot a frame:</span>
+          <div className="grid grid-cols-1 gap-1.5 sm:grid-cols-2">
+            {shots.map((shot, idx) => {
+              const memeThumb = shot.meme?.thumbnailUrl || shot.meme?.imageUrl || null;
+              return (
+                <button
+                  key={`${shot.meme?.id ?? 'shot'}-${idx}`}
+                  type="button"
+                  disabled={disabled}
+                  onClick={() => onRetakeShot(idx)}
+                  className={`inline-flex min-h-11 min-w-0 items-center gap-2 rounded-[16px] border-2 border-[#C43670] bg-[#FBF4EB] px-2.5 py-1.5 text-left text-xs font-bold text-[#6B1B3D] shadow-[0_2px_0_#C43670] hover:bg-[#FBC2D6] disabled:hover:bg-[#FBF4EB] ${PRESS_FX}`}
+                >
+                  {memeThumb ? (
+                    <img
+                      src={memeThumb}
+                      alt=""
+                      aria-hidden="true"
+                      crossOrigin={shot.meme?.requiresCors ? 'anonymous' : undefined}
+                      className="h-8 w-8 shrink-0 rounded-[14px] border border-[#C43670]/40 bg-[#1E1E20] object-cover"
+                    />
+                  ) : null}
+                  <span className="min-w-0 flex-1">
+                    <span className="block font-extrabold tabular-nums">Retake #{idx + 1}</span>
+                    {shot.meme?.title ? (
+                      <span className="block truncate font-semibold text-[#6B1B3D]">
+                        {shot.meme.title}
+                      </span>
+                    ) : null}
+                  </span>
+                  <RotateCcw className="h-3.5 w-3.5 shrink-0 text-[#C43670]" aria-hidden="true" />
+                </button>
+              );
+            })}
+          </div>
         </div>
       ) : null}
     </div>

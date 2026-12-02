@@ -19,6 +19,12 @@ describe('Meme Challenge shared constants', () => {
       'classic_cream',
       'midnight_film',
     ]);
-    expect(MEME_CHALLENGE_DECK_SCOPES).toEqual(['builtin', 'uploads', 'custom', 'album']);
+    expect(MEME_CHALLENGE_DECK_SCOPES).toEqual([
+      'builtin',
+      'uploads',
+      'library',
+      'custom',
+      'album',
+    ]);
   });
 });

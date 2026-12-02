@@ -114,4 +114,4 @@ export const MEME_CHALLENGE_FRAME_THEMES = [
 ];
 
 /** Allowed randomization pool scopes for Photo Booth Meme Challenge. */
-export const MEME_CHALLENGE_DECK_SCOPES = ['builtin', 'uploads', 'custom', 'album'];
+export const MEME_CHALLENGE_DECK_SCOPES = ['builtin', 'uploads', 'library', 'custom', 'album'];

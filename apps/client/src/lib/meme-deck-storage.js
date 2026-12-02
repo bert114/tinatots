@@ -1,3 +1,5 @@
+import { MEME_CHALLENGE_DECK_SCOPES } from '@photostudio/shared';
+
 const DB_NAME = 'photostudio-meme-decks';
 const DB_VERSION = 1;
 const STORE_NAME = 'uploaded_memes';
@@ -186,7 +188,7 @@ export function loadDeckPreferences(storageImpl = globalThis.localStorage) {
     // Unified deck: Built-in | Uploads | Library | Albums + "My Mix" ('custom').
     // Legacy values ('builtin' | 'uploads' | 'custom' | 'album') stay valid; anything unknown
     // falls back to Built-in. Albums need a live album id, so they restore as Built-in.
-    const validScopes = new Set(['builtin', 'uploads', 'library', 'custom']);
+    const validScopes = new Set(MEME_CHALLENGE_DECK_SCOPES.filter((scope) => scope !== 'album'));
     const deckScope = validScopes.has(parsed?.deckScope) ? parsed.deckScope : 'builtin';
     const chosenMemeIds = Array.isArray(parsed?.chosenMemeIds)
       ? parsed.chosenMemeIds.filter((id) => typeof id === 'string' && id.length > 0).slice(0, 100)

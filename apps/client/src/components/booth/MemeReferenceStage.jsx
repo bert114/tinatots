@@ -1,13 +1,10 @@
 import {
   Check,
-  Images,
   Maximize2,
   Minimize2,
   Shuffle,
   Sparkles,
   Upload,
-  User,
-  Users,
 } from 'lucide-react';
 import { useEffect, useState } from 'react';
 
@@ -25,7 +22,6 @@ export function MemeReferenceStage({
   retakingShotIndex = null,
   controlsLocked = false,
   onRandomMeme,
-  onOpenDeck,
   onOpenUploadTab,
   onUseBuiltinDeck,
 }) {
@@ -79,56 +75,26 @@ export function MemeReferenceStage({
           isMobilePipCollapsed ? 'hidden' : 'flex'
         }`}
       >
-        <div className="flex min-w-0 flex-wrap items-center gap-1.5">
-          <span className="hidden items-center gap-1 rounded-full border-2 border-[#C43670] bg-[#FBF4EB] px-2.5 py-0.5 text-xs font-extrabold text-[#6B1B3D] sm:inline-flex">
-            {playersMode === 'duo' ? (
-              <>
-                <Users className="h-3.5 w-3.5 text-[#C43670]" aria-hidden="true" />
-                <span>Duo</span>
-              </>
-            ) : (
-              <>
-                <User className="h-3.5 w-3.5 text-[#C43670]" aria-hidden="true" />
-                <span>Solo</span>
-              </>
-            )}
-          </span>
-          <span
-            data-deck-scope-badge="true"
-            className="inline-flex max-w-full items-center gap-1 truncate rounded-full border-2 border-[#C43670] bg-[#FBF4EB] px-2.5 py-0.5 text-xs font-extrabold tabular-nums text-[#6B1B3D]"
+        <span
+          data-deck-scope-badge="true"
+          className="inline-flex max-w-full items-center gap-1 truncate rounded-full border-2 border-[#C43670] bg-[#FBF4EB] px-2.5 py-0.5 text-xs font-extrabold tabular-nums text-[#6B1B3D]"
+        >
+          {deckScopeLabel} · {deckCount}
+        </span>
+
+        {isMobilePipExpanded ? (
+          <button
+            type="button"
+            data-mobile-pip-collapse="true"
+            aria-expanded="true"
+            aria-label="Collapse reference meme"
+            onClick={() => setIsMobilePipExpanded(false)}
+            className={`inline-flex min-h-11 items-center justify-center gap-1 rounded-[16px] border-2 border-[#C43670] bg-[#FBF4EB] px-2.5 py-1.5 text-xs font-bold text-[#6B1B3D] shadow-[0_2px_0_#C43670] hover:bg-[#FBC2D6] sm:hidden ${PRESS_FX}`}
           >
-            {deckScopeLabel} · {deckCount}
-          </span>
-        </div>
-
-        <div className="flex items-center gap-1.5">
-          {typeof onOpenDeck === 'function' ? (
-            <button
-              type="button"
-              disabled={controlsLocked || retakingShotIndex !== null}
-              onClick={onOpenDeck}
-              aria-label="Change meme deck"
-              className={`hidden min-h-11 items-center justify-center gap-1.5 rounded-[16px] border-2 border-[#C43670] bg-[#FBF4EB] px-3 py-1.5 text-xs font-bold text-[#6B1B3D] shadow-[0_2px_0_#C43670] hover:bg-[#FBC2D6] disabled:hover:bg-[#FBF4EB] sm:inline-flex lg:hidden ${PRESS_FX}`}
-            >
-              <Images className="h-3.5 w-3.5 text-[#C43670]" aria-hidden="true" />
-              <span>Change Meme</span>
-            </button>
-          ) : null}
-
-          {isMobilePipExpanded ? (
-            <button
-              type="button"
-              data-mobile-pip-collapse="true"
-              aria-expanded="true"
-              aria-label="Collapse reference meme"
-              onClick={() => setIsMobilePipExpanded(false)}
-              className={`inline-flex min-h-11 items-center justify-center gap-1 rounded-[16px] border-2 border-[#C43670] bg-[#FBF4EB] px-2.5 py-1.5 text-xs font-bold text-[#6B1B3D] shadow-[0_2px_0_#C43670] hover:bg-[#FBC2D6] sm:hidden ${PRESS_FX}`}
-            >
-              <Minimize2 className="h-3.5 w-3.5 text-[#C43670]" aria-hidden="true" />
-              <span>Collapse</span>
-            </button>
-          ) : null}
-        </div>
+            <Minimize2 className="h-3.5 w-3.5 text-[#C43670]" aria-hidden="true" />
+            <span>Collapse</span>
+          </button>
+        ) : null}
       </div>
 
       <div
@@ -287,16 +253,16 @@ export function MemeReferenceStage({
           </button>
         </div>
 
-        <div className={isMobilePipCollapsed ? 'hidden space-y-2 sm:block' : 'space-y-2'}>
+        <div className={isMobilePipCollapsed ? 'hidden space-y-2.5 sm:block' : 'space-y-2.5'}>
           {playersMode === 'duo' && (meme?.p1Hint || meme?.p2Hint) ? (
-            <div className="grid grid-cols-1 gap-1.5 sm:grid-cols-2">
+            <div className="grid grid-cols-1 gap-2 sm:grid-cols-2">
               {meme.p1Hint ? (
-                <p className="rounded-[14px] border border-[#C43670]/40 bg-[#FBD9E5] px-2.5 py-1.5 font-bold text-[#6B1B3D]">
+                <p className="rounded-[14px] border border-[#C43670]/40 bg-[#FBD9E5] px-3 py-2 font-bold text-[#6B1B3D]">
                   {meme.p1Hint}
                 </p>
               ) : null}
               {meme.p2Hint ? (
-                <p className="rounded-[14px] border border-[#C43670]/40 bg-[#FBD9E5] px-2.5 py-1.5 font-bold text-[#6B1B3D]">
+                <p className="rounded-[14px] border border-[#C43670]/40 bg-[#FBD9E5] px-3 py-2 font-bold text-[#6B1B3D]">
                   {meme.p2Hint}
                 </p>
               ) : null}
@@ -309,7 +275,7 @@ export function MemeReferenceStage({
             <div
               role="list"
               aria-label="Multi-shot progress"
-              className="flex flex-wrap items-center gap-1.5"
+              className="flex flex-wrap items-center gap-2"
             >
               {Array.from({ length: shotCount }, (_, idx) => {
                 const isDone = idx < completedCount;
