@@ -4,7 +4,6 @@ import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import {
   AlertCircle,
   CheckSquare,
-  ChevronDown,
   Download,
   FolderPlus,
   SlidersHorizontal,
@@ -893,79 +892,81 @@ export function HomePage({ view = null, user = null, isMeLoading = false, isMeEr
                       <span className="sr-only">{toolbarCountLabel}</span>
                     </span>
 
-                    {!isAlbumsView && !isTrashView && (photosQuery.data?.photos?.length ?? 0) > 0 ? (
-                      <button
-                        type="button"
-                        aria-label={isSelecting ? 'Done' : 'Select'}
-                        title={isSelecting ? 'Done' : 'Select'}
-                        aria-pressed={isSelecting}
-                        data-kind="select"
-                        data-active={isSelecting ? 'true' : 'false'}
-                        onClick={() => {
-                          if (isSelecting) {
-                            resetSelectionMode();
-                          } else {
-                            setIsSelecting(true);
+                    <div className="gallery-dock-actions">
+                      {!isAlbumsView && !isTrashView && (photosQuery.data?.photos?.length ?? 0) > 0 ? (
+                        <button
+                          type="button"
+                          aria-label={isSelecting ? 'Done' : 'Select'}
+                          title={isSelecting ? 'Done' : 'Select'}
+                          aria-pressed={isSelecting}
+                          data-kind="select"
+                          data-active={isSelecting ? 'true' : 'false'}
+                          onClick={() => {
+                            if (isSelecting) {
+                              resetSelectionMode();
+                            } else {
+                              setIsSelecting(true);
+                            }
+                          }}
+                          className="gallery-dock-action focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#C43670]"
+                        >
+                          <CheckSquare className="h-4 w-4" aria-hidden="true" />
+                        </button>
+                      ) : null}
+
+                      {!isAlbumsView ? (
+                        <button
+                          ref={filterTriggerRef}
+                          type="button"
+                          aria-label={
+                            activeFilterChips.length > 0
+                              ? `Search & Filter (${activeFilterChips.length})`
+                              : 'Search & Filter'
                           }
-                        }}
-                        className="gallery-dock-action focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#C43670]"
-                      >
-                        <CheckSquare className="h-4 w-4" aria-hidden="true" />
-                      </button>
-                    ) : null}
+                          title={
+                            activeFilterChips.length > 0
+                              ? `Search & Filter (${activeFilterChips.length})`
+                              : 'Search & Filter'
+                          }
+                          aria-expanded={activeShelfPanel === 'filters'}
+                          aria-controls="gallery-shelf-panel"
+                          data-active={
+                            activeShelfPanel === 'filters' || activeFilterChips.length > 0
+                              ? 'true'
+                              : 'false'
+                          }
+                          onClick={() => handleTogglePanel('filters')}
+                          className="gallery-dock-action focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#C43670]"
+                        >
+                          <SlidersHorizontal className="h-4 w-4" aria-hidden="true" />
+                          {activeFilterChips.length > 0 ? (
+                            <span
+                              aria-hidden="true"
+                              className="absolute -top-1 -right-1 inline-flex h-5 min-w-5 items-center justify-center rounded-full border-2 border-[#C43670] bg-[#F3CC97] px-1 text-[10px] font-extrabold tabular-nums text-[#6B1B3D]"
+                            >
+                              {activeFilterChips.length}
+                            </span>
+                          ) : null}
+                        </button>
+                      ) : null}
 
-                    {!isAlbumsView ? (
-                      <button
-                        ref={filterTriggerRef}
-                        type="button"
-                        aria-label={
-                          activeFilterChips.length > 0
-                            ? `Search & Filter (${activeFilterChips.length})`
-                            : 'Search & Filter'
-                        }
-                        title={
-                          activeFilterChips.length > 0
-                            ? `Search & Filter (${activeFilterChips.length})`
-                            : 'Search & Filter'
-                        }
-                        aria-expanded={activeShelfPanel === 'filters'}
-                        aria-controls="gallery-shelf-panel"
-                        data-active={
-                          activeShelfPanel === 'filters' || activeFilterChips.length > 0
-                            ? 'true'
-                            : 'false'
-                        }
-                        onClick={() => handleTogglePanel('filters')}
-                        className="gallery-dock-action focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#C43670]"
-                      >
-                        <SlidersHorizontal className="h-4 w-4" aria-hidden="true" />
-                        {activeFilterChips.length > 0 ? (
-                          <span
-                            aria-hidden="true"
-                            className="absolute -top-1 -right-1 inline-flex h-5 min-w-5 items-center justify-center rounded-full border-2 border-[#C43670] bg-[#F3CC97] px-1 text-[10px] font-extrabold tabular-nums text-[#6B1B3D]"
-                          >
-                            {activeFilterChips.length}
-                          </span>
-                        ) : null}
-                      </button>
-                    ) : null}
-
-                    {!isTrashView ? (
-                      <button
-                        ref={uploadTriggerRef}
-                        type="button"
-                        aria-label="Upload"
-                        title="Upload"
-                        aria-expanded={activeShelfPanel === 'upload'}
-                        aria-controls="gallery-shelf-panel"
-                        data-kind="upload"
-                        data-active={activeShelfPanel === 'upload' ? 'true' : 'false'}
-                        onClick={() => handleTogglePanel('upload')}
-                        className="gallery-dock-action focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#C43670]"
-                      >
-                        <Upload className="h-4 w-4" aria-hidden="true" />
-                      </button>
-                    ) : null}
+                      {!isTrashView ? (
+                        <button
+                          ref={uploadTriggerRef}
+                          type="button"
+                          aria-label="Upload"
+                          title="Upload"
+                          aria-expanded={activeShelfPanel === 'upload'}
+                          aria-controls="gallery-shelf-panel"
+                          data-kind="upload"
+                          data-active={activeShelfPanel === 'upload' ? 'true' : 'false'}
+                          onClick={() => handleTogglePanel('upload')}
+                          className="gallery-dock-action focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#C43670]"
+                        >
+                          <Upload className="h-4 w-4" aria-hidden="true" />
+                        </button>
+                      ) : null}
+                    </div>
                   </>
                 )}
               </div>
