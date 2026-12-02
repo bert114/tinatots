@@ -183,7 +183,10 @@ export function loadDeckPreferences(storageImpl = globalThis.localStorage) {
       return { deckScope: 'builtin', chosenMemeIds: [] };
     }
     const parsed = JSON.parse(raw);
-    const validScopes = new Set(['builtin', 'uploads', 'custom', 'album']);
+    // Unified deck: Built-in | Uploads | Library | Albums + "My Mix" ('custom').
+    // Legacy values ('builtin' | 'uploads' | 'custom' | 'album') stay valid; anything unknown
+    // falls back to Built-in. Albums need a live album id, so they restore as Built-in.
+    const validScopes = new Set(['builtin', 'uploads', 'library', 'custom']);
     const deckScope = validScopes.has(parsed?.deckScope) ? parsed.deckScope : 'builtin';
     const chosenMemeIds = Array.isArray(parsed?.chosenMemeIds)
       ? parsed.chosenMemeIds.filter((id) => typeof id === 'string' && id.length > 0).slice(0, 100)

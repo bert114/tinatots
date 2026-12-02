@@ -36,7 +36,7 @@ export function MemeReviewControls({
   return (
     <div
       data-meme-review-controls="true"
-      className="space-y-2.5 rounded-[16px] border-2 border-[#C43670] bg-[#FBF4EB] p-3"
+      className="space-y-2.5 border-b-2 border-[#C43670]/25 pb-3"
     >
       <div className="flex flex-wrap items-center justify-between gap-2">
         <div role="group" aria-label="Output layout" className="flex flex-wrap items-center gap-1.5">

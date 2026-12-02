@@ -26,7 +26,7 @@ export const MEME_FRAME_THEME_CONFIGS = {
     slotBg: '#1E1E20',
     border: '#C43670',
     ink: '#6B1B3D',
-    mutedInk: '#9B5672',
+    mutedInk: '#6B1B3D',
     badgeMemeBg: '#F3CC97',
     badgeMemeInk: '#6B1B3D',
     badgePhotoBg: '#C43670',

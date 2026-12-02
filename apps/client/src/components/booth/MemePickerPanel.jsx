@@ -1,24 +1,16 @@
-import {
-  MEME_CHALLENGE_SHOT_COUNTS,
-  MEME_CHALLENGE_STRIP_MODES,
-} from '@photostudio/shared';
 import { useQuery } from '@tanstack/react-query';
 import {
   AlertCircle,
   Check,
   CheckCircle2,
-  Columns2,
   FolderHeart,
   FolderPlus,
+  Heart,
   Images,
-  Layers,
   Plus,
-  Shuffle,
   Sparkles,
   Trash2,
   Upload,
-  User,
-  Users,
 } from 'lucide-react';
 import { useEffect, useId, useRef, useState } from 'react';
 import { useApiClient } from '../../lib/api';
@@ -27,35 +19,92 @@ import {
   createUploadedMemeEntries,
   getDefaultSystemMemes,
   getMemePacksForPlayers,
+  handleTablistKeyDown,
   MEME_UPLOAD_ALLOWED_MIMES,
 } from '../../lib/meme-presets';
 
-const PRESS_FX =
-  'transition-[transform,box-shadow,background-color,color] duration-150 ease-[cubic-bezier(0.16,1,0.3,1)] active:translate-y-[2px] active:shadow-none motion-reduce:transition-none motion-reduce:active:translate-y-0 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#C43670] disabled:cursor-not-allowed disabled:opacity-60 disabled:active:translate-y-0';
+const FOCUS_RING =
+  'focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#C43670]';
 
-const SOURCE_TABS = [
-  { id: 'packs', label: 'System', icon: Sparkles },
-  { id: 'upload', label: 'Upload', icon: Upload },
+const PRESS_FX = `transition-[transform,box-shadow,background-color,color] duration-150 ease-[cubic-bezier(0.16,1,0.3,1)] active:translate-y-[2px] active:shadow-none motion-reduce:transition-none motion-reduce:active:translate-y-0 ${FOCUS_RING} disabled:cursor-not-allowed disabled:opacity-60 disabled:active:translate-y-0`;
+
+/** One unified deck: the browsed source IS the random pool. */
+const MEME_DECK_SOURCES = [
+  { id: 'builtin', label: 'Built-in', icon: Sparkles },
+  { id: 'uploads', label: 'Uploads', icon: Upload },
   { id: 'library', label: 'Library', icon: Images },
-  { id: 'albums', label: 'Albums', icon: FolderHeart },
+  { id: 'album', label: 'Albums', icon: FolderHeart },
+  { id: 'custom', label: 'My Mix', icon: Heart },
 ];
 
-const DECK_SCOPE_OPTIONS = [
-  { id: 'builtin', label: 'Built-in' },
-  { id: 'uploads', label: 'My Uploads' },
-  { id: 'custom', label: 'Chosen Mix' },
-  { id: 'album', label: 'Album' },
-];
+const MAX_ALBUM_SAVE_FILES = 25;
+
+function MixToggle({ meme, isInMix, disabled, onToggle }) {
+  return (
+    <button
+      type="button"
+      disabled={disabled}
+      aria-pressed={isInMix}
+      aria-label={`${isInMix ? 'Remove' : 'Add'} ${meme.title} ${isInMix ? 'from' : 'to'} My Mix`}
+      onClick={() => onToggle?.(meme)}
+      className={`inline-flex min-h-11 w-full items-center justify-center gap-1 px-2 text-xs font-bold text-[#6B1B3D] ${PRESS_FX} ${
+        isInMix ? 'bg-[#F283AF]' : 'bg-[#FBD9E5] hover:bg-[#FBC2D6]'
+      }`}
+    >
+      {isInMix ? (
+        <Check className="h-3.5 w-3.5 stroke-[3]" aria-hidden="true" />
+      ) : (
+        <Plus className="h-3.5 w-3.5" aria-hidden="true" />
+      )}
+      <span>{isInMix ? 'In Mix' : 'Mix'}</span>
+    </button>
+  );
+}
+
+function MemeTile({ meme, thumbUrl, isSelected, isInMix, disabled, onSelect, onToggleMix, crossOrigin }) {
+  return (
+    <div
+      className={`flex flex-col overflow-hidden rounded-[16px] border-2 ${
+        isSelected ? 'border-[#C43670] bg-[#F3CC97]' : 'border-[#C43670]/30 bg-[#FBF4EB]'
+      }`}
+    >
+      <button
+        type="button"
+        disabled={disabled}
+        aria-pressed={isSelected}
+        onClick={() => onSelect?.(meme)}
+        className={`flex min-h-11 flex-col text-left text-xs font-bold text-[#6B1B3D] ${FOCUS_RING}`}
+      >
+        <span className="relative block aspect-square w-full bg-[#1E1E20]">
+          <img
+            src={thumbUrl || meme.thumbnailUrl || meme.imageUrl}
+            alt=""
+            aria-hidden="true"
+            crossOrigin={crossOrigin}
+            className="h-full w-full object-cover"
+          />
+          {isSelected ? (
+            <span
+              aria-hidden="true"
+              className="absolute top-1.5 right-1.5 inline-flex h-6 w-6 items-center justify-center rounded-full border-2 border-[#C43670] bg-[#FBF4EB] text-[#6B1B3D]"
+            >
+              <Check className="h-3.5 w-3.5 stroke-[3]" />
+            </span>
+          ) : null}
+        </span>
+        <span className="line-clamp-2 px-2 py-1.5 text-xs leading-tight font-bold text-[#6B1B3D]">
+          {meme.title}
+        </span>
+      </button>
+      <MixToggle meme={meme} isInMix={isInMix} disabled={disabled} onToggle={onToggleMix} />
+    </div>
+  );
+}
 
 export function MemePickerPanel({
   playersMode = 'solo',
-  onPlayersModeChange,
-  showDuoGuide = true,
-  onShowDuoGuideChange,
   shotCount = 1,
-  onShotCountChange,
   stripMode = 'roulette',
-  onStripModeChange,
   deckScope = 'builtin',
   onDeckScopeChange,
   activeDeck = [],
@@ -67,8 +116,6 @@ export function MemePickerPanel({
   systemMemes = getDefaultSystemMemes(),
   selectedMeme,
   onSelectMeme,
-  onRandomMeme,
-  isSpinning = false,
   customMemes = [],
   onAddCustomMemes,
   onRemoveCustomMeme,
@@ -77,30 +124,53 @@ export function MemePickerPanel({
   selectedMemeAlbumId = '',
   onSelectMemeAlbum,
   onLibraryMemesLoaded,
+  libraryMemes = [],
   onSaveUploadsAsAlbum,
   saveUploadsAlbumState = { status: 'idle', message: '' },
-  requestedSourceTab = null,
-  onRequestedSourceTabHandled,
   controlsLocked = false,
 }) {
   const api = useApiClient();
   const fileInputRef = useRef(null);
+  const clearAllBtnRef = useRef(null);
+  const keepUploadsBtnRef = useRef(null);
   const customTitleId = useId();
   const saveAlbumTitleId = useId();
+  const saveAlbumNoteId = useId();
+  const tabsBaseId = useId();
 
-  const [sourceTab, setSourceTab] = useState('packs');
+  const activeTab = MEME_DECK_SOURCES.some((s) => s.id === deckScope) ? deckScope : 'builtin';
+
   const [customTitle, setCustomTitle] = useState('');
   const [uploadErrors, setUploadErrors] = useState([]);
   const [isDraggingFiles, setIsDraggingFiles] = useState(false);
   const [showSaveAlbumForm, setShowSaveAlbumForm] = useState(false);
   const [saveAlbumTitle, setSaveAlbumTitle] = useState('Meme Challenge Pack');
+  const [confirmingClearAll, setConfirmingClearAll] = useState(false);
 
   useEffect(() => {
-    if (requestedSourceTab) {
-      setSourceTab(requestedSourceTab);
-      onRequestedSourceTabHandled?.();
+    if (customMemes.length === 0 && confirmingClearAll) {
+      setConfirmingClearAll(false);
     }
-  }, [requestedSourceTab, onRequestedSourceTabHandled]);
+  }, [customMemes.length, confirmingClearAll]);
+
+  useEffect(() => {
+    if (!confirmingClearAll) {
+      return undefined;
+    }
+    keepUploadsBtnRef.current?.focus?.();
+    function handleKeyDown(event) {
+      if (event.key === 'Escape') {
+        event.preventDefault();
+        event.stopPropagation();
+        setConfirmingClearAll(false);
+        window.requestAnimationFrame(() => {
+          clearAllBtnRef.current?.focus?.();
+        });
+      }
+    }
+    window.addEventListener('keydown', handleKeyDown, true);
+    return () => window.removeEventListener('keydown', handleKeyDown, true);
+  }, [confirmingClearAll]);
 
   const packs = getMemePacksForPlayers(playersMode);
   const visibleSystemMemes = (Array.isArray(systemMemes) ? systemMemes : []).filter(
@@ -113,7 +183,8 @@ export function MemePickerPanel({
   const libraryQuery = useQuery({
     queryKey: ['photos', 'meme-challenge-picker'],
     queryFn: () => api.photos.list({ limit: 36, trashed: false }),
-    enabled: sourceTab === 'library' || chosenMemeIds.some((id) => id.startsWith('library_')),
+    enabled:
+      activeTab === 'library' || chosenMemeIds.some((id) => id.startsWith('library_')),
     staleTime: 60_000,
     retry: false,
   });
@@ -129,7 +200,7 @@ export function MemePickerPanel({
   const albumDetailQuery = useQuery({
     queryKey: ['album', 'meme-challenge-deck', selectedMemeAlbumId],
     queryFn: () => api.albums.getById(selectedMemeAlbumId),
-    enabled: Boolean(selectedMemeAlbumId && (sourceTab === 'albums' || deckScope === 'album')),
+    enabled: Boolean(selectedMemeAlbumId && activeTab === 'album'),
     staleTime: 60_000,
     retry: false,
   });
@@ -157,8 +228,7 @@ export function MemePickerPanel({
   }
 
   function handleFileSelected(event) {
-    const files = event.target.files;
-    processUploadedFiles(files);
+    processUploadedFiles(event.target.files);
     event.target.value = '';
   }
 
@@ -186,281 +256,134 @@ export function MemePickerPanel({
     }
   }
 
+  function activateSource(id) {
+    if (controlsLocked) {
+      return;
+    }
+    onDeckScopeChange?.(id);
+  }
+
+  const sourceIds = MEME_DECK_SOURCES.map((s) => s.id);
+  const panelId = `${tabsBaseId}-panel`;
+  const poolLabel =
+    MEME_DECK_SOURCES.find((s) => s.id === activeTab)?.label ?? 'Built-in';
+
+  const catalogById = new Map();
+  for (const item of [...customMemes, ...libraryMemes, ...visibleSystemMemes, ...activeDeck]) {
+    if (item?.id && !catalogById.has(item.id)) catalogById.set(item.id, item);
+  }
+
+  const libraryPhotos = libraryQuery.data?.photos ?? [];
+
   return (
     <div data-meme-picker-panel="true" className="space-y-3 p-3 lg:p-3.5">
-      {/* Active Meme Deck (Randomization Pool) */}
-      <div
-        data-active-meme-deck="true"
-        className="space-y-2 rounded-[16px] border-2 border-[#C43670] bg-[#FBF4EB] p-2.5"
-      >
-        <div className="flex items-center justify-between gap-2">
-          <span className="text-xs font-extrabold tracking-wide text-[#6B1B3D] uppercase">
-            Random Pool
-          </span>
-          <span
-            data-active-deck-count="true"
-            className="rounded-full border-2 border-[#C43670] bg-[#F3CC97] px-2 py-0.5 text-xs font-extrabold tabular-nums text-[#6B1B3D]"
-          >
-            {activeDeck.length} {activeDeck.length === 1 ? 'photo' : 'photos'}
-          </span>
-        </div>
-
+      {/* Unified 5-tab deck source bar */}
+      <div className="space-y-2">
         <div
-          role="group"
-          aria-label="Random pool scope"
-          className="grid grid-cols-2 gap-1"
+          role="tablist"
+          aria-label="Meme deck source"
+          onKeyDown={(event) => handleTablistKeyDown(event, sourceIds, activeTab, activateSource)}
+          className="grid grid-cols-6 gap-1 rounded-[16px] bg-[#FBF4EB] p-1"
         >
-          {DECK_SCOPE_OPTIONS.map((opt) => {
-            const active = deckScope === opt.id;
-            const badgeCount =
-              opt.id === 'uploads'
-                ? customMemes.length
-                : opt.id === 'custom'
-                  ? chosenMemeIds.length
-                  : null;
+          {MEME_DECK_SOURCES.map(({ id, label, icon: Icon }, idx) => {
+            const isSelected = activeTab === id;
+            const spanClass = idx < 3 ? 'col-span-2' : 'col-span-3';
             return (
               <button
-                key={opt.id}
+                key={id}
+                id={`${tabsBaseId}-tab-${id}`}
+                data-tab-id={id}
                 type="button"
+                role="tab"
+                aria-selected={isSelected}
+                aria-controls={panelId}
+                tabIndex={isSelected ? 0 : -1}
                 disabled={controlsLocked}
-                aria-pressed={active}
-                onClick={() => {
-                  onDeckScopeChange?.(opt.id);
-                  if (opt.id === 'uploads') {
-                    setSourceTab('upload');
-                  } else if (opt.id === 'album') {
-                    setSourceTab('albums');
-                  }
-                }}
-                className={`inline-flex min-h-11 items-center justify-center gap-1 rounded-[12px] border-2 border-[#C43670] px-2 py-1 text-xs font-bold text-[#6B1B3D] ${PRESS_FX} ${
-                  active
+                onClick={() => activateSource(id)}
+                className={`${spanClass} inline-flex min-h-11 items-center justify-center gap-1 rounded-[14px] px-2 py-1 text-xs font-bold text-[#6B1B3D] ${PRESS_FX} ${
+                  isSelected
                     ? 'bg-[#F3CC97] shadow-[0_2px_0_#C43670]'
-                    : 'bg-[#FBD9E5] hover:bg-[#FBC2D6] disabled:hover:bg-[#FBD9E5]'
+                    : 'hover:bg-[#FBD9E5]'
                 }`}
               >
-                <span className="truncate">{opt.label}</span>
-                {badgeCount !== null && badgeCount > 0 ? (
-                  <span className="rounded-full bg-[#FBF4EB] px-1.5 text-[10px] font-extrabold tabular-nums text-[#C43670]">
-                    {badgeCount}
-                  </span>
-                ) : null}
+                <Icon className="h-3.5 w-3.5 shrink-0 text-[#C43670]" aria-hidden="true" />
+                <span className="truncate">
+                  {id === 'custom' ? (
+                    <>
+                      {label} <span className="tabular-nums">({chosenMemeIds.length})</span>
+                    </>
+                  ) : (
+                    label
+                  )}
+                </span>
               </button>
             );
           })}
         </div>
 
-        {activeDeck.length > 0 ? (
-          <div className="flex items-center gap-1 overflow-x-auto pb-0.5">
-            {activeDeck.slice(0, 8).map((item) => (
-              <button
-                key={item.id}
-                type="button"
-                disabled={controlsLocked}
-                title={item.title}
-                onClick={() => onSelectMeme?.(item)}
-                className={`h-9 w-9 shrink-0 overflow-hidden rounded-[10px] border-2 bg-[#1E1E20] ${
-                  selectedMeme?.id === item.id ? 'border-[#C43670] ring-2 ring-[#F3CC97]' : 'border-[#C43670]/50'
-                }`}
-              >
-                <img
-                  src={item.thumbnailUrl || item.imageUrl}
-                  alt={item.title}
-                  crossOrigin={item.requiresCors ? 'anonymous' : undefined}
-                  className="h-full w-full object-cover"
-                />
-              </button>
-            ))}
-            {activeDeck.length > 8 ? (
-              <span className="inline-flex h-9 shrink-0 items-center rounded-[10px] border-2 border-[#C43670] bg-[#FBD9E5] px-2 text-xs font-extrabold tabular-nums text-[#6B1B3D]">
-                +{activeDeck.length - 8}
-              </span>
-            ) : null}
-          </div>
-        ) : (
-          <p className="text-xs font-semibold text-[#9B5672]">
-            {deckScope === 'uploads'
-              ? 'Upload meme photos below to randomize only your uploads.'
-              : deckScope === 'custom'
-                ? 'Tap "+ Mix" on any System, Upload, or Library photo to build your custom deck.'
-                : deckScope === 'album'
-                  ? 'Choose an Album below to randomize from its photos.'
-                  : 'Select a pack below to fill the deck.'}
-          </p>
-        )}
-
-        {deckScope === 'custom' && chosenMemeIds.length > 0 ? (
-          <button
-            type="button"
-            disabled={controlsLocked}
-            onClick={onClearChosenMix}
-            className="text-xs font-extrabold text-[#C43670] underline decoration-2 underline-offset-2 hover:text-[#6B1B3D]"
-          >
-            Clear Chosen Mix
-          </button>
-        ) : null}
+        <p data-active-deck-count="true" className="text-xs font-semibold text-[#6B1B3D]">
+          Random pool: <span className="font-extrabold">{poolLabel}</span> ·{' '}
+          <span className="tabular-nums">
+            {activeDeck.length} {activeDeck.length === 1 ? 'photo' : 'photos'}
+          </span>
+        </p>
 
         {shotCount > 1 && stripMode === 'roulette' && activeDeck.length > 0 && activeDeck.length < shotCount ? (
-          <p className="rounded-[12px] border border-[#C43670]/50 bg-[#F3CC97] px-2.5 py-1.5 text-xs font-semibold text-[#6B1B3D]">
-            Tip: Add {shotCount - activeDeck.length} more{' '}
+          <p className="text-xs font-semibold text-[#6B1B3D]">
+            Add {shotCount - activeDeck.length} more{' '}
             {shotCount - activeDeck.length === 1 ? 'photo' : 'photos'} to avoid repeats in a{' '}
             {shotCount}-shot strip.
           </p>
         ) : null}
-
-        <button
-          type="button"
-          disabled={controlsLocked || activeDeck.length === 0 || isSpinning}
-          onClick={onRandomMeme}
-          className={`flex min-h-11 w-full items-center justify-center gap-1.5 rounded-[14px] border-2 border-[#C43670] bg-[#C43670] px-3 py-2 text-xs font-bold text-[#FBF4EB] shadow-[0_2px_0_#6B1B3D] hover:bg-[#F283AF] hover:text-[#6B1B3D] disabled:hover:bg-[#C43670] disabled:hover:text-[#FBF4EB] ${PRESS_FX}`}
-        >
-          <Shuffle
-            className={`h-3.5 w-3.5 ${isSpinning ? 'animate-spin motion-reduce:animate-none' : ''}`}
-            aria-hidden="true"
-          />
-          <span>
-            {isSpinning ? 'Spinning Deck…' : `Spin Random (${activeDeck.length})`}
-          </span>
-        </button>
       </div>
 
-      {/* Mode: Solo vs Duo */}
-      <div className="space-y-1.5 border-t-2 border-[#C43670]/25 pt-2.5">
-        <span className="block text-xs font-extrabold tracking-wide text-[#6B1B3D] uppercase">
-          Players
-        </span>
-        <div role="group" aria-label="Player mode" className="grid grid-cols-2 gap-1.5">
-          {[
-            { id: 'solo', label: 'Solo (1)', Icon: User },
-            { id: 'duo', label: 'Duo (2)', Icon: Users },
-          ].map(({ id, label, Icon }) => {
-            const active = playersMode === id;
-            return (
-              <button
-                key={id}
-                type="button"
-                disabled={controlsLocked}
-                aria-pressed={active}
-                onClick={() => onPlayersModeChange?.(id)}
-                className={`inline-flex min-h-11 items-center justify-center gap-1.5 rounded-[16px] border-2 border-[#C43670] px-2.5 py-2 text-xs font-bold text-[#6B1B3D] ${PRESS_FX} ${
-                  active
-                    ? 'bg-[#F3CC97] shadow-[0_2px_0_#C43670]'
-                    : 'bg-[#FBF4EB] hover:bg-[#FBC2D6] disabled:hover:bg-[#FBF4EB]'
-                }`}
-              >
-                <Icon className="h-3.5 w-3.5 text-[#C43670]" aria-hidden="true" />
-                <span>{label}</span>
-              </button>
-            );
-          })}
-        </div>
-
-        {playersMode === 'duo' ? (
-          <button
-            type="button"
-            disabled={controlsLocked}
-            aria-pressed={showDuoGuide}
-            onClick={() => onShowDuoGuideChange?.(!showDuoGuide)}
-            className={`flex min-h-11 w-full items-center justify-between gap-2 rounded-[16px] border-2 border-[#C43670] px-3 py-2 text-xs font-bold text-[#6B1B3D] ${PRESS_FX} ${
-              showDuoGuide
-                ? 'bg-[#F3CC97] shadow-[0_2px_0_#C43670]'
-                : 'bg-[#FBF4EB] hover:bg-[#FBC2D6] disabled:hover:bg-[#FBF4EB]'
-            }`}
-          >
-            <span className="inline-flex items-center gap-1.5">
-              <Columns2 className="h-3.5 w-3.5 text-[#C43670]" aria-hidden="true" />
-              <span>Duo P1 | P2 Guide</span>
-            </span>
-            <span className="font-extrabold">{showDuoGuide ? 'On' : 'Off'}</span>
-          </button>
-        ) : null}
-      </div>
-
-      {/* Shot Count + Multi-Shot Mode */}
-      <div className="space-y-1.5 border-t-2 border-[#C43670]/25 pt-2.5">
-        <span className="block text-xs font-extrabold tracking-wide text-[#6B1B3D] uppercase">
-          Shots
-        </span>
-        <div role="group" aria-label="Shot count" className="grid grid-cols-3 gap-1.5">
-          {MEME_CHALLENGE_SHOT_COUNTS.map((count) => {
-            const active = shotCount === count;
-            return (
-              <button
-                key={count}
-                type="button"
-                disabled={controlsLocked}
-                aria-pressed={active}
-                onClick={() => onShotCountChange?.(count)}
-                className={`inline-flex min-h-11 items-center justify-center rounded-[16px] border-2 border-[#C43670] px-2 py-2 text-xs font-bold tabular-nums text-[#6B1B3D] ${PRESS_FX} ${
-                  active
-                    ? 'bg-[#F3CC97] shadow-[0_2px_0_#C43670]'
-                    : 'bg-[#FBF4EB] hover:bg-[#FBC2D6] disabled:hover:bg-[#FBF4EB]'
-                }`}
-              >
-                {count === 1 ? '1 Shot' : `${count}-Strip`}
-              </button>
-            );
-          })}
-        </div>
-
-        {shotCount > 1 ? (
-          <div role="group" aria-label="Multi-shot meme selection" className="grid grid-cols-2 gap-1.5">
-            {MEME_CHALLENGE_STRIP_MODES.map((mode) => {
-              const active = stripMode === mode;
-              const label = mode === 'roulette' ? 'Meme Roulette' : 'Same Meme';
-              return (
+      <div
+        id={panelId}
+        role="tabpanel"
+        aria-labelledby={`${tabsBaseId}-tab-${activeTab}`}
+        className="space-y-2 border-t border-[#C43670]/25 pt-3"
+      >
+        {activeTab === 'custom' ? (
+          <div data-my-mix-panel="true" className="space-y-2">
+            {chosenMemeIds.length === 0 ? (
+              <p className="text-xs font-semibold text-[#6B1B3D]">
+                Tap &ldquo;Mix&rdquo; on any Built-in, Upload, Library, or Album photo to build your own deck.
+              </p>
+            ) : (
+              <>
+                <div className="grid max-h-[260px] grid-cols-2 gap-2 overflow-y-auto pr-0.5">
+                  {chosenMemeIds.map((id) => {
+                    const meme = catalogById.get(id);
+                    if (!meme) return null;
+                    return (
+                      <MemeTile
+                        key={id}
+                        meme={meme}
+                        isSelected={selectedMeme?.id === id}
+                        isInMix
+                        disabled={controlsLocked}
+                        onSelect={onSelectMeme}
+                        onToggleMix={onToggleChosenMeme}
+                        crossOrigin={meme.requiresCors ? 'anonymous' : undefined}
+                      />
+                    );
+                  })}
+                </div>
                 <button
-                  key={mode}
                   type="button"
                   disabled={controlsLocked}
-                  aria-pressed={active}
-                  onClick={() => onStripModeChange?.(mode)}
-                  className={`inline-flex min-h-11 items-center justify-center gap-1 rounded-[16px] border-2 border-[#C43670] px-2 py-1.5 text-xs font-bold text-[#6B1B3D] ${PRESS_FX} ${
-                    active
-                      ? 'bg-[#F283AF] shadow-[0_2px_0_#C43670]'
-                      : 'bg-[#FBF4EB] hover:bg-[#FBC2D6] disabled:hover:bg-[#FBF4EB]'
-                  }`}
+                  onClick={onClearChosenMix}
+                  className={`inline-flex min-h-11 items-center rounded-[14px] px-2 text-xs font-bold text-[#6B1B3D] underline decoration-2 underline-offset-2 hover:bg-[#FBC2D6] ${PRESS_FX}`}
                 >
-                  {mode === 'roulette' ? (
-                    <Shuffle className="h-3 w-3 text-[#6B1B3D]" aria-hidden="true" />
-                  ) : (
-                    <Layers className="h-3 w-3 text-[#6B1B3D]" aria-hidden="true" />
-                  )}
-                  <span>{label}</span>
+                  Clear My Mix
                 </button>
-              );
-            })}
+              </>
+            )}
           </div>
-        ) : null}
-      </div>
-
-      {/* Reference Meme Source Browser */}
-      <div className="space-y-2 border-t-2 border-[#C43670]/25 pt-2.5">
-        <div role="group" aria-label="Reference meme source" className="grid grid-cols-4 gap-1">
-          {SOURCE_TABS.map(({ id, label, icon: Icon }) => {
-            const active = sourceTab === id;
-            return (
-              <button
-                key={id}
-                type="button"
-                aria-pressed={active}
-                onClick={() => setSourceTab(id)}
-                className={`inline-flex min-h-11 flex-col items-center justify-center gap-0.5 rounded-[14px] border-2 border-[#C43670] px-1 py-1 text-[11px] font-bold text-[#6B1B3D] ${PRESS_FX} ${
-                  active
-                    ? 'bg-[#F3CC97] shadow-[0_2px_0_#C43670]'
-                    : 'bg-[#FBF4EB] hover:bg-[#FBC2D6]'
-                }`}
-              >
-                <Icon className="h-3.5 w-3.5 text-[#C43670]" aria-hidden="true" />
-                <span>{label}</span>
-              </button>
-            );
-          })}
-        </div>
-
-        {sourceTab === 'packs' ? (
+        ) : activeTab === 'builtin' ? (
           <div className="space-y-2">
             <div className="flex flex-wrap items-center gap-1.5">
-              {packs.map((pack) => {
+              {[...packs, { id: 'all', label: 'All' }].map((pack) => {
                 const active = selectedPackId === pack.id;
                 return (
                   <button
@@ -469,91 +392,38 @@ export function MemePickerPanel({
                     disabled={controlsLocked}
                     aria-pressed={active}
                     onClick={() => onSelectedPackIdChange?.(pack.id)}
-                    className={`inline-flex min-h-11 items-center rounded-full border-2 border-[#C43670] px-2.5 py-1 text-xs font-bold text-[#6B1B3D] ${PRESS_FX} ${
+                    className={`inline-flex min-h-11 min-w-11 items-center justify-center rounded-full border-2 px-3 py-1 text-xs font-bold text-[#6B1B3D] ${PRESS_FX} ${
                       active
-                        ? 'bg-[#F3CC97] shadow-[0_2px_0_#C43670]'
-                        : 'bg-[#FBF4EB] hover:bg-[#FBC2D6]'
+                        ? 'border-[#C43670] bg-[#F3CC97]'
+                        : 'border-[#C43670]/40 bg-[#FBF4EB] hover:bg-[#FBD9E5]'
                     }`}
                   >
                     {pack.label}
                   </button>
                 );
               })}
-              <button
-                type="button"
-                disabled={controlsLocked}
-                aria-pressed={selectedPackId === 'all'}
-                onClick={() => onSelectedPackIdChange?.('all')}
-                className={`inline-flex min-h-11 items-center rounded-full border-2 border-[#C43670] px-2.5 py-1 text-xs font-bold text-[#6B1B3D] ${PRESS_FX} ${
-                  selectedPackId === 'all'
-                    ? 'bg-[#F3CC97] shadow-[0_2px_0_#C43670]'
-                    : 'bg-[#FBF4EB] hover:bg-[#FBC2D6]'
-                }`}
-              >
-                All
-              </button>
             </div>
 
             <div className="grid max-h-[260px] grid-cols-2 gap-2 overflow-y-auto pr-0.5">
-              {visibleSystemMemes.map((meme) => {
-                const isSelected = selectedMeme?.id === meme.id;
-                const isInMix = chosenSet.has(meme.id);
-                return (
-                  <div
-                    key={meme.id}
-                    className={`relative flex flex-col overflow-hidden rounded-[16px] border-2 border-[#C43670] ${
-                      isSelected ? 'bg-[#F3CC97] shadow-[0_2px_0_#C43670]' : 'bg-[#FBF4EB]'
-                    }`}
-                  >
-                    <button
-                      type="button"
-                      disabled={controlsLocked}
-                      aria-pressed={isSelected}
-                      onClick={() => onSelectMeme?.(meme)}
-                      className="flex min-h-11 flex-col text-left text-xs font-bold text-[#6B1B3D] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#C43670]"
-                    >
-                      <span className="relative block aspect-square w-full border-b-2 border-[#C43670]/40 bg-[#1E1E20]">
-                        <img
-                          src={meme.imageUrl}
-                          alt=""
-                          aria-hidden="true"
-                          className="h-full w-full object-cover"
-                        />
-                        {isSelected ? (
-                          <span
-                            aria-hidden="true"
-                            className="absolute top-1 right-1 inline-flex h-5 w-5 items-center justify-center rounded-full border-2 border-[#C43670] bg-[#FBF4EB] text-[#6B1B3D]"
-                          >
-                            <Check className="h-3 w-3 stroke-[3]" />
-                          </span>
-                        ) : null}
-                      </span>
-                      <span className="line-clamp-2 px-2 py-1.5 text-xs leading-tight font-bold text-[#6B1B3D]">
-                        {meme.title}
-                      </span>
-                    </button>
-                    <button
-                      type="button"
-                      disabled={controlsLocked}
-                      aria-pressed={isInMix}
-                      aria-label={`${isInMix ? 'Remove' : 'Add'} ${meme.title} ${isInMix ? 'from' : 'to'} Chosen Mix`}
-                      onClick={() => onToggleChosenMeme?.(meme)}
-                      className={`border-t-2 border-[#C43670]/30 px-2 py-1 text-[11px] font-extrabold text-[#6B1B3D] transition-colors ${
-                        isInMix ? 'bg-[#F283AF]' : 'bg-[#FBD9E5] hover:bg-[#F3CC97]'
-                      }`}
-                    >
-                      {isInMix ? '✓ In Mix' : '+ Mix'}
-                    </button>
-                  </div>
-                );
-              })}
+              {visibleSystemMemes.map((meme) => (
+                <MemeTile
+                  key={meme.id}
+                  meme={meme}
+                  thumbUrl={meme.imageUrl}
+                  isSelected={selectedMeme?.id === meme.id}
+                  isInMix={chosenSet.has(meme.id)}
+                  disabled={controlsLocked}
+                  onSelect={onSelectMeme}
+                  onToggleMix={onToggleChosenMeme}
+                />
+              ))}
             </div>
           </div>
-        ) : sourceTab === 'upload' ? (
+        ) : activeTab === 'uploads' ? (
           <div className="space-y-2.5">
             <div className="space-y-1">
               <label htmlFor={customTitleId} className="block text-xs font-bold text-[#6B1B3D]">
-                Meme Caption (optional)
+                Label / Set Name (optional)
               </label>
               <input
                 id={customTitleId}
@@ -563,7 +433,7 @@ export function MemePickerPanel({
                 value={customTitle}
                 placeholder="e.g. Reaction Pack"
                 onChange={(event) => setCustomTitle(event.target.value)}
-                className="min-h-11 w-full rounded-[16px] border-2 border-[#C43670] bg-[#FBF4EB] px-3 py-2 text-base font-semibold text-[#6B1B3D] placeholder:text-[#9B5672] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#C43670] sm:text-xs"
+                className={`min-h-11 w-full rounded-[16px] border-2 border-[#C43670] bg-[#FBF4EB] px-3 py-2 text-base font-semibold text-[#6B1B3D] placeholder:text-[#9B5672] ${FOCUS_RING} sm:text-xs`}
               />
             </div>
 
@@ -586,20 +456,20 @@ export function MemePickerPanel({
               onDragLeave={() => setIsDraggingFiles(false)}
               onDrop={handleDrop}
               className={`rounded-[16px] border-2 border-dashed border-[#C43670] p-2.5 text-center transition-colors ${
-                isDraggingFiles ? 'bg-[#F3CC97]' : 'bg-[#FBF4EB]'
+                isDraggingFiles ? 'bg-[#FBC2D6]' : 'bg-[#FBF4EB]'
               }`}
             >
               <button
                 type="button"
                 disabled={controlsLocked}
                 onClick={() => fileInputRef.current?.click?.()}
-                className={`flex min-h-11 w-full items-center justify-center gap-2 rounded-[14px] border-2 border-[#C43670] bg-[#FBD9E5] px-3 py-2 text-xs font-bold text-[#6B1B3D] shadow-[0_2px_0_#C43670] hover:bg-[#F3CC97] ${PRESS_FX}`}
+                className={`flex min-h-11 w-full items-center justify-center gap-2 rounded-[14px] border-2 border-[#C43670] bg-[#FBD9E5] px-3 py-2 text-xs font-bold text-[#6B1B3D] shadow-[0_2px_0_#C43670] hover:bg-[#FBC2D6] ${PRESS_FX}`}
               >
                 <Upload className="h-4 w-4 text-[#C43670]" aria-hidden="true" />
                 <span>Upload Meme Photos (Multi-Select)</span>
               </button>
-              <p className="mt-1.5 text-xs font-semibold text-[#9B5672]">
-                Drop or select multiple JPEG, PNG, WebP, or GIF files · saved locally on this device
+              <p className="mt-1.5 text-xs font-semibold text-[#6B1B3D]">
+                Drop or select JPEG, PNG, WebP, or GIF files · kept on this device only
               </p>
             </div>
 
@@ -621,82 +491,125 @@ export function MemePickerPanel({
               <div className="space-y-2">
                 <div className="flex items-center justify-between gap-2">
                   <p className="text-xs font-extrabold text-[#6B1B3D]">
-                    Your Uploaded Set ({customMemes.length})
+                    Your uploads <span className="tabular-nums">({customMemes.length})</span>
                   </p>
-                  <button
-                    type="button"
-                    disabled={controlsLocked}
-                    onClick={onClearCustomMemes}
-                    className="text-xs font-extrabold text-[#C43670] underline decoration-2 underline-offset-2 hover:text-[#6B1B3D] disabled:opacity-50"
-                  >
-                    Clear All
-                  </button>
+                  {!confirmingClearAll ? (
+                    <button
+                      ref={clearAllBtnRef}
+                      type="button"
+                      disabled={controlsLocked}
+                      onClick={() => setConfirmingClearAll(true)}
+                      className={`inline-flex min-h-11 items-center rounded-[14px] px-2 text-xs font-bold text-[#6B1B3D] underline decoration-2 underline-offset-2 hover:bg-[#FBC2D6] ${PRESS_FX}`}
+                    >
+                      Clear All
+                    </button>
+                  ) : null}
                 </div>
 
-                <div className="max-h-[200px] space-y-1.5 overflow-y-auto pr-0.5">
+                {confirmingClearAll ? (
+                  <div
+                    role="alertdialog"
+                    aria-label="Confirm clear all uploads"
+                    data-clear-all-confirm="true"
+                    className="space-y-2 rounded-[16px] border-2 border-[#C43670] bg-[#FBC2D6] p-2.5 text-xs font-semibold text-[#6B1B3D]"
+                  >
+                    <p>
+                      Remove all {customMemes.length} uploaded memes from this device? This can&rsquo;t be undone.
+                    </p>
+                    <div className="flex flex-wrap justify-end gap-1.5">
+                      <button
+                        ref={keepUploadsBtnRef}
+                        type="button"
+                        onClick={() => {
+                          setConfirmingClearAll(false);
+                          window.requestAnimationFrame(() => {
+                            clearAllBtnRef.current?.focus?.();
+                          });
+                        }}
+                        className={`inline-flex min-h-11 items-center rounded-[14px] border-2 border-[#C43670] bg-[#FBF4EB] px-3 text-xs font-bold text-[#6B1B3D] ${PRESS_FX}`}
+                      >
+                        Keep Uploads
+                      </button>
+                      <button
+                        type="button"
+                        disabled={controlsLocked}
+                        onClick={() => {
+                          setConfirmingClearAll(false);
+                          onClearCustomMemes?.();
+                        }}
+                        className={`inline-flex min-h-11 items-center rounded-[14px] border-2 border-[#C43670] bg-[#C43670] px-3 text-xs font-bold text-[#FBF4EB] ${PRESS_FX}`}
+                      >
+                        Remove All
+                      </button>
+                    </div>
+                  </div>
+                ) : null}
+
+                <ul className="max-h-[200px] space-y-1.5 overflow-y-auto pr-0.5">
                   {customMemes.map((item) => {
                     const isSelected = selectedMeme?.id === item.id;
                     const isInMix = chosenSet.has(item.id);
                     return (
-                      <div
+                      <li
                         key={item.id}
-                        className={`flex items-center gap-1.5 rounded-[16px] border-2 border-[#C43670] p-1.5 ${
+                        className={`flex items-center gap-1.5 rounded-[16px] p-1.5 ${
                           isSelected ? 'bg-[#F3CC97]' : 'bg-[#FBF4EB]'
                         }`}
                       >
                         <button
                           type="button"
                           disabled={controlsLocked}
+                          aria-pressed={isSelected}
                           onClick={() => onSelectMeme?.(item)}
-                          className="flex min-h-11 min-w-0 flex-1 items-center gap-2 text-left focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#C43670]"
+                          className={`flex min-h-11 min-w-0 flex-1 items-center gap-2 rounded-[14px] text-left ${FOCUS_RING}`}
                         >
                           <img
                             src={item.imageUrl}
                             alt=""
                             aria-hidden="true"
-                            className="h-10 w-10 shrink-0 rounded-[12px] border border-[#C43670] bg-[#1E1E20] object-cover"
+                            className="h-10 w-10 shrink-0 rounded-[14px] bg-[#1E1E20] object-cover"
                           />
-                          <span className="truncate text-xs font-bold text-[#6B1B3D]">
-                            {item.title}
-                          </span>
+                          <span className="truncate text-xs font-bold text-[#6B1B3D]">{item.title}</span>
                         </button>
                         <button
                           type="button"
                           disabled={controlsLocked}
                           aria-pressed={isInMix}
-                          aria-label={`${isInMix ? 'Remove' : 'Add'} ${item.title} ${isInMix ? 'from' : 'to'} Chosen Mix`}
+                          aria-label={`${isInMix ? 'Remove' : 'Add'} ${item.title} ${isInMix ? 'from' : 'to'} My Mix`}
                           onClick={() => onToggleChosenMeme?.(item)}
-                          className={`inline-flex min-h-11 shrink-0 items-center rounded-[12px] border-2 border-[#C43670] px-2 text-[11px] font-extrabold text-[#6B1B3D] ${
-                            isInMix ? 'bg-[#F283AF]' : 'bg-[#FBD9E5] hover:bg-[#F3CC97]'
+                          className={`inline-flex min-h-11 min-w-11 shrink-0 items-center justify-center rounded-[14px] text-xs font-bold text-[#6B1B3D] ${PRESS_FX} ${
+                            isInMix ? 'bg-[#F283AF]' : 'bg-[#FBD9E5] hover:bg-[#FBC2D6]'
                           }`}
                         >
-                          {isInMix ? '✓' : <Plus className="h-3.5 w-3.5" aria-hidden="true" />}
+                          {isInMix ? (
+                            <Check className="h-4 w-4 stroke-[3]" aria-hidden="true" />
+                          ) : (
+                            <Plus className="h-4 w-4" aria-hidden="true" />
+                          )}
                         </button>
                         <button
                           type="button"
                           disabled={controlsLocked}
                           aria-label={`Remove ${item.title}`}
                           onClick={() => onRemoveCustomMeme?.(item.id)}
-                          className="inline-flex min-h-11 min-w-11 shrink-0 items-center justify-center rounded-[14px] text-[#6B1B3D] hover:bg-[#FBC2D6] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#C43670] disabled:opacity-50"
+                          className={`inline-flex min-h-11 min-w-11 shrink-0 items-center justify-center rounded-[14px] text-[#6B1B3D] hover:bg-[#FBC2D6] ${PRESS_FX}`}
                         >
                           <Trash2 className="h-4 w-4" aria-hidden="true" />
                         </button>
-                      </div>
+                      </li>
                     );
                   })}
-                </div>
+                </ul>
 
                 {typeof onSaveUploadsAsAlbum === 'function' ? (
-                  <div className="space-y-2 border-t-2 border-[#C43670]/20 pt-2">
+                  <div className="space-y-2 border-t border-[#C43670]/25 pt-2">
                     {showSaveAlbumForm ? (
                       <form
                         onSubmit={(event) => void handleSaveAlbumSubmit(event)}
-                        className="space-y-2 rounded-[16px] border-2 border-[#C43670] bg-[#FBF4EB] p-2.5"
+                        aria-describedby={saveAlbumNoteId}
+                        className="space-y-2"
                       >
-                        <label
-                          htmlFor={saveAlbumTitleId}
-                          className="block text-xs font-bold text-[#6B1B3D]"
-                        >
+                        <label htmlFor={saveAlbumTitleId} className="block text-xs font-bold text-[#6B1B3D]">
                           Album Name
                         </label>
                         <input
@@ -707,14 +620,25 @@ export function MemePickerPanel({
                           disabled={saveUploadsAlbumState.status === 'saving'}
                           value={saveAlbumTitle}
                           onChange={(event) => setSaveAlbumTitle(event.target.value)}
-                          className="min-h-11 w-full rounded-[14px] border-2 border-[#C43670] bg-[#FBF4EB] px-3 py-1.5 text-base font-semibold text-[#6B1B3D] sm:text-xs"
+                          className={`min-h-11 w-full rounded-[14px] border-2 border-[#C43670] bg-[#FBF4EB] px-3 py-1.5 text-base font-semibold text-[#6B1B3D] ${FOCUS_RING} sm:text-xs`}
                         />
+                        <p
+                          id={saveAlbumNoteId}
+                          data-save-album-disclosure="true"
+                          className="text-xs font-semibold text-[#6B1B3D]"
+                        >
+                          Uploads up to {MAX_ALBUM_SAVE_FILES} memes to your cloud Library and counts
+                          toward your 5 GB storage. GIFs are saved as still PNGs.
+                          {customMemes.length > MAX_ALBUM_SAVE_FILES
+                            ? ` Only the first ${MAX_ALBUM_SAVE_FILES} of ${customMemes.length} will be saved.`
+                            : ''}
+                        </p>
                         <div className="flex items-center justify-end gap-1.5">
                           <button
                             type="button"
                             disabled={saveUploadsAlbumState.status === 'saving'}
                             onClick={() => setShowSaveAlbumForm(false)}
-                            className={`inline-flex min-h-11 items-center rounded-[14px] border-2 border-[#C43670] bg-[#FBD9E5] px-3 py-1.5 text-xs font-bold text-[#6B1B3D] ${PRESS_FX}`}
+                            className={`inline-flex min-h-11 items-center rounded-[14px] border-2 border-[#C43670] bg-[#FBF4EB] px-3 py-1.5 text-xs font-bold text-[#6B1B3D] ${PRESS_FX}`}
                           >
                             Cancel
                           </button>
@@ -724,11 +648,7 @@ export function MemePickerPanel({
                             className={`inline-flex min-h-11 items-center gap-1 rounded-[14px] border-2 border-[#C43670] bg-[#C43670] px-3 py-1.5 text-xs font-bold text-[#FBF4EB] shadow-[0_2px_0_#6B1B3D] hover:bg-[#F283AF] hover:text-[#6B1B3D] ${PRESS_FX}`}
                           >
                             <FolderPlus className="h-3.5 w-3.5" aria-hidden="true" />
-                            <span>
-                              {saveUploadsAlbumState.status === 'saving'
-                                ? 'Saving…'
-                                : 'Save Album'}
-                            </span>
+                            <span>{saveUploadsAlbumState.status === 'saving' ? 'Saving…' : 'Save Album'}</span>
                           </button>
                         </div>
                       </form>
@@ -737,7 +657,7 @@ export function MemePickerPanel({
                         type="button"
                         disabled={controlsLocked || saveUploadsAlbumState.status === 'saving'}
                         onClick={() => setShowSaveAlbumForm(true)}
-                        className={`flex min-h-11 w-full items-center justify-center gap-1.5 rounded-[14px] border-2 border-[#C43670] bg-[#FBF4EB] px-3 py-2 text-xs font-bold text-[#6B1B3D] shadow-[0_2px_0_#C43670] hover:bg-[#F3CC97] ${PRESS_FX}`}
+                        className={`flex min-h-11 w-full items-center justify-center gap-1.5 rounded-[14px] border-2 border-[#C43670] bg-[#FBF4EB] px-3 py-2 text-xs font-bold text-[#6B1B3D] hover:bg-[#FBD9E5] ${PRESS_FX}`}
                       >
                         <FolderPlus className="h-3.5 w-3.5 text-[#C43670]" aria-hidden="true" />
                         <span>Save Set as Album</span>
@@ -747,14 +667,14 @@ export function MemePickerPanel({
                     {saveUploadsAlbumState.message ? (
                       <p
                         role={saveUploadsAlbumState.status === 'error' ? 'alert' : 'status'}
-                        className={`flex items-center gap-1.5 rounded-[14px] border-2 border-[#C43670] px-2.5 py-1.5 text-xs font-semibold text-[#6B1B3D] ${
-                          saveUploadsAlbumState.status === 'error' ? 'bg-[#FBC2D6]' : 'bg-[#F3CC97]'
+                        className={`flex items-start gap-1.5 rounded-[14px] border-2 border-[#C43670] px-2.5 py-1.5 text-xs font-semibold text-[#6B1B3D] ${
+                          saveUploadsAlbumState.status === 'error' ? 'bg-[#FBC2D6]' : 'bg-[#FBF4EB]'
                         }`}
                       >
                         {saveUploadsAlbumState.status === 'error' ? (
-                          <AlertCircle className="h-3.5 w-3.5 shrink-0" aria-hidden="true" />
+                          <AlertCircle className="mt-0.5 h-3.5 w-3.5 shrink-0" aria-hidden="true" />
                         ) : (
-                          <CheckCircle2 className="h-3.5 w-3.5 shrink-0" aria-hidden="true" />
+                          <CheckCircle2 className="mt-0.5 h-3.5 w-3.5 shrink-0" aria-hidden="true" />
                         )}
                         <span>{saveUploadsAlbumState.message}</span>
                       </p>
@@ -764,7 +684,7 @@ export function MemePickerPanel({
               </div>
             ) : null}
           </div>
-        ) : sourceTab === 'library' ? (
+        ) : activeTab === 'library' ? (
           <div className="space-y-2">
             {libraryQuery.isLoading ? (
               <p role="status" className="py-4 text-center text-xs font-bold text-[#6B1B3D]">
@@ -779,86 +699,52 @@ export function MemePickerPanel({
                 <button
                   type="button"
                   onClick={() => void libraryQuery.refetch()}
-                  className={`inline-flex min-h-11 items-center rounded-[16px] border-2 border-[#C43670] bg-[#FBF4EB] px-3 py-1.5 text-xs font-bold text-[#6B1B3D] shadow-[0_2px_0_#C43670] ${PRESS_FX}`}
+                  className={`inline-flex min-h-11 items-center rounded-[16px] border-2 border-[#C43670] bg-[#FBF4EB] px-3 py-1.5 text-xs font-bold text-[#6B1B3D] ${PRESS_FX}`}
                 >
                   Retry
                 </button>
               </div>
-            ) : (libraryQuery.data?.photos ?? []).length === 0 ? (
-              <p className="rounded-[16px] border-2 border-[#C43670] bg-[#FBF4EB] p-3 text-center text-xs font-semibold text-[#6B1B3D]">
-                No photos in your library yet. Upload meme photos or use System packs!
+            ) : libraryPhotos.length === 0 ? (
+              <p className="p-3 text-center text-xs font-semibold text-[#6B1B3D]">
+                No photos in your library yet. Upload meme photos or use Built-in packs.
               </p>
             ) : (
-              <div className="grid max-h-[260px] grid-cols-2 gap-2 overflow-y-auto pr-0.5">
-                {(libraryQuery.data?.photos ?? []).map((photo) => {
-                  const entry = createLibraryMemeEntry(photo);
-                  if (!entry) {
-                    return null;
-                  }
-                  const isSelected = selectedMeme?.id === entry.id;
-                  const isInMix = chosenSet.has(entry.id);
-                  return (
-                    <div
-                      key={photo.id}
-                      className={`flex flex-col overflow-hidden rounded-[16px] border-2 border-[#C43670] ${
-                        isSelected ? 'bg-[#F3CC97] shadow-[0_2px_0_#C43670]' : 'bg-[#FBF4EB]'
-                      }`}
-                    >
-                      <button
-                        type="button"
+              <>
+                <p className="text-xs font-semibold text-[#6B1B3D]">Latest {libraryPhotos.length} photos</p>
+                <div className="grid max-h-[260px] grid-cols-2 gap-2 overflow-y-auto pr-0.5">
+                  {libraryPhotos.map((photo) => {
+                    const entry = createLibraryMemeEntry(photo);
+                    if (!entry) {
+                      return null;
+                    }
+                    return (
+                      <MemeTile
+                        key={photo.id}
+                        meme={entry}
+                        thumbUrl={entry.thumbnailUrl}
+                        crossOrigin="anonymous"
+                        isSelected={selectedMeme?.id === entry.id}
+                        isInMix={chosenSet.has(entry.id)}
                         disabled={controlsLocked}
-                        aria-pressed={isSelected}
-                        onClick={() => onSelectMeme?.(entry)}
-                        className="flex min-h-11 flex-col text-left text-xs font-bold text-[#6B1B3D] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#C43670]"
-                      >
-                        <span className="relative block aspect-square w-full border-b-2 border-[#C43670]/40 bg-[#1E1E20]">
-                          <img
-                            src={entry.thumbnailUrl}
-                            alt={entry.title}
-                            crossOrigin="anonymous"
-                            className="h-full w-full object-cover"
-                          />
-                          {isSelected ? (
-                            <span
-                              aria-hidden="true"
-                              className="absolute top-1 right-1 inline-flex h-5 w-5 items-center justify-center rounded-full border-2 border-[#C43670] bg-[#FBF4EB] text-[#6B1B3D]"
-                            >
-                              <Check className="h-3 w-3 stroke-[3]" />
-                            </span>
-                          ) : null}
-                        </span>
-                        <span className="truncate px-2 py-1.5 text-xs font-bold text-[#6B1B3D]">
-                          {entry.title}
-                        </span>
-                      </button>
-                      <button
-                        type="button"
-                        disabled={controlsLocked}
-                        aria-pressed={isInMix}
-                        aria-label={`${isInMix ? 'Remove' : 'Add'} ${entry.title} ${isInMix ? 'from' : 'to'} Chosen Mix`}
-                        onClick={() => onToggleChosenMeme?.(entry)}
-                        className={`border-t-2 border-[#C43670]/30 px-2 py-1 text-[11px] font-extrabold text-[#6B1B3D] transition-colors ${
-                          isInMix ? 'bg-[#F283AF]' : 'bg-[#FBD9E5] hover:bg-[#F3CC97]'
-                        }`}
-                      >
-                        {isInMix ? '✓ In Mix' : '+ Mix'}
-                      </button>
-                    </div>
-                  );
-                })}
-              </div>
+                        onSelect={onSelectMeme}
+                        onToggleMix={onToggleChosenMeme}
+                      />
+                    );
+                  })}
+                </div>
+              </>
             )}
           </div>
         ) : (
           <div className="space-y-2">
             {albums.length === 0 ? (
-              <p className="rounded-[16px] border-2 border-[#C43670] bg-[#FBF4EB] p-3 text-center text-xs font-semibold text-[#6B1B3D]">
-                No albums yet. Upload meme photos and tap &ldquo;Save Set as Album&rdquo; to create one!
+              <p className="p-3 text-center text-xs font-semibold text-[#6B1B3D]">
+                No albums yet. Upload meme photos and tap &ldquo;Save Set as Album&rdquo; to create one.
               </p>
             ) : (
               <div className="max-h-[240px] space-y-1.5 overflow-y-auto pr-0.5">
                 {albums.map((album) => {
-                  const isActive = deckScope === 'album' && selectedMemeAlbumId === album.id;
+                  const isActive = selectedMemeAlbumId === album.id;
                   return (
                     <button
                       key={album.id}
@@ -869,17 +755,17 @@ export function MemePickerPanel({
                         onDeckScopeChange?.('album');
                         onSelectMemeAlbum?.(album.id, null, album.title);
                       }}
-                      className={`flex min-h-11 w-full items-center justify-between gap-2 rounded-[16px] border-2 border-[#C43670] px-3 py-2 text-left text-xs font-bold text-[#6B1B3D] ${PRESS_FX} ${
+                      className={`flex min-h-11 w-full items-center justify-between gap-2 rounded-[16px] border-2 px-3 py-2 text-left text-xs font-bold text-[#6B1B3D] ${PRESS_FX} ${
                         isActive
-                          ? 'bg-[#F3CC97] shadow-[0_2px_0_#C43670]'
-                          : 'bg-[#FBF4EB] hover:bg-[#FBC2D6]'
+                          ? 'border-[#C43670] bg-[#F3CC97]'
+                          : 'border-[#C43670]/30 bg-[#FBF4EB] hover:bg-[#FBD9E5]'
                       }`}
                     >
                       <span className="flex min-w-0 items-center gap-2">
                         <FolderHeart className="h-4 w-4 shrink-0 text-[#C43670]" aria-hidden="true" />
                         <span className="truncate">{album.title}</span>
                       </span>
-                      <span className="shrink-0 rounded-full bg-[#FBD9E5] px-2 py-0.5 text-[11px] font-extrabold tabular-nums text-[#6B1B3D]">
+                      <span className="shrink-0 rounded-full bg-[#FBD9E5] px-2 py-0.5 text-xs font-bold tabular-nums text-[#6B1B3D]">
                         {album.photoCount ?? 0}
                       </span>
                     </button>
@@ -893,12 +779,35 @@ export function MemePickerPanel({
                 Loading album photos…
               </p>
             ) : selectedMemeAlbumId && albumDetailQuery.isError ? (
-              <p
+              <div
                 role="alert"
-                className="rounded-[14px] border-2 border-[#C43670] bg-[#FBC2D6] px-2.5 py-1.5 text-xs font-semibold text-[#6B1B3D]"
+                className="flex flex-wrap items-center justify-between gap-2 rounded-[14px] border-2 border-[#C43670] bg-[#FBC2D6] px-2.5 py-1.5 text-xs font-semibold text-[#6B1B3D]"
               >
-                Unable to load photos from this album.
-              </p>
+                <span>Unable to load photos from this album.</span>
+                <button
+                  type="button"
+                  onClick={() => void albumDetailQuery.refetch()}
+                  className={`inline-flex min-h-11 items-center rounded-[14px] border-2 border-[#C43670] bg-[#FBF4EB] px-3 text-xs font-bold text-[#6B1B3D] ${PRESS_FX}`}
+                >
+                  Retry
+                </button>
+              </div>
+            ) : selectedMemeAlbumId && deckScope === 'album' && activeDeck.length > 0 ? (
+              <div className="grid max-h-[180px] grid-cols-2 gap-2 overflow-y-auto border-t border-[#C43670]/25 pt-2 pr-0.5">
+                {activeDeck.map((entry) => (
+                  <MemeTile
+                    key={entry.id}
+                    meme={entry}
+                    thumbUrl={entry.thumbnailUrl}
+                    crossOrigin={entry.requiresCors ? 'anonymous' : undefined}
+                    isSelected={selectedMeme?.id === entry.id}
+                    isInMix={chosenSet.has(entry.id)}
+                    disabled={controlsLocked}
+                    onSelect={onSelectMeme}
+                    onToggleMix={onToggleChosenMeme}
+                  />
+                ))}
+              </div>
             ) : null}
           </div>
         )}

@@ -5,6 +5,7 @@ import {
   computeMemeLayoutGeometry,
   formatMemeChallengeFilename,
   getAvailableLayoutsForShotCount,
+  MEME_FRAME_THEME_CONFIGS,
   resolveLayoutForShotCount,
 } from './meme-compositor';
 
@@ -156,10 +157,11 @@ describe('meme-compositor', () => {
     expect(scratch.ctx.putImageData).toHaveBeenCalledTimes(3);
   });
 
-  it('formats readable filenames for solo/duo and single/multi-shot captures', () => {
+  it('formats readable filenames for solo/duo and single/multi-shot captures and uses AA+ Blush footer ink', () => {
     const fixedDate = new Date(2026, 11, 2, 9, 5);
     expect(
       formatMemeChallengeFilename({ playersMode: 'duo', shotCount: 4, extension: 'webp', now: fixedDate })
     ).toBe('photostudio-meme-duo-4strip-2026-12-02-0905.webp');
+    expect(MEME_FRAME_THEME_CONFIGS.blush_stationery.mutedInk).toBe('#6B1B3D');
   });
 });

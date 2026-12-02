@@ -2,6 +2,8 @@ import {
   BOOTH_COUNTDOWN_SECONDS,
   BOOTH_FILTER_PRESETS,
   MAX_BATCH_FILES,
+  MEME_CHALLENGE_SHOT_COUNTS,
+  MEME_CHALLENGE_STRIP_MODES,
 } from '@photostudio/shared';
 import { useQueryClient } from '@tanstack/react-query';
 import {
@@ -9,20 +11,28 @@ import {
   Camera,
   Check,
   CheckCircle2,
+  Columns2,
   Download,
   Eye,
   FlipHorizontal,
   FolderPlus,
   Images,
+  Layers,
+  Pause,
+  Play,
   RefreshCw,
   RotateCcw,
   Save,
   Share2,
   ShieldCheck,
+  Shuffle,
   Sliders,
   Sparkles,
   SwitchCamera,
+  Timer,
   Upload,
+  User,
+  Users,
   X,
 } from 'lucide-react';
 import { useCallback, useEffect, useId, useMemo, useRef, useState } from 'react';
@@ -50,9 +60,11 @@ import {
 import {
   buildMemeChallengeQueue,
   getDefaultSystemMemes,
+  handleTablistKeyDown,
   loadMemeImage,
   loadSystemMemeManifest,
   pickRandomMeme,
+  prepareMemeUploadsForLibrary,
   resolveActiveMemeDeck,
   SYSTEM_PHOTO_MEMES,
 } from '../../lib/meme-presets';
@@ -326,15 +338,22 @@ export function PhotoBoothView({
   const albumSelectId = useId();
   const newAlbumTitleId = useId();
   const newAlbumDateId = useId();
+  const sidebarTabsBaseId = useId();
 
   const viewfinderRef = useRef(null);
   const shutterBtnRef = useRef(null);
   const cancelCountdownBtnRef = useRef(null);
+  const resumeStripBtnRef = useRef(null);
+  const continueStripBtnRef = useRef(null);
   const reviewPrimaryBtnRef = useRef(null);
   const retakeBtnRef = useRef(null);
   const keepPhotoBtnRef = useRef(null);
   const newAlbumTriggerRef = useRef(null);
   const newAlbumTitleInputRef = useRef(null);
+  const mobileDeckTriggerRef = useRef(null);
+  const mobileDeckDrawerRef = useRef(null);
+  const mobileDeckCloseBtnRef = useRef(null);
+  const mobileDeckReturnFocusRef = useRef(null);
   const videoRef = useRef(null);
   const rawCanvasRef = useRef(null);
   const canvasRef = useRef(null);
@@ -351,6 +370,8 @@ export function PhotoBoothView({
   const frontMirroredRef = useRef(true);
   const comparePointerIdRef = useRef(null);
   const activePreviewUrlRef = useRef(null);
+  const rawSwatchUrlRef = useRef(null);
+  const unfilteredMemePreviewRef = useRef({ key: '', url: null });
   const customMemesRef = useRef([]);
   const memeStripSessionRef = useRef(null);
   const isMountedRef = useRef(true);
@@ -380,7 +401,7 @@ export function PhotoBoothView({
   const [albumMemePhotos, setAlbumMemePhotos] = useState([]);
   const [selectedMeme, setSelectedMeme] = useState(() => SYSTEM_PHOTO_MEMES[0]);
   const [isSpinningMeme, setIsSpinningMeme] = useState(false);
-  const [requestedMemeSourceTab, setRequestedMemeSourceTab] = useState(null);
+  const [isMobileDeckOpen, setIsMobileDeckOpen] = useState(false);
   const [saveUploadsAlbumState, setSaveUploadsAlbumState] = useState({ status: 'idle', message: '' });
   const [memeSidebarTab, setMemeSidebarTab] = useState('challenge');
   const [memeLayout, setMemeLayout] = useState('side_by_side');
@@ -388,7 +409,10 @@ export function PhotoBoothView({
   const [showMemeCaptions, setShowMemeCaptions] = useState(true);
   const [capturedMemeShots, setCapturedMemeShots] = useState(null);
   const [memeStripSession, setMemeStripSession] = useState(null);
+  const [confirmingStripCancel, setConfirmingStripCancel] = useState(false);
   const [retakingShotIndex, setRetakingShotIndex] = useState(null);
+  const [savedMemeSignature, setSavedMemeSignature] = useState(null);
+  const [unfilteredMemePreviewUrl, setUnfilteredMemePreviewUrl] = useState(null);
 
   const [facingMode, setFacingMode] = useState('user');
   const [mirrored, setMirrored] = useState(true);
@@ -433,6 +457,15 @@ export function PhotoBoothView({
   const isReviewing = Boolean(captured && retakingShotIndex === null);
   isReviewingRef.current = isReviewing;
   const isCountdownActive = activeCountdown !== null;
+  const currentMemeEditSignature = captured?.isMemeChallenge
+    ? `${resolveLayoutForShotCount(memeLayout, captured.shotCount || 1)}|${memeFrameTheme}|${showMemeCaptions ? 1 : 0}|${presetId}|${intensity}`
+    : null;
+  const hasUnsavedMemeEditsAfterSave = Boolean(
+    captured?.isMemeChallenge &&
+      savedPhoto &&
+      savedMemeSignature &&
+      currentMemeEditSignature !== savedMemeSignature
+  );
   const hasUnsavedCapture = Boolean(captured && !savedPhoto);
   const isPersistBusy = saveStatus === 'saving' || editorLaunchPending;
   const isBoothModeLocked =
@@ -444,7 +477,7 @@ export function PhotoBoothView({
     isCountdownActive || isStripRunning || isReviewing || retakingShotIndex !== null;
   const canAdjustFilters =
     (!isReviewing && cameraStatus === 'ready' && !isCountdownActive && !isStripRunning) ||
-    (isReviewing && !savedPhoto && !isPersistBusy);
+    (isReviewing && (!savedPhoto || Boolean(captured?.isMemeChallenge)) && !isPersistBusy);
   const areFilterControlsLocked = !canAdjustFilters;
 
   function revokeActivePreviewUrl() {
@@ -452,6 +485,18 @@ export function PhotoBoothView({
       URL.revokeObjectURL(activePreviewUrlRef.current);
     }
     activePreviewUrlRef.current = null;
+  }
+
+  function revokeAuxiliaryMemeUrls() {
+    if (rawSwatchUrlRef.current && typeof URL.revokeObjectURL === 'function') {
+      URL.revokeObjectURL(rawSwatchUrlRef.current);
+    }
+    rawSwatchUrlRef.current = null;
+    if (unfilteredMemePreviewRef.current.url && typeof URL.revokeObjectURL === 'function') {
+      URL.revokeObjectURL(unfilteredMemePreviewRef.current.url);
+    }
+    unfilteredMemePreviewRef.current = { key: '', url: null };
+    setUnfilteredMemePreviewUrl(null);
   }
 
   function clearMemeIntermissionTimer() {
@@ -569,15 +614,52 @@ export function PhotoBoothView({
     }, SHUTTER_FLASH_MS);
   }
 
-  function handleCancelCountdown() {
+  const abortStripOrCountdownNow = useCallback(() => {
     clearCountdownTimer();
     clearMemeIntermissionTimer();
     const wasStrip = Boolean(memeStripSessionRef.current);
     memeStripSessionRef.current = null;
     setMemeStripSession(null);
+    setConfirmingStripCancel(false);
     focusShutterOnReadyRef.current = true;
     setActiveCountdown(null);
     setCountdownAnnouncement(wasStrip ? 'Meme strip cancelled' : 'Countdown cancelled');
+  }, []);
+
+  function handlePauseStrip() {
+    const activeSession = memeStripSessionRef.current;
+    if (!activeSession) {
+      return;
+    }
+    clearCountdownTimer();
+    clearMemeIntermissionTimer();
+    setActiveCountdown(null);
+    const pausedSession = { ...activeSession, phase: 'paused' };
+    memeStripSessionRef.current = pausedSession;
+    setMemeStripSession(pausedSession);
+    setCountdownAnnouncement(
+      `Strip paused before shot ${activeSession.currentIndex + 1} of ${activeSession.queue.length}.`
+    );
+  }
+
+  function handleCancelCountdown() {
+    const activeSession = memeStripSessionRef.current;
+    if (activeSession && activeSession.capturedShots.length > 0 && !confirmingStripCancel) {
+      clearCountdownTimer();
+      clearMemeIntermissionTimer();
+      setActiveCountdown(null);
+      const pausedSession = { ...activeSession, phase: 'paused' };
+      memeStripSessionRef.current = pausedSession;
+      setMemeStripSession(pausedSession);
+      setConfirmingStripCancel(true);
+      setCountdownAnnouncement(
+        `Strip paused. Confirm whether to resume, keep ${activeSession.capturedShots.length} captured ${
+          activeSession.capturedShots.length === 1 ? 'shot' : 'shots'
+        }, or discard.`
+      );
+      return;
+    }
+    abortStripOrCountdownNow();
   }
 
   useEffect(() => {
@@ -594,6 +676,14 @@ export function PhotoBoothView({
       clearShutterFlashTimer();
       stopActiveStream();
       revokeActivePreviewUrl();
+      if (rawSwatchUrlRef.current && typeof URL.revokeObjectURL === 'function') {
+        URL.revokeObjectURL(rawSwatchUrlRef.current);
+        rawSwatchUrlRef.current = null;
+      }
+      if (unfilteredMemePreviewRef.current.url && typeof URL.revokeObjectURL === 'function') {
+        URL.revokeObjectURL(unfilteredMemePreviewRef.current.url);
+        unfilteredMemePreviewRef.current = { key: '', url: null };
+      }
       if (typeof URL.revokeObjectURL === 'function') {
         for (const item of customMemesRef.current) {
           if (item?.isObjectUrl && item?.imageUrl) {
@@ -690,26 +780,75 @@ export function PhotoBoothView({
     }
   }, [isReviewing]);
 
+  const openMobileDeck = useCallback((triggerEl = null) => {
+    const activeEl =
+      triggerEl instanceof HTMLElement
+        ? triggerEl
+        : document.activeElement instanceof HTMLElement
+          ? document.activeElement
+          : mobileDeckTriggerRef.current;
+    mobileDeckReturnFocusRef.current = activeEl;
+    setIsMobileDeckOpen(true);
+  }, []);
+
+  const closeMobileDeck = useCallback(({ restoreFocus = true } = {}) => {
+    setIsMobileDeckOpen(false);
+    if (!restoreFocus) {
+      return;
+    }
+    const target =
+      mobileDeckReturnFocusRef.current && mobileDeckReturnFocusRef.current.isConnected
+        ? mobileDeckReturnFocusRef.current
+        : mobileDeckTriggerRef.current;
+    window.requestAnimationFrame(() => {
+      target?.focus?.();
+    });
+  }, []);
+
+  useEffect(() => {
+    if (!confirmingStripCancel) {
+      return;
+    }
+    resumeStripBtnRef.current?.focus?.();
+  }, [confirmingStripCancel]);
+
   useEffect(() => {
     if (!isCountdownActive && !isStripRunning) {
       return undefined;
     }
 
-    if (isCountdownActive) {
+    if (isCountdownActive && !confirmingStripCancel) {
       cancelCountdownBtnRef.current?.focus?.();
     }
 
     function handleKeyDown(event) {
       if (event.key === 'Escape') {
         event.preventDefault();
-        clearCountdownTimer();
-        clearMemeIntermissionTimer();
-        const wasStrip = Boolean(memeStripSessionRef.current);
-        memeStripSessionRef.current = null;
-        setMemeStripSession(null);
-        focusShutterOnReadyRef.current = true;
-        setActiveCountdown(null);
-        setCountdownAnnouncement(wasStrip ? 'Meme strip cancelled' : 'Countdown cancelled');
+        if (confirmingStripCancel) {
+          setConfirmingStripCancel(false);
+          setCountdownAnnouncement('Dismissed discard prompt. Strip remains paused.');
+          window.requestAnimationFrame(() => {
+            continueStripBtnRef.current?.focus?.();
+          });
+          return;
+        }
+        const activeSession = memeStripSessionRef.current;
+        if (activeSession && activeSession.capturedShots.length > 0) {
+          clearCountdownTimer();
+          clearMemeIntermissionTimer();
+          setActiveCountdown(null);
+          const pausedSession = { ...activeSession, phase: 'paused' };
+          memeStripSessionRef.current = pausedSession;
+          setMemeStripSession(pausedSession);
+          setConfirmingStripCancel(true);
+          setCountdownAnnouncement(
+            `Strip paused. Confirm whether to resume, keep ${activeSession.capturedShots.length} captured ${
+              activeSession.capturedShots.length === 1 ? 'shot' : 'shots'
+            }, or discard.`
+          );
+          return;
+        }
+        abortStripOrCountdownNow();
       }
     }
 
@@ -717,7 +856,81 @@ export function PhotoBoothView({
     return () => {
       window.removeEventListener('keydown', handleKeyDown);
     };
-  }, [isCountdownActive, isStripRunning]);
+  }, [isCountdownActive, isStripRunning, confirmingStripCancel, abortStripOrCountdownNow]);
+
+  useEffect(() => {
+    if (isCountdownActive || isStripRunning || isReviewing) {
+      setIsMobileDeckOpen(false);
+    }
+  }, [isCountdownActive, isStripRunning, isReviewing]);
+
+  useEffect(() => {
+    if (!isMobileDeckOpen) {
+      return undefined;
+    }
+
+    const drawerEl = mobileDeckDrawerRef.current;
+    const FOCUSABLE_SELECTOR =
+      'button:not(:disabled), input:not(:disabled), select:not(:disabled), textarea:not(:disabled), a[href], [tabindex]:not([tabindex="-1"])';
+
+    const initialTarget =
+      mobileDeckCloseBtnRef.current || drawerEl?.querySelector?.(FOCUSABLE_SELECTOR);
+    initialTarget?.focus?.();
+
+    function handleKeyDown(event) {
+      if (event.defaultPrevented) {
+        return;
+      }
+      if (event.key === 'Escape') {
+        event.preventDefault();
+        closeMobileDeck({ restoreFocus: true });
+        return;
+      }
+      if (event.key === 'Tab' && drawerEl) {
+        const focusables = Array.from(drawerEl.querySelectorAll(FOCUSABLE_SELECTOR)).filter(
+          (el) => !el.hasAttribute('disabled') && el.getAttribute('aria-hidden') !== 'true'
+        );
+        if (focusables.length === 0) {
+          return;
+        }
+        const first = focusables[0];
+        const last = focusables[focusables.length - 1];
+        const current = document.activeElement;
+        if (event.shiftKey) {
+          if (current === first || !drawerEl.contains(current)) {
+            event.preventDefault();
+            last.focus();
+          }
+        } else if (current === last || !drawerEl.contains(current)) {
+          event.preventDefault();
+          first.focus();
+        }
+      }
+    }
+
+    const desktopMediaQuery =
+      typeof window.matchMedia === 'function' ? window.matchMedia('(min-width: 1024px)') : null;
+    function handleDesktopMediaChange(event) {
+      if (event?.matches) {
+        closeMobileDeck({ restoreFocus: false });
+      }
+    }
+    function handleWindowResize() {
+      if (window.innerWidth >= 1024) {
+        closeMobileDeck({ restoreFocus: false });
+      }
+    }
+
+    window.addEventListener('keydown', handleKeyDown);
+    window.addEventListener('resize', handleWindowResize);
+    desktopMediaQuery?.addEventListener?.('change', handleDesktopMediaChange);
+
+    return () => {
+      window.removeEventListener('keydown', handleKeyDown);
+      window.removeEventListener('resize', handleWindowResize);
+      desktopMediaQuery?.removeEventListener?.('change', handleDesktopMediaChange);
+    };
+  }, [isMobileDeckOpen, closeMobileDeck]);
 
   useEffect(() => {
     if (!confirmingRetake) {
@@ -893,11 +1106,11 @@ export function PhotoBoothView({
   }, [isComparingOriginal]);
 
   useEffect(() => {
-    if (presetId === 'original' || savedPhoto || areFilterControlsLocked) {
+    if (presetId === 'original' || (savedPhoto && !captured?.isMemeChallenge) || areFilterControlsLocked) {
       comparePointerIdRef.current = null;
       setIsComparingOriginal(false);
     }
-  }, [presetId, savedPhoto, areFilterControlsLocked]);
+  }, [presetId, savedPhoto, captured?.isMemeChallenge, areFilterControlsLocked]);
 
   function handleSelectPreset(nextPresetId) {
     if (areFilterControlsLocked) {
@@ -1053,6 +1266,7 @@ export function PhotoBoothView({
     pendingSpinTargetRef.current = rolled;
     setIsSpinningMeme(true);
     let stepIndex = 0;
+    let lastPreviewId = selectedMeme?.id ?? null;
 
     function runSpinStep() {
       if (!isMountedRef.current) {
@@ -1066,8 +1280,9 @@ export function PhotoBoothView({
         setCountdownAnnouncement(`Selected meme: ${rolled.title}`);
         return;
       }
-      const previewPick = pickRandomMeme(activeMemeDeck, null);
+      const previewPick = pickRandomMeme(activeMemeDeck, lastPreviewId);
       if (previewPick) {
+        lastPreviewId = previewPick.id;
         setSelectedMeme(previewPick);
       }
       const delay = ROULETTE_SPIN_DELAYS_MS[stepIndex];
@@ -1090,7 +1305,7 @@ export function PhotoBoothView({
     setSaveUploadsAlbumState({ status: 'idle', message: '' });
     setSelectedMeme(added[0]);
     setCountdownAnnouncement(
-      `Added ${added.length} ${added.length === 1 ? 'meme photo' : 'meme photos'}. Random pool switched to My Uploads.`
+      `Added ${added.length} ${added.length === 1 ? 'meme photo' : 'meme photos'}. Active deck switched to Uploads.`
     );
     void savePersistedUploadedMemes(added);
   }
@@ -1162,10 +1377,12 @@ export function PhotoBoothView({
       ? chosenMemeIds.filter((id) => id !== meme.id)
       : [...chosenMemeIds, meme.id];
     setChosenMemeIds(nextChosen);
-    if (!exists) {
-      setDeckScope('custom');
-      setSelectedMeme(meme);
-    } else if (deckScope === 'custom' && selectedMeme?.id === meme.id) {
+    setCountdownAnnouncement(
+      exists
+        ? `Removed ${meme.title} from My Mix (${nextChosen.length} ${nextChosen.length === 1 ? 'photo' : 'photos'}).`
+        : `Added ${meme.title} to My Mix (${nextChosen.length} ${nextChosen.length === 1 ? 'photo' : 'photos'}).`
+    );
+    if (exists && deckScope === 'custom' && selectedMeme?.id === meme.id) {
       const nextDeck = resolveActiveMemeDeck({
         deckScope: 'custom',
         playersMode: memePlayersMode,
@@ -1199,6 +1416,15 @@ export function PhotoBoothView({
     });
   }, []);
 
+  useEffect(() => {
+    if (deckScope !== 'library' || libraryMemes.length === 0) {
+      return;
+    }
+    if (!selectedMeme || !libraryMemes.some((item) => item.id === selectedMeme.id)) {
+      setSelectedMeme(libraryMemes[0]);
+    }
+  }, [deckScope, libraryMemes, selectedMeme]);
+
   const handleSelectMemeAlbum = useCallback((albumId, loadedEntries, albumTitle) => {
     setSelectedMemeAlbumId(albumId);
     if (albumTitle) {
@@ -1218,40 +1444,32 @@ export function PhotoBoothView({
   }, []);
 
   async function handleSaveUploadsAsAlbum(albumTitle) {
-    const uploadables = customMemes
-      .filter((item) => item?.blob instanceof Blob)
-      .slice(0, MAX_BATCH_FILES);
-    if (uploadables.length === 0) {
-      setSaveUploadsAlbumState({
-        status: 'error',
-        message: 'No uploaded meme files available to save.',
-      });
-      return false;
-    }
-
     setSaveUploadsAlbumState({ status: 'saving', message: '' });
     try {
-      const presignPayload = uploadables.map((item, idx) => {
-        const mimeType = item.mimeType || item.blob.type || 'image/jpeg';
-        const ext = mimeType === 'image/png' ? 'png' : mimeType === 'image/webp' ? 'webp' : 'jpg';
-        const safeStem = String(item.title || `meme-${idx + 1}`)
-          .replace(/[^a-zA-Z0-9_-]+/g, '-')
-          .replace(/^-+|-+$/g, '')
-          .slice(0, 40) || `meme-${idx + 1}`;
-        return {
-          filename: `${safeStem}.${ext}`,
-          mimeType: mimeType === 'image/gif' ? 'image/png' : mimeType,
-          sizeBytes: item.blob.size,
-          capturedAt: new Date(item.createdAt || Date.now()).toISOString(),
-        };
+      const { prepared, warnings } = await prepareMemeUploadsForLibrary(customMemes, {
+        maxFiles: MAX_BATCH_FILES,
       });
+      if (prepared.length === 0) {
+        setSaveUploadsAlbumState({
+          status: 'error',
+          message: warnings[0] || 'No uploaded meme files available to save.',
+        });
+        return false;
+      }
+
+      const presignPayload = prepared.map(({ item, blob, mimeType, filename }) => ({
+        filename,
+        mimeType,
+        sizeBytes: blob.size,
+        capturedAt: new Date(item.createdAt || Date.now()).toISOString(),
+      }));
 
       const { items } = await api.photos.presignBatch(presignPayload);
       const completedIds = [];
       for (let i = 0; i < items.length; i += 1) {
         const signed = items[i];
-        const sourceMeme = uploadables[i];
-        await api.photos.uploadBinary(signed, sourceMeme.blob);
+        const preparedEntry = prepared[i];
+        await api.photos.uploadBinary(signed, preparedEntry.blob);
         const completed = await api.photos.complete(signed.photoId);
         if (completed?.photo?.id) {
           completedIds.push(completed.photo.id);
@@ -1282,9 +1500,10 @@ export function PhotoBoothView({
         onAlbumCreated?.(createdAlbum);
       }
 
+      const baseMsg = `Saved ${completedIds.length} ${completedIds.length === 1 ? 'meme' : 'memes'} to album "${albumTitle}".`;
       setSaveUploadsAlbumState({
         status: 'saved',
-        message: `Saved ${completedIds.length} ${completedIds.length === 1 ? 'meme' : 'memes'} to album "${albumTitle}".`,
+        message: warnings.length > 0 ? `${baseMsg} ${warnings.join(' ')}` : baseMsg,
       });
       return true;
     } catch (err) {
@@ -1300,7 +1519,7 @@ export function PhotoBoothView({
 
   const isCaptureRenderStaleCheck = useCallback(
     (currentCaptured) => {
-      if (!currentCaptured || savedPhoto) {
+      if (!currentCaptured || (savedPhoto && !currentCaptured.isMemeChallenge)) {
         return false;
       }
       if (
@@ -1354,18 +1573,44 @@ export function PhotoBoothView({
     }
 
     revokeActivePreviewUrl();
+    revokeAuxiliaryMemeUrls();
     let previewUrl = 'blob:photobooth-meme-preview';
     if (typeof URL.createObjectURL === 'function') {
       previewUrl = URL.createObjectURL(composed.blob);
       activePreviewUrlRef.current = previewUrl;
     }
 
+    let swatchPreviewUrl = null;
+    if (shots[0]?.rawCanvas && typeof URL.createObjectURL === 'function') {
+      try {
+        const swatchCanvas = document.createElement('canvas');
+        const rawSwatch = await renderFilteredCanvasToBlob({
+          sourceCanvas: shots[0].rawCanvas,
+          outputCanvas: swatchCanvas,
+          presetId: 'original',
+          intensity: 100,
+        });
+        if (isMountedRef.current && rawSwatch?.blob) {
+          swatchPreviewUrl = URL.createObjectURL(rawSwatch.blob);
+          rawSwatchUrlRef.current = swatchPreviewUrl;
+        }
+      } catch {
+        swatchPreviewUrl = null;
+      }
+    }
+
+    if (!isMountedRef.current) {
+      return;
+    }
+
     memeStripSessionRef.current = null;
     setMemeStripSession(null);
+    setConfirmingStripCancel(false);
     setRetakingShotIndex(null);
     setCapturedMemeShots(shots);
     setMemeLayout(resolvedLayout);
     setSavedPhoto(null);
+    setSavedMemeSignature(null);
     setSavedAlbumIds([]);
     setConfirmingRetake(false);
     setSaveStatus('idle');
@@ -1397,6 +1642,7 @@ export function PhotoBoothView({
       filename: composed.filename,
       mimeType: composed.mimeType,
       previewUrl,
+      swatchPreviewUrl,
       isMemeChallenge: true,
       shotCount: shots.length,
       renderedPresetId: presetId,
@@ -1569,8 +1815,61 @@ export function PhotoBoothView({
     }
   }
 
+  function handleResumeStrip() {
+    const activeSession = memeStripSessionRef.current;
+    if (!activeSession) {
+      return;
+    }
+    clearCountdownTimer();
+    clearMemeIntermissionTimer();
+    setConfirmingStripCancel(false);
+    const nextIndex = activeSession.currentIndex;
+    const totalShots = activeSession.queue.length;
+    const nextMeme = activeSession.queue[nextIndex] ?? selectedMeme ?? SYSTEM_PHOTO_MEMES[0];
+    const countdownSession = {
+      ...activeSession,
+      phase: 'countdown',
+    };
+    memeStripSessionRef.current = countdownSession;
+    setMemeStripSession(countdownSession);
+
+    const nextSeconds = countdownSec > 0 ? countdownSec : 3;
+    startCountdownSequence({
+      seconds: nextSeconds,
+      announcement: `Shot ${nextIndex + 1} of ${totalShots}: ${nextMeme.title}. Capturing in ${nextSeconds} seconds. Press Escape to cancel.`,
+      onComplete: () => {
+        void captureMemeStripStep();
+      },
+    });
+  }
+
+  async function handleFinishPartialStrip() {
+    const activeSession = memeStripSessionRef.current;
+    if (!activeSession || activeSession.capturedShots.length === 0 || isCapturingRef.current) {
+      return;
+    }
+    clearCountdownTimer();
+    clearMemeIntermissionTimer();
+    setConfirmingStripCancel(false);
+    setActiveCountdown(null);
+    isCapturingRef.current = true;
+    try {
+      await finalizeMemeCapture(activeSession.capturedShots, { triggerFlash: false });
+    } catch (err) {
+      if (isMountedRef.current) {
+        setBoothNotice({
+          tone: 'error',
+          kind: 'capture',
+          text: err?.message || 'Unable to assemble captured meme shots.',
+        });
+      }
+    } finally {
+      isCapturingRef.current = false;
+    }
+  }
+
   function handleStartSingleShotRetake(shotIndex) {
-    if (isPersistBusy || savedPhoto || !Array.isArray(capturedMemeShots)) {
+    if (isPersistBusy || !Array.isArray(capturedMemeShots)) {
       return;
     }
     if (shotIndex < 0 || shotIndex >= capturedMemeShots.length) {
@@ -1804,6 +2103,75 @@ export function PhotoBoothView({
     memePlayersMode,
   ]);
 
+  useEffect(() => {
+    if (
+      !isComparingOriginal ||
+      !isReviewing ||
+      !captured?.isMemeChallenge ||
+      !Array.isArray(capturedMemeShots) ||
+      capturedMemeShots.length === 0 ||
+      presetId === 'original'
+    ) {
+      return undefined;
+    }
+
+    const resolvedLayout = resolveLayoutForShotCount(memeLayout, capturedMemeShots.length);
+    const cacheKey = `${resolvedLayout}|${memeFrameTheme}|${showMemeCaptions ? 1 : 0}|${memePlayersMode}|${capturedMemeShots.length}`;
+    if (unfilteredMemePreviewRef.current.key === cacheKey && unfilteredMemePreviewRef.current.url) {
+      setUnfilteredMemePreviewUrl(unfilteredMemePreviewRef.current.url);
+      return undefined;
+    }
+
+    let cancelled = false;
+    void (async () => {
+      try {
+        const scratchCanvas = document.createElement('canvas');
+        const composed = await composeMemeChallengeToBlob({
+          shots: capturedMemeShots,
+          layout: resolvedLayout,
+          frameTheme: memeFrameTheme,
+          playersMode: memePlayersMode,
+          presetId: 'original',
+          intensity: 0,
+          showCaptions: showMemeCaptions,
+          mimeType: captured.mimeType,
+          filename: captured.filename,
+          outputCanvas: scratchCanvas,
+        });
+        if (cancelled || !isMountedRef.current) {
+          return;
+        }
+        if (unfilteredMemePreviewRef.current.url && typeof URL.revokeObjectURL === 'function') {
+          URL.revokeObjectURL(unfilteredMemePreviewRef.current.url);
+        }
+        const nextUrl =
+          typeof URL.createObjectURL === 'function'
+            ? URL.createObjectURL(composed.blob)
+            : 'blob:photobooth-meme-unfiltered-preview';
+        unfilteredMemePreviewRef.current = { key: cacheKey, url: nextUrl };
+        setUnfilteredMemePreviewUrl(nextUrl);
+      } catch {
+        // Keep current filtered composite preview if unfiltered compare render fails.
+      }
+    })();
+
+    return () => {
+      cancelled = true;
+    };
+  }, [
+    isComparingOriginal,
+    isReviewing,
+    captured?.isMemeChallenge,
+    captured?.mimeType,
+    captured?.filename,
+    capturedMemeShots,
+    presetId,
+    memeLayout,
+    memeFrameTheme,
+    showMemeCaptions,
+    memePlayersMode,
+  ]);
+
   async function resolveFreshCaptureForExport() {
     if (!captured) {
       return null;
@@ -1905,7 +2273,7 @@ export function PhotoBoothView({
         setBoothNotice({
           tone: 'error',
           kind: 'capture',
-          text: 'Add or select at least one meme photo in your Random Pool before starting a strip.',
+          text: 'Add or select at least one meme photo in your deck before starting a strip.',
         });
         return;
       }
@@ -1992,8 +2360,10 @@ export function PhotoBoothView({
     clearShutterFlashTimer();
     setIsShutterFlashing(false);
     revokeActivePreviewUrl();
+    revokeAuxiliaryMemeUrls();
     memeStripSessionRef.current = null;
     setMemeStripSession(null);
+    setConfirmingStripCancel(false);
     setCapturedMemeShots(null);
     setRetakingShotIndex(null);
     const resumedWarm = resumeWarmStreamForCapture();
@@ -2001,6 +2371,7 @@ export function PhotoBoothView({
     isReviewingRef.current = false;
     setCaptured(null);
     setSavedPhoto(null);
+    setSavedMemeSignature(null);
     setSavedAlbumIds([]);
     setConfirmingRetake(false);
     setIsCreatingAlbum(false);
@@ -2113,11 +2484,11 @@ export function PhotoBoothView({
     }
   }
 
-  async function persistCaptureToVault() {
+  async function persistCaptureToVault({ forceNewCopy = false } = {}) {
     if (!captured) {
       return null;
     }
-    if (savedPhoto) {
+    if (savedPhoto && !forceNewCopy) {
       return savedPhoto;
     }
     if (saveInFlightRef.current) {
@@ -2156,6 +2527,11 @@ export function PhotoBoothView({
 
       stopActiveStream();
       setSavedPhoto(persistedPhoto);
+      if (fresh.isMemeChallenge) {
+        setSavedMemeSignature(
+          `${resolveLayoutForShotCount(memeLayout, fresh.shotCount || 1)}|${memeFrameTheme}|${showMemeCaptions ? 1 : 0}|${presetId}|${intensity}`
+        );
+      }
       notifyUnsavedCapture(false);
       onSavedToLibrary?.(persistedPhoto);
 
@@ -2220,21 +2596,23 @@ export function PhotoBoothView({
   }
 
   async function handleSaveToVault() {
-    await persistCaptureToVault();
+    await persistCaptureToVault({ forceNewCopy: Boolean(hasUnsavedMemeEditsAfterSave) });
   }
 
   async function handleEditInStudio() {
     if (!captured || typeof onOpenInEditor !== 'function' || isPersistBusy) {
       return;
     }
-    if (savedPhoto) {
+    if (savedPhoto && !hasUnsavedMemeEditsAfterSave) {
       onOpenInEditor(savedPhoto);
       return;
     }
 
     setEditorLaunchPending(true);
     try {
-      const persisted = await persistCaptureToVault();
+      const persisted = await persistCaptureToVault({
+        forceNewCopy: Boolean(hasUnsavedMemeEditsAfterSave),
+      });
       if (persisted && isMountedRef.current) {
         onOpenInEditor(persisted);
       }
@@ -2482,13 +2860,15 @@ export function PhotoBoothView({
     ? memeStripSession
       ? `Shot ${memeStripSession.currentIndex + 1}/${memeStripSession.queue.length} · ${activeCountdown}s`
       : `Capturing in ${activeCountdown}s`
-    : memeStripSession?.phase === 'intermission'
-      ? `Next: Shot ${memeStripSession.currentIndex + 1}/${memeStripSession.queue.length}`
-      : !isReviewing && cameraStatus === 'loading'
-        ? 'Connecting camera'
-        : !isReviewing && cameraStatus === 'error'
-          ? 'Camera offline'
-          : null;
+    : memeStripSession?.phase === 'paused'
+      ? `Paused · Shot ${memeStripSession.currentIndex + 1}/${memeStripSession.queue.length}`
+      : memeStripSession?.phase === 'intermission'
+        ? `Next: Shot ${memeStripSession.currentIndex + 1}/${memeStripSession.queue.length}`
+        : !isReviewing && cameraStatus === 'loading'
+          ? 'Connecting camera'
+          : !isReviewing && cameraStatus === 'error'
+            ? 'Camera offline'
+            : null;
   const showCameraSwitchButton = videoInputCount === null || videoInputCount >= 2;
   const isSelectedAlbumAlreadyAdded = Boolean(
     savedPhoto && selectedAlbumId && savedAlbumIds.includes(selectedAlbumId)
@@ -2499,14 +2879,16 @@ export function PhotoBoothView({
 
   const deckScopeLabel =
     deckScope === 'uploads'
-      ? 'My Uploads'
-      : deckScope === 'custom'
-        ? 'Chosen Mix'
-        : deckScope === 'album'
-          ? selectedMemeAlbumTitle
-            ? `Album: ${selectedMemeAlbumTitle}`
-            : 'Album'
-          : 'Built-in';
+      ? 'Uploads'
+      : deckScope === 'library'
+        ? 'Library'
+        : deckScope === 'custom'
+          ? 'My Mix'
+          : deckScope === 'album'
+            ? selectedMemeAlbumTitle
+              ? `Album: ${selectedMemeAlbumTitle}`
+              : 'Album'
+            : 'Built-in';
 
   const activeReferenceMeme =
     retakingShotIndex !== null && capturedMemeShots?.[retakingShotIndex]?.meme
@@ -2523,7 +2905,9 @@ export function PhotoBoothView({
   const shutterAriaLabel = isCountdownActive
     ? `Capturing in ${activeCountdown}...`
     : isStripRunning
-      ? 'Preparing next shot...'
+      ? memeStripSession?.phase === 'paused'
+        ? 'Strip paused'
+        : 'Preparing next shot...'
       : isMemeMode
         ? retakingShotIndex !== null
           ? `Capture Retake Shot #${retakingShotIndex + 1}`
@@ -2535,7 +2919,9 @@ export function PhotoBoothView({
   const shutterCaptionText = isCountdownActive
     ? `Capturing in ${activeCountdown}s`
     : isStripRunning
-      ? 'Next pose…'
+      ? memeStripSession?.phase === 'paused'
+        ? 'Paused'
+        : 'Next pose…'
       : isMemeMode
         ? retakingShotIndex !== null
           ? `Retake #${retakingShotIndex + 1}`
@@ -2544,8 +2930,29 @@ export function PhotoBoothView({
             : 'Capture'
         : 'Capture';
 
-  const showMemePickerInSidebar =
-    isMemeMode && !isReviewing && !savedPhoto && memeSidebarTab === 'challenge';
+  const showMemePickerInSidebar = isMemeMode && !isReviewing && memeSidebarTab === 'challenge';
+  const showClassicSavedFilterSummary = Boolean(savedPhoto && !captured?.isMemeChallenge);
+  const isCaptureHudActive = Boolean(
+    !isReviewing &&
+      (isCountdownActive ||
+        memeStripSession?.phase === 'intermission' ||
+        memeStripSession?.phase === 'paused')
+  );
+
+  function handleCycleMobileTimer() {
+    if (areCameraControlsLocked) {
+      return;
+    }
+    const allowed = BOOTH_COUNTDOWN_SECONDS.filter(
+      (sec) => !(isMemeMode && memeShotCount > 1 && retakingShotIndex === null && sec === 0)
+    );
+    if (allowed.length === 0) {
+      return;
+    }
+    const currentIdx = allowed.indexOf(countdownSec);
+    const nextSec = allowed[(currentIdx + 1) % allowed.length];
+    setCountdownSec(nextSec);
+  }
 
   const viewfinderElement = (
     <div
@@ -2555,7 +2962,7 @@ export function PhotoBoothView({
         : isReviewing && captured?.isMemeChallenge
           ? 'flex min-h-[280px] max-h-[64dvh] items-center justify-center p-3'
           : showMemeSplitStage
-            ? 'aspect-[3/4] min-h-[240px] max-h-[44dvh] sm:aspect-[4/3] sm:max-h-[48dvh] lg:max-h-[calc(100dvh-350px)]'
+            ? 'aspect-[3/4] min-h-[300px] max-h-[54dvh] sm:aspect-[4/3] sm:min-h-[240px] sm:max-h-[48dvh] lg:max-h-[calc(100dvh-350px)]'
             : 'aspect-[3/4] min-h-[240px] max-h-[50dvh] sm:aspect-[4/3] sm:max-h-[54dvh] lg:aspect-video lg:max-h-[calc(100dvh-336px)]'
         }`}
     >
@@ -2578,7 +2985,11 @@ export function PhotoBoothView({
 
       {isReviewing && captured ? (
         <img
-          src={captured.previewUrl}
+          src={
+            captured.isMemeChallenge && isComparingOriginal && unfilteredMemePreviewUrl
+              ? unfilteredMemePreviewUrl
+              : captured.previewUrl
+          }
           alt={
             captured.isMemeChallenge
               ? 'Meme Challenge capture preview'
@@ -2658,7 +3069,7 @@ export function PhotoBoothView({
         </div>
       ) : null}
 
-      {showDuoOverlayGuide && !isCountdownActive ? (
+      {showDuoOverlayGuide ? (
         <div
           aria-hidden="true"
           data-duo-framing-guide="true"
@@ -2674,10 +3085,12 @@ export function PhotoBoothView({
         </div>
       ) : null}
 
-      {showFiltersPanel && !isCountdownActive ? (
+      {showFiltersPanel && !isCountdownActive && !isStripRunning && cameraStatus === 'ready' ? (
         <span
           data-active-filter-pill="true"
-          className="pointer-events-none absolute top-3 left-3 z-10 inline-flex items-center gap-1.5 rounded-full border-2 border-[#C43670] bg-[#FBF4EB] px-3 py-1 text-xs font-extrabold tabular-nums text-[#6B1B3D]"
+          className={`pointer-events-none absolute top-3 left-3 z-10 items-center gap-1.5 rounded-full border-2 border-[#C43670] bg-[#FBF4EB] px-3 py-1 text-xs font-extrabold tabular-nums text-[#6B1B3D] ${
+            showMemeSplitStage ? 'hidden sm:inline-flex' : 'inline-flex'
+          }`}
         >
           <Sliders className="h-3 w-3 text-[#C43670]" aria-hidden="true" />
           <span>{viewfinderFilterPillText}</span>
@@ -2700,42 +3113,15 @@ export function PhotoBoothView({
           }`}
       />
 
-      {isCountdownActive || memeStripSession?.phase === 'intermission' ? (
-        <div className="absolute inset-0 z-20 flex flex-col items-center justify-center gap-4 bg-[#1E1E20]/60 p-4">
-          {memeStripSession ? (
-            <span className="rounded-full border-2 border-[#C43670] bg-[#F3CC97] px-3.5 py-1 text-xs font-extrabold tabular-nums text-[#6B1B3D]">
-              Shot {memeStripSession.currentIndex + 1} of {memeStripSession.queue.length}
-            </span>
-          ) : null}
-          {isCountdownActive ? (
-            <span
-              aria-hidden="true"
-              className="flex h-24 w-24 items-center justify-center rounded-full border-2 border-[#C43670] bg-[#FBF4EB] text-5xl font-extrabold tracking-wider text-[#C43670] tabular-nums sm:h-28 sm:w-28 sm:text-6xl"
-            >
-              {activeCountdown}
-            </span>
-          ) : (
-            <span className="rounded-[24px] border-2 border-[#C43670] bg-[#FBF4EB] px-5 py-3 text-center text-sm font-extrabold text-[#6B1B3D]">
-              Nice! Get ready for the next meme…
-            </span>
-          )}
-          <button
-            ref={cancelCountdownBtnRef}
-            type="button"
-            aria-keyshortcuts="Escape"
-            onClick={handleCancelCountdown}
-            className={secondaryBtn('bg-[#FBF4EB] hover:bg-[#F3CC97]')}
-          >
-            <X className="h-4 w-4 text-[#6B1B3D]" aria-hidden="true" />
-            <span>Cancel</span>
-            <span
-              aria-hidden="true"
-              data-desktop-shortcut-hint="true"
-              className="hidden rounded-full border border-[#C43670]/40 bg-[#FBD9E5] px-1.5 py-0.5 text-[10px] font-extrabold text-[#6B1B3D] [@media(hover:hover)_and_(pointer:fine)]:inline"
-            >
-              Esc
-            </span>
-          </button>
+      {isCountdownActive ? (
+        <div
+          aria-hidden="true"
+          data-viewfinder-countdown-ring="true"
+          className="pointer-events-none absolute inset-0 z-10 flex items-center justify-center p-3"
+        >
+          <span className="flex h-16 w-16 items-center justify-center rounded-full border-2 border-[#C43670] bg-[#FBF4EB]/90 text-3xl font-extrabold tracking-wider text-[#C43670] tabular-nums sm:h-20 sm:w-20 sm:text-4xl">
+            {activeCountdown}
+          </span>
         </div>
       ) : null}
     </div>
@@ -2760,7 +3146,7 @@ export function PhotoBoothView({
             disabled={isBoothModeLocked}
             aria-pressed={!isMemeMode}
             onClick={() => handleSwitchBoothMode('classic')}
-            className={`inline-flex min-h-11 items-center gap-1.5 rounded-[12px] border-2 px-3.5 py-1.5 text-xs font-extrabold text-[#6B1B3D] ${PRESS_FX} ${!isMemeMode
+            className={`inline-flex min-h-11 items-center gap-1.5 rounded-[14px] border-2 px-3.5 py-1.5 text-xs font-extrabold text-[#6B1B3D] ${PRESS_FX} ${!isMemeMode
               ? 'border-[#C43670] bg-[#FBF4EB] shadow-[0_2px_0_#C43670]'
               : 'border-transparent hover:bg-[#FBC2D6] disabled:hover:bg-transparent'
               }`}
@@ -2773,7 +3159,7 @@ export function PhotoBoothView({
             disabled={isBoothModeLocked}
             aria-pressed={isMemeMode}
             onClick={() => handleSwitchBoothMode('meme')}
-            className={`inline-flex min-h-11 items-center gap-1.5 rounded-[12px] border-2 px-3.5 py-1.5 text-xs font-extrabold text-[#6B1B3D] ${PRESS_FX} ${isMemeMode
+            className={`inline-flex min-h-11 items-center gap-1.5 rounded-[14px] border-2 px-3.5 py-1.5 text-xs font-extrabold text-[#6B1B3D] ${PRESS_FX} ${isMemeMode
               ? 'border-[#C43670] bg-[#F3CC97] shadow-[0_2px_0_#C43670]'
               : 'border-transparent hover:bg-[#FBC2D6] disabled:hover:bg-transparent'
               }`}
@@ -2783,16 +3169,119 @@ export function PhotoBoothView({
           </button>
         </div>
 
-        {isMemeMode && retakingShotIndex !== null ? (
-          <button
-            type="button"
-            disabled={isCountdownActive}
-            onClick={handleCancelSingleShotRetake}
-            className={SECONDARY_BTN}
+        {showMemeSplitStage ? (
+          <div
+            data-meme-session-bar="true"
+            className="flex flex-wrap items-center gap-1.5"
           >
-            <X className="h-3.5 w-3.5 text-[#6B1B3D]" aria-hidden="true" />
-            <span>Back to Strip</span>
-          </button>
+            <div
+              role="group"
+              aria-label="Player mode"
+              className="inline-flex items-center gap-1 rounded-[16px] border-2 border-[#C43670] bg-[#FBD9E5] p-1"
+            >
+              {[
+                { id: 'solo', label: 'Solo (1)', Icon: User },
+                { id: 'duo', label: 'Duo (2)', Icon: Users },
+              ].map(({ id, label, Icon }) => {
+                const active = memePlayersMode === id;
+                return (
+                  <button
+                    key={id}
+                    type="button"
+                    disabled={areMemeSetupControlsLocked}
+                    aria-pressed={active}
+                    onClick={() => handleMemePlayersModeChange(id)}
+                    className={`inline-flex min-h-11 items-center gap-1 rounded-[14px] border-2 px-2.5 py-1 text-xs font-bold text-[#6B1B3D] ${PRESS_FX} ${
+                      active
+                        ? 'border-[#C43670] bg-[#F3CC97] shadow-[0_2px_0_#C43670]'
+                        : 'border-transparent bg-transparent hover:bg-[#FBC2D6] disabled:hover:bg-transparent'
+                    }`}
+                  >
+                    <Icon className="h-3.5 w-3.5 text-[#C43670]" aria-hidden="true" />
+                    <span>{label}</span>
+                  </button>
+                );
+              })}
+            </div>
+
+            {memePlayersMode === 'duo' ? (
+              <button
+                type="button"
+                disabled={areMemeSetupControlsLocked}
+                aria-pressed={showDuoGuide}
+                onClick={() => setShowDuoGuide((prev) => !prev)}
+                className={`inline-flex min-h-11 items-center gap-1.5 rounded-[16px] border-2 border-[#C43670] px-2.5 py-1 text-xs font-bold text-[#6B1B3D] ${PRESS_FX} ${
+                  showDuoGuide
+                    ? 'bg-[#F3CC97] shadow-[0_2px_0_#C43670]'
+                    : 'bg-[#FBF4EB] hover:bg-[#FBC2D6] disabled:hover:bg-[#FBF4EB]'
+                }`}
+              >
+                <Columns2 className="h-3.5 w-3.5 text-[#C43670]" aria-hidden="true" />
+                <span>Duo P1 | P2 Guide</span>
+                <span className="font-extrabold">{showDuoGuide ? 'On' : 'Off'}</span>
+              </button>
+            ) : null}
+
+            <div
+              role="group"
+              aria-label="Shot count"
+              className="inline-flex items-center gap-1 rounded-[16px] border-2 border-[#C43670] bg-[#FBD9E5] p-1"
+            >
+              {MEME_CHALLENGE_SHOT_COUNTS.map((count) => {
+                const active = memeShotCount === count;
+                return (
+                  <button
+                    key={count}
+                    type="button"
+                    disabled={areMemeSetupControlsLocked}
+                    aria-pressed={active}
+                    onClick={() => handleMemeShotCountChange(count)}
+                    className={`inline-flex min-h-11 items-center rounded-[14px] border-2 px-2.5 py-1 text-xs font-bold tabular-nums text-[#6B1B3D] ${PRESS_FX} ${
+                      active
+                        ? 'border-[#C43670] bg-[#F3CC97] shadow-[0_2px_0_#C43670]'
+                        : 'border-transparent bg-transparent hover:bg-[#FBC2D6] disabled:hover:bg-transparent'
+                    }`}
+                  >
+                    {count === 1 ? '1 Shot' : `${count}-Strip`}
+                  </button>
+                );
+              })}
+            </div>
+
+            {memeShotCount > 1 ? (
+              <div
+                role="group"
+                aria-label="Multi-shot meme selection"
+                className="inline-flex items-center gap-1 rounded-[16px] border-2 border-[#C43670] bg-[#FBD9E5] p-1"
+              >
+                {MEME_CHALLENGE_STRIP_MODES.map((mode) => {
+                  const active = memeStripMode === mode;
+                  const label = mode === 'roulette' ? 'Meme Roulette' : 'Same Meme';
+                  return (
+                    <button
+                      key={mode}
+                      type="button"
+                      disabled={areMemeSetupControlsLocked}
+                      aria-pressed={active}
+                      onClick={() => setMemeStripMode(mode)}
+                      className={`inline-flex min-h-11 items-center gap-1 rounded-[14px] border-2 px-2.5 py-1 text-xs font-bold text-[#6B1B3D] ${PRESS_FX} ${
+                        active
+                          ? 'border-[#C43670] bg-[#F283AF] shadow-[0_2px_0_#C43670]'
+                          : 'border-transparent bg-transparent hover:bg-[#FBC2D6] disabled:hover:bg-transparent'
+                      }`}
+                    >
+                      {mode === 'roulette' ? (
+                        <Shuffle className="h-3.5 w-3.5 text-[#6B1B3D]" aria-hidden="true" />
+                      ) : (
+                        <Layers className="h-3.5 w-3.5 text-[#6B1B3D]" aria-hidden="true" />
+                      )}
+                      <span>{label}</span>
+                    </button>
+                  );
+                })}
+              </div>
+            ) : null}
+          </div>
         ) : null}
       </div>
 
@@ -2806,7 +3295,7 @@ export function PhotoBoothView({
           {showMemeSplitStage ? (
             <div
               data-meme-split-stage="true"
-              className="grid grid-cols-1 gap-3 sm:grid-cols-2 lg:gap-4"
+              className="relative block sm:grid sm:grid-cols-2 sm:gap-3 lg:gap-4"
             >
               <MemeReferenceStage
                 meme={activeReferenceMeme}
@@ -2827,9 +3316,14 @@ export function PhotoBoothView({
                 retakingShotIndex={retakingShotIndex}
                 controlsLocked={areMemeSetupControlsLocked}
                 onRandomMeme={handleRandomMeme}
+                onOpenDeck={() => {
+                  setMemeSidebarTab('challenge');
+                  openMobileDeck();
+                }}
                 onOpenUploadTab={() => {
                   setMemeSidebarTab('challenge');
-                  setRequestedMemeSourceTab('upload');
+                  handleDeckScopeChange('uploads');
+                  openMobileDeck();
                 }}
                 onUseBuiltinDeck={() => handleDeckScopeChange('builtin')}
               />
@@ -2852,7 +3346,11 @@ export function PhotoBoothView({
                   {savedPhoto ? (
                     <span className="inline-flex items-center gap-1 font-bold text-[#6B1B3D]">
                       <CheckCircle2 className="h-3.5 w-3.5 text-[#6B1B3D]" aria-hidden="true" />
-                      <span>Saved to library</span>
+                      <span>
+                        {hasUnsavedMemeEditsAfterSave
+                          ? 'Saved · changes ready to download or save copy'
+                          : 'Saved to library'}
+                      </span>
                     </span>
                   ) : (
                     <span className="font-semibold text-[#6B1B3D]">
@@ -2863,7 +3361,7 @@ export function PhotoBoothView({
                   )}
                 </div>
 
-                {captured.isMemeChallenge && !savedPhoto && Array.isArray(capturedMemeShots) ? (
+                {captured.isMemeChallenge && Array.isArray(capturedMemeShots) ? (
                   <MemeReviewControls
                     shots={capturedMemeShots}
                     layout={resolveLayoutForShotCount(memeLayout, capturedMemeShots.length)}
@@ -2943,15 +3441,37 @@ export function PhotoBoothView({
                           </button>
                         ) : null}
 
+                        {hasUnsavedMemeEditsAfterSave ? (
+                          <button
+                            type="button"
+                            disabled={isPersistBusy}
+                            onClick={() => void handleSaveToVault()}
+                            className={PRIMARY_BTN}
+                          >
+                            <Save className="h-4 w-4" aria-hidden="true" />
+                            <span>
+                              {saveStatus === 'saving' && !editorLaunchPending
+                                ? 'Saving...'
+                                : 'Save New Copy'}
+                            </span>
+                          </button>
+                        ) : null}
+
                         {typeof onOpenInEditor === 'function' ? (
                           <button
                             ref={reviewPrimaryBtnRef}
                             type="button"
                             onClick={() => void handleEditInStudio()}
-                            className={PRIMARY_BTN}
+                            className={hasUnsavedMemeEditsAfterSave ? SECONDARY_BTN : PRIMARY_BTN}
                           >
                             <Sliders className="h-4 w-4" aria-hidden="true" />
-                            <span>Edit in Studio</span>
+                            <span>
+                              {hasUnsavedMemeEditsAfterSave
+                                ? editorLaunchPending
+                                  ? 'Saving & Opening...'
+                                  : 'Save Copy & Edit'
+                                : 'Edit in Studio'}
+                            </span>
                           </button>
                         ) : null}
                       </>
@@ -3218,130 +3738,387 @@ export function PhotoBoothView({
                 ) : null}
               </div>
             ) : (
-              <div className="grid grid-cols-1 items-center gap-2.5 rounded-[24px] border-2 border-[#C43670] bg-[#FBD9E5] p-3 sm:grid-cols-[1fr_auto_1fr] sm:gap-4 sm:p-3.5">
-                <div className="flex flex-wrap items-center justify-center gap-2 sm:justify-start">
-                  {showCameraSwitchButton ? (
+              <>
+                {isCaptureHudActive ? (
+                  <div
+                    data-countdown-hud="true"
+                    className={`space-y-2.5 rounded-[24px] border-2 border-[#C43670] bg-[#FBD9E5] p-3 sm:p-3.5 ${
+                      showMemeSplitStage ? 'sticky bottom-2 z-20 lg:static lg:z-auto' : ''
+                    }`}
+                  >
+                    <div className="flex flex-wrap items-center justify-between gap-2 text-xs font-extrabold text-[#6B1B3D]">
+                      <span className="inline-flex items-center gap-2 tabular-nums">
+                        {memeStripSession ? (
+                          <span className="rounded-full border-2 border-[#C43670] bg-[#F3CC97] px-2.5 py-0.5">
+                            Shot {memeStripSession.currentIndex + 1} of{' '}
+                            {memeStripSession.queue.length}
+                          </span>
+                        ) : null}
+                        <span>
+                          {isCountdownActive
+                            ? `Capturing in ${activeCountdown}s`
+                            : memeStripSession?.phase === 'paused'
+                              ? 'Strip paused · ready when you are'
+                              : `Shot ${memeStripSession?.capturedShots?.length ?? 0} captured! Next: ${activeReferenceMeme?.title ?? 'meme'}…`}
+                        </span>
+                      </span>
+                    </div>
+
+                    {confirmingStripCancel && memeStripSession?.capturedShots?.length > 0 ? (
+                      <div
+                        role="alert"
+                        data-strip-cancel-confirm="true"
+                        className="flex flex-wrap items-center justify-between gap-2 border-t-2 border-[#C43670]/25 pt-2.5 text-xs font-bold text-[#6B1B3D]"
+                      >
+                        <span>
+                          Discard {memeStripSession.capturedShots.length} captured{' '}
+                          {memeStripSession.capturedShots.length === 1 ? 'shot' : 'shots'}?
+                        </span>
+                        <div className="flex flex-wrap items-center gap-2">
+                          <button
+                            ref={resumeStripBtnRef}
+                            type="button"
+                            onClick={handleResumeStrip}
+                            className={secondaryBtn('bg-[#F3CC97] hover:bg-[#F283AF]')}
+                          >
+                            <Play className="h-3.5 w-3.5 text-[#6B1B3D]" aria-hidden="true" />
+                            <span>Resume Strip</span>
+                          </button>
+                          <button
+                            type="button"
+                            onClick={() => void handleFinishPartialStrip()}
+                            className={SECONDARY_BTN}
+                          >
+                            <Check className="h-3.5 w-3.5 text-[#6B1B3D]" aria-hidden="true" />
+                            <span>
+                              Keep {memeStripSession.capturedShots.length}{' '}
+                              {memeStripSession.capturedShots.length === 1 ? 'Shot' : 'Shots'}
+                            </span>
+                          </button>
+                          <button
+                            type="button"
+                            onClick={abortStripOrCountdownNow}
+                            className={PRIMARY_BTN}
+                          >
+                            <X className="h-3.5 w-3.5" aria-hidden="true" />
+                            <span>Discard Strip</span>
+                          </button>
+                        </div>
+                      </div>
+                    ) : (
+                      <div className="flex flex-wrap items-center justify-center gap-2 sm:justify-between">
+                        <div className="flex flex-wrap items-center gap-2">
+                          {memeStripSession?.phase === 'paused' ? (
+                            <>
+                              <button
+                                ref={continueStripBtnRef}
+                                type="button"
+                                onClick={handleResumeStrip}
+                                className={PRIMARY_BTN}
+                              >
+                                <Play className="h-3.5 w-3.5" aria-hidden="true" />
+                                <span>Continue Strip</span>
+                              </button>
+                              {memeStripSession.capturedShots.length > 0 ? (
+                                <button
+                                  type="button"
+                                  onClick={() => void handleFinishPartialStrip()}
+                                  className={SECONDARY_BTN}
+                                >
+                                  <Check className="h-3.5 w-3.5 text-[#6B1B3D]" aria-hidden="true" />
+                                  <span>
+                                    Keep {memeStripSession.capturedShots.length}{' '}
+                                    {memeStripSession.capturedShots.length === 1 ? 'Shot' : 'Shots'}
+                                  </span>
+                                </button>
+                              ) : null}
+                            </>
+                          ) : memeStripSession ? (
+                            <>
+                              <button
+                                type="button"
+                                onClick={handlePauseStrip}
+                                className={SECONDARY_BTN}
+                              >
+                                <Pause className="h-3.5 w-3.5 text-[#6B1B3D]" aria-hidden="true" />
+                                <span>Pause</span>
+                              </button>
+                              {memeStripSession.phase === 'intermission' ? (
+                                <button
+                                  type="button"
+                                  onClick={handleResumeStrip}
+                                  className={secondaryBtn('bg-[#F3CC97] hover:bg-[#F283AF]')}
+                                >
+                                  <Play className="h-3.5 w-3.5 text-[#6B1B3D]" aria-hidden="true" />
+                                  <span>Next Now</span>
+                                </button>
+                              ) : null}
+                            </>
+                          ) : null}
+                        </div>
+
+                        <button
+                          ref={cancelCountdownBtnRef}
+                          type="button"
+                          aria-keyshortcuts="Escape"
+                          onClick={handleCancelCountdown}
+                          className={secondaryBtn('bg-[#FBF4EB] hover:bg-[#F3CC97]')}
+                        >
+                          <X className="h-4 w-4 text-[#6B1B3D]" aria-hidden="true" />
+                          <span>Cancel</span>
+                          <span
+                            aria-hidden="true"
+                            data-desktop-shortcut-hint="true"
+                            className="hidden rounded-full border border-[#C43670]/40 bg-[#FBD9E5] px-1.5 py-0.5 text-xs font-extrabold text-[#6B1B3D] [@media(hover:hover)_and_(pointer:fine)]:inline"
+                          >
+                            Esc
+                          </span>
+                        </button>
+                      </div>
+                    )}
+                  </div>
+                ) : null}
+
+                <div
+                  data-live-controls-bar="true"
+                  className={`items-center rounded-[24px] border-2 border-[#C43670] bg-[#FBD9E5] ${
+                    showMemeSplitStage
+                      ? `grid grid-cols-[1fr_auto_1fr] gap-2 px-2.5 py-2 sm:gap-4 sm:p-3.5 ${
+                          isCaptureHudActive
+                            ? 'hidden sm:grid'
+                            : 'sticky bottom-2 z-20 lg:static lg:z-auto'
+                        }`
+                      : 'grid grid-cols-1 gap-2.5 p-2.5 sm:grid-cols-[1fr_auto_1fr] sm:gap-4 sm:p-3.5'
+                  }`}
+                >
+                  <div
+                    className={`flex items-center gap-1.5 sm:flex-wrap sm:gap-2 ${
+                      showMemeSplitStage ? 'justify-start' : 'flex-wrap justify-center sm:justify-start'
+                    }`}
+                  >
+                    {isMemeMode && retakingShotIndex !== null ? (
+                      <button
+                        type="button"
+                        disabled={isCountdownActive}
+                        onClick={handleCancelSingleShotRetake}
+                        className={SECONDARY_BTN}
+                      >
+                        <X className="h-3.5 w-3.5 text-[#6B1B3D]" aria-hidden="true" />
+                        <span>Back to Strip</span>
+                      </button>
+                    ) : null}
+
+                    {showMemeSplitStage && retakingShotIndex === null ? (
+                      <button
+                        ref={mobileDeckTriggerRef}
+                        type="button"
+                        disabled={areMemeSetupControlsLocked}
+                        aria-expanded={isMobileDeckOpen}
+                        aria-controls="meme-deck-drawer"
+                        onClick={() => {
+                          if (isMobileDeckOpen) {
+                            closeMobileDeck({ restoreFocus: true });
+                          } else {
+                            openMobileDeck(mobileDeckTriggerRef.current);
+                          }
+                        }}
+                        className={`inline-flex min-h-11 items-center gap-1.5 rounded-[16px] border-2 border-[#C43670] bg-[#FBF4EB] px-3 py-2 text-xs font-bold text-[#6B1B3D] shadow-[0_2px_0_#C43670] hover:bg-[#FBC2D6] disabled:hover:bg-[#FBF4EB] lg:hidden ${PRESS_FX}`}
+                      >
+                        <Images className="h-3.5 w-3.5 text-[#C43670]" aria-hidden="true" />
+                        <span>Deck</span>
+                      </button>
+                    ) : null}
+
+                    {showMemeSplitStage ? (
+                      <button
+                        type="button"
+                        disabled={areCameraControlsLocked}
+                        aria-pressed={mirrored}
+                        aria-label={mirrored ? 'Disable camera mirror' : 'Enable camera mirror'}
+                        onClick={() => {
+                          if (areCameraControlsLocked) {
+                            return;
+                          }
+                          setMirrored((prev) => {
+                            const next = !prev;
+                            if (facingMode === 'user') {
+                              frontMirroredRef.current = next;
+                            }
+                            return next;
+                          });
+                        }}
+                        className={`inline-flex min-h-11 min-w-11 items-center justify-center rounded-[16px] border-2 border-[#C43670] text-[#6B1B3D] shadow-[0_2px_0_#C43670] sm:hidden ${PRESS_FX} ${
+                          mirrored ? 'bg-[#F3CC97]' : 'bg-[#FBF4EB]'
+                        }`}
+                      >
+                        <FlipHorizontal className="h-4 w-4 text-[#6B1B3D]" aria-hidden="true" />
+                      </button>
+                    ) : null}
+
+                    {showCameraSwitchButton ? (
+                      <button
+                        type="button"
+                        disabled={areCameraControlsLocked}
+                        title={
+                          nextWebcamDevice?.label
+                            ? `Switch to ${nextWebcamDevice.label}`
+                            : undefined
+                        }
+                        onClick={handleSwitchCamera}
+                        className={showMemeSplitStage ? `${SECONDARY_BTN} hidden sm:inline-flex` : SECONDARY_BTN}
+                      >
+                        <SwitchCamera className="h-3.5 w-3.5 text-[#6B1B3D]" aria-hidden="true" />
+                        <span>{cameraSwitchLabel}</span>
+                      </button>
+                    ) : null}
+
                     <button
                       type="button"
                       disabled={areCameraControlsLocked}
-                      title={
-                        nextWebcamDevice?.label
-                          ? `Switch to ${nextWebcamDevice.label}`
-                          : undefined
-                      }
-                      onClick={handleSwitchCamera}
-                      className={SECONDARY_BTN}
-                    >
-                      <SwitchCamera className="h-3.5 w-3.5 text-[#6B1B3D]" aria-hidden="true" />
-                      <span>{cameraSwitchLabel}</span>
-                    </button>
-                  ) : null}
-
-                  <button
-                    type="button"
-                    disabled={areCameraControlsLocked}
-                    aria-pressed={mirrored}
-                    title="Flip camera preview and saved photo horizontally"
-                    onClick={() => {
-                      if (areCameraControlsLocked) {
-                        return;
-                      }
-                      setMirrored((prev) => {
-                        const next = !prev;
-                        if (facingMode === 'user') {
-                          frontMirroredRef.current = next;
+                      aria-pressed={mirrored}
+                      title="Flip camera preview and saved photo horizontally"
+                      onClick={() => {
+                        if (areCameraControlsLocked) {
+                          return;
                         }
-                        return next;
-                      });
-                    }}
-                    className={
-                      mirrored
-                        ? secondaryBtn('bg-[#F3CC97] hover:bg-[#F283AF] disabled:hover:bg-[#F3CC97]')
-                        : SECONDARY_BTN
-                    }
-                  >
-                    <FlipHorizontal className="h-3.5 w-3.5 text-[#6B1B3D]" aria-hidden="true" />
-                    <span>{mirrored ? 'Mirror: On' : 'Mirror: Off'}</span>
-                  </button>
-                </div>
+                        setMirrored((prev) => {
+                          const next = !prev;
+                          if (facingMode === 'user') {
+                            frontMirroredRef.current = next;
+                          }
+                          return next;
+                        });
+                      }}
+                      className={`${
+                        mirrored
+                          ? secondaryBtn('bg-[#F3CC97] hover:bg-[#F283AF] disabled:hover:bg-[#F3CC97]')
+                          : SECONDARY_BTN
+                      } ${showMemeSplitStage ? 'hidden sm:inline-flex' : ''}`}
+                    >
+                      <FlipHorizontal className="h-3.5 w-3.5 text-[#6B1B3D]" aria-hidden="true" />
+                      <span>{mirrored ? 'Mirror: On' : 'Mirror: Off'}</span>
+                    </button>
+                  </div>
 
-                <div className="flex flex-col items-center justify-center gap-1">
-                  <button
-                    ref={shutterBtnRef}
-                    type="button"
-                    disabled={cameraStatus !== 'ready' || isCountdownActive || isStripRunning}
-                    aria-keyshortcuts="Space"
-                    aria-label={shutterAriaLabel}
-                    onClick={handleCaptureClick}
-                    className={`group relative inline-flex h-[72px] w-[72px] items-center justify-center rounded-full border-[3px] border-[#C43670] bg-[#FBF4EB] p-1.5 shadow-[0_3px_0_#C43670] ${PRESS_FX}`}
-                  >
-                    <span className="flex h-full w-full items-center justify-center rounded-full border-2 border-[#C43670] bg-[#C43670] text-[#FBF4EB] transition-colors duration-150 group-hover:bg-[#F283AF] group-hover:text-[#6B1B3D] group-disabled:bg-[#C43670] group-disabled:text-[#FBF4EB] motion-reduce:transition-none">
-                      {isCountdownActive ? (
-                        <span className="text-lg font-extrabold tabular-nums">
-                          {activeCountdown}
-                        </span>
+                  <div className="flex flex-col items-center justify-center gap-1">
+                    <button
+                      ref={shutterBtnRef}
+                      type="button"
+                      disabled={cameraStatus !== 'ready' || isCountdownActive || isStripRunning}
+                      aria-keyshortcuts="Space"
+                      aria-label={shutterAriaLabel}
+                      onClick={handleCaptureClick}
+                      className={`group relative inline-flex items-center justify-center rounded-full border-[3px] border-[#C43670] bg-[#FBF4EB] p-1.5 shadow-[0_3px_0_#C43670] ${
+                        showMemeSplitStage ? 'h-16 w-16 sm:h-[72px] sm:w-[72px]' : 'h-[72px] w-[72px]'
+                      } ${PRESS_FX}`}
+                    >
+                      <span className="flex h-full w-full items-center justify-center rounded-full border-2 border-[#C43670] bg-[#C43670] text-[#FBF4EB] transition-colors duration-150 group-hover:bg-[#F283AF] group-hover:text-[#6B1B3D] group-disabled:bg-[#C43670] group-disabled:text-[#FBF4EB] motion-reduce:transition-none">
+                        {isCountdownActive ? (
+                          <span className="text-lg font-extrabold tabular-nums">
+                            {activeCountdown}
+                          </span>
+                        ) : (
+                          <Camera className="h-6 w-6" aria-hidden="true" />
+                        )}
+                      </span>
+                    </button>
+                    <span
+                      className={`text-xs font-bold text-[#6B1B3D] ${
+                        showMemeSplitStage ? 'hidden sm:inline' : ''
+                      }`}
+                      aria-hidden="true"
+                    >
+                      {isCountdownActive || isStripRunning ? (
+                        shutterCaptionText
                       ) : (
-                        <Camera className="h-6 w-6" aria-hidden="true" />
+                        <>
+                          {shutterCaptionText}
+                          <span
+                            data-desktop-shortcut-hint="true"
+                            className="hidden [@media(hover:hover)_and_(pointer:fine)]:inline"
+                          >
+                            {' '}
+                            · Space
+                          </span>
+                        </>
                       )}
                     </span>
-                  </button>
-                  <span className="text-xs font-bold text-[#6B1B3D]" aria-hidden="true">
-                    {isCountdownActive || isStripRunning ? (
-                      shutterCaptionText
-                    ) : (
-                      <>
-                        {shutterCaptionText}
-                        <span
-                          data-desktop-shortcut-hint="true"
-                          className="hidden [@media(hover:hover)_and_(pointer:fine)]:inline"
-                        >
-                          {' '}
-                          · Space
-                        </span>
-                      </>
-                    )}
-                  </span>
-                </div>
+                  </div>
 
-                <div className="flex items-center justify-center sm:justify-end">
                   <div
-                    role="group"
-                    aria-label="Countdown timer"
-                    className="inline-flex flex-wrap items-center justify-center gap-1 rounded-[16px] border-2 border-[#C43670] bg-[#FBF4EB] p-1"
+                    className={`flex items-center gap-1.5 ${
+                      showMemeSplitStage ? 'justify-end' : 'justify-center sm:justify-end'
+                    }`}
                   >
-                    {BOOTH_COUNTDOWN_SECONDS.map((sec) => {
-                      const isStripOffBlocked =
-                        isMemeMode && memeShotCount > 1 && retakingShotIndex === null && sec === 0;
-                      const isTimerDisabled = areCameraControlsLocked || isStripOffBlocked;
-                      return (
+                    {showMemeSplitStage ? (
+                      <>
                         <button
-                          key={sec}
                           type="button"
-                          disabled={isTimerDisabled}
-                          title={
-                            isStripOffBlocked
-                              ? 'Timer is required for multi-shot strips'
-                              : undefined
-                          }
-                          aria-pressed={countdownSec === sec}
-                          onClick={() => {
-                            if (isTimerDisabled) {
-                              return;
-                            }
-                            setCountdownSec(sec);
-                          }}
-                          className={`min-h-11 min-w-11 rounded-[16px] border-2 px-3 py-2 text-xs font-bold tabular-nums text-[#6B1B3D] transition-colors duration-150 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#C43670] disabled:cursor-not-allowed disabled:opacity-60 motion-reduce:transition-none ${countdownSec === sec
-                            ? 'border-[#C43670] bg-[#F3CC97] shadow-[0_2px_0_#C43670]'
-                            : 'border-transparent hover:bg-[#FBD9E5] disabled:hover:bg-transparent'
-                            }`}
+                          disabled={areCameraControlsLocked}
+                          aria-label={`Countdown timer: ${countdownSec === 0 ? 'Off' : `${countdownSec}s`}. Tap to cycle`}
+                          onClick={handleCycleMobileTimer}
+                          className={`inline-flex min-h-11 items-center gap-1 rounded-[16px] border-2 border-[#C43670] px-2.5 py-2 text-xs font-bold tabular-nums text-[#6B1B3D] shadow-[0_2px_0_#C43670] sm:hidden ${PRESS_FX} ${
+                            countdownSec > 0 ? 'bg-[#F3CC97]' : 'bg-[#FBF4EB]'
+                          }`}
                         >
-                          {sec === 0 ? 'Off' : `${sec}s`}
+                          <Timer className="h-3.5 w-3.5 text-[#C43670]" aria-hidden="true" />
+                          <span>{countdownSec === 0 ? 'Off' : `${countdownSec}s`}</span>
                         </button>
-                      );
-                    })}
+                        {showCameraSwitchButton ? (
+                          <button
+                            type="button"
+                            disabled={areCameraControlsLocked}
+                            aria-label="Flip camera lens"
+                            onClick={handleSwitchCamera}
+                            className={`inline-flex min-h-11 min-w-11 items-center justify-center rounded-[16px] border-2 border-[#C43670] bg-[#FBF4EB] text-[#6B1B3D] shadow-[0_2px_0_#C43670] hover:bg-[#FBC2D6] sm:hidden ${PRESS_FX}`}
+                          >
+                            <SwitchCamera className="h-4 w-4 text-[#6B1B3D]" aria-hidden="true" />
+                          </button>
+                        ) : null}
+                      </>
+                    ) : null}
+
+                    <div
+                      role="group"
+                      aria-label="Countdown timer"
+                      className={`flex-wrap items-center justify-center gap-1 rounded-[16px] border-2 border-[#C43670] bg-[#FBF4EB] p-1 ${
+                        showMemeSplitStage ? 'hidden sm:inline-flex' : 'inline-flex'
+                      }`}
+                    >
+                      {BOOTH_COUNTDOWN_SECONDS.map((sec) => {
+                        const isStripOffBlocked =
+                          isMemeMode && memeShotCount > 1 && retakingShotIndex === null && sec === 0;
+                        const isTimerDisabled = areCameraControlsLocked || isStripOffBlocked;
+                        return (
+                          <button
+                            key={sec}
+                            type="button"
+                            disabled={isTimerDisabled}
+                            title={
+                              isStripOffBlocked
+                                ? 'Timer is required for multi-shot strips'
+                                : undefined
+                            }
+                            aria-pressed={countdownSec === sec}
+                            onClick={() => {
+                              if (isTimerDisabled) {
+                                return;
+                              }
+                              setCountdownSec(sec);
+                            }}
+                            className={`min-h-11 min-w-11 rounded-[14px] border-2 px-3 py-2 text-xs font-bold tabular-nums text-[#6B1B3D] transition-colors duration-150 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#C43670] disabled:cursor-not-allowed disabled:opacity-60 motion-reduce:transition-none ${countdownSec === sec
+                              ? 'border-[#C43670] bg-[#F3CC97] shadow-[0_2px_0_#C43670]'
+                              : 'border-transparent hover:bg-[#FBD9E5] disabled:hover:bg-transparent'
+                              }`}
+                          >
+                            {sec === 0 ? 'Off' : `${sec}s`}
+                          </button>
+                        );
+                      })}
+                    </div>
                   </div>
                 </div>
-              </div>
+              </>
             )}
 
             <p
@@ -3391,118 +4168,180 @@ export function PhotoBoothView({
         </div>
 
         {showFiltersPanel ? (
-          <aside
-            aria-label={showMemePickerInSidebar ? 'Meme Challenge setup' : 'Photo Booth filters'}
-            className="min-w-0 overflow-hidden rounded-[24px] border-2 border-[#C43670] bg-[#FBD9E5] lg:self-start"
-          >
-            <div className="flex items-center justify-between gap-2 border-b-2 border-[#C43670] bg-[#F3CC97] px-3.5 py-2">
-              {isMemeMode && !isReviewing && !savedPhoto ? (
-                <div
-                  role="group"
-                  aria-label="Meme Challenge sidebar"
-                  className="grid w-full grid-cols-2 gap-1.5"
-                >
-                  <button
-                    type="button"
-                    aria-pressed={memeSidebarTab === 'challenge'}
-                    onClick={() => setMemeSidebarTab('challenge')}
-                    className={`inline-flex min-h-11 items-center justify-center gap-1.5 rounded-[14px] border-2 px-2.5 py-1.5 text-xs font-extrabold text-[#6B1B3D] ${PRESS_FX} ${memeSidebarTab === 'challenge'
-                      ? 'border-[#C43670] bg-[#FBF4EB] shadow-[0_2px_0_#C43670]'
-                      : 'border-transparent hover:bg-[#FBD9E5]'
-                      }`}
-                  >
-                    <Sparkles className="h-3.5 w-3.5 text-[#C43670]" aria-hidden="true" />
-                    <span>Challenge</span>
-                  </button>
-                  <button
-                    type="button"
-                    aria-pressed={memeSidebarTab === 'filters'}
-                    onClick={() => setMemeSidebarTab('filters')}
-                    className={`inline-flex min-h-11 items-center justify-center gap-1.5 rounded-[14px] border-2 px-2.5 py-1.5 text-xs font-extrabold text-[#6B1B3D] ${PRESS_FX} ${memeSidebarTab === 'filters'
-                      ? 'border-[#C43670] bg-[#FBF4EB] shadow-[0_2px_0_#C43670]'
-                      : 'border-transparent hover:bg-[#FBD9E5]'
-                      }`}
-                  >
-                    <Sliders className="h-3.5 w-3.5 text-[#C43670]" aria-hidden="true" />
-                    <span>Filters</span>
-                  </button>
-                </div>
-              ) : (
-                <div className="flex items-center gap-2 py-0.5">
-                  {savedPhoto ? (
-                    <CheckCircle2 className="h-4 w-4 text-[#6B1B3D]" aria-hidden="true" />
-                  ) : (
-                    <Sliders className="h-4 w-4 text-[#6B1B3D]" aria-hidden="true" />
-                  )}
-                  <h2 className="text-sm font-extrabold tracking-wide text-[#6B1B3D]">
-                    {savedPhoto ? 'Saved Filter' : isReviewing ? 'Adjust Filter' : 'Live Filters'}
-                  </h2>
-                </div>
-              )}
-            </div>
-
-            {showMemePickerInSidebar ? (
-              <MemePickerPanel
-                playersMode={memePlayersMode}
-                onPlayersModeChange={handleMemePlayersModeChange}
-                showDuoGuide={showDuoGuide}
-                onShowDuoGuideChange={setShowDuoGuide}
-                shotCount={memeShotCount}
-                onShotCountChange={handleMemeShotCountChange}
-                stripMode={memeStripMode}
-                onStripModeChange={setMemeStripMode}
-                deckScope={deckScope}
-                onDeckScopeChange={handleDeckScopeChange}
-                activeDeck={activeMemeDeck}
-                chosenMemeIds={chosenMemeIds}
-                onToggleChosenMeme={handleToggleChosenMeme}
-                onClearChosenMix={handleClearChosenMix}
-                selectedPackId={selectedMemePackId}
-                onSelectedPackIdChange={handleSelectedMemePackChange}
-                systemMemes={systemMemes}
-                selectedMeme={selectedMeme}
-                onSelectMeme={(meme) => {
-                  clearRouletteSpinTimer();
-                  setSelectedMeme(meme);
-                }}
-                onRandomMeme={handleRandomMeme}
-                isSpinning={isSpinningMeme}
-                customMemes={customMemes}
-                onAddCustomMemes={handleAddCustomMemes}
-                onRemoveCustomMeme={handleRemoveCustomMeme}
-                onClearCustomMemes={handleClearCustomMemes}
-                albums={availableAlbums}
-                selectedMemeAlbumId={selectedMemeAlbumId}
-                onSelectMemeAlbum={handleSelectMemeAlbum}
-                onLibraryMemesLoaded={handleLibraryMemesLoaded}
-                onSaveUploadsAsAlbum={handleSaveUploadsAsAlbum}
-                saveUploadsAlbumState={saveUploadsAlbumState}
-                requestedSourceTab={requestedMemeSourceTab}
-                onRequestedSourceTabHandled={() => setRequestedMemeSourceTab(null)}
-                controlsLocked={areMemeSetupControlsLocked}
+          <>
+            {isMemeMode && !isReviewing && isMobileDeckOpen ? (
+              <div
+                data-mobile-deck-backdrop="true"
+                aria-hidden="true"
+                onClick={() => closeMobileDeck({ restoreFocus: true })}
+                className="fixed inset-0 z-40 bg-[#1E1E20]/50 lg:hidden"
               />
-            ) : savedPhoto ? (
-              <div data-saved-filter-summary="true" className="space-y-3 p-4">
-                <div className="flex items-center gap-3">
-                  <span className="block h-12 w-16 shrink-0 overflow-hidden rounded-[16px] border-2 border-[#C43670] bg-[#1E1E20]">
-                    <FilterSwatchPreview
-                      presetId={presetId}
-                      intensity={intensity}
-                      previewUrl={captured?.previewUrl ?? null}
-                    />
-                  </span>
-                  <div className="min-w-0">
-                    <p className="truncate text-xs font-extrabold text-[#6B1B3D]">
-                      Saved with {activeFilterSummary}
-                    </p>
-                    <p className="text-xs font-semibold text-[#6B1B3D]">
-                      Open Edit in Studio to keep editing, resize pixels, or compress to Target KB.
-                    </p>
+            ) : null}
+            <aside
+              ref={mobileDeckDrawerRef}
+              id={isMemeMode && !isReviewing ? 'meme-deck-drawer' : undefined}
+              role={isMemeMode && !isReviewing && isMobileDeckOpen ? 'dialog' : undefined}
+              aria-modal={isMemeMode && !isReviewing && isMobileDeckOpen ? 'true' : undefined}
+              data-mobile-sheet-open={isMemeMode && !isReviewing ? String(isMobileDeckOpen) : undefined}
+              aria-label={showMemePickerInSidebar ? 'Meme Challenge setup' : 'Photo Booth filters'}
+              className={`min-w-0 border-2 border-[#C43670] bg-[#FBD9E5] lg:self-start ${
+                isMemeMode && !isReviewing
+                  ? isMobileDeckOpen
+                    ? 'fixed inset-x-0 bottom-0 z-50 max-h-[82dvh] overflow-y-auto rounded-t-[24px] pb-[max(1rem,env(safe-area-inset-bottom))] lg:static lg:z-auto lg:max-h-none lg:overflow-hidden lg:rounded-[24px] lg:pb-0'
+                    : 'hidden overflow-hidden rounded-[24px] lg:block'
+                  : 'overflow-hidden rounded-[24px]'
+              }`}
+            >
+              {isMemeMode && !isReviewing && isMobileDeckOpen ? (
+                <div className="flex items-center justify-between border-b-2 border-[#C43670]/25 bg-[#FBD9E5] px-3.5 py-2 lg:hidden">
+                  <span className="text-sm font-extrabold text-[#6B1B3D]">Meme Deck &amp; Filters</span>
+                  <button
+                    ref={mobileDeckCloseBtnRef}
+                    type="button"
+                    onClick={() => closeMobileDeck({ restoreFocus: true })}
+                    className={SECONDARY_BTN}
+                  >
+                    <X className="h-3.5 w-3.5 text-[#6B1B3D]" aria-hidden="true" />
+                    <span>Done</span>
+                  </button>
+                </div>
+              ) : null}
+
+              <div className="flex items-center justify-between gap-2 border-b-2 border-[#C43670] bg-[#FBD9E5] px-3.5 py-2">
+                {isMemeMode && !isReviewing ? (
+                  <div
+                    role="tablist"
+                    aria-label="Meme Challenge sidebar"
+                    onKeyDown={(event) =>
+                      handleTablistKeyDown(
+                        event,
+                        ['challenge', 'filters'],
+                        memeSidebarTab,
+                        setMemeSidebarTab
+                      )
+                    }
+                    className="grid w-full grid-cols-2 gap-1.5 rounded-[16px] bg-[#FBF4EB] p-1"
+                  >
+                    <button
+                      id={`${sidebarTabsBaseId}-tab-challenge`}
+                      data-tab-id="challenge"
+                      type="button"
+                      role="tab"
+                      aria-selected={memeSidebarTab === 'challenge'}
+                      aria-controls={`${sidebarTabsBaseId}-panel`}
+                      tabIndex={memeSidebarTab === 'challenge' ? 0 : -1}
+                      onClick={() => setMemeSidebarTab('challenge')}
+                      className={`inline-flex min-h-11 items-center justify-center gap-1.5 rounded-[14px] border-2 px-2.5 py-1.5 text-xs font-extrabold text-[#6B1B3D] ${PRESS_FX} ${memeSidebarTab === 'challenge'
+                        ? 'border-[#C43670] bg-[#F3CC97] shadow-[0_2px_0_#C43670]'
+                        : 'border-transparent hover:bg-[#FBD9E5]'
+                        }`}
+                    >
+                      <Sparkles className="h-3.5 w-3.5 text-[#C43670]" aria-hidden="true" />
+                      <span>Deck</span>
+                    </button>
+                    <button
+                      id={`${sidebarTabsBaseId}-tab-filters`}
+                      data-tab-id="filters"
+                      type="button"
+                      role="tab"
+                      aria-selected={memeSidebarTab === 'filters'}
+                      aria-controls={`${sidebarTabsBaseId}-panel`}
+                      tabIndex={memeSidebarTab === 'filters' ? 0 : -1}
+                      onClick={() => setMemeSidebarTab('filters')}
+                      className={`inline-flex min-h-11 items-center justify-center gap-1.5 rounded-[14px] border-2 px-2.5 py-1.5 text-xs font-extrabold text-[#6B1B3D] ${PRESS_FX} ${memeSidebarTab === 'filters'
+                        ? 'border-[#C43670] bg-[#F3CC97] shadow-[0_2px_0_#C43670]'
+                        : 'border-transparent hover:bg-[#FBD9E5]'
+                        }`}
+                    >
+                      <Sliders className="h-3.5 w-3.5 text-[#C43670]" aria-hidden="true" />
+                      <span>Filters</span>
+                    </button>
+                  </div>
+                ) : (
+                  <div className="flex items-center gap-2 py-0.5">
+                    {showClassicSavedFilterSummary ? (
+                      <CheckCircle2 className="h-4 w-4 text-[#6B1B3D]" aria-hidden="true" />
+                    ) : (
+                      <Sliders className="h-4 w-4 text-[#6B1B3D]" aria-hidden="true" />
+                    )}
+                    <h2 className="text-sm font-extrabold tracking-wide text-[#6B1B3D]">
+                      {showClassicSavedFilterSummary
+                        ? 'Saved Filter'
+                        : isReviewing
+                          ? 'Adjust Filter'
+                          : 'Live Filters'}
+                    </h2>
+                  </div>
+                )}
+              </div>
+
+              {showMemePickerInSidebar ? (
+                <div
+                  id={`${sidebarTabsBaseId}-panel`}
+                  role="tabpanel"
+                  aria-labelledby={`${sidebarTabsBaseId}-tab-challenge`}
+                >
+                  <MemePickerPanel
+                    playersMode={memePlayersMode}
+                    shotCount={memeShotCount}
+                    stripMode={memeStripMode}
+                    deckScope={deckScope}
+                    onDeckScopeChange={handleDeckScopeChange}
+                    activeDeck={activeMemeDeck}
+                    chosenMemeIds={chosenMemeIds}
+                    onToggleChosenMeme={handleToggleChosenMeme}
+                    onClearChosenMix={handleClearChosenMix}
+                    selectedPackId={selectedMemePackId}
+                    onSelectedPackIdChange={handleSelectedMemePackChange}
+                    systemMemes={systemMemes}
+                    selectedMeme={selectedMeme}
+                    onSelectMeme={(meme) => {
+                      clearRouletteSpinTimer();
+                      setSelectedMeme(meme);
+                    }}
+                    customMemes={customMemes}
+                    onAddCustomMemes={handleAddCustomMemes}
+                    onRemoveCustomMeme={handleRemoveCustomMeme}
+                    onClearCustomMemes={handleClearCustomMemes}
+                    albums={availableAlbums}
+                    selectedMemeAlbumId={selectedMemeAlbumId}
+                    onSelectMemeAlbum={handleSelectMemeAlbum}
+                    onLibraryMemesLoaded={handleLibraryMemesLoaded}
+                    libraryMemes={libraryMemes}
+                    onSaveUploadsAsAlbum={handleSaveUploadsAsAlbum}
+                    saveUploadsAlbumState={saveUploadsAlbumState}
+                    controlsLocked={areMemeSetupControlsLocked}
+                  />
+                </div>
+              ) : showClassicSavedFilterSummary ? (
+                <div data-saved-filter-summary="true" className="space-y-3 p-4">
+                  <div className="flex items-center gap-3">
+                    <span className="block h-12 w-16 shrink-0 overflow-hidden rounded-[16px] border-2 border-[#C43670] bg-[#1E1E20]">
+                      <FilterSwatchPreview
+                        presetId={presetId}
+                        intensity={intensity}
+                        previewUrl={captured?.swatchPreviewUrl ?? captured?.previewUrl ?? null}
+                      />
+                    </span>
+                    <div className="min-w-0">
+                      <p className="truncate text-xs font-extrabold text-[#6B1B3D]">
+                        Saved with {activeFilterSummary}
+                      </p>
+                      <p className="text-xs font-semibold text-[#6B1B3D]">
+                        Open Edit in Studio to keep editing, resize pixels, or compress to Target KB.
+                      </p>
+                    </div>
                   </div>
                 </div>
-              </div>
-            ) : (
-              <div className="space-y-3 p-3 lg:p-3.5">
+              ) : (
+                <div
+                  id={isMemeMode && !isReviewing ? `${sidebarTabsBaseId}-panel` : undefined}
+                  role={isMemeMode && !isReviewing ? 'tabpanel' : undefined}
+                  aria-labelledby={
+                    isMemeMode && !isReviewing ? `${sidebarTabsBaseId}-tab-filters` : undefined
+                  }
+                  className="space-y-3 p-3 lg:p-3.5"
+                >
                 <div
                   role="group"
                   aria-label="Filter categories"
@@ -3558,7 +4397,7 @@ export function PhotoBoothView({
                                 <FilterSwatchPreview
                                   presetId={preset.id}
                                   intensity={isSelected ? intensity : swatchPreviewIntensity}
-                                  previewUrl={captured?.previewUrl ?? null}
+                                  previewUrl={captured?.swatchPreviewUrl ?? captured?.previewUrl ?? null}
                                 />
                                 {isSelected ? (
                                   <span
@@ -3597,7 +4436,7 @@ export function PhotoBoothView({
                             disabled={areFilterControlsLocked}
                             aria-label="Reset filter intensity to 100%"
                             onClick={() => setIntensity(100)}
-                            className="min-h-11 rounded-[16px] px-2 text-xs font-extrabold text-[#C43670] underline decoration-2 underline-offset-2 transition-colors hover:text-[#6B1B3D] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#C43670] disabled:opacity-60"
+                            className="min-h-11 rounded-[16px] px-2 text-xs font-extrabold text-[#6B1B3D] underline decoration-2 underline-offset-2 transition-colors hover:bg-[#FBC2D6] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#C43670] disabled:opacity-60"
                           >
                             Reset
                           </button>
@@ -3624,78 +4463,77 @@ export function PhotoBoothView({
                       }}
                       className="min-h-11 w-full cursor-pointer accent-[#C43670] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#C43670] disabled:cursor-not-allowed disabled:opacity-60"
                     />
-                    {!(isReviewing && captured?.isMemeChallenge) ? (
-                      <button
-                        type="button"
-                        data-compare-original="true"
-                        disabled={areFilterControlsLocked}
-                        aria-pressed={isComparingOriginal}
-                        onPointerDown={(event) => {
-                          if (areFilterControlsLocked || comparePointerIdRef.current !== null) {
-                            return;
-                          }
-                          comparePointerIdRef.current = event.pointerId ?? 'primary';
-                          try {
-                            event.currentTarget.setPointerCapture?.(event.pointerId);
-                          } catch {
-                            // Pointer capture may be unavailable for synthesized events.
-                          }
+                    <button
+                      type="button"
+                      data-compare-original="true"
+                      disabled={areFilterControlsLocked}
+                      aria-pressed={isComparingOriginal}
+                      onPointerDown={(event) => {
+                        if (areFilterControlsLocked || comparePointerIdRef.current !== null) {
+                          return;
+                        }
+                        comparePointerIdRef.current = event.pointerId ?? 'primary';
+                        try {
+                          event.currentTarget.setPointerCapture?.(event.pointerId);
+                        } catch {
+                          // Pointer capture may be unavailable for synthesized events.
+                        }
+                        setIsComparingOriginal(true);
+                      }}
+                      onPointerUp={(event) => {
+                        if (
+                          comparePointerIdRef.current === null ||
+                          (event.pointerId !== undefined &&
+                            comparePointerIdRef.current !== event.pointerId)
+                        ) {
+                          return;
+                        }
+                        comparePointerIdRef.current = null;
+                        setIsComparingOriginal(false);
+                      }}
+                      onPointerCancel={() => {
+                        comparePointerIdRef.current = null;
+                        setIsComparingOriginal(false);
+                      }}
+                      onLostPointerCapture={() => {
+                        comparePointerIdRef.current = null;
+                        setIsComparingOriginal(false);
+                      }}
+                      onKeyDown={(event) => {
+                        if (
+                          !areFilterControlsLocked &&
+                          (event.key === ' ' || event.key === 'Enter')
+                        ) {
+                          event.preventDefault();
                           setIsComparingOriginal(true);
-                        }}
-                        onPointerUp={(event) => {
-                          if (
-                            comparePointerIdRef.current === null ||
-                            (event.pointerId !== undefined &&
-                              comparePointerIdRef.current !== event.pointerId)
-                          ) {
-                            return;
-                          }
-                          comparePointerIdRef.current = null;
+                        }
+                      }}
+                      onKeyUp={(event) => {
+                        if (event.key === ' ' || event.key === 'Enter') {
+                          event.preventDefault();
                           setIsComparingOriginal(false);
-                        }}
-                        onPointerCancel={() => {
-                          comparePointerIdRef.current = null;
-                          setIsComparingOriginal(false);
-                        }}
-                        onLostPointerCapture={() => {
-                          comparePointerIdRef.current = null;
-                          setIsComparingOriginal(false);
-                        }}
-                        onKeyDown={(event) => {
-                          if (
-                            !areFilterControlsLocked &&
-                            (event.key === ' ' || event.key === 'Enter')
-                          ) {
-                            event.preventDefault();
-                            setIsComparingOriginal(true);
-                          }
-                        }}
-                        onKeyUp={(event) => {
-                          if (event.key === ' ' || event.key === 'Enter') {
-                            event.preventDefault();
-                            setIsComparingOriginal(false);
-                          }
-                        }}
-                        onBlur={() => {
-                          comparePointerIdRef.current = null;
-                          setIsComparingOriginal(false);
-                        }}
-                        className={`w-full touch-none justify-center select-none ${isComparingOriginal
-                          ? secondaryBtn('bg-[#F3CC97] disabled:hover:bg-[#F3CC97]')
-                          : SECONDARY_BTN
-                          }`}
-                      >
-                        <Eye className="h-3.5 w-3.5 text-[#6B1B3D]" aria-hidden="true" />
-                        <span>
-                          {isComparingOriginal ? 'Showing Original' : 'Hold to Compare Original'}
-                        </span>
-                      </button>
-                    ) : null}
+                        }
+                      }}
+                      onBlur={() => {
+                        comparePointerIdRef.current = null;
+                        setIsComparingOriginal(false);
+                      }}
+                      className={`w-full touch-none justify-center select-none ${isComparingOriginal
+                        ? secondaryBtn('bg-[#F3CC97] disabled:hover:bg-[#F3CC97]')
+                        : SECONDARY_BTN
+                        }`}
+                    >
+                      <Eye className="h-3.5 w-3.5 text-[#6B1B3D]" aria-hidden="true" />
+                      <span>
+                        {isComparingOriginal ? 'Showing Original' : 'Hold to Compare Original'}
+                      </span>
+                    </button>
                   </div>
                 ) : null}
               </div>
             )}
           </aside>
+          </>
         ) : null}
       </div>
     </div>

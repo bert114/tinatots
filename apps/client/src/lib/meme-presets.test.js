@@ -12,6 +12,7 @@ import {
   loadSystemMemeManifest,
   MEME_PRESETS,
   pickRandomMeme,
+  prepareMemeUploadsForLibrary,
   resolveActiveMemeDeck,
   SYSTEM_PHOTO_MEMES,
 } from './meme-presets';
@@ -89,7 +90,7 @@ describe('meme-presets catalog, manifest & Active Deck resolver', () => {
     expect(pickRandomMeme([first], first.id, () => 0)).toBe(first);
   });
 
-  it('buildMemeChallengeQueue draws strictly from pool even if selectedMeme is outside pool', () => {
+  it('buildMemeChallengeQueue locks staged selectedMeme as Shot #1 and fills remaining shots from pool without repeats', () => {
     const uploadPool = [
       { id: 'up_1', title: 'Upload 1' },
       { id: 'up_2', title: 'Upload 2' },
@@ -105,7 +106,8 @@ describe('meme-presets catalog, manifest & Active Deck resolver', () => {
       rng: () => 0.42,
     });
     expect(rouletteQueue).toHaveLength(3);
-    expect(rouletteQueue.every((m) => m.id.startsWith('up_'))).toBe(true);
+    expect(rouletteQueue[0].id).toBe(externalBuiltIn.id);
+    expect(rouletteQueue.slice(1).every((m) => m.id.startsWith('up_'))).toBe(true);
     expect(new Set(rouletteQueue.map((m) => m.id)).size).toBe(3);
 
     const sameQueue = buildMemeChallengeQueue({
@@ -118,7 +120,7 @@ describe('meme-presets catalog, manifest & Active Deck resolver', () => {
     expect(sameQueue.every((m) => m.id === 'up_2')).toBe(true);
   });
 
-  it('strictly isolates builtin, uploads, custom (Chosen Mix), and album decks in resolveActiveMemeDeck', () => {
+  it('strictly isolates builtin, uploads, library, custom (My Mix), and album decks in resolveActiveMemeDeck', () => {
     const systemMemes = getDefaultSystemMemes();
     const uploadedMemes = [
       { id: 'up_a', title: 'My Upload A', source: 'upload' },
@@ -135,6 +137,15 @@ describe('meme-presets catalog, manifest & Active Deck resolver', () => {
       albumMemes,
     });
     expect(uploadsOnly.map((m) => m.id)).toEqual(['up_a', 'up_b']);
+
+    const libraryOnly = resolveActiveMemeDeck({
+      deckScope: 'library',
+      systemMemes,
+      uploadedMemes,
+      libraryMemes,
+      albumMemes,
+    });
+    expect(libraryOnly.map((m) => m.id)).toEqual(['library_p1']);
 
     const chosenMix = resolveActiveMemeDeck({
       deckScope: 'custom',
@@ -164,6 +175,44 @@ describe('meme-presets catalog, manifest & Active Deck resolver', () => {
     });
     expect(builtinSoloPhotos).toHaveLength(6);
     expect(builtinSoloPhotos.every((m) => m.packId === 'solo_photos')).toBe(true);
+  });
+
+  it('prepareMemeUploadsForLibrary caps batches, converts GIFs to PNG, and warns cleanly on failures', async () => {
+    const pngBytes = new Blob(['png-bytes'], { type: 'image/png' });
+    const gifFile = new Blob(['GIF89a'], { type: 'image/gif' });
+    const badGif = new Blob(['bad-gif'], { type: 'image/gif' });
+    const jpgFile = new Blob(['jpg-bytes'], { type: 'image/jpeg' });
+
+    const rasterize = vi.fn(async (blob) => {
+      if (blob === badGif) {
+        throw new Error('corrupt gif');
+      }
+      return pngBytes;
+    });
+
+    const { prepared, warnings } = await prepareMemeUploadsForLibrary(
+      [
+        { id: 'u1', title: 'Dance Gif', blob: gifFile, mimeType: 'image/gif' },
+        { id: 'u2', title: 'Broken Gif', blob: badGif, mimeType: 'image/gif' },
+        { id: 'u3', title: 'Cat Photo', blob: jpgFile, mimeType: 'image/jpeg' },
+        { id: 'u4', title: 'Extra Photo', blob: jpgFile, mimeType: 'image/jpeg' },
+      ],
+      { maxFiles: 3, rasterize }
+    );
+
+    expect(prepared).toHaveLength(2);
+    expect(prepared[0]).toMatchObject({
+      mimeType: 'image/png',
+      filename: 'Dance-Gif.png',
+      blob: pngBytes,
+    });
+    expect(prepared[1]).toMatchObject({
+      mimeType: 'image/jpeg',
+      filename: 'Cat-Photo.jpg',
+    });
+    expect(warnings).toHaveLength(2);
+    expect(warnings[0]).toMatch(/first 3 memes/i);
+    expect(warnings[1]).toMatch(/Skipped "Broken Gif"/i);
   });
 
   it('validates single and batch user-uploaded meme files cleanly', () => {

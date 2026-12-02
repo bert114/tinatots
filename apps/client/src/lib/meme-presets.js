@@ -1105,6 +1105,7 @@ export function getMemePool({
  * Strictly resolves the Active Meme Deck (randomization pool) for a chosen deck scope:
  * - `'builtin'`: system/built-in memes filtered by `playersMode` & `packId`
  * - `'uploads'`: strictly user-uploaded meme photos
+ * - `'library'`: photos loaded from the user's PhotoStudio Library
  * - `'custom'`: explicitly cherry-picked photos matching `chosenMemeIds` across any source
  * - `'album'`: non-trashed photos from the selected PhotoStudio Album
  */
@@ -1125,6 +1126,10 @@ export function resolveActiveMemeDeck({
 
   if (deckScope === 'uploads') {
     return uploadsList;
+  }
+
+  if (deckScope === 'library') {
+    return libList;
   }
 
   if (deckScope === 'album') {
@@ -1172,8 +1177,8 @@ export function pickRandomMeme(pool, excludeId = null, rng = Math.random) {
 /**
  * Builds the exact `shotCount`-length reference meme queue for a capture run:
  * - `'same_meme'` (or `shotCount === 1`): repeats `selectedMeme` (or first pool item).
- * - `'roulette'`: draws strictly from `pool` — places `selectedMeme` first ONLY if it
- *   belongs to `pool`, followed by shuffled distinct items from `pool` (wrapping only if `pool.length < shotCount`).
+ * - `'roulette'`: the staged `selectedMeme` always locks as Shot #1 (even if picked from
+ *   outside `pool`), followed by shuffled distinct items from `pool` (wrapping only if needed).
  */
 export function buildMemeChallengeQueue({
   pool = [],
@@ -1194,10 +1199,9 @@ export function buildMemeChallengeQueue({
     return [];
   }
 
-  const selectedInPool =
-    selectedMeme && normalizedPool.some((item) => item.id === selectedMeme.id)
-      ? selectedMeme
-      : null;
+  // The staged meme the user is looking at always locks as Shot #1, even when it was
+  // picked from outside the browsed pool — never silently drop what the user chose.
+  const selectedInPool = selectedMeme?.id ? selectedMeme : null;
 
   const remaining = selectedInPool
     ? normalizedPool.filter((item) => item.id !== selectedInPool.id)
@@ -1358,4 +1362,124 @@ export function loadMemeImage(meme, ImageCtor = globalThis.Image) {
       );
     img.src = src;
   });
+}
+
+/** Roving-focus keyboard handler for a horizontal tablist (Arrow keys, Home, End). */
+export function handleTablistKeyDown(event, ids, activeId, onActivate) {
+  const keys = ['ArrowRight', 'ArrowLeft', 'Home', 'End'];
+  if (!keys.includes(event.key) || ids.length === 0) {
+    return;
+  }
+  event.preventDefault();
+  const current = Math.max(0, ids.indexOf(activeId));
+  let next = current;
+  if (event.key === 'ArrowRight') next = (current + 1) % ids.length;
+  if (event.key === 'ArrowLeft') next = (current - 1 + ids.length) % ids.length;
+  if (event.key === 'Home') next = 0;
+  if (event.key === 'End') next = ids.length - 1;
+  onActivate(ids[next]);
+  const tablist = event.currentTarget;
+  const target = tablist?.querySelector?.(`[data-tab-id="${ids[next]}"]`);
+  target?.focus?.();
+}
+
+/** Browser rasterizer: decodes the first frame of an image Blob and re-encodes it as PNG. */
+export async function rasterizeBlobToPng(blob) {
+  if (typeof document === 'undefined') {
+    throw new Error('Image conversion is unavailable in this browser.');
+  }
+
+  let source = null;
+  let width = 0;
+  let height = 0;
+  let cleanup = () => {};
+
+  if (typeof createImageBitmap === 'function') {
+    const bitmap = await createImageBitmap(blob);
+    source = bitmap;
+    width = bitmap.width;
+    height = bitmap.height;
+    cleanup = () => bitmap.close?.();
+  } else if (typeof URL?.createObjectURL === 'function' && typeof globalThis.Image === 'function') {
+    const objectUrl = URL.createObjectURL(blob);
+    cleanup = () => URL.revokeObjectURL?.(objectUrl);
+    const img = await loadMemeImage({ imageUrl: objectUrl, title: 'GIF', requiresCors: false });
+    source = img;
+    width = img.naturalWidth || img.width || 0;
+    height = img.naturalHeight || img.height || 0;
+  } else {
+    throw new Error('Image conversion is unavailable in this browser.');
+  }
+
+  try {
+    if (width <= 0 || height <= 0) {
+      throw new Error('Unable to read image dimensions for GIF conversion.');
+    }
+    const canvas = document.createElement('canvas');
+    canvas.width = width;
+    canvas.height = height;
+    const ctx = canvas.getContext('2d');
+    if (!ctx) {
+      throw new Error('Image conversion is unavailable in this browser.');
+    }
+    ctx.drawImage(source, 0, 0);
+    const png = await new Promise((resolve) => canvas.toBlob(resolve, 'image/png'));
+    if (!png) {
+      throw new Error('Unable to convert GIF to PNG.');
+    }
+    return png;
+  } finally {
+    cleanup();
+  }
+}
+
+function safeMemeStem(title, idx) {
+  return (
+    String(title || `meme-${idx + 1}`)
+      .replace(/[^a-zA-Z0-9_-]+/g, '-')
+      .replace(/^-+|-+$/g, '')
+      .slice(0, 40) || `meme-${idx + 1}`
+  );
+}
+
+/**
+ * Prepares local uploaded memes for the Library presign/upload flow.
+ * GIFs are rasterized to PNG (first frame) so the declared `mimeType` matches the bytes;
+ * any file that cannot be converted is skipped with a warning instead of failing the batch.
+ */
+export async function prepareMemeUploadsForLibrary(
+  items,
+  { maxFiles = 25, rasterize = rasterizeBlobToPng } = {}
+) {
+  const all = (Array.isArray(items) ? items : []).filter((item) => item?.blob instanceof Blob);
+  const capped = all.slice(0, maxFiles);
+  const prepared = [];
+  const warnings = [];
+  if (all.length > maxFiles) {
+    warnings.push(`Only the first ${maxFiles} memes can be saved at once; ${all.length - maxFiles} were left on this device.`);
+  }
+
+  for (let idx = 0; idx < capped.length; idx += 1) {
+    const item = capped[idx];
+    let blob = item.blob;
+    let mimeType = String(item.mimeType || blob.type || 'image/jpeg').toLowerCase();
+    if (mimeType === 'image/gif') {
+      try {
+        blob = await rasterize(blob);
+        mimeType = 'image/png';
+      } catch {
+        warnings.push(`Skipped "${item.title || 'GIF'}": this GIF could not be converted to PNG.`);
+        continue;
+      }
+    }
+    const ext = mimeType === 'image/png' ? 'png' : mimeType === 'image/webp' ? 'webp' : 'jpg';
+    prepared.push({
+      item,
+      blob,
+      mimeType,
+      filename: `${safeMemeStem(item.title, idx)}.${ext}`,
+    });
+  }
+
+  return { prepared, warnings };
 }
