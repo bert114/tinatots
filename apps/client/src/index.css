@@ -121,46 +121,44 @@ a {
     width: 100%;
   }
 
+  /* Mobile-first (<520px): stacked two-tier stationery card so 44px touch targets never collide */
   .gallery-floating-dock {
     display: flex;
-    align-items: center;
-    justify-content: space-between;
-    width: min(100%, 468px);
-    min-height: 60px;
-    gap: 0.5rem;
-    border-radius: 9999px;
+    flex-direction: column;
+    align-items: stretch;
+    width: 100%;
+    max-width: 100%;
+    gap: 0.45rem;
+    border-radius: 24px;
     border: 2px solid #C43670;
     background: #FBF4EB;
-    padding: 0.3rem 0.45rem;
+    padding: 0.45rem;
     box-shadow: 0 3px 0 #C43670;
   }
 
   .gallery-dock-track {
     display: grid;
-    grid-template-columns: repeat(4, 44px);
+    grid-template-columns: repeat(4, minmax(0, 1fr));
     gap: 0.25rem;
+    width: 100%;
     padding: 0.2rem;
-    border-radius: 9999px;
+    border-radius: 18px;
     background: #FBD9E5;
-    flex-shrink: 0;
   }
 
   .gallery-dock-pill {
     display: inline-flex;
     align-items: center;
     justify-content: center;
-    width: 44px;
+    width: 100%;
+    min-width: 44px;
     height: 44px;
-    border-radius: 9999px;
+    border-radius: 14px;
     border: 2px solid transparent;
     background: transparent;
     color: #6B1B3D;
     transition: transform 150ms cubic-bezier(0.16, 1, 0.3, 1), background-color 150ms ease, border-color 150ms ease, box-shadow 150ms ease;
     cursor: pointer;
-  }
-
-  .gallery-dock-pill:hover {
-    background: #FBF4EB;
   }
 
   .gallery-dock-pill:active {
@@ -177,9 +175,19 @@ a {
   .gallery-dock-bay {
     display: flex;
     align-items: center;
+    justify-content: space-between;
+    gap: 0.5rem;
+    width: 100%;
+    min-width: 0;
+    min-height: 44px;
+    padding-inline: 0.2rem;
+  }
+
+  .gallery-dock-actions {
+    display: inline-flex;
+    align-items: center;
     justify-content: flex-end;
-    gap: 0.375rem;
-    min-width: 176px;
+    gap: 0.4rem;
     flex-shrink: 0;
   }
 
@@ -188,6 +196,7 @@ a {
     display: inline-flex;
     align-items: center;
     justify-content: center;
+    flex-shrink: 0;
     width: 44px;
     height: 44px;
     border-radius: 9999px;
@@ -197,10 +206,6 @@ a {
     box-shadow: 0 2px 0 #C43670;
     transition: transform 150ms cubic-bezier(0.16, 1, 0.3, 1), box-shadow 150ms ease, background-color 150ms ease, color 150ms ease;
     cursor: pointer;
-  }
-
-  .gallery-dock-action:hover {
-    background: #FBC2D6;
   }
 
   .gallery-dock-action:active {
@@ -222,7 +227,6 @@ a {
     box-shadow: 0 2px 0 #6B1B3D;
   }
 
-  .gallery-dock-action[data-kind="upload"]:hover,
   .gallery-dock-action[data-kind="upload"][data-active="true"] {
     background: #F283AF;
     color: #6B1B3D;
@@ -232,9 +236,10 @@ a {
     display: inline-flex;
     align-items: center;
     justify-content: center;
+    flex-shrink: 0;
     min-width: 1.75rem;
     height: 1.75rem;
-    padding: 0 0.5rem;
+    padding: 0 0.55rem;
     border-radius: 9999px;
     border: 2px solid #C43670;
     background: #FBF4EB;
@@ -242,6 +247,60 @@ a {
     font-size: 0.75rem;
     font-weight: 800;
     font-variant-numeric: tabular-nums;
+  }
+
+  @media (hover: hover) {
+    .gallery-dock-pill:hover {
+      background: #FBF4EB;
+    }
+
+    .gallery-dock-action:hover {
+      background: #FBC2D6;
+    }
+
+    .gallery-dock-action[data-kind="upload"]:hover {
+      background: #F283AF;
+      color: #6B1B3D;
+    }
+  }
+
+  /* Content-driven breakpoint (520px+): single-row zero-jump centered floating pill dock */
+  @media (min-width: 520px) {
+    .gallery-floating-dock {
+      flex-direction: row;
+      align-items: center;
+      justify-content: space-between;
+      width: min(100%, 468px);
+      min-height: 60px;
+      gap: 0.5rem;
+      border-radius: 9999px;
+      padding: 0.3rem 0.45rem;
+    }
+
+    .gallery-dock-track {
+      width: auto;
+      grid-template-columns: repeat(4, 44px);
+      border-radius: 9999px;
+      flex-shrink: 0;
+    }
+
+    .gallery-dock-pill {
+      width: 44px;
+      border-radius: 9999px;
+    }
+
+    .gallery-dock-bay {
+      width: auto;
+      min-width: 176px;
+      justify-content: flex-end;
+      gap: 0.375rem;
+      padding-inline: 0;
+      flex-shrink: 0;
+    }
+
+    .gallery-dock-actions {
+      gap: 0.375rem;
+    }
   }
 
   .album-new-dock {
