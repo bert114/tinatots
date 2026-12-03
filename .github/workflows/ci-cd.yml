@@ -66,6 +66,9 @@ jobs:
       - name: Run ESLint across workspaces
         run: npm run lint
 
+      - name: Verify Knowledge Base ground truth
+        run: npm run kb:verify
+
       - name: Verify SQL migrations (idempotency check)
         run: |
           npm run db:migrate -w apps/server

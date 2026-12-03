@@ -1,6 +1,7 @@
 # PhotoStudio Design Direction — Cozy Kawaii Stationery (Blush & Raspberry Rose)
 
 > **Reference Aesthetic:** Hand-drawn kawaii stationery / Japanese-Korean planner & sticker-sheet interface dressed in a **Champagne, Blush, Tickle Me Pink, Raspberry Rose, and Sunset** palette.
+> **Knowledge Base Link:** For extended WCAG AA contrast ratios and component/ARIA contracts across `HomePage`, `PhotoBoothView`, `AlbumsView`, and `StudioEditorModal`, see [knowledge-base/06-design-system-and-ui.md](knowledge-base/06-design-system-and-ui.md).
 
 ---
 

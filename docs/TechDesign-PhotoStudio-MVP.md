@@ -1,5 +1,8 @@
 # Technical Design Document: PhotoStudio MVP
 
+> [!NOTE]
+> **Historical Blueprint (`2026-11-17`):** This document captures the original MVP design baseline. During implementation, several choices evolved (e.g., **Cloudinary Free Tier** replaced Cloudflare R2, **native HTML5 Canvas2D** replaced Konva/WASM workers, **Tailwind v4 custom stationery UI** replaced `shadcn/ui`, and production runs on `https://tinatots.onrender.com`). **Always consult [knowledge-base/INDEX.md](../knowledge-base/INDEX.md) and [knowledge-base/02-tech-stack-and-anti-patterns.md](../knowledge-base/02-tech-stack-and-anti-patterns.md) for verified current code ground truth.**
+
 ## Executive Summary
 
 **System:** PhotoStudio  

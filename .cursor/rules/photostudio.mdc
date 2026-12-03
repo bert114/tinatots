@@ -1,0 +1,24 @@
+---
+description: PhotoStudio zero-hallucination knowledge base router and core engineering rules
+alwaysApply: true
+---
+
+# PhotoStudio — Cursor Rules
+
+Always consult `knowledge-base/INDEX.md` before making architecture, dependency, API, database, or UI assumptions.
+
+## Task Routing
+- Product scope & built vs. planned status: `knowledge-base/01-project-overview.md`
+- Verified packages & DOES NOT USE trap list: `knowledge-base/02-tech-stack-and-anti-patterns.md`
+- Monorepo file map, Express DI & client routes: `knowledge-base/03-architecture-and-file-map.md`
+- Live REST API (22 routes) & Joi schemas: `knowledge-base/04-api-and-shared-contracts.md`
+- SQL schema (`001_init.sql`), quota math, Cloudinary & env vars: `knowledge-base/05-database-and-storage.md`
+- Cozy Kawaii Stationery palette & component contracts: `knowledge-base/06-design-system-and-ui.md` + `DESIGN.md`
+- Gotchas, security checklist & test commands: `knowledge-base/07-conventions-gotchas-testing.md`
+- Active sprint state & next milestone: `knowledge-base/08-current-state-and-roadmap.md`
+
+## Core Guardrails
+- Plain ESM JavaScript (`.js`/`.jsx`) + Joi + `pg.Pool` parameterized SQL (`$1, $2`) + Cloudinary + Clerk + React 19 + Tailwind v4 + native HTML5 Canvas2D.
+- Never assume unverified libraries, routes, or columns exist without checking `knowledge-base/` or live code.
+- Always cast PostgreSQL `BIGINT` quota fields with `Number(...)`, set `img.crossOrigin = "anonymous"` for Cloudinary canvas loads, and follow `AGENTS.md` protected-area rules.
+- After modifying dependencies, routes, DB schema, env vars, or docs, update `knowledge-base/` and run `npm run kb:verify`, `npm run lint`, and affected `npm test` suites.

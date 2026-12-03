@@ -11,6 +11,7 @@
     "dev": "concurrently -n server,client -c cyan,magenta \"npm run dev -w apps/server\" \"npm run dev -w apps/client\"",
     "build": "npm run build -w apps/client",
     "lint": "eslint .",
+    "kb:verify": "node scripts/verify-kb.mjs",
     "test": "npm test -w packages/shared && npm test -w apps/server && npm test -w apps/client"
   },
   "devDependencies": {

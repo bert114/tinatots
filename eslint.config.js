@@ -20,7 +20,7 @@ export default [
     },
   },
   {
-    files: ['packages/shared/**/*.js', 'apps/server/**/*.js', 'eslint.config.js'],
+    files: ['packages/shared/**/*.js', 'apps/server/**/*.js', 'scripts/**/*.{js,mjs}', 'eslint.config.js'],
     languageOptions: {
       ecmaVersion: 2024,
       sourceType: 'module',
