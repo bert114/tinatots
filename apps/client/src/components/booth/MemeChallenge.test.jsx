@@ -194,9 +194,8 @@ describe('Photo Booth Meme Challenge', () => {
       const refImg = screen.getByAltText(/Reference meme: Suspicious Side-Eye/i);
       expect(refImg.className).toContain('object-contain');
       expect(screen.getByLabelText('Live camera preview').className).toContain('object-cover');
-      expect(container.querySelector('[data-deck-scope-badge="true"]')).toHaveTextContent(
-        'Built-in · 6'
-      );
+      // Active pool badge lives cleanly inside the Choose Pose drawer instead of cluttering the live canvas
+      expect(container.querySelector('[data-deck-scope-badge="true"]')).toBeNull();
 
       // Mobile timer pill cycles cleanly
       const mobileTimerBtn = screen.getByRole('button', {
@@ -216,6 +215,9 @@ describe('Photo Booth Meme Challenge', () => {
       const drawer = container.querySelector('#meme-deck-drawer');
       expect(drawer).toHaveAttribute('role', 'dialog');
       expect(drawer).toHaveAttribute('aria-modal', 'true');
+      expect(container.querySelector('[data-deck-scope-badge="true"]')).toHaveTextContent(
+        'Built-in · 6'
+      );
       const doneBtn = screen.getByRole('button', { name: 'Done' });
       expect(document.activeElement).toBe(doneBtn);
       fireEvent.keyDown(window, { key: 'Tab', shiftKey: true });
@@ -247,17 +249,17 @@ describe('Photo Booth Meme Challenge', () => {
       fireEvent.click(screen.getByRole('button', { name: 'Done' }));
       expect(container.querySelector('#booth-filters-drawer')).toBeNull();
 
-      // Session setup collapses into compact trigger + popover (Solo · 1 Shot)
+      // Session options collapse into a single compact icon trigger + popover (Solo · 1 Shot)
       expect(screen.queryByRole('button', { name: 'Duo (2)' })).not.toBeInTheDocument();
       const setupTrigger = screen.getByRole('button', { name: /Session setup:.*Solo · 1 Shot/i });
       fireEvent.click(setupTrigger);
-      expect(screen.getByRole('dialog', { name: 'Session Setup' })).toBeInTheDocument();
+      expect(screen.getByRole('dialog', { name: 'Session Options' })).toBeInTheDocument();
 
       // Switch to Duo -> Duo Photo Reactions pack loads + P1|P2 guide toggles cleanly inside popover
       fireEvent.click(screen.getByRole('button', { name: 'Duo (2)' }));
       expect(screen.getByAltText(/Reference meme: Pointing Standoff/i)).toBeInTheDocument();
       expect(container.querySelector('[data-duo-framing-guide="true"]')).not.toBeNull();
-      expect(setupTrigger).toHaveTextContent('Duo · 1 Shot');
+      expect(setupTrigger).toHaveAttribute('aria-label', expect.stringContaining('Duo · 1 Shot'));
 
       const guideToggle = screen.getByRole('button', { name: /Duo P1 \| P2 Guide/i });
       expect(guideToggle.className).toContain('bg-[#F3CC97]');
@@ -268,7 +270,7 @@ describe('Photo Booth Meme Challenge', () => {
 
       // Escape closes setup popover and restores focus to setup trigger
       fireEvent.keyDown(window, { key: 'Escape' });
-      expect(screen.queryByRole('dialog', { name: 'Session Setup' })).not.toBeInTheDocument();
+      expect(screen.queryByRole('dialog', { name: 'Session Options' })).not.toBeInTheDocument();
       await waitFor(() => expect(document.activeElement).toBe(setupTrigger));
 
       // Open Meme Deck drawer to test Uploads, My Mix, Library, and Albums
@@ -687,7 +689,10 @@ describe('Photo Booth Meme Challenge', () => {
 
       // Switch to 3-Strip inside setup popover -> timer jumps to 3s, Off disables, Roulette uses #F3CC97
       fireEvent.click(screen.getByRole('button', { name: '3-Strip' }));
-      expect(setupTrigger).toHaveTextContent('Duo · 3-Strip · Roulette');
+      expect(setupTrigger).toHaveAttribute(
+        'aria-label',
+        expect.stringContaining('Duo · 3-Strip · Roulette')
+      );
       const rouletteBtn = screen.getByRole('button', { name: 'Meme Roulette' });
       expect(rouletteBtn.className).toContain('bg-[#F3CC97]');
       expect(rouletteBtn.className).not.toContain('bg-[#F283AF]');
@@ -881,11 +886,12 @@ describe('Photo Booth Meme Challenge', () => {
     const { container } = renderBooth({ initialMode: 'meme' });
 
     await waitFor(() => {
-      expect(screen.getByText('No memes in Uploads yet')).toBeInTheDocument();
+      expect(screen.getByText('No pictures in Uploads yet')).toBeInTheDocument();
     });
+    expect(container.querySelector('[data-meme-reference-stage="true"] img')).toBeNull();
+    fireEvent.click(container.querySelector('[data-pose-picker-trigger="true"]'));
     expect(container.querySelector('[data-deck-scope-badge="true"]')).toHaveTextContent(
       'Uploads · 0'
     );
-    expect(container.querySelector('[data-meme-reference-stage="true"] img')).toBeNull();
   });
 });

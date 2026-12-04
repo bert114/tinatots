@@ -90,16 +90,16 @@ export function saveBoothSetupPreferences(prefs = {}, storageImpl = globalThis.l
 /**
  * Returns the ordered setup steps relevant to the active booth choices:
  * - Classic Booth: mode -> timer (2 steps)
- * - Meme Solo: mode -> players -> shots -> pic_source -> pick_pics -> timer (6 steps)
- * - Meme Duo: mode -> players -> duo_guide -> shots -> pic_source -> pick_pics -> timer (7 steps)
+ * - Meme Solo: mode -> players -> shots -> pick_pics -> timer (5 steps)
+ * - Meme Duo: mode -> players -> duo_guide -> shots -> pick_pics -> timer (6 steps)
  */
 export function getBoothSetupSteps({ mode = 'classic', playersMode = 'solo' } = {}) {
   if (mode !== 'meme') {
     return ['mode', 'timer'];
   }
   return playersMode === 'duo'
-    ? ['mode', 'players', 'duo_guide', 'shots', 'pic_source', 'pick_pics', 'timer']
-    : ['mode', 'players', 'shots', 'pic_source', 'pick_pics', 'timer'];
+    ? ['mode', 'players', 'duo_guide', 'shots', 'pick_pics', 'timer']
+    : ['mode', 'players', 'shots', 'pick_pics', 'timer'];
 }
 
 /** Formats concise timer text for setup summary chips and Quick Start labels. */
@@ -114,20 +114,20 @@ export function formatBoothShotCountLabel(shotCount) {
 }
 
 /**
- * Builds the Quick Start / Skip setup button label.
+ * Builds the concise Quick Start / Skip setup button label.
  * Returning users see their saved setup summary; first-time users see a clear Skip shortcut.
  */
 export function formatQuickStartLabel(prefs, { fallbackMode = 'classic' } = {}) {
   const normalized = normalizeBoothSetupPreferences(prefs);
   if (!normalized.hasCompletedSetup) {
-    return fallbackMode === 'meme' ? 'Skip setup · Meme' : 'Skip setup · Classic';
+    return fallbackMode === 'meme' ? 'Skip · Meme' : 'Skip · Classic';
   }
 
   const timerLabel = formatBoothTimerLabel(normalized.countdownSec);
   if (normalized.mode === 'meme') {
     const playerLabel = normalized.playersMode === 'duo' ? 'Duo' : 'Solo';
     const shotLabel = formatBoothShotCountLabel(normalized.shotCount);
-    return `Quick Start · Meme · ${playerLabel} · ${shotLabel} · ${timerLabel}`;
+    return `Quick Start · ${playerLabel} ${shotLabel} · ${timerLabel}`;
   }
 
   return `Quick Start · Classic · ${timerLabel}`;

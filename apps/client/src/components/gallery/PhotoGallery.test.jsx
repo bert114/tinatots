@@ -1012,7 +1012,7 @@ describe('HomePage Upload, Quota & Photo Gallery flow (Axios)', () => {
       expect(screen.queryByText('Camera permission blocked')).not.toBeInTheDocument();
       fireEvent.click(screen.getByRole('button', { name: /Classic Booth/i }));
       expect(screen.getByRole('heading', { name: 'Pick a countdown timer' })).toBeInTheDocument();
-      fireEvent.click(screen.getByRole('button', { name: /Off \(Instant\)/i }));
+      fireEvent.click(screen.getByRole('button', { name: /Off.*Instant snap/i }));
 
       // 1. Permission error fallback shows plain-language unblock instructions + Upload fallback
       await waitFor(() => {

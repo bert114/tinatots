@@ -1,18 +1,13 @@
-import {
-  ArrowLeft,
-  ArrowLeftRight,
-  Sparkles,
-  Upload,
-} from 'lucide-react';
+import { ArrowLeft, ArrowLeftRight, Sparkles, Upload } from 'lucide-react';
 
 const PRESS_FX =
-  'transition-[transform,box-shadow,background-color,color] duration-150 ease-[cubic-bezier(0.16,1,0.3,1)] active:translate-y-[2px] active:shadow-none motion-reduce:transition-none motion-reduce:active:translate-y-0 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#C43670] disabled:cursor-not-allowed disabled:opacity-60 disabled:active:translate-y-0';
+  'transition-[transform,box-shadow,background-color,color] duration-150 ease-[cubic-bezier(0.16,1,0.3,1)] active:translate-y-[1px] active:shadow-none motion-reduce:transition-none motion-reduce:active:translate-y-0 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#C43670] disabled:cursor-not-allowed disabled:opacity-55 disabled:active:translate-y-0';
 
 function StationeryEmptySparkle() {
   return (
     <svg
-      width="56"
-      height="44"
+      width="52"
+      height="40"
       viewBox="0 0 56 44"
       fill="none"
       aria-hidden="true"
@@ -49,7 +44,6 @@ function StationeryEmptySparkle() {
 
 export function MemeReferenceStage({
   meme,
-  playersMode = 'solo',
   shotCount = 1,
   deckScope = 'builtin',
   deckScopeLabel = 'Built-in',
@@ -70,7 +64,6 @@ export function MemeReferenceStage({
   onOpenUploadTab,
   onUseBuiltinDeck,
 }) {
-  const isMultiShot = shotCount > 1;
   const isStripActive = Boolean(stripPhase);
   const isDeckEmpty = deckCount === 0 && !meme;
 
@@ -83,7 +76,6 @@ export function MemeReferenceStage({
           ? Math.min(shotCount, focusedSlotIndex + 1)
           : 1;
   const completedCount = isStripActive ? stripCapturedCount : 0;
-
   const poseTitle = meme?.title || 'Choose Pose';
 
   return (
@@ -91,9 +83,9 @@ export function MemeReferenceStage({
       data-meme-reference-stage="true"
       className="relative flex h-full w-full flex-col overflow-hidden bg-[#1E1E20]"
     >
-      {/* Floating Top Bar — Wireframe-matched pills */}
+      {/* Clean Wireframe-Matched Floating Top Row */}
       <div className="pointer-events-none absolute inset-x-0 top-0 z-20 flex items-start justify-between gap-2 px-3 pt-[max(0.75rem,env(safe-area-inset-top))] sm:px-4">
-        <div className="pointer-events-auto flex min-w-0 flex-wrap items-center gap-1.5">
+        <div className="pointer-events-auto flex min-w-0 items-center gap-1.5">
           {typeof onEditSetup === 'function' ? (
             <button
               type="button"
@@ -101,10 +93,10 @@ export function MemeReferenceStage({
               disabled={controlsLocked}
               aria-label="Edit Setup"
               onClick={onEditSetup}
-              className={`inline-flex min-h-11 shrink-0 items-center gap-1.5 rounded-full border-2 border-[#C43670] bg-[#FBF4EB] px-3 py-1.5 text-xs font-extrabold text-[#6B1B3D] shadow-[0_2px_0_#C43670] hover:bg-[#FBC2D6] disabled:hover:bg-[#FBF4EB] ${PRESS_FX}`}
+              className={`inline-flex min-h-11 min-w-11 shrink-0 items-center justify-center gap-1.5 rounded-full border border-[#C43670]/85 bg-[#FBF4EB] px-2.5 py-1.5 text-xs font-extrabold text-[#6B1B3D] hover:bg-[#FBD9E5] sm:px-3 ${PRESS_FX}`}
             >
               <ArrowLeft className="h-3.5 w-3.5 text-[#C43670]" aria-hidden="true" />
-              <span className="hidden sm:inline">Edit Setup</span>
+              <span className="hidden sm:inline">Setup</span>
             </button>
           ) : null}
 
@@ -117,10 +109,10 @@ export function MemeReferenceStage({
             aria-controls="meme-deck-drawer"
             aria-label={`Pose: ${poseTitle}. Open deck to change`}
             onClick={(event) => onOpenDeck?.(event.currentTarget)}
-            className={`inline-flex min-h-11 max-w-[min(56vw,280px)] items-center gap-1.5 rounded-full border-2 border-[#C43670] px-3 py-1.5 text-xs font-extrabold text-[#6B1B3D] shadow-[0_2px_0_#C43670] ${PRESS_FX} ${
+            className={`inline-flex min-h-11 max-w-[min(52vw,260px)] items-center gap-1.5 rounded-full border border-[#C43670]/85 px-3 py-1.5 text-xs font-extrabold text-[#6B1B3D] ${PRESS_FX} ${
               isDeckOpen
-                ? 'bg-[#F3CC97]'
-                : 'bg-[#FBF4EB] hover:bg-[#FBC2D6] disabled:hover:bg-[#FBF4EB]'
+                ? 'border-2 border-[#C43670] bg-[#F3CC97]'
+                : 'bg-[#FBF4EB] hover:bg-[#FBD9E5]'
             }`}
           >
             <span
@@ -137,13 +129,6 @@ export function MemeReferenceStage({
               aria-hidden="true"
             />
           </button>
-
-          <span
-            data-deck-scope-badge="true"
-            className="hidden items-center rounded-full border-2 border-[#C43670] bg-[#FBD9E5] px-2.5 py-1 text-xs font-extrabold tabular-nums text-[#6B1B3D] lg:inline-flex"
-          >
-            {deckScopeLabel} · {deckCount}
-          </span>
         </div>
 
         <div className="pointer-events-auto flex shrink-0 items-center gap-1.5">
@@ -154,16 +139,9 @@ export function MemeReferenceStage({
           {retakingShotIndex !== null ? (
             <span
               data-retaking-shot-badge="true"
-              className="inline-flex items-center rounded-full border-2 border-[#C43670] bg-[#F3CC97] px-2.5 py-1 text-xs font-extrabold tabular-nums text-[#6B1B3D]"
+              className="inline-flex min-h-11 items-center rounded-full border border-[#C43670] bg-[#F3CC97] px-3 py-1 text-xs font-extrabold tabular-nums text-[#6B1B3D]"
             >
               Retaking Shot #{retakingShotIndex + 1}
-            </span>
-          ) : isMultiShot ? (
-            <span
-              data-strip-step-badge="true"
-              className="hidden items-center rounded-full border-2 border-[#C43670] bg-[#FBF4EB] px-2.5 py-1 text-xs font-extrabold tabular-nums text-[#6B1B3D] md:inline-flex"
-            >
-              Shot {activeStepNumber} of {shotCount}
             </span>
           ) : null}
 
@@ -171,7 +149,7 @@ export function MemeReferenceStage({
             <span
               data-roulette-spinning="true"
               role="status"
-              className="inline-flex items-center gap-1 rounded-full border-2 border-[#C43670] bg-[#F3CC97] px-2.5 py-1 text-xs font-extrabold text-[#6B1B3D]"
+              className="inline-flex min-h-11 items-center gap-1 rounded-full border border-[#C43670] bg-[#F3CC97] px-3 py-1 text-xs font-extrabold text-[#6B1B3D]"
             >
               <Sparkles className="h-3.5 w-3.5 text-[#C43670]" aria-hidden="true" />
               <span>Rolling…</span>
@@ -180,14 +158,14 @@ export function MemeReferenceStage({
         </div>
       </div>
 
-      {/* Main 50% Reference Image Area — Uncropped object-contain on neutral matte #1E1E20 */}
-      <div className="relative flex min-h-0 flex-1 items-center justify-center px-3 pt-16 pb-14 sm:px-6 md:pt-18 md:pb-28">
+      {/* Unobstructed 50% Reference Image — Uncropped object-contain on neutral matte #1E1E20 */}
+      <div className="relative flex min-h-0 flex-1 items-center justify-center px-3 pt-16 pb-14 sm:px-6 md:pt-18 md:pb-24">
         {meme?.imageUrl && !isDeckEmpty ? (
           <img
             src={meme.imageUrl}
             alt={`Reference meme: ${meme.title}`}
             crossOrigin={meme.requiresCors ? 'anonymous' : undefined}
-            className={`max-h-full max-w-full rounded-[16px] object-contain transition-transform duration-100 motion-reduce:transition-none ${
+            className={`max-h-full max-w-full rounded-[14px] object-contain transition-transform duration-100 motion-reduce:transition-none ${
               isSpinning ? 'scale-[0.97] ring-4 ring-[#F3CC97]' : ''
             }`}
           />
@@ -195,29 +173,29 @@ export function MemeReferenceStage({
           <div className="flex max-w-xs flex-col items-center gap-2.5 rounded-[20px] border-2 border-[#C43670] bg-[#FBF4EB] p-5 text-center">
             <StationeryEmptySparkle />
             <p className="text-sm font-extrabold text-[#6B1B3D]">
-              No memes in {deckScopeLabel} yet
+              No pictures in {deckScopeLabel} yet
             </p>
             <p className="text-xs leading-relaxed font-semibold text-[#6B1B3D]">
               {deckScope === 'album'
-                ? 'Pick an album from the Library tab in the deck drawer, or switch back to Built-in packs.'
-                : 'Upload your own photos, star favorites into My Mix, or use Built-in reaction packs.'}
+                ? 'Choose another album in the pose drawer, or switch to Built-in packs.'
+                : 'Upload your own photos or switch back to Built-in packs.'}
             </p>
             <div className="flex flex-wrap items-center justify-center gap-2">
               {deckScope !== 'album' && typeof onOpenUploadTab === 'function' ? (
                 <button
                   type="button"
                   onClick={(event) => onOpenUploadTab(event)}
-                  className={`inline-flex min-h-11 items-center gap-1.5 rounded-[14px] border-2 border-[#C43670] bg-[#C43670] px-3 py-1.5 text-xs font-bold text-[#FBF4EB] shadow-[0_2px_0_#6B1B3D] hover:bg-[#F283AF] hover:text-[#6B1B3D] ${PRESS_FX}`}
+                  className={`inline-flex min-h-11 items-center gap-1.5 rounded-full border-2 border-[#C43670] bg-[#C43670] px-3.5 py-1.5 text-xs font-bold text-[#FBF4EB] shadow-[0_2px_0_#6B1B3D] hover:bg-[#F283AF] hover:text-[#6B1B3D] ${PRESS_FX}`}
                 >
                   <Upload className="h-3.5 w-3.5" aria-hidden="true" />
-                  <span>Upload Memes</span>
+                  <span>Upload Photos</span>
                 </button>
               ) : null}
               {typeof onUseBuiltinDeck === 'function' ? (
                 <button
                   type="button"
                   onClick={onUseBuiltinDeck}
-                  className={`inline-flex min-h-11 items-center gap-1.5 rounded-[14px] border-2 border-[#C43670] bg-[#FBF4EB] px-3 py-1.5 text-xs font-bold text-[#6B1B3D] shadow-[0_2px_0_#C43670] hover:bg-[#FBC2D6] ${PRESS_FX}`}
+                  className={`inline-flex min-h-11 items-center gap-1.5 rounded-full border border-[#C43670] bg-[#FBF4EB] px-3.5 py-1.5 text-xs font-bold text-[#6B1B3D] hover:bg-[#FBD9E5] ${PRESS_FX}`}
                 >
                   <Sparkles className="h-3.5 w-3.5 text-[#C43670]" aria-hidden="true" />
                   <span>Use Built-in</span>
@@ -228,56 +206,34 @@ export function MemeReferenceStage({
         )}
       </div>
 
-      {/* Bottom Floating Cues on Reference Pane */}
-      <div className="pointer-events-none absolute inset-x-0 bottom-2.5 z-20 flex flex-wrap items-end justify-between gap-2 px-3 sm:px-4 md:bottom-24">
-        {stripPhase === 'intermission' || stripPhase === 'paused' ? (
+      {/* Minimal Bottom Cue: Strip Intermission/Paused Status, or Mobile "Tap Pose to change" (1-shot only) */}
+      {stripPhase === 'intermission' || stripPhase === 'paused' ? (
+        <div className="pointer-events-none absolute inset-x-0 bottom-3 z-20 flex justify-center px-3 md:bottom-24">
           <div
             data-strip-intermission="true"
             role="status"
-            className="pointer-events-auto inline-flex max-w-full items-center gap-2 rounded-[16px] border-2 border-[#C43670] bg-[#F3CC97] px-3 py-2 text-xs font-extrabold text-[#6B1B3D]"
+            className="pointer-events-auto inline-flex max-w-full items-center gap-2 rounded-full border border-[#C43670] bg-[#F3CC97] px-3.5 py-1.5 text-xs font-extrabold text-[#6B1B3D]"
           >
-            <Sparkles className="h-4 w-4 shrink-0 text-[#C43670]" aria-hidden="true" />
+            <Sparkles className="h-3.5 w-3.5 shrink-0 text-[#C43670]" aria-hidden="true" />
             <span className="truncate">
               {stripPhase === 'paused'
-                ? `Paused after Shot ${completedCount} · Next #${activeStepNumber}: ${meme?.title}`
-                : `Shot ${completedCount} captured! Next #${activeStepNumber}: ${meme?.title}`}
+                ? `Paused · Next #${activeStepNumber}: ${meme?.title}`
+                : `Shot ${completedCount} captured · Next #${activeStepNumber}: ${meme?.title}`}
             </span>
           </div>
-        ) : (
-          <>
-            {!isStripActive && retakingShotIndex === null && !isDeckEmpty ? (
-              <button
-                type="button"
-                disabled={controlsLocked}
-                onClick={(event) => onOpenDeck?.(event.currentTarget)}
-                className={`pointer-events-auto inline-flex min-h-11 items-center rounded-full border-2 border-[#C43670] bg-[#FBF4EB] px-3 py-1.5 text-xs font-bold text-[#6B1B3D] shadow-[0_2px_0_#C43670] hover:bg-[#FBC2D6] md:hidden ${PRESS_FX}`}
-              >
-                Tap Pose to change
-              </button>
-            ) : null}
-
-            {!isDeckEmpty &&
-            (playersMode === 'duo' && (meme?.p1Hint || meme?.p2Hint) ? (
-              <div className="hidden max-w-full flex-wrap items-center gap-1.5 md:flex">
-                {meme.p1Hint ? (
-                  <span className="rounded-full border-2 border-[#C43670] bg-[#FBD9E5] px-3 py-1 text-xs font-bold text-[#6B1B3D]">
-                    {meme.p1Hint}
-                  </span>
-                ) : null}
-                {meme.p2Hint ? (
-                  <span className="rounded-full border-2 border-[#C43670] bg-[#F3CC97] px-3 py-1 text-xs font-bold text-[#6B1B3D]">
-                    {meme.p2Hint}
-                  </span>
-                ) : null}
-              </div>
-            ) : meme?.poseTip ? (
-              <p className="hidden max-w-md rounded-full border-2 border-[#C43670] bg-[#FBF4EB] px-3.5 py-1.5 text-xs font-bold text-[#6B1B3D] md:inline-block">
-                {meme.poseTip}
-              </p>
-            ) : null)}
-          </>
-        )}
-      </div>
+        </div>
+      ) : !isStripActive && retakingShotIndex === null && !isDeckEmpty && shotCount === 1 ? (
+        <div className="pointer-events-none absolute bottom-2.5 left-3 z-20 md:hidden">
+          <button
+            type="button"
+            disabled={controlsLocked}
+            onClick={(event) => onOpenDeck?.(event.currentTarget)}
+            className={`pointer-events-auto inline-flex min-h-11 items-center rounded-full border border-[#C43670]/85 bg-[#FBF4EB] px-3 py-1 text-xs font-bold text-[#6B1B3D] hover:bg-[#FBD9E5] ${PRESS_FX}`}
+          >
+            Tap Pose to change
+          </button>
+        </div>
+      ) : null}
     </div>
   );
 }

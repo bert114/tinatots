@@ -11,7 +11,6 @@ import {
   Camera,
   Check,
   CheckCircle2,
-  ChevronDown,
   Columns2,
   Download,
   Eye,
@@ -3733,28 +3732,19 @@ export function PhotoBoothView({
         aria-expanded={isSessionSetupOpen}
         aria-controls="meme-session-setup-popover"
         aria-haspopup="dialog"
+        aria-label={`Session setup: ${sessionSetupSummary}`}
+        title={`Session options (${sessionSetupSummary})`}
         onClick={() => {
           setIsTimerPopoverOpen(false);
           setIsSessionSetupOpen((prev) => !prev);
         }}
-        className={`inline-flex min-h-11 items-center gap-2 rounded-full border-2 border-[#C43670] px-3 py-1.5 text-xs font-extrabold tabular-nums text-[#6B1B3D] shadow-[0_2px_0_#C43670] ${PRESS_FX} ${
+        className={`inline-flex min-h-11 min-w-11 items-center justify-center rounded-full text-[#6B1B3D] ${PRESS_FX} ${
           isSessionSetupOpen
-            ? 'bg-[#F3CC97]'
-            : 'bg-[#FBF4EB] hover:bg-[#FBC2D6] disabled:hover:bg-[#FBF4EB]'
+            ? 'border-2 border-[#C43670] bg-[#F3CC97]'
+            : 'border border-[#C43670]/85 bg-[#FBF4EB] hover:bg-[#FBD9E5] disabled:hover:bg-[#FBF4EB]'
         }`}
       >
-        <Settings2 className="h-3.5 w-3.5 shrink-0 text-[#C43670]" aria-hidden="true" />
-        <span className="sr-only">Session setup: </span>
-        <span>
-          <span className="hidden lg:inline">Setup · </span>
-          {sessionSetupSummary}
-        </span>
-        <ChevronDown
-          className={`h-3.5 w-3.5 shrink-0 text-[#6B1B3D] transition-transform duration-150 motion-reduce:transition-none ${
-            isSessionSetupOpen ? 'rotate-180' : ''
-          }`}
-          aria-hidden="true"
-        />
+        <Settings2 className="h-4 w-4 text-[#C43670]" aria-hidden="true" />
       </button>
 
       {isSessionSetupOpen ? (
@@ -3763,12 +3753,17 @@ export function PhotoBoothView({
           data-meme-setup-popover="true"
           role="dialog"
           aria-labelledby={sessionSetupHeadingId}
-          className="absolute top-full right-0 z-40 mt-2 w-[320px] space-y-3 rounded-[24px] border-2 border-[#C43670] bg-[#FBD9E5] p-3.5 shadow-[0_4px_0_#C43670] sm:w-[340px]"
+          className="absolute top-full right-0 z-40 mt-2 w-[300px] space-y-3 rounded-[20px] border-2 border-[#C43670] bg-[#FBD9E5] p-3.5 shadow-[0_3px_0_#C43670] sm:w-[320px]"
         >
           <div className="flex items-center justify-between gap-2 border-b border-[#C43670]/25 pb-2">
-            <h2 id={sessionSetupHeadingId} className="text-base font-extrabold text-[#6B1B3D]">
-              Session Setup
-            </h2>
+            <div>
+              <h2 id={sessionSetupHeadingId} className="text-sm font-extrabold text-[#6B1B3D]">
+                Session Options
+              </h2>
+              <p className="text-xs font-semibold tabular-nums text-[#6B1B3D]">
+                {sessionSetupSummary}
+              </p>
+            </div>
             <button
               ref={sessionSetupCloseBtnRef}
               type="button"
@@ -3779,7 +3774,7 @@ export function PhotoBoothView({
                   sessionSetupTriggerRef.current?.focus?.();
                 });
               }}
-              className={`inline-flex min-h-11 min-w-11 items-center justify-center rounded-[14px] border border-[#9B5672] bg-[#FBF4EB] text-[#6B1B3D] hover:border-[#C43670] hover:bg-[#FBC2D6] ${PRESS_FX}`}
+              className={`inline-flex min-h-11 min-w-11 items-center justify-center rounded-full border border-[#C43670]/60 bg-[#FBF4EB] text-[#6B1B3D] hover:border-[#C43670] hover:bg-[#FBC2D6] ${PRESS_FX}`}
             >
               <X className="h-4 w-4" aria-hidden="true" />
             </button>
@@ -4346,7 +4341,6 @@ export function PhotoBoothView({
           nextWebcamDeviceLabel={nextWebcamDevice?.label ?? null}
           presetId={presetId}
           viewfinderFilterPillText={viewfinderFilterPillText}
-          memePlayersMode={memePlayersMode}
           memeShotCount={memeShotCount}
           deckScope={deckScope}
           deckScopeLabel={deckScopeLabel}

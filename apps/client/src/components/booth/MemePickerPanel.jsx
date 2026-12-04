@@ -7,7 +7,6 @@ import {
   FolderPlus,
   Heart,
   Images,
-  Plus,
   Shuffle,
   Sparkles,
   Trash2,
@@ -85,17 +84,16 @@ function MixToggle({ meme, isInMix, disabled, onToggle }) {
       disabled={disabled}
       aria-pressed={isInMix}
       aria-label={`${isInMix ? 'Remove' : 'Add'} ${meme.title} ${isInMix ? 'from' : 'to'} My Mix`}
+      title={isInMix ? 'Remove from My Mix' : 'Save to My Mix'}
       onClick={() => onToggle?.(meme)}
-      className={`inline-flex min-h-11 w-full items-center justify-center gap-1 border-t border-[#9B5672]/50 px-2 text-xs font-bold text-[#6B1B3D] ${PRESS_FX} ${
-        isInMix ? 'bg-[#F3CC97]' : 'bg-[#FBF4EB] hover:bg-[#FBC2D6]'
+      className={`inline-flex min-h-11 min-w-11 shrink-0 items-center justify-center rounded-[12px] text-[#6B1B3D] ${PRESS_FX} ${
+        isInMix ? 'bg-[#F3CC97]' : 'hover:bg-[#FBD9E5]'
       }`}
     >
-      {isInMix ? (
-        <Check className="h-3.5 w-3.5 stroke-[3]" aria-hidden="true" />
-      ) : (
-        <Plus className="h-3.5 w-3.5" aria-hidden="true" />
-      )}
-      <span>{isInMix ? 'In Mix' : 'Add to Mix'}</span>
+      <Heart
+        className={`h-4 w-4 text-[#C43670] ${isInMix ? 'fill-[#C43670]' : ''}`}
+        aria-hidden="true"
+      />
     </button>
   );
 }
@@ -114,16 +112,17 @@ function MemeTile({
   return (
     <div
       data-meme-tile="true"
-      className={`relative flex flex-col overflow-hidden rounded-[16px] border-2 transition-colors ${
+      className={`relative flex flex-col overflow-hidden rounded-[14px] transition-colors ${
         isSelected
-          ? 'border-[#C43670] bg-[#F3CC97] shadow-[0_2px_0_#C43670]'
-          : 'border-[#9B5672] bg-[#FBF4EB] hover:border-[#C43670]'
+          ? 'border-2 border-[#C43670] bg-[#F3CC97]'
+          : 'border border-[#C43670]/35 bg-[#FBF4EB] hover:border-[#C43670]'
       }`}
     >
       <button
         type="button"
         disabled={disabled}
         aria-pressed={isSelected}
+        aria-label={meme.title}
         onClick={() => onSelect?.(meme)}
         className={`flex min-h-11 flex-col text-left text-xs font-bold text-[#6B1B3D] ${FOCUS_RING}`}
       >
@@ -138,14 +137,11 @@ function MemeTile({
           {isSelected ? (
             <span
               aria-hidden="true"
-              className="absolute top-1.5 left-1.5 inline-flex h-6 w-6 items-center justify-center rounded-full border-2 border-[#C43670] bg-[#FBF4EB] text-[#6B1B3D]"
+              className="absolute top-1.5 left-1.5 inline-flex h-6 w-6 items-center justify-center rounded-full border border-[#C43670] bg-[#F3CC97] text-[#6B1B3D]"
             >
               <Check className="h-3.5 w-3.5 stroke-[3]" />
             </span>
           ) : null}
-        </span>
-        <span className="line-clamp-2 px-2 py-1.5 text-xs leading-snug font-bold text-[#6B1B3D]">
-          {meme.title}
         </span>
       </button>
       {typeof onRemove === 'function' ? (
@@ -154,12 +150,24 @@ function MemeTile({
           disabled={disabled}
           aria-label={`Remove ${meme.title}`}
           onClick={() => onRemove(meme.id)}
-          className={`absolute top-1 right-1 z-10 inline-flex min-h-11 min-w-11 items-center justify-center rounded-full border-2 border-[#C43670] bg-[#FBF4EB]/95 text-[#6B1B3D] shadow-[0_2px_0_#C43670] hover:bg-[#FBC2D6] ${PRESS_FX}`}
+          className={`absolute top-1 right-1 z-10 inline-flex min-h-11 min-w-11 items-center justify-center rounded-full border border-[#C43670] bg-[#FBF4EB]/95 text-[#6B1B3D] hover:bg-[#FBC2D6] ${PRESS_FX}`}
         >
           <Trash2 className="h-4 w-4" aria-hidden="true" />
         </button>
       ) : null}
-      <MixToggle meme={meme} isInMix={isInMix} disabled={disabled} onToggle={onToggleMix} />
+      <div className="flex items-center justify-between gap-1 pl-2">
+        <button
+          type="button"
+          disabled={disabled}
+          tabIndex={-1}
+          aria-hidden="true"
+          onClick={() => onSelect?.(meme)}
+          className="min-w-0 flex-1 truncate py-2 text-left text-xs font-bold text-[#6B1B3D]"
+        >
+          {meme.title}
+        </button>
+        <MixToggle meme={meme} isInMix={isInMix} disabled={disabled} onToggle={onToggleMix} />
+      </div>
     </div>
   );
 }
@@ -473,7 +481,7 @@ export function MemePickerPanel({
                 <StationeryEmptyAccent />
                 <p className="text-sm font-extrabold text-[#6B1B3D]">Your custom Mix is empty</p>
                 <p className="mt-1 text-xs leading-relaxed font-semibold text-[#6B1B3D]">
-                  Tap &ldquo;Add to Mix&rdquo; on any Built-in, Upload, Library, or Album photo to build your own random deck.
+                  Tap the heart icon on any Built-in, Upload, Library, or Album photo to build your custom deck.
                 </p>
               </div>
             ) : (
@@ -544,22 +552,6 @@ export function MemePickerPanel({
           </div>
         ) : normalizedBrowseTab === 'uploads' ? (
           <div className="space-y-3">
-            <div className="space-y-1">
-              <label htmlFor={customTitleId} className="block text-xs font-bold text-[#6B1B3D]">
-                Label for Next Upload (optional)
-              </label>
-              <input
-                id={customTitleId}
-                type="text"
-                maxLength={48}
-                disabled={controlsLocked}
-                value={customTitle}
-                placeholder="e.g. Reaction Pack"
-                onChange={(event) => setCustomTitle(event.target.value)}
-                className={`min-h-11 w-full rounded-[14px] border-2 border-[#C43670] bg-[#FBF4EB] px-3 py-2 text-base font-semibold text-[#6B1B3D] placeholder:text-[#9B5672] ${FOCUS_RING} sm:text-xs`}
-              />
-            </div>
-
             <input
               ref={fileInputRef}
               type="file"
@@ -597,6 +589,22 @@ export function MemePickerPanel({
               <p className="mt-1.5 text-xs font-semibold text-[#6B1B3D]">
                 Drop or select JPEG, PNG, WebP, or GIF · kept on this device only
               </p>
+            </div>
+
+            <div className="space-y-1">
+              <label htmlFor={customTitleId} className="block text-xs font-bold text-[#6B1B3D]">
+                Label for Next Upload (optional)
+              </label>
+              <input
+                id={customTitleId}
+                type="text"
+                maxLength={48}
+                disabled={controlsLocked}
+                value={customTitle}
+                placeholder="e.g. Reaction Pack"
+                onChange={(event) => setCustomTitle(event.target.value)}
+                className={`min-h-11 w-full rounded-[14px] border border-[#C43670]/60 bg-[#FBF4EB] px-3 py-2 text-base font-semibold text-[#6B1B3D] placeholder:text-[#9B5672] focus:border-[#C43670] ${FOCUS_RING} sm:text-xs`}
+              />
             </div>
 
             {uploadErrors.length > 0 ? (

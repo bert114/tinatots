@@ -21,14 +21,22 @@ import { useId, useMemo } from 'react';
 import { MemeReferenceStage } from './MemeReferenceStage';
 
 const PRESS_FX =
-  'transition-[transform,box-shadow,background-color,color] duration-150 ease-[cubic-bezier(0.16,1,0.3,1)] active:translate-y-[2px] active:shadow-none motion-reduce:transition-none motion-reduce:active:translate-y-0 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#C43670] disabled:cursor-not-allowed disabled:opacity-60 disabled:active:translate-y-0';
+  'transition-[transform,box-shadow,background-color,color] duration-150 ease-[cubic-bezier(0.16,1,0.3,1)] active:translate-y-[1px] active:shadow-none motion-reduce:transition-none motion-reduce:active:translate-y-0 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#C43670] disabled:cursor-not-allowed disabled:opacity-55 disabled:active:translate-y-0';
 
-function floatingPill(tone = 'bg-[#FBF4EB] hover:bg-[#FBC2D6] disabled:hover:bg-[#FBF4EB]') {
-  return `inline-flex min-h-11 items-center justify-center gap-1.5 rounded-full border-2 border-[#C43670] px-3 py-1.5 text-xs font-extrabold text-[#6B1B3D] shadow-[0_2px_0_#C43670] ${tone} ${PRESS_FX}`;
+function floatingPill(active = false) {
+  return `inline-flex min-h-11 items-center justify-center gap-1.5 rounded-full px-3 py-1.5 text-xs font-extrabold text-[#6B1B3D] ${PRESS_FX} ${
+    active
+      ? 'border-2 border-[#C43670] bg-[#F3CC97] hover:bg-[#F283AF] disabled:hover:bg-[#F3CC97]'
+      : 'border border-[#C43670]/85 bg-[#FBF4EB] hover:bg-[#FBD9E5] disabled:hover:bg-[#FBF4EB]'
+  }`;
 }
 
-function floatingIconPill(tone = 'bg-[#FBF4EB] hover:bg-[#FBC2D6] disabled:hover:bg-[#FBF4EB]') {
-  return `inline-flex min-h-11 min-w-11 items-center justify-center rounded-full border-2 border-[#C43670] text-[#6B1B3D] shadow-[0_2px_0_#C43670] ${tone} ${PRESS_FX}`;
+function floatingIconPill(active = false) {
+  return `inline-flex min-h-11 min-w-11 items-center justify-center rounded-full text-[#6B1B3D] ${PRESS_FX} ${
+    active
+      ? 'border-2 border-[#C43670] bg-[#F3CC97] hover:bg-[#F283AF] disabled:hover:bg-[#F3CC97]'
+      : 'border border-[#C43670]/85 bg-[#FBF4EB] hover:bg-[#FBD9E5] disabled:hover:bg-[#FBF4EB]'
+  }`;
 }
 
 export function BoothFullscreenCaptureStage({
@@ -50,7 +58,6 @@ export function BoothFullscreenCaptureStage({
   nextWebcamDeviceLabel = null,
   presetId = 'original',
   viewfinderFilterPillText = 'Original',
-  memePlayersMode = 'solo',
   memeShotCount = 1,
   deckScope = 'builtin',
   deckScopeLabel = 'Built-in',
@@ -145,7 +152,15 @@ export function BoothFullscreenCaptureStage({
 
   const isFiltersButtonDisabled =
     cameraStatus !== 'ready' || isCountdownActive || isStripRunning;
+  const hasActiveFilter = presetId !== 'original';
+  const showActiveFilterReadout =
+    cameraStatus === 'ready' && !isCountdownActive && !isStripRunning;
+  const filtersButtonLabel =
+    hasActiveFilter || viewfinderFilterPillText !== 'Original'
+      ? viewfinderFilterPillText
+      : 'Filters';
 
+  // Mobile (<md) top-right controls in Reference pane: strictly 3 compact pills (Timer, Mirror, Filters)
   const mobileTopRightControls = (
     <>
       <button
@@ -153,11 +168,7 @@ export function BoothFullscreenCaptureStage({
         disabled={areCameraControlsLocked}
         aria-label={`Countdown timer: ${countdownSec === 0 ? 'Off' : `${countdownSec}s`}. Tap to cycle`}
         onClick={onCycleMobileTimer}
-        className={floatingPill(
-          countdownSec > 0
-            ? 'bg-[#F3CC97] hover:bg-[#F283AF] disabled:hover:bg-[#F3CC97]'
-            : undefined
-        )}
+        className={floatingPill(countdownSec > 0)}
       >
         <Timer className="h-3.5 w-3.5 text-[#C43670]" aria-hidden="true" />
         <span className="tabular-nums">{countdownSec === 0 ? 'Off' : `${countdownSec}s`}</span>
@@ -170,25 +181,10 @@ export function BoothFullscreenCaptureStage({
         aria-label={mirrored ? 'Disable camera mirror' : 'Enable camera mirror'}
         title={mirrored ? 'Mirror: On' : 'Mirror: Off'}
         onClick={onToggleMirror}
-        className={floatingIconPill(
-          mirrored ? 'bg-[#F3CC97] hover:bg-[#F283AF] disabled:hover:bg-[#F3CC97]' : undefined
-        )}
+        className={floatingIconPill(mirrored)}
       >
         <FlipHorizontal className="h-4 w-4 text-[#6B1B3D]" aria-hidden="true" />
       </button>
-
-      {showCameraSwitchButton ? (
-        <button
-          type="button"
-          disabled={areCameraControlsLocked}
-          aria-label="Flip camera lens"
-          title={nextWebcamDeviceLabel ? `Switch to ${nextWebcamDeviceLabel}` : cameraSwitchLabel}
-          onClick={onSwitchCamera}
-          className={floatingIconPill()}
-        >
-          <SwitchCamera className="h-4 w-4 text-[#6B1B3D]" aria-hidden="true" />
-        </button>
-      ) : null}
 
       {cameraStatus === 'ready' ? (
         <button
@@ -198,11 +194,7 @@ export function BoothFullscreenCaptureStage({
           aria-controls="booth-filters-drawer"
           aria-label="Open filters"
           onClick={(event) => onOpenDrawer?.('filters', event.currentTarget)}
-          className={floatingIconPill(
-            presetId !== 'original' || activeCaptureDrawer === 'filters'
-              ? 'bg-[#F3CC97] hover:bg-[#F283AF]'
-              : undefined
-          )}
+          className={floatingIconPill(hasActiveFilter || activeCaptureDrawer === 'filters')}
         >
           <Sliders className="h-4 w-4 text-[#6B1B3D]" aria-hidden="true" />
         </button>
@@ -220,16 +212,13 @@ export function BoothFullscreenCaptureStage({
         aria-expanded={isTimerPopoverOpen}
         aria-controls="booth-timer-popover"
         aria-haspopup="dialog"
+        aria-label={countdownSec === 0 ? 'Timer: Off' : `${countdownSec}s Timer`}
         onClick={onToggleTimerPopover}
-        className={floatingPill(
-          isTimerPopoverOpen || countdownSec > 0
-            ? 'bg-[#F3CC97] hover:bg-[#F283AF] disabled:hover:bg-[#F3CC97]'
-            : undefined
-        )}
+        className={floatingPill(isTimerPopoverOpen || countdownSec > 0)}
       >
         <Timer className="h-3.5 w-3.5 text-[#C43670]" aria-hidden="true" />
         <span className="tabular-nums">
-          {countdownSec === 0 ? 'Timer: Off' : `${countdownSec}s Timer`}
+          {countdownSec === 0 ? 'Off' : `${countdownSec}s`}
         </span>
       </button>
 
@@ -238,7 +227,7 @@ export function BoothFullscreenCaptureStage({
           id="booth-timer-popover"
           role="dialog"
           aria-labelledby={timerHeadingId}
-          className="absolute top-full right-0 z-40 mt-2 w-60 space-y-2 rounded-[20px] border-2 border-[#C43670] bg-[#FBD9E5] p-3 shadow-[0_4px_0_#C43670]"
+          className="absolute top-full right-0 z-40 mt-2 w-56 space-y-2 rounded-[20px] border-2 border-[#C43670] bg-[#FBD9E5] p-3 shadow-[0_3px_0_#C43670]"
         >
           <p id={timerHeadingId} className="text-xs font-extrabold text-[#6B1B3D]">
             Countdown Timer
@@ -256,9 +245,9 @@ export function BoothFullscreenCaptureStage({
                   title={isStripOffBlocked ? 'Timer is required for multi-shot strips' : undefined}
                   aria-pressed={countdownSec === sec}
                   onClick={() => onSelectTimer?.(sec)}
-                  className={`min-h-11 min-w-11 rounded-[14px] border-2 px-2 py-2 text-xs font-extrabold tabular-nums text-[#6B1B3D] ${PRESS_FX} ${
+                  className={`min-h-11 min-w-11 rounded-[12px] border px-2 py-2 text-xs font-extrabold tabular-nums text-[#6B1B3D] ${PRESS_FX} ${
                     countdownSec === sec
-                      ? 'border-[#C43670] bg-[#F3CC97] shadow-[0_2px_0_#C43670]'
+                      ? 'border-2 border-[#C43670] bg-[#F3CC97]'
                       : 'border-[#C43670]/40 bg-[#FBF4EB] hover:border-[#C43670] hover:bg-[#FBC2D6]'
                   }`}
                 >
@@ -269,7 +258,7 @@ export function BoothFullscreenCaptureStage({
           </div>
           {isMemeMode && memeShotCount > 1 && retakingShotIndex === null ? (
             <p className="text-xs font-semibold text-[#6B1B3D]">
-              Multi-shot strips require 3s, 5s, or 10s.
+              Strips require a 3s, 5s, or 10s timer.
             </p>
           ) : null}
         </div>
@@ -281,11 +270,12 @@ export function BoothFullscreenCaptureStage({
     <div
       className={`pointer-events-none absolute inset-x-0 top-0 z-20 flex items-start justify-between gap-2 px-3 sm:px-4 ${
         showMemeSplitStage
-          ? 'pt-3 md:pt-[max(0.75rem,env(safe-area-inset-top))]'
+          ? 'pt-2.5 md:pt-[max(0.75rem,env(safe-area-inset-top))]'
           : 'pt-[max(0.75rem,env(safe-area-inset-top))]'
       }`}
     >
-      <div className="pointer-events-auto flex min-w-0 flex-wrap items-center gap-1.5">
+      {/* Left: Classic Back pill + subtle Your Camera indicator + status pill only when non-ready */}
+      <div className="pointer-events-auto flex min-w-0 items-center gap-1.5">
         {!showMemeSplitStage && typeof onEditSetup === 'function' ? (
           <button
             type="button"
@@ -296,13 +286,13 @@ export function BoothFullscreenCaptureStage({
             className={floatingPill()}
           >
             <ArrowLeft className="h-3.5 w-3.5 text-[#C43670]" aria-hidden="true" />
-            <span>Edit Setup</span>
+            <span>Setup</span>
           </button>
         ) : null}
 
         <span
           data-camera-badge="true"
-          className="inline-flex min-h-11 items-center gap-1.5 rounded-full border-2 border-[#C43670] bg-[#FBF4EB] px-3 py-1.5 text-xs font-extrabold text-[#6B1B3D]"
+          className="inline-flex min-h-11 items-center gap-1.5 rounded-full border border-[#C43670]/85 bg-[#FBF4EB] px-3 py-1.5 text-xs font-extrabold text-[#6B1B3D]"
         >
           <span
             aria-hidden="true"
@@ -313,49 +303,55 @@ export function BoothFullscreenCaptureStage({
           <span>Your Camera</span>
         </span>
 
-        {cameraStatus === 'ready' && !isCountdownActive && !isStripRunning ? (
-          <span
-            data-active-filter-pill="true"
-            className={`hidden min-h-11 items-center gap-1.5 rounded-full border-2 border-[#C43670] px-3 py-1.5 text-xs font-extrabold tabular-nums text-[#6B1B3D] sm:inline-flex ${
-              presetId !== 'original' ? 'bg-[#F3CC97]' : 'bg-[#FBF4EB]'
-            }`}
-          >
-            <Sliders className="h-3.5 w-3.5 text-[#C43670]" aria-hidden="true" />
-            <span>{viewfinderFilterPillText}</span>
-          </span>
-        ) : null}
-
         {stageStatusPill ? (
           <span
             data-stage-status-pill="true"
-            className="inline-flex min-h-11 items-center rounded-full border-2 border-[#C43670] bg-[#FBF4EB] px-3 py-1.5 text-xs font-extrabold tabular-nums text-[#6B1B3D]"
+            className="inline-flex min-h-11 items-center rounded-full border border-[#C43670] bg-[#FBF4EB] px-3 py-1.5 text-xs font-extrabold tabular-nums text-[#6B1B3D]"
           >
             {stageStatusPill}
           </span>
         ) : null}
       </div>
 
-      <div
-        className={`pointer-events-auto flex shrink-0 flex-wrap items-center justify-end gap-1.5 ${
-          showMemeSplitStage ? 'hidden md:flex' : 'flex'
-        }`}
-      >
-        {timerPopoverControls}
-
-        <button
-          type="button"
-          disabled={areCameraControlsLocked}
-          aria-pressed={mirrored}
-          aria-label={mirrored ? 'Mirror: On' : 'Mirror: Off'}
-          title={mirrored ? 'Mirror: On' : 'Mirror: Off'}
-          onClick={onToggleMirror}
-          className={floatingIconPill(
-            mirrored ? 'bg-[#F3CC97] hover:bg-[#F283AF] disabled:hover:bg-[#F3CC97]' : undefined
-          )}
+      {/* Right: Compact single-row camera controls (never wraps) */}
+      <div className="pointer-events-auto flex shrink-0 items-center justify-end gap-1.5">
+        {/* Desktop (md+) or Classic Booth mobile: Timer + Mirror + Filters */}
+        <div
+          className={`items-center gap-1.5 ${showMemeSplitStage ? 'hidden md:flex' : 'flex'}`}
         >
-          <FlipHorizontal className="h-4 w-4 text-[#6B1B3D]" aria-hidden="true" />
-        </button>
+          {timerPopoverControls}
 
+          <button
+            type="button"
+            disabled={areCameraControlsLocked}
+            aria-pressed={mirrored}
+            aria-label={mirrored ? 'Mirror: On' : 'Mirror: Off'}
+            title={mirrored ? 'Mirror: On' : 'Mirror: Off'}
+            onClick={onToggleMirror}
+            className={floatingIconPill(mirrored)}
+          >
+            <FlipHorizontal className="h-4 w-4 text-[#6B1B3D]" aria-hidden="true" />
+          </button>
+
+          {cameraStatus === 'ready' ? (
+            <button
+              ref={filtersTriggerRef}
+              type="button"
+              data-filters-drawer-trigger="true"
+              data-active-filter-pill={showActiveFilterReadout ? 'true' : undefined}
+              disabled={isFiltersButtonDisabled}
+              aria-expanded={activeCaptureDrawer === 'filters'}
+              aria-controls="booth-filters-drawer"
+              onClick={(event) => onOpenDrawer?.('filters', event.currentTarget)}
+              className={floatingPill(activeCaptureDrawer === 'filters' || hasActiveFilter)}
+            >
+              <Sliders className="h-3.5 w-3.5 text-[#C43670]" aria-hidden="true" />
+              <span className="max-w-[130px] truncate tabular-nums">{filtersButtonLabel}</span>
+            </button>
+          ) : null}
+        </div>
+
+        {/* Multi-camera flip lens (all sizes, placed in camera pane so mobile reference header stays spacious) */}
         {showCameraSwitchButton ? (
           <button
             type="button"
@@ -369,26 +365,7 @@ export function BoothFullscreenCaptureStage({
           </button>
         ) : null}
 
-        {cameraStatus === 'ready' ? (
-          <button
-            ref={filtersTriggerRef}
-            type="button"
-            data-filters-drawer-trigger="true"
-            disabled={isFiltersButtonDisabled}
-            aria-expanded={activeCaptureDrawer === 'filters'}
-            aria-controls="booth-filters-drawer"
-            onClick={(event) => onOpenDrawer?.('filters', event.currentTarget)}
-            className={floatingPill(
-              activeCaptureDrawer === 'filters' || presetId !== 'original'
-                ? 'bg-[#F3CC97] hover:bg-[#F283AF]'
-                : undefined
-            )}
-          >
-            <Sliders className="h-3.5 w-3.5 text-[#C43670]" aria-hidden="true" />
-            <span>Filters</span>
-          </button>
-        ) : null}
-
+        {/* Compact single-icon Session Options button (Meme Challenge only) */}
         {showMemeSplitStage ? sessionSetupElement : null}
       </div>
     </div>
@@ -418,10 +395,9 @@ export function BoothFullscreenCaptureStage({
           data-meme-split-stage="true"
           className="grid h-full w-full grid-rows-2 md:grid-cols-2 md:grid-rows-1"
         >
-          <div className="relative min-h-0 min-w-0 border-b-2 border-[#C43670] md:border-r-2 md:border-b-0">
+          <div className="relative min-h-0 min-w-0 border-b border-[#C43670]/80 md:border-r md:border-b-0">
             <MemeReferenceStage
               meme={activeReferenceMeme}
-              playersMode={memePlayersMode}
               shotCount={memeShotCount}
               deckScope={deckScope}
               deckScopeLabel={deckScopeLabel}
@@ -449,7 +425,7 @@ export function BoothFullscreenCaptureStage({
         <div className="relative h-full w-full">{cameraPane}</div>
       )}
 
-      {/* Floating Bottom-Center Capture Controls Dock (outside overflow-hidden camera box) */}
+      {/* Floating Bottom-Center Capture Dock */}
       <div
         data-booth-controls-deck="true"
         className="pointer-events-none fixed inset-x-0 bottom-0 z-30 flex flex-col items-center gap-2 px-3 pb-[max(1rem,env(safe-area-inset-bottom))]"
@@ -485,7 +461,7 @@ export function BoothFullscreenCaptureStage({
                 <button
                   type="button"
                   onClick={() => boothNotice.onUndo()}
-                  className={`inline-flex min-h-11 items-center gap-1 rounded-[14px] border-2 border-[#C43670] bg-[#F3CC97] px-3 py-1.5 text-xs font-extrabold text-[#6B1B3D] shadow-[0_2px_0_#C43670] hover:bg-[#FBC2D6] ${PRESS_FX}`}
+                  className={`inline-flex min-h-11 items-center gap-1 rounded-full border border-[#C43670] bg-[#F3CC97] px-3 py-1 text-xs font-extrabold text-[#6B1B3D] hover:bg-[#FBC2D6] ${PRESS_FX}`}
                 >
                   <Undo2 className="h-3.5 w-3.5" aria-hidden="true" />
                   <span>{boothNotice.undoLabel || 'Undo'}</span>
@@ -495,7 +471,7 @@ export function BoothFullscreenCaptureStage({
                 type="button"
                 aria-label="Dismiss notification"
                 onClick={onDismissNotice}
-                className="inline-flex min-h-11 min-w-11 shrink-0 items-center justify-center rounded-[14px] text-[#6B1B3D] transition-colors hover:bg-[#F283AF]/40 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#C43670]"
+                className="inline-flex min-h-11 min-w-11 shrink-0 items-center justify-center rounded-full text-[#6B1B3D] transition-colors hover:bg-[#F283AF]/40 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#C43670]"
               >
                 <X className="h-4 w-4" aria-hidden="true" />
               </button>
@@ -508,7 +484,7 @@ export function BoothFullscreenCaptureStage({
         ) : (
           <>
             {isMemeMode && retakingShotIndex !== null ? (
-              <div className="pointer-events-auto flex flex-wrap items-center justify-center gap-2 rounded-full border-2 border-[#C43670] bg-[#F3CC97] px-3.5 py-1.5 text-xs font-extrabold text-[#6B1B3D] shadow-[0_2px_0_#C43670]">
+              <div className="pointer-events-auto flex flex-wrap items-center justify-center gap-2 rounded-full border border-[#C43670] bg-[#F3CC97] py-1 pr-1.5 pl-3.5 text-xs font-extrabold text-[#6B1B3D]">
                 <span className="tabular-nums">
                   Re-shooting Shot #{retakingShotIndex + 1}
                   {activeReferenceMeme?.title ? ` · ${activeReferenceMeme.title}` : ''}
@@ -517,7 +493,7 @@ export function BoothFullscreenCaptureStage({
                   type="button"
                   disabled={isCountdownActive}
                   onClick={onCancelSingleShotRetake}
-                  className={`inline-flex min-h-11 items-center gap-1 rounded-full border-2 border-[#C43670] bg-[#FBF4EB] px-3 py-1 text-xs font-bold text-[#6B1B3D] hover:bg-[#FBC2D6] ${PRESS_FX}`}
+                  className={`inline-flex min-h-11 items-center gap-1 rounded-full border border-[#C43670] bg-[#FBF4EB] px-3 py-1 text-xs font-bold text-[#6B1B3D] hover:bg-[#FBD9E5] ${PRESS_FX}`}
                 >
                   <X className="h-3.5 w-3.5 text-[#6B1B3D]" aria-hidden="true" />
                   <span>Back to Strip</span>
@@ -525,7 +501,7 @@ export function BoothFullscreenCaptureStage({
               </div>
             ) : null}
 
-            {/* Floating Pose / Chosen Shot Queue Pill Dock (Desktop wireframe bottom dock + multi-shot mobile pills) */}
+            {/* Clean Wireframe Pose / Shot Order Pill Capsule */}
             {showMemeSplitStage && retakingShotIndex === null ? (
               memeShotCount > 1 && liveQueuePreview.length > 0 ? (
                 <div
@@ -533,7 +509,7 @@ export function BoothFullscreenCaptureStage({
                   data-chosen-queue-strip="true"
                   role="list"
                   aria-label="Chosen pics capture order"
-                  className="pointer-events-auto flex max-w-full items-center gap-1 overflow-x-auto rounded-full border-2 border-[#C43670] bg-[#FBF4EB] p-1 shadow-[0_2px_0_#C43670]"
+                  className="pointer-events-auto flex max-w-full items-center gap-0.5 overflow-x-auto rounded-full border border-[#C43670]/85 bg-[#FBF4EB] p-1"
                 >
                   {liveQueuePreview.slice(0, memeShotCount).map((item, idx) => {
                     const isDone = idx < completedCount;
@@ -556,10 +532,10 @@ export function BoothFullscreenCaptureStage({
                           aria-pressed={isCurrent}
                           aria-label={`Shot #${idx + 1}: ${item?.title || 'Chosen pic'}`}
                           onClick={() => onSelectQueueSlot(idx)}
-                          className={`inline-flex min-h-11 shrink-0 items-center gap-1.5 rounded-full px-3 py-1.5 text-xs font-extrabold tabular-nums ${PRESS_FX} ${pillTone}`}
+                          className={`inline-flex min-h-11 shrink-0 items-center gap-1 rounded-full px-3 py-1.5 text-xs font-extrabold tabular-nums ${PRESS_FX} ${pillTone}`}
                         >
                           <span>#{idx + 1}</span>
-                          <span className="max-w-[120px] truncate">{item?.title || 'Chosen pic'}</span>
+                          <span className="max-w-[110px] truncate">{item?.title || 'Chosen pic'}</span>
                         </button>
                       );
                     }
@@ -570,11 +546,11 @@ export function BoothFullscreenCaptureStage({
                         role="listitem"
                         data-queue-slot={idx + 1}
                         aria-current={isCurrent ? 'step' : undefined}
-                        className={`inline-flex min-h-11 shrink-0 items-center gap-1.5 rounded-full px-3 py-1.5 text-xs font-extrabold tabular-nums ${pillTone}`}
+                        className={`inline-flex min-h-11 shrink-0 items-center gap-1 rounded-full px-3 py-1.5 text-xs font-extrabold tabular-nums ${pillTone}`}
                       >
                         {isDone ? <Check className="h-3.5 w-3.5 stroke-[3]" aria-hidden="true" /> : null}
                         <span>#{idx + 1}</span>
-                        <span className="max-w-[120px] truncate">{item?.title || 'Chosen pic'}</span>
+                        <span className="max-w-[110px] truncate">{item?.title || 'Chosen pic'}</span>
                       </span>
                     );
                   })}
@@ -583,11 +559,12 @@ export function BoothFullscreenCaptureStage({
                       type="button"
                       disabled={areMemeSetupControlsLocked || activeMemeDeck.length < 1 || isSpinningMeme}
                       aria-label={isSpinningMeme ? 'Rolling random meme…' : 'Roll random meme'}
+                      title="Randomize slot"
                       onClick={onRandomMeme}
-                      className={`inline-flex min-h-11 min-w-11 shrink-0 items-center justify-center rounded-full border-2 border-[#C43670] bg-[#FBD9E5] text-[#6B1B3D] hover:bg-[#F3CC97] ${PRESS_FX}`}
+                      className={`inline-flex min-h-11 min-w-11 shrink-0 items-center justify-center rounded-full text-[#C43670] hover:bg-[#FBD9E5] ${PRESS_FX}`}
                     >
                       <Shuffle
-                        className={`h-3.5 w-3.5 text-[#C43670] ${
+                        className={`h-3.5 w-3.5 ${
                           isSpinningMeme ? 'animate-spin motion-reduce:animate-none' : ''
                         }`}
                         aria-hidden="true"
@@ -598,7 +575,7 @@ export function BoothFullscreenCaptureStage({
               ) : quickPosePills.length > 0 ? (
                 <div
                   data-floating-pose-dock="true"
-                  className="pointer-events-auto hidden max-w-full items-center gap-1 overflow-x-auto rounded-full border-2 border-[#C43670] bg-[#FBF4EB] p-1 shadow-[0_2px_0_#C43670] md:inline-flex"
+                  className="pointer-events-auto hidden max-w-full items-center gap-0.5 overflow-x-auto rounded-full border border-[#C43670]/85 bg-[#FBF4EB] p-1 md:inline-flex"
                 >
                   {quickPosePills.map((pose) => {
                     const isCurrent = activeReferenceMeme?.id === pose.id;
@@ -609,7 +586,7 @@ export function BoothFullscreenCaptureStage({
                         disabled={areMemeSetupControlsLocked}
                         aria-pressed={isCurrent}
                         onClick={() => onSelectQuickPose?.(pose)}
-                        className={`inline-flex min-h-11 max-w-[150px] shrink-0 items-center truncate rounded-full px-3.5 py-1.5 text-xs font-extrabold ${PRESS_FX} ${
+                        className={`inline-flex min-h-11 max-w-[144px] shrink-0 items-center truncate rounded-full px-3.5 py-1.5 text-xs font-extrabold ${PRESS_FX} ${
                           isCurrent
                             ? 'bg-[#C43670] text-[#FBF4EB]'
                             : 'text-[#6B1B3D] hover:bg-[#FBD9E5]'
@@ -624,11 +601,12 @@ export function BoothFullscreenCaptureStage({
                       type="button"
                       disabled={areMemeSetupControlsLocked || activeMemeDeck.length < 1 || isSpinningMeme}
                       aria-label={isSpinningMeme ? 'Rolling random meme…' : 'Roll random meme'}
+                      title="Roll random pose"
                       onClick={onRandomMeme}
-                      className={`inline-flex min-h-11 min-w-11 shrink-0 items-center justify-center rounded-full border-2 border-[#C43670] bg-[#FBD9E5] text-[#6B1B3D] hover:bg-[#F3CC97] ${PRESS_FX}`}
+                      className={`inline-flex min-h-11 min-w-11 shrink-0 items-center justify-center rounded-full text-[#C43670] hover:bg-[#FBD9E5] ${PRESS_FX}`}
                     >
                       <Shuffle
-                        className={`h-3.5 w-3.5 text-[#C43670] ${
+                        className={`h-3.5 w-3.5 ${
                           isSpinningMeme ? 'animate-spin motion-reduce:animate-none' : ''
                         }`}
                         aria-hidden="true"
@@ -663,7 +641,7 @@ export function BoothFullscreenCaptureStage({
                     {!isCountdownActive && !isStripRunning ? (
                       <span
                         data-desktop-shortcut-hint="true"
-                        className="hidden [@media(hover:hover)_and_(pointer:fine)]:inline"
+                        className="hidden opacity-80 [@media(hover:hover)_and_(pointer:fine)]:inline"
                       >
                         {' '}
                         · Space
@@ -673,7 +651,7 @@ export function BoothFullscreenCaptureStage({
                 </button>
 
                 {isMemeMode && memeShotCount > 1 && retakingShotIndex === null ? (
-                  <span className="rounded-full border border-[#C43670] bg-[#FBF4EB] px-2.5 py-0.5 text-xs font-extrabold text-[#6B1B3D] md:hidden">
+                  <span className="rounded-full bg-[#1E1E20]/80 px-2.5 py-0.5 text-xs font-bold text-[#FBF4EB] md:hidden">
                     {shutterCaptionText}
                   </span>
                 ) : null}
@@ -683,16 +661,16 @@ export function BoothFullscreenCaptureStage({
         )}
       </div>
 
-      {/* Subtle On-Device Privacy Badge (bottom-left on desktop, never obstructing shutter) */}
+      {/* Whisper-quiet on-device privacy note (borderless, bottom-left on lg+ only) */}
       <p
         data-privacy-cue="true"
-        className="pointer-events-none fixed bottom-3 left-3 z-20 hidden items-center gap-1.5 rounded-full border border-[#C43670] bg-[#FBF4EB] px-3 py-1 text-xs font-semibold text-[#6B1B3D] lg:inline-flex"
+        className="pointer-events-none fixed bottom-3 left-3.5 z-20 hidden items-center gap-1.5 text-xs font-semibold text-[#FBF4EB]/70 lg:inline-flex"
       >
-        <ShieldCheck className="h-3.5 w-3.5 shrink-0 text-[#C43670]" aria-hidden="true" />
+        <ShieldCheck className="h-3.5 w-3.5 shrink-0 text-[#F3CC97]" aria-hidden="true" />
         <span>Camera stays on-device · Exports exclude GPS location</span>
       </p>
 
-      {/* Lightweight Overlay Drawer: Filters (#booth-filters-drawer) or Meme Deck (#meme-deck-drawer) */}
+      {/* Lightweight Overlay Drawer: Filters (#booth-filters-drawer) or Choose Pose (#meme-deck-drawer) */}
       {activeCaptureDrawer ? (
         <>
           <div
@@ -701,8 +679,8 @@ export function BoothFullscreenCaptureStage({
             onClick={() => onCloseDrawer?.({ restoreFocus: true })}
             className={`fixed inset-0 z-40 ${
               activeCaptureDrawer === 'filters'
-                ? 'bg-[#1E1E20]/35 md:bg-transparent'
-                : 'bg-[#1E1E20]/50 md:bg-[#1E1E20]/25'
+                ? 'bg-[#1E1E20]/30 md:bg-transparent'
+                : 'bg-[#1E1E20]/45 md:bg-[#1E1E20]/20'
             }`}
           />
           <aside
@@ -715,15 +693,25 @@ export function BoothFullscreenCaptureStage({
             data-mobile-sheet-open={activeCaptureDrawer === 'deck' ? 'true' : undefined}
             className="fixed inset-x-0 bottom-0 z-50 flex max-h-[80dvh] flex-col overflow-hidden rounded-t-[24px] border-2 border-[#C43670] bg-[#FBD9E5] shadow-[0_4px_0_#C43670] md:inset-x-auto md:top-4 md:bottom-4 md:left-4 md:max-h-none md:w-[356px] md:rounded-[24px]"
           >
-            <div className="flex shrink-0 items-center justify-between gap-2 border-b-2 border-[#C43670]/25 bg-[#FBD9E5] px-4 py-3">
-              <h2 id={drawerHeadingId} className="text-base font-extrabold text-[#6B1B3D]">
-                {activeCaptureDrawer === 'filters' ? 'Photo Booth filters' : 'Meme Deck'}
-              </h2>
+            <div className="flex shrink-0 items-center justify-between gap-2 border-b border-[#C43670]/25 bg-[#FBD9E5] px-4 py-3">
+              <div className="min-w-0">
+                <h2 id={drawerHeadingId} className="text-base font-extrabold text-[#6B1B3D]">
+                  {activeCaptureDrawer === 'filters' ? 'Filters' : 'Choose Pose'}
+                </h2>
+                {activeCaptureDrawer === 'deck' ? (
+                  <p
+                    data-deck-scope-badge="true"
+                    className="truncate text-xs font-bold tabular-nums text-[#6B1B3D]"
+                  >
+                    {deckScopeLabel} · {activeMemeDeck.length}
+                  </p>
+                ) : null}
+              </div>
               <button
                 ref={drawerCloseBtnRef}
                 type="button"
                 onClick={() => onCloseDrawer?.({ restoreFocus: true })}
-                className={`inline-flex min-h-11 items-center gap-1.5 rounded-[14px] border-2 border-[#C43670] bg-[#FBF4EB] px-3 py-1.5 text-xs font-bold text-[#6B1B3D] shadow-[0_2px_0_#C43670] hover:bg-[#FBC2D6] ${PRESS_FX}`}
+                className={`inline-flex min-h-11 shrink-0 items-center gap-1.5 rounded-full border border-[#C43670] bg-[#FBF4EB] px-3.5 py-1.5 text-xs font-bold text-[#6B1B3D] hover:bg-[#F3CC97] ${PRESS_FX}`}
               >
                 <X className="h-3.5 w-3.5 text-[#6B1B3D]" aria-hidden="true" />
                 <span>Done</span>
@@ -732,13 +720,13 @@ export function BoothFullscreenCaptureStage({
 
             <div className="min-h-0 flex-1 overflow-y-auto pb-[max(1rem,env(safe-area-inset-bottom))] md:pb-4">
               {activeCaptureDrawer === 'deck' ? (
-                <div className="border-b border-[#C43670]/20 px-3.5 pt-3 pb-2">
+                <div className="px-3.5 pt-3">
                   <button
                     type="button"
                     disabled={areMemeSetupControlsLocked || activeMemeDeck.length < 1 || isSpinningMeme}
                     aria-label={isSpinningMeme ? 'Rolling random meme…' : 'Roll random meme'}
                     onClick={onRandomMeme}
-                    className={`flex min-h-11 w-full items-center justify-center gap-1.5 rounded-[14px] border-2 border-[#C43670] bg-[#F3CC97] px-3 py-2 text-xs font-extrabold text-[#6B1B3D] shadow-[0_2px_0_#C43670] hover:bg-[#FBC2D6] ${PRESS_FX}`}
+                    className={`flex min-h-11 w-full items-center justify-center gap-1.5 rounded-full border border-[#C43670] bg-[#F3CC97] px-3 py-1.5 text-xs font-extrabold text-[#6B1B3D] hover:bg-[#FBC2D6] ${PRESS_FX}`}
                   >
                     <Shuffle className="h-3.5 w-3.5 text-[#C43670]" aria-hidden="true" />
                     <span>{isSpinningMeme ? 'Rolling…' : 'Roll Random Pose'}</span>

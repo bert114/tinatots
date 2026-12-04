@@ -332,7 +332,7 @@ describe('PhotoBoothView hardening', () => {
     });
     expect(screen.getByRole('button', { name: 'Switch to Rear' })).not.toBeDisabled();
     expect(container.querySelector('[data-active-filter-pill="true"]')).toHaveTextContent(
-      'Original'
+      'Filters'
     );
 
     fireEvent.click(container.querySelector('[data-filters-drawer-trigger="true"]'));
