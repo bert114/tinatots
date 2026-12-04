@@ -1197,36 +1197,52 @@ export function pickRandomMeme(pool, excludeId = null, rng = Math.random) {
 
 /**
  * Builds the exact `shotCount`-length reference meme queue for a capture run:
- * - `'same_meme'` (or `shotCount === 1`): repeats `selectedMeme` (or first pool item).
- * - `'roulette'`: the staged `selectedMeme` always locks as Shot #1 (even if picked from
- *   outside `pool`), followed by shuffled distinct items from `pool` (wrapping only if needed).
+ * - `shotCount === 1`: picks `pinnedQueue[0]`, `selectedMeme`, or first pool item.
+ * - `'same_meme'`: repeats `selectedMeme` (or first pinned/pool item).
+ * - `'roulette'` with full `pinnedQueue` (`length >= shotCount`): locks the user's chosen
+ *   pictures in exact order `#1 -> #2 -> #3...`.
+ * - `'roulette'` with partial or empty `pinnedQueue`: locks pinned items (or staged
+ *   `selectedMeme` as Shot #1), followed by shuffled distinct items from `pool`.
  */
 export function buildMemeChallengeQueue({
   pool = [],
   shotCount = 1,
   stripMode = 'roulette',
   selectedMeme = null,
+  pinnedQueue = [],
   rng = Math.random,
 } = {}) {
   const count = Math.max(1, Number(shotCount) || 1);
   const normalizedPool = Array.isArray(pool) ? pool.filter(Boolean) : [];
+  const normalizedPinned = Array.isArray(pinnedQueue) ? pinnedQueue.filter(Boolean) : [];
 
-  if (count === 1 || stripMode === 'same_meme') {
-    const primary = selectedMeme ?? normalizedPool[0] ?? SYSTEM_PHOTO_MEMES[0];
+  if (count === 1) {
+    const primary = normalizedPinned[0] ?? selectedMeme ?? normalizedPool[0] ?? SYSTEM_PHOTO_MEMES[0];
+    return primary ? [primary] : [];
+  }
+
+  if (stripMode === 'same_meme') {
+    const primary = selectedMeme ?? normalizedPinned[0] ?? normalizedPool[0] ?? SYSTEM_PHOTO_MEMES[0];
     return primary ? Array.from({ length: count }, () => primary) : [];
   }
 
-  if (normalizedPool.length === 0) {
+  if (normalizedPinned.length >= count) {
+    return normalizedPinned.slice(0, count);
+  }
+
+  if (normalizedPool.length === 0 && normalizedPinned.length === 0) {
     return [];
   }
 
-  // The staged meme the user is looking at always locks as Shot #1, even when it was
-  // picked from outside the browsed pool — never silently drop what the user chose.
-  const selectedInPool = selectedMeme?.id ? selectedMeme : null;
-
-  const remaining = selectedInPool
-    ? normalizedPool.filter((item) => item.id !== selectedInPool.id)
-    : [...normalizedPool];
+  // Locked leading shots: either partial pinnedQueue from setup or the staged selectedMeme as Shot #1.
+  const lockedPrefix =
+    normalizedPinned.length > 0
+      ? normalizedPinned
+      : selectedMeme?.id
+        ? [selectedMeme]
+        : [];
+  const lockedIds = new Set(lockedPrefix.map((item) => item.id).filter(Boolean));
+  const remaining = normalizedPool.filter((item) => !lockedIds.has(item.id));
 
   // Fisher-Yates shuffle for fair non-repeating roulette order
   for (let i = remaining.length - 1; i > 0; i -= 1) {
@@ -1238,8 +1254,10 @@ export function buildMemeChallengeQueue({
 
   // Prefer distinct pose concepts first so photo & illustrated twins never repeat in one strip
   const seenConcepts = new Set();
-  if (selectedInPool?.conceptId) {
-    seenConcepts.add(selectedInPool.conceptId);
+  for (const locked of lockedPrefix) {
+    if (locked?.conceptId) {
+      seenConcepts.add(locked.conceptId);
+    }
   }
   const distinctConceptItems = [];
   const duplicateConceptItems = [];
@@ -1254,9 +1272,10 @@ export function buildMemeChallengeQueue({
     }
   }
 
-  const orderedUnique = selectedInPool
-    ? [selectedInPool, ...distinctConceptItems, ...duplicateConceptItems]
-    : [...distinctConceptItems, ...duplicateConceptItems];
+  const orderedUnique = [...lockedPrefix, ...distinctConceptItems, ...duplicateConceptItems];
+  if (orderedUnique.length === 0) {
+    return [];
+  }
   return Array.from({ length: count }, (_, idx) => orderedUnique[idx % orderedUnique.length]);
 }
 

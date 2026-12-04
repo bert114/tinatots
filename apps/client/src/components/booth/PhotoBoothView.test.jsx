@@ -26,7 +26,7 @@ function renderBooth(props = {}) {
   });
   return render(
     <QueryClientProvider client={client}>
-      <PhotoBoothView {...props} />
+      <PhotoBoothView initialStage="capture" {...props} />
     </QueryClientProvider>
   );
 }
@@ -316,25 +316,27 @@ describe('PhotoBoothView hardening', () => {
       'Space'
     );
 
-    for (const label of ['Off', '3s', '5s', '10s']) {
-      const btn = screen.getByRole('button', { name: label });
-      expect(btn.className).toContain('min-h-11');
-      expect(btn.className).toContain('min-w-11');
-      expect(btn).toBeDisabled();
-    }
-
-    // Setup controls locked and filters collapsed while camera is connecting
+    // Setup controls locked and filters drawer hidden while camera is connecting
+    const timerPill = container.querySelector('[data-timer-pill="true"]');
+    expect(timerPill.className).toContain('min-h-11');
+    expect(timerPill).toBeDisabled();
     expect(screen.getByRole('button', { name: 'Switch to Rear' })).toBeDisabled();
     expect(screen.getByRole('button', { name: 'Mirror: On' })).toBeDisabled();
-    expect(screen.queryByLabelText('Photo Booth filters')).not.toBeInTheDocument();
+    expect(container.querySelector('#booth-filters-drawer')).toBeNull();
 
-    // Resolve camera -> controls unlock, 3 filter groups + mobile category pills appear,
+    // Resolve camera -> controls unlock; Filters overlay drawer opens with 3 filter groups,
     // Filter Intensity hidden on Original, active checkmark marks Original
     resolveCamera();
     await waitFor(() => {
       expect(screen.getByRole('button', { name: 'Capture Photo' })).not.toBeDisabled();
     });
     expect(screen.getByRole('button', { name: 'Switch to Rear' })).not.toBeDisabled();
+    expect(container.querySelector('[data-active-filter-pill="true"]')).toHaveTextContent(
+      'Original'
+    );
+
+    fireEvent.click(container.querySelector('[data-filters-drawer-trigger="true"]'));
+    expect(container.querySelector('#booth-filters-drawer')).toHaveAttribute('aria-modal', 'true');
     expect(screen.getByRole('group', { name: 'Filter categories' })).toBeInTheDocument();
     expect(screen.getByRole('group', { name: 'Natural' })).toBeInTheDocument();
     expect(screen.getByRole('group', { name: 'Color & Film' })).toBeInTheDocument();
@@ -343,9 +345,6 @@ describe('PhotoBoothView hardening', () => {
       screen.getByRole('button', { name: 'Original' }).querySelector('[data-selected-check="true"]')
     ).not.toBeNull();
     expect(screen.queryByLabelText('Filter Intensity')).not.toBeInTheDocument();
-    expect(container.querySelector('[data-active-filter-pill="true"]')).toHaveTextContent(
-      'Original'
-    );
 
     // Select Vintage -> Filter Intensity reveals BELOW filter grid (zero layout jump),
     // with 44px hit box, aria-valuetext, active checkmark, and Hold to Compare Original
@@ -385,7 +384,17 @@ describe('PhotoBoothView hardening', () => {
     fireEvent.pointerCancel(compareBtn);
     expect(liveVideo.style.filter).toContain('sepia');
 
-    // Start 3s countdown -> controls lock, polite live region announces start, focus moves to Cancel
+    // Close Filters overlay drawer via Done
+    fireEvent.click(screen.getByRole('button', { name: 'Done' }));
+    expect(container.querySelector('#booth-filters-drawer')).toBeNull();
+
+    // Open Timer pill popover -> verify all 4 options meet >=44x44px touch targets -> pick 3s
+    fireEvent.click(timerPill);
+    for (const label of ['Off', '3s', '5s', '10s']) {
+      const btn = screen.getByRole('button', { name: label });
+      expect(btn.className).toContain('min-h-11');
+      expect(btn.className).toContain('min-w-11');
+    }
     fireEvent.click(screen.getByRole('button', { name: '3s' }));
     fireEvent.click(screen.getByRole('button', { name: 'Capture Photo' }));
 
@@ -395,14 +404,13 @@ describe('PhotoBoothView hardening', () => {
     expect(liveRegion.textContent).toContain('Capturing in 3 seconds');
     expect(screen.getByRole('button', { name: 'Switch to Rear' })).toBeDisabled();
     expect(screen.getByRole('button', { name: 'Mirror: On' })).toBeDisabled();
-    expect(screen.getByRole('button', { name: 'Off' })).toBeDisabled();
-    expect(screen.getByLabelText('Filter Intensity')).toBeDisabled();
-    expect(screen.getByRole('button', { name: 'Vintage' })).toBeDisabled();
+    expect(timerPill).toBeDisabled();
+    expect(container.querySelector('[data-filters-drawer-trigger="true"]')).toBeDisabled();
 
     fireEvent.click(cancelBtn);
     expect(liveRegion.textContent).toBe('Countdown cancelled');
     expect(screen.getByRole('button', { name: 'Switch to Rear' })).not.toBeDisabled();
-    expect(screen.getByRole('button', { name: 'Vintage' })).not.toBeDisabled();
+    expect(container.querySelector('[data-filters-drawer-trigger="true"]')).not.toBeDisabled();
     expect(document.activeElement).toBe(screen.getByRole('button', { name: 'Capture Photo' }));
 
     // Start 3s countdown again -> Escape cancels cleanly
@@ -421,23 +429,19 @@ describe('PhotoBoothView hardening', () => {
     const captureBtn = await screen.findByRole('button', { name: 'Capture Photo' });
     await waitFor(() => expect(captureBtn).not.toBeDisabled());
 
-    // Viewfinder uses responsive portrait/desktop aspect ratio, viewport height caps, and object-cover
+    // Fullscreen overlay stage mounts edge-to-edge with full-bleed object-cover live camera
+    const fullscreenStage = container.querySelector('[data-fullscreen-capture-stage="true"]');
+    expect(fullscreenStage).not.toBeNull();
+    expect(fullscreenStage.className).toContain('fixed');
+    expect(fullscreenStage.className).toContain('inset-0');
     const videoEl = screen.getByLabelText('Live camera preview');
-    const viewfinderEl = videoEl.parentElement;
     expect(videoEl.className).toContain('object-cover');
-    expect(viewfinderEl.className).toContain('aspect-[3/4]');
-    expect(viewfinderEl.className).toContain('max-h-[50dvh]');
-    expect(viewfinderEl.className).toContain('lg:aspect-video');
-    expect(viewfinderEl.className).toContain('lg:max-h-[calc(100dvh-336px)]');
+    expect(videoEl.className).toContain('h-full');
+    expect(videoEl.className).toContain('w-full');
 
-    // Shutter controls deck precedes filters <aside> in DOM order so mobile thumb-zone stays above the fold
     const controlsDeck = container.querySelector('[data-booth-controls-deck="true"]');
-    const filtersAside = screen.getByLabelText('Photo Booth filters');
     expect(controlsDeck).not.toBeNull();
     expect(controlsDeck.contains(captureBtn)).toBe(true);
-    expect(
-      Boolean(controlsDeck.compareDocumentPosition(filtersAside) & Node.DOCUMENT_POSITION_FOLLOWING)
-    ).toBe(true);
 
     // Desktop shortcut hint (· Space) is hidden on touch-only devices via hover/pointer media query
     const shortcutHint = container.querySelector('[data-desktop-shortcut-hint="true"]');
@@ -508,18 +512,19 @@ describe('PhotoBoothView hardening', () => {
 
     const { container } = renderBooth();
 
-    // Camera error -> filter panel collapses completely, status pill moves to corner, and viewfinder avoids height clipping
+    // Camera error -> filter drawer hidden, status pill visible in fullscreen corner
     await screen.findByText('Camera permission blocked');
-    expect(screen.queryByLabelText('Photo Booth filters')).not.toBeInTheDocument();
+    expect(container.querySelector('#booth-filters-drawer')).toBeNull();
+    expect(container.querySelector('[data-filters-drawer-trigger="true"]')).toBeNull();
     const offlinePill = container.querySelector('[data-stage-status-pill="true"]');
     expect(offlinePill).toHaveTextContent('Camera offline');
-    expect(offlinePill.parentElement.className).toContain('min-h-[340px]');
-    expect(offlinePill.parentElement.className).not.toContain('max-h-[50dvh]');
 
-    // Retry succeeds -> live filter swatches render
+    // Retry succeeds -> open Filters drawer to pick Warm / Sepia
     fireEvent.click(screen.getByRole('button', { name: 'Retry Camera' }));
     const captureBtn = await screen.findByRole('button', { name: 'Capture Photo' });
     await waitFor(() => expect(captureBtn).not.toBeDisabled());
+
+    fireEvent.click(container.querySelector('[data-filters-drawer-trigger="true"]'));
 
     // Switching from 0% intensity to another non-original preset resets intensity to 100%
     fireEvent.click(screen.getByRole('button', { name: 'Warm' }));
@@ -528,10 +533,12 @@ describe('PhotoBoothView hardening', () => {
 
     fireEvent.click(screen.getByRole('button', { name: 'Sepia' }));
     expect(screen.getByLabelText('Filter Intensity')).toHaveAttribute('aria-valuetext', '100%');
+    fireEvent.click(screen.getByRole('button', { name: 'Done' }));
 
-    // Capture -> filters remain interactive post-capture for non-destructive adjustment
+    // Capture -> exits fullscreen into normal Review & filters remain interactive post-capture
     fireEvent.click(captureBtn);
     const previewImg = await screen.findByAltText('Photo Booth capture preview');
+    expect(container.querySelector('[data-fullscreen-capture-stage="true"]')).toBeNull();
     expect(screen.getByRole('heading', { level: 2, name: 'Adjust Filter' })).toBeInTheDocument();
     expect(container.querySelector('[data-capture-specs="true"]')).toHaveTextContent(
       '1280 × 720 · 16 B · Sepia 100%'
@@ -946,6 +953,7 @@ describe('PhotoBoothView hardening', () => {
       expect(captureBtn).not.toBeDisabled();
 
       const liveRegion = container.querySelector('[aria-live="polite"]');
+      fireEvent.click(container.querySelector('[data-timer-pill="true"]'));
       fireEvent.click(screen.getByRole('button', { name: '10s' }));
       fireEvent.click(captureBtn);
 

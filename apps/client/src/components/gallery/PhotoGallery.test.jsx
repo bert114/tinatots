@@ -1007,6 +1007,13 @@ describe('HomePage Upload, Quota & Photo Gallery flow (Axios)', () => {
 
       fireEvent.click(screen.getByRole('tab', { name: 'Photo Booth' }));
 
+      // 0. Guided pre-capture setup appears first with camera still off until setup completes
+      expect(screen.getByRole('heading', { name: 'Choose your booth style' })).toBeInTheDocument();
+      expect(screen.queryByText('Camera permission blocked')).not.toBeInTheDocument();
+      fireEvent.click(screen.getByRole('button', { name: /Classic Booth/i }));
+      expect(screen.getByRole('heading', { name: 'Pick a countdown timer' })).toBeInTheDocument();
+      fireEvent.click(screen.getByRole('button', { name: /Off \(Instant\)/i }));
+
       // 1. Permission error fallback shows plain-language unblock instructions + Upload fallback
       await waitFor(() => {
         expect(screen.getByText('Camera permission blocked')).toBeInTheDocument();
@@ -1027,9 +1034,11 @@ describe('HomePage Upload, Quota & Photo Gallery flow (Axios)', () => {
         screen.getByText('Camera stays on-device · Exports exclude GPS location')
       ).toBeInTheDocument();
 
-      // 3. Apply Vintage preset + 80% intensity + Mirror toggle + Capture
+      // 3. Apply Vintage preset + 80% intensity via Filters overlay drawer + Mirror toggle + Capture
+      fireEvent.click(screen.getByRole('button', { name: 'Filters' }));
       fireEvent.click(screen.getByRole('button', { name: 'Vintage' }));
       fireEvent.change(screen.getByLabelText('Filter Intensity'), { target: { value: '80' } });
+      fireEvent.click(screen.getByRole('button', { name: 'Done' }));
       fireEvent.click(screen.getByRole('button', { name: 'Mirror: On' }));
       fireEvent.click(screen.getByRole('button', { name: 'Capture Photo' }));
 

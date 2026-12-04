@@ -56,11 +56,12 @@
 - `components/home/HomePage.jsx` — Main authenticated shell, view switcher tabs (`library`, `albums`, `booth`, `trash`), quota badge, upload/search shelf popovers, batch selection bar, Photo Lightbox & Studio Editor modal host.
 - `components/gallery/` — `PhotoGrid.jsx`, `PhotoFilterBar.jsx`, `PhotoLightbox.jsx`, `QuotaBadge.jsx`, `UploadDropzone.jsx`.
 - `components/albums/AlbumsView.jsx` — Album index, detail folio header, inline create/edit/delete dialogs, add-photos infinite modal, in-album batch selection.
-- `components/booth/` — `PhotoBoothView.jsx` (Classic Booth + Meme Challenge), `MemeReferenceStage.jsx`, `MemePickerPanel.jsx`, `MemeReviewControls.jsx`.
+- `components/booth/` — `PhotoBoothView.jsx` (Classic Booth + Meme Challenge), `BoothSetupWizard.jsx` & `BoothSetupPicPicker.jsx` (guided pre-capture setup stepper & ordered pic picker), `BoothFullscreenCaptureStage.jsx` (true full-viewport 50/50 split capture overlay + Deck/Filters overlay drawers), `MemeReferenceStage.jsx`, `MemePickerPanel.jsx`, `MemeReviewControls.jsx`.
 - `components/editor/StudioEditorModal.jsx` — Non-destructive Canvas2D editor, layers, emoji catalog, pixel resize, Target-KB preview, Save Copy / Overwrite / Revert.
 - `lib/`:
   - `api-client.js`, `api.js` — Axios factory, Clerk Bearer JWT interceptor, Joi response validation, `ApiClientError`, `uploadExternal`, `useApiClient()`.
   - `booth-filters.js` — 10 CSS/Canvas filters + Safari WebKit pixel fallback + WYSIWYG `computeCoverCropRect`.
+  - `booth-setup-storage.js` — `localStorage` persistence (`photostudio:booth-setup-prefs:v1`), dynamic step graph (`getBoothSetupSteps`), and Quick Start label formatting for `BoothSetupWizard`.
   - `meme-presets.js`, `meme-compositor.js`, `meme-deck-storage.js` — Built-in photo/SVG meme packs, `resolveActiveMemeDeck`, deterministic Canvas2D layout/frame compositor, IndexedDB upload deck storage.
   - `target-kb.js` — Aspect/pixel resizer + iterative `<= Target KB` compression (`JPEG`/`WebP`).
   - `web-share.js`, `download.js`, `format.js`, `use-dialog-focus-trap.js`.

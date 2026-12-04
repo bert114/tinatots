@@ -119,6 +119,27 @@ describe('meme-presets catalog, manifest & Active Deck resolver', () => {
     expect(sameQueue).toHaveLength(3);
     expect(sameQueue.every((m) => m.id === 'up_2')).toBe(true);
 
+    // Exact pinnedQueue locks chosen pics in exact user order even across duplicate choices or empty pool
+    const exactPinned = buildMemeChallengeQueue({
+      pool: [],
+      shotCount: 3,
+      stripMode: 'roulette',
+      pinnedQueue: [uploadPool[2], uploadPool[0], uploadPool[2]],
+    });
+    expect(exactPinned.map((m) => m.id)).toEqual(['up_3', 'up_1', 'up_3']);
+
+    // Partial pinnedQueue stays locked at the front and fills remaining shots from shuffled pool without repeats
+    const partialPinned = buildMemeChallengeQueue({
+      pool: uploadPool,
+      shotCount: 3,
+      stripMode: 'roulette',
+      pinnedQueue: [uploadPool[1]],
+      rng: () => 0.1,
+    });
+    expect(partialPinned).toHaveLength(3);
+    expect(partialPinned[0].id).toBe('up_2');
+    expect(new Set(partialPinned.map((m) => m.id)).size).toBe(3);
+
     // Built-in All pack has zero duplicate titles and Roulette avoids repeating the same conceptId
     const allSolo = getMemePool({ playersMode: 'solo', packId: 'all' });
     const allDuo = getMemePool({ playersMode: 'duo', packId: 'all' });
