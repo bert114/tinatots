@@ -132,12 +132,12 @@ describe('PhotoBoothView hardening', () => {
       // Retake requires explicit confirmation while unsaved and focuses Keep Photo
       const retakeBtn = screen.getByRole('button', { name: 'Retake' });
       fireEvent.click(retakeBtn);
-      expect(screen.getByText(/Discard this unsaved photo/i)).toBeInTheDocument();
+      expect(screen.getByText(/Discard this photo\?/i)).toBeInTheDocument();
       expect(document.activeElement).toBe(screen.getByRole('button', { name: 'Keep Photo' }));
 
       // Keep Photo dismisses guard without discarding capture and returns focus to Retake
       fireEvent.click(screen.getByRole('button', { name: 'Keep Photo' }));
-      expect(screen.queryByText(/Discard this unsaved photo/i)).not.toBeInTheDocument();
+      expect(screen.queryByText(/Discard this photo\?/i)).not.toBeInTheDocument();
       expect(screen.getByAltText('Photo Booth capture preview')).toBeInTheDocument();
       expect(document.activeElement).toBe(retakeBtn);
 
@@ -373,7 +373,7 @@ describe('PhotoBoothView hardening', () => {
     expect(slider).toHaveAttribute('aria-valuetext', '100%');
 
     // Press-and-hold Compare Original previews raw unfiltered video and releases cleanly on cancel/up
-    const compareBtn = screen.getByRole('button', { name: 'Hold to Compare Original' });
+    const compareBtn = screen.getByRole('button', { name: 'Hold to compare' });
     const liveVideo = screen.getByLabelText('Live camera preview');
     expect(liveVideo.style.filter).toContain('sepia');
     fireEvent.pointerDown(compareBtn, { pointerId: 1 });
@@ -635,7 +635,7 @@ describe('PhotoBoothView hardening', () => {
     expect(screen.queryByRole('button', { name: /Switch to/i })).not.toBeInTheDocument();
     expect(screen.getByRole('button', { name: 'Mirror: On' })).toBeInTheDocument();
     expect(
-      screen.getByText('Camera stays on-device · Exports exclude GPS location')
+      screen.getByText('Camera stays on your device. Downloads strip GPS.')
     ).toBeInTheDocument();
 
     // 5. Post-capture with empty albums opens inline quick-create album without leaving Photo Booth

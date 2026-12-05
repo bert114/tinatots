@@ -27,26 +27,26 @@ const PRESS_FX =
   'transition-[transform,box-shadow,background-color,color,border-color] duration-150 ease-[cubic-bezier(0.16,1,0.3,1)] active:translate-y-[1px] active:shadow-none motion-reduce:transition-none motion-reduce:active:translate-y-0 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#C43670] disabled:cursor-not-allowed disabled:opacity-55 disabled:active:translate-y-0';
 
 const TIMER_DESCRIPTIONS = {
-  0: 'Instant snap',
-  3: 'Quick pose',
-  5: 'Extra time to get ready',
+  0: 'No timer',
+  3: 'Quick count',
+  5: 'Time to step back',
   10: 'Hands-free',
 };
 
 const SHOT_META = {
   1: {
     title: '1 Shot',
-    desc: 'Copy 1 picture side-by-side or stacked.',
+    desc: 'One pose, side by side or stacked.',
     Icon: Columns2,
   },
   3: {
     title: '3-Strip',
-    desc: 'Copy 3 pictures in order.',
+    desc: 'Three poses in a row.',
     Icon: Rows3,
   },
   4: {
     title: '4-Strip',
-    desc: 'Copy 4 pictures as a strip or 2×2.',
+    desc: 'Four poses as a strip or 2×2 grid.',
     Icon: Grid2x2,
   },
 };
@@ -79,10 +79,10 @@ function stepSummaryCopy(stepId, { mode, playersMode, showDuoGuide, shotCount, p
     return mode === 'meme' ? 'Meme Challenge' : 'Classic Booth';
   }
   if (stepId === 'players') {
-    return playersMode === 'duo' ? 'Duo (2)' : 'Solo (1)';
+    return playersMode === 'duo' ? 'Duo' : 'Solo';
   }
   if (stepId === 'duo_guide') {
-    return showDuoGuide ? 'P1 | P2 Guide' : 'Clean Frame';
+    return showDuoGuide ? 'Split guide' : 'No guide';
   }
   if (stepId === 'shots') {
     return formatBoothShotCountLabel(shotCount);
@@ -92,30 +92,35 @@ function stepSummaryCopy(stepId, { mode, playersMode, showDuoGuide, shotCount, p
     if (shotCount === 1 && filled[0]?.title) {
       return filled[0].title;
     }
-    return filled.length === 1 ? '1 pic' : `${filled.length} pics`;
+    return filled.length === 1 ? '1 photo' : `${filled.length} photos`;
   }
   return '';
 }
 
 function getStepAnnouncement(stepId, stepNumber, totalSteps, shotCount) {
   if (stepId === 'mode') {
-    return `Step ${stepNumber} of ${totalSteps}: Choose your booth style.`;
+    return `Step ${stepNumber} of ${totalSteps}: Pick a booth mode.`;
   }
   if (stepId === 'players') {
-    return `Step ${stepNumber} of ${totalSteps}: Choose Solo or Duo players.`;
+    return `Step ${stepNumber} of ${totalSteps}: Choose Solo or Duo.`;
   }
   if (stepId === 'duo_guide') {
-    return `Step ${stepNumber} of ${totalSteps}: Choose whether to show the P1 and P2 framing guide.`;
+    return `Step ${stepNumber} of ${totalSteps}: Turn the split guide on or off.`;
   }
   if (stepId === 'shots') {
-    return `Step ${stepNumber} of ${totalSteps}: Choose how many shots to capture.`;
+    return `Step ${stepNumber} of ${totalSteps}: Choose how many shots to take.`;
   }
   if (stepId === 'pick_pics') {
     return shotCount > 1
-      ? `Step ${stepNumber} of ${totalSteps}: Choose ${shotCount} pictures to copy in order.`
-      : `Step ${stepNumber} of ${totalSteps}: Choose a picture to copy.`;
+      ? `Step ${stepNumber} of ${totalSteps}: Pick ${shotCount} photos in order.`
+      : `Step ${stepNumber} of ${totalSteps}: Pick a photo to copy.`;
   }
-  return `Step ${stepNumber} of ${totalSteps}: Pick a countdown timer to open the camera.`;
+  if (stepId === 'preview') {
+    return shotCount > 1
+      ? `Step ${stepNumber} of ${totalSteps}: Preview your ${shotCount} chosen poses in order.`
+      : `Step ${stepNumber} of ${totalSteps}: Preview your chosen pose.`;
+  }
+  return `Step ${stepNumber} of ${totalSteps}: Set a timer to open the camera.`;
 }
 
 function optionCardClass(isSelected) {
@@ -146,7 +151,7 @@ export function BoothSetupWizard({
   libraryMemes = [],
   onLibraryMemesLoaded,
   chosenMemeIds = [],
-  quickStartLabel = 'Skip · Classic',
+  quickStartLabel = 'Skip to Classic',
   isEditingExistingSession = false,
   onSelectMode,
   onSelectPlayersMode,
@@ -258,6 +263,11 @@ export function BoothSetupWizard({
     advanceFrom('pick_pics', { mode, playersMode });
   }
 
+  function handleContinueFromPreview() {
+    markVisited('preview');
+    advanceFrom('preview', { mode, playersMode });
+  }
+
   function handlePickTimer(nextSec) {
     if (isTimerOffBlocked && nextSec === 0) {
       return;
@@ -285,7 +295,9 @@ export function BoothSetupWizard({
 
   const showSelectionForCurrentStep =
     isEditingExistingSession || visitedSteps.has(resolvedStepId);
-  const completedPriorSteps = steps.slice(0, resolvedStepIndex);
+  const completedPriorSteps = steps
+    .slice(0, resolvedStepIndex)
+    .filter((priorId) => priorId !== 'preview');
 
   return (
     <section
@@ -293,7 +305,7 @@ export function BoothSetupWizard({
       data-setup-step={resolvedStepId}
       aria-labelledby={headingId}
       className={`mx-auto overflow-hidden rounded-[24px] border-2 border-[#C43670] bg-[#FBF4EB] text-[#6B1B3D] ${
-        resolvedStepId === 'pick_pics' ? 'max-w-3xl' : 'max-w-xl'
+        resolvedStepId === 'pick_pics' || resolvedStepId === 'preview' ? 'max-w-4xl' : 'max-w-xl'
       }`}
     >
       <div aria-live="polite" aria-atomic="true" className="sr-only">
@@ -301,8 +313,8 @@ export function BoothSetupWizard({
       </div>
 
       {/* Slim Blush Planner Header */}
-      <div className="border-b border-[#C43670]/35 bg-[#FBD9E5] px-4 py-3 sm:px-6">
-        <div className="flex items-center justify-between gap-3">
+      <div className="border-b border-[#C43670]/35 bg-[#FBD9E5]">
+        <div className="flex items-center justify-between gap-3 px-4 py-3 sm:px-6">
           <div className="min-w-0 flex-1 space-y-1.5">
             <p
               data-setup-step-counter="true"
@@ -330,17 +342,17 @@ export function BoothSetupWizard({
               type="button"
               data-setup-resume-camera="true"
               onClick={() => onResumeCamera()}
-              className={`inline-flex min-h-11 shrink-0 items-center gap-1.5 rounded-full border border-[#C43670] bg-[#FBF4EB] px-3.5 py-1.5 text-xs font-extrabold text-[#6B1B3D] hover:bg-[#F3CC97] ${PRESS_FX}`}
+              className={`inline-flex min-h-11 shrink-0 items-center gap-1.5 rounded-full border-2 border-[#C43670] bg-[#FBF4EB] px-3.5 py-1.5 text-xs font-extrabold text-[#6B1B3D] shadow-[0_2px_0_#C43670] hover:bg-[#F3CC97] ${PRESS_FX}`}
             >
               <Camera className="h-3.5 w-3.5 text-[#C43670]" aria-hidden="true" />
-              <span>Return to Camera</span>
+              <span>Back to camera</span>
             </button>
           ) : (
             <button
               type="button"
               data-setup-quick-start="true"
               onClick={() => onQuickStart?.()}
-              className={`inline-flex min-h-11 max-w-[60%] shrink-0 items-center gap-1.5 rounded-full border border-[#C43670] bg-[#FBF4EB] px-3.5 py-1.5 text-xs font-extrabold text-[#6B1B3D] hover:bg-[#F3CC97] ${PRESS_FX}`}
+              className={`inline-flex min-h-11 max-w-[60%] shrink-0 items-center gap-1.5 rounded-full border-2 border-[#C43670] bg-[#FBF4EB] px-3.5 py-1.5 text-xs font-extrabold text-[#6B1B3D] shadow-[0_2px_0_#C43670] hover:bg-[#F3CC97] ${PRESS_FX}`}
             >
               <FastForward className="h-3.5 w-3.5 shrink-0 text-[#C43670]" aria-hidden="true" />
               <span className="truncate">{quickStartLabel}</span>
@@ -348,12 +360,12 @@ export function BoothSetupWizard({
           )}
         </div>
 
-        {/* Single-line scrollable breadcrumb trail (never wraps into tall rows) */}
+        {/* Dedicated Single-Line Breadcrumb Strip (Wireframe-Matched) */}
         {completedPriorSteps.length > 0 ? (
           <nav
             aria-label="Previous setup choices"
             data-setup-summary-chips="true"
-            className="mt-2 flex items-center gap-1 overflow-x-auto border-t border-[#C43670]/20 pt-1.5 whitespace-nowrap"
+            className="flex items-center gap-1 overflow-x-auto border-t border-[#C43670]/25 bg-[#FBD9E5]/65 px-4 py-1 whitespace-nowrap sm:px-6"
           >
             {completedPriorSteps.map((priorId, idx) => {
               const label = stepSummaryCopy(priorId, {
@@ -363,6 +375,7 @@ export function BoothSetupWizard({
                 shotCount,
                 pickedPics,
               });
+              const isLastPrior = idx === completedPriorSteps.length - 1;
               return (
                 <Fragment key={priorId}>
                   {idx > 0 ? (
@@ -375,7 +388,9 @@ export function BoothSetupWizard({
                     type="button"
                     onClick={() => setStepId(priorId)}
                     aria-label={`Change ${label}`}
-                    className={`inline-flex min-h-11 max-w-[160px] shrink-0 items-center rounded-full px-2.5 py-1 text-xs font-bold text-[#6B1B3D] hover:bg-[#FBF4EB] ${PRESS_FX}`}
+                    className={`inline-flex min-h-11 max-w-[160px] shrink-0 items-center rounded-full px-2.5 py-1 text-xs hover:bg-[#FBF4EB] ${
+                      isLastPrior ? 'font-extrabold text-[#6B1B3D]' : 'font-bold text-[#6B1B3D]'
+                    } ${PRESS_FX}`}
                   >
                     <span className="truncate">{label}</span>
                   </button>
@@ -397,29 +412,29 @@ export function BoothSetupWizard({
                 tabIndex={-1}
                 className="text-xl font-extrabold tracking-tight text-[#C43670] focus:outline-none sm:text-2xl"
               >
-                Choose your booth style
+                Pick a booth mode
               </h2>
               <p className="text-sm font-semibold text-[#6B1B3D]">
-                Camera stays off until you finish setup.
+                Your camera stays off until you&apos;re ready.
               </p>
             </div>
 
             <div
               role="group"
-              aria-label="Booth style options"
+              aria-label="Booth mode options"
               className="grid grid-cols-1 gap-3 sm:grid-cols-2"
             >
               {[
                 {
                   id: 'classic',
                   title: 'Classic Booth',
-                  desc: 'Single live photo with filters.',
+                  desc: 'Take a photo with live filters.',
                   Icon: Camera,
                 },
                 {
                   id: 'meme',
                   title: 'Meme Challenge',
-                  desc: 'Copy poses solo or with a friend.',
+                  desc: 'Match poses on your own or with a friend.',
                   Icon: Sparkles,
                 },
               ].map(({ id, title, desc, Icon }) => {
@@ -474,10 +489,10 @@ export function BoothSetupWizard({
                 tabIndex={-1}
                 className="text-xl font-extrabold tracking-tight text-[#C43670] focus:outline-none sm:text-2xl"
               >
-                Who&apos;s jumping in?
+                How many people?
               </h2>
               <p className="text-sm font-semibold text-[#6B1B3D]">
-                Loads matching solo or two-person pose packs.
+                We&apos;ll show solo or two-person poses to match.
               </p>
             </div>
 
@@ -489,14 +504,14 @@ export function BoothSetupWizard({
               {[
                 {
                   id: 'solo',
-                  title: 'Solo (1 Player)',
-                  desc: 'Full-frame solo poses.',
+                  title: 'Solo',
+                  desc: 'Just you.',
                   Icon: User,
                 },
                 {
                   id: 'duo',
-                  title: 'Duo (2 Players)',
-                  desc: 'Two-person poses with optional P1 | P2 guide.',
+                  title: 'Duo',
+                  desc: 'Two people, with an optional split guide.',
                   Icon: Users,
                 },
               ].map(({ id, title, desc, Icon }) => {
@@ -551,10 +566,10 @@ export function BoothSetupWizard({
                 tabIndex={-1}
                 className="text-xl font-extrabold tracking-tight text-[#C43670] focus:outline-none sm:text-2xl"
               >
-                Show the P1 | P2 framing guide?
+                Turn on the split guide?
               </h2>
               <p className="text-sm font-semibold text-[#6B1B3D]">
-                Visible only while posing — never saved on your photo.
+                Helps both of you stay in frame. It won&apos;t show up in the saved photo.
               </p>
             </div>
 
@@ -567,14 +582,14 @@ export function BoothSetupWizard({
                 {
                   value: true,
                   key: 'on',
-                  title: 'Show P1 | P2 Guide',
-                  desc: 'Center split line for both players.',
+                  title: 'Show guide',
+                  desc: 'Center line with P1 and P2 labels.',
                 },
                 {
                   value: false,
                   key: 'off',
-                  title: 'Clean Viewfinder',
-                  desc: 'No guide lines on screen.',
+                  title: 'No guide',
+                  desc: 'Keep the camera screen clear.',
                 },
               ].map(({ value, key, title, desc }) => {
                 const isSelected = showSelectionForCurrentStep && showDuoGuide === value;
@@ -627,7 +642,7 @@ export function BoothSetupWizard({
                 How many shots?
               </h2>
               <p className="text-sm font-semibold text-[#6B1B3D]">
-                Pick how many pictures you want to copy.
+                Choose a single photo or a strip.
               </p>
             </div>
 
@@ -684,7 +699,34 @@ export function BoothSetupWizard({
             </div>
           </>
         ) : resolvedStepId === 'pick_pics' ? (
-          <>
+          <BoothSetupPicPicker
+            headingId={headingId}
+            headingRef={stepHeadingRef}
+            picSource={picSource}
+            playersMode={playersMode}
+            shotCount={shotCount}
+            pickedPics={pickedPics}
+            systemMemes={systemMemes}
+            selectedPackId={selectedPackId}
+            onSelectedPackIdChange={onSelectedPackIdChange}
+            customMemes={customMemes}
+            onAddCustomMemes={onAddCustomMemes}
+            albums={albums}
+            selectedMemeAlbumId={selectedMemeAlbumId}
+            onSelectMemeAlbum={onSelectMemeAlbum}
+            albumMemes={albumMemes}
+            libraryMemes={libraryMemes}
+            onLibraryMemesLoaded={onLibraryMemesLoaded}
+            chosenMemeIds={chosenMemeIds}
+            onChangeSource={(nextSource) => {
+              effectiveDeckScopeRef.current = nextSource;
+              onSelectPicSource?.(nextSource);
+            }}
+            onPickSingle={handlePickSinglePic}
+            onChangePickedPics={handleChangeMultiPics}
+          />
+        ) : resolvedStepId === 'preview' ? (
+          <div data-setup-preview-step="true" className="space-y-4">
             <div className="space-y-1">
               <h2
                 id={headingId}
@@ -692,42 +734,52 @@ export function BoothSetupWizard({
                 tabIndex={-1}
                 className="text-xl font-extrabold tracking-tight text-[#C43670] focus:outline-none sm:text-2xl"
               >
-                {shotCount > 1
-                  ? `Choose ${shotCount} pics to copy in order`
-                  : 'Choose your pic to copy'}
+                {shotCount > 1 ? 'Preview your poses' : 'Preview your pose'}
               </h2>
               <p className="text-sm font-semibold text-[#6B1B3D]">
                 {shotCount > 1
-                  ? 'Tap pictures in the order you want to copy them.'
-                  : 'Tap any picture to continue straight to Timer.'}
+                  ? 'These will show beside your camera in this order.'
+                  : 'This will show beside your camera while you pose.'}
               </p>
             </div>
 
-            <BoothSetupPicPicker
-              picSource={picSource}
-              playersMode={playersMode}
-              shotCount={shotCount}
-              pickedPics={pickedPics}
-              systemMemes={systemMemes}
-              selectedPackId={selectedPackId}
-              onSelectedPackIdChange={onSelectedPackIdChange}
-              customMemes={customMemes}
-              onAddCustomMemes={onAddCustomMemes}
-              albums={albums}
-              selectedMemeAlbumId={selectedMemeAlbumId}
-              onSelectMemeAlbum={onSelectMemeAlbum}
-              albumMemes={albumMemes}
-              libraryMemes={libraryMemes}
-              onLibraryMemesLoaded={onLibraryMemesLoaded}
-              chosenMemeIds={chosenMemeIds}
-              onChangeSource={(nextSource) => {
-                effectiveDeckScopeRef.current = nextSource;
-                onSelectPicSource?.(nextSource);
-              }}
-              onPickSingle={handlePickSinglePic}
-              onChangePickedPics={handleChangeMultiPics}
-            />
-          </>
+            <div
+              data-setup-preview-grid="true"
+              className={`grid gap-3 ${
+                shotCount === 1
+                  ? 'mx-auto max-w-xs grid-cols-1'
+                  : shotCount === 3
+                    ? 'grid-cols-2 sm:grid-cols-3'
+                    : 'grid-cols-2 md:grid-cols-4'
+              }`}
+            >
+              {filledPics.slice(0, shotCount).map((item, idx) => (
+                <div
+                  key={`${item.id}-${idx}`}
+                  data-preview-slot={idx + 1}
+                  className="flex flex-col overflow-hidden rounded-[16px] border-2 border-[#C43670] bg-[#FBF4EB] shadow-[0_2px_0_#C43670]"
+                >
+                  <div className="relative aspect-square w-full bg-[#1E1E20]">
+                    <img
+                      src={item.imageUrl || item.thumbnailUrl}
+                      alt={`Shot #${idx + 1}: ${item.title}`}
+                      crossOrigin={item.requiresCors ? 'anonymous' : undefined}
+                      className="h-full w-full object-contain"
+                    />
+                    <span
+                      aria-hidden="true"
+                      className="absolute top-2 right-2 inline-flex h-7 min-w-7 items-center justify-center rounded-full border-2 border-[#FBF4EB] bg-[#C43670] px-1.5 text-xs leading-none font-extrabold tabular-nums text-[#FBF4EB] shadow-[0_2px_0_#6B1B3D]"
+                    >
+                      {idx + 1}
+                    </span>
+                  </div>
+                  <p className="truncate px-3 py-2 text-xs font-extrabold text-[#6B1B3D]">
+                    {item.title}
+                  </p>
+                </div>
+              ))}
+            </div>
+          </div>
         ) : (
           <>
             <div className="space-y-1">
@@ -737,10 +789,10 @@ export function BoothSetupWizard({
                 tabIndex={-1}
                 className="text-xl font-extrabold tracking-tight text-[#C43670] focus:outline-none sm:text-2xl"
               >
-                Pick a countdown timer
+                Set a timer
               </h2>
               <p className="text-sm font-semibold text-[#6B1B3D]">
-                Opens your live camera right after you choose.
+                Your camera opens as soon as you pick one.
               </p>
             </div>
 
@@ -749,7 +801,7 @@ export function BoothSetupWizard({
                 role="note"
                 className="rounded-[12px] bg-[#FBD9E5] px-3 py-2 text-xs font-bold text-[#6B1B3D]"
               >
-                Instant capture (Off) is paused for {shotCount}-Strip mode. Pick 3s, 5s, or 10s.
+                Strips need a timer so you have time between shots. Pick 3s, 5s, or 10s.
               </p>
             ) : null}
 
@@ -820,7 +872,7 @@ export function BoothSetupWizard({
         ) : (
           <p className="inline-flex items-center gap-1.5 text-xs font-semibold text-[#6B1B3D]">
             <ShieldCheck className="h-3.5 w-3.5 shrink-0 text-[#C43670]" aria-hidden="true" />
-            <span>Stays on-device · No GPS saved</span>
+            <span>Stays on your device. No GPS saved.</span>
           </p>
         )}
 
@@ -832,7 +884,17 @@ export function BoothSetupWizard({
             onClick={handleContinueMultiPics}
             className={`inline-flex min-h-11 items-center gap-2 rounded-full border-2 border-[#C43670] bg-[#C43670] px-4 py-2 text-xs font-extrabold text-[#FBF4EB] shadow-[0_2px_0_#6B1B3D] hover:bg-[#F283AF] hover:text-[#6B1B3D] disabled:shadow-none disabled:hover:bg-[#C43670] disabled:hover:text-[#FBF4EB] ${PRESS_FX}`}
           >
-            <span>Continue to Timer</span>
+            <span>Next: Preview</span>
+            <ArrowRight className="h-3.5 w-3.5" aria-hidden="true" />
+          </button>
+        ) : resolvedStepId === 'preview' ? (
+          <button
+            type="button"
+            data-setup-preview-continue="true"
+            onClick={handleContinueFromPreview}
+            className={`inline-flex min-h-11 items-center gap-2 rounded-full border-2 border-[#C43670] bg-[#C43670] px-4 py-2 text-xs font-extrabold text-[#FBF4EB] shadow-[0_2px_0_#6B1B3D] hover:bg-[#F283AF] hover:text-[#6B1B3D] ${PRESS_FX}`}
+          >
+            <span>Next: Timer</span>
             <ArrowRight className="h-3.5 w-3.5" aria-hidden="true" />
           </button>
         ) : null}

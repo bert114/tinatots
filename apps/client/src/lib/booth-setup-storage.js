@@ -90,16 +90,16 @@ export function saveBoothSetupPreferences(prefs = {}, storageImpl = globalThis.l
 /**
  * Returns the ordered setup steps relevant to the active booth choices:
  * - Classic Booth: mode -> timer (2 steps)
- * - Meme Solo: mode -> players -> shots -> pick_pics -> timer (5 steps)
- * - Meme Duo: mode -> players -> duo_guide -> shots -> pick_pics -> timer (6 steps)
+ * - Meme Solo: mode -> players -> shots -> pick_pics -> preview -> timer (6 steps)
+ * - Meme Duo: mode -> players -> duo_guide -> shots -> pick_pics -> preview -> timer (7 steps)
  */
 export function getBoothSetupSteps({ mode = 'classic', playersMode = 'solo' } = {}) {
   if (mode !== 'meme') {
     return ['mode', 'timer'];
   }
   return playersMode === 'duo'
-    ? ['mode', 'players', 'duo_guide', 'shots', 'pick_pics', 'timer']
-    : ['mode', 'players', 'shots', 'pick_pics', 'timer'];
+    ? ['mode', 'players', 'duo_guide', 'shots', 'pick_pics', 'preview', 'timer']
+    : ['mode', 'players', 'shots', 'pick_pics', 'preview', 'timer'];
 }
 
 /** Formats concise timer text for setup summary chips and Quick Start labels. */
@@ -120,15 +120,15 @@ export function formatBoothShotCountLabel(shotCount) {
 export function formatQuickStartLabel(prefs, { fallbackMode = 'classic' } = {}) {
   const normalized = normalizeBoothSetupPreferences(prefs);
   if (!normalized.hasCompletedSetup) {
-    return fallbackMode === 'meme' ? 'Skip · Meme' : 'Skip · Classic';
+    return fallbackMode === 'meme' ? 'Skip to Meme' : 'Skip to Classic';
   }
 
   const timerLabel = formatBoothTimerLabel(normalized.countdownSec);
   if (normalized.mode === 'meme') {
     const playerLabel = normalized.playersMode === 'duo' ? 'Duo' : 'Solo';
     const shotLabel = formatBoothShotCountLabel(normalized.shotCount);
-    return `Quick Start · ${playerLabel} ${shotLabel} · ${timerLabel}`;
+    return `Use last setup: ${playerLabel} ${shotLabel} (${timerLabel})`;
   }
 
-  return `Quick Start · Classic · ${timerLabel}`;
+  return `Use last setup: Classic (${timerLabel})`;
 }

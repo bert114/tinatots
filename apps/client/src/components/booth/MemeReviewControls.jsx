@@ -37,7 +37,7 @@ export function MemeReviewControls({
     <div data-meme-review-controls="true" className="space-y-4">
       <div className="space-y-2">
         <p className="text-xs font-extrabold tracking-wide text-[#6B1B3D] uppercase">
-          Print Layout
+          Layout
         </p>
         <div role="group" aria-label="Output layout" className="flex flex-wrap items-center gap-2">
           {availableLayouts.map((layoutId) => {
@@ -66,7 +66,7 @@ export function MemeReviewControls({
       <div className="space-y-2 border-t border-[#C43670]/25 pt-3">
         <p className="inline-flex items-center gap-1.5 text-xs font-extrabold tracking-wide text-[#6B1B3D] uppercase">
           <Palette className="h-3.5 w-3.5 text-[#C43670]" aria-hidden="true" />
-          <span>Frame Style</span>
+          <span>Frame</span>
         </p>
         <div role="group" aria-label="Booth frame theme" className="flex flex-wrap items-center gap-2">
           {MEME_CHALLENGE_FRAME_THEMES.map((themeId) => {
@@ -118,7 +118,7 @@ export function MemeReviewControls({
       {shotCount > 1 && typeof onRetakeShot === 'function' ? (
         <div className="space-y-2 border-t border-[#C43670]/25 pt-3">
           <p className="text-xs font-extrabold tracking-wide text-[#6B1B3D] uppercase">
-            Re-shoot a Frame
+            Retake a shot
           </p>
           <div className="grid grid-cols-1 gap-2">
             {shots.map((shot, idx) => {

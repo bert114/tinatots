@@ -185,8 +185,8 @@ function inferFacingFromDeviceLabel(label) {
 const UNSUPPORTED_CAMERA_ERROR = {
   code: 'NotSupportedError',
   title: 'Camera unavailable in this browser',
-  summary: 'This browser or connection does not support live camera capture.',
-  steps: 'Open PhotoStudio over HTTPS in a modern browser, or upload a photo from your device.',
+  summary: "This browser can't open the camera here.",
+  steps: 'Open PhotoStudio over HTTPS in a current browser, or upload a photo instead.',
 };
 
 function describeCameraError(err) {
@@ -203,7 +203,7 @@ function describeCameraError(err) {
       title: 'Camera permission blocked',
       summary: 'Your browser blocked camera access for PhotoStudio.',
       steps:
-        'Click the camera or lock icon in your address bar, allow Camera access, then select Retry Camera.',
+        'Click the camera or lock icon in your address bar, allow camera access, then tap Retry Camera.',
     };
   }
 
@@ -215,8 +215,8 @@ function describeCameraError(err) {
     return {
       code: 'NotFoundError',
       title: 'No camera detected',
-      summary: 'No webcam or phone camera was found on this device.',
-      steps: 'Connect a camera or upload a photo from your device instead.',
+      summary: "We couldn't find a camera on this device.",
+      steps: 'Plug in a webcam or upload a photo instead.',
     };
   }
 
@@ -228,8 +228,8 @@ function describeCameraError(err) {
     return {
       code: 'NotReadableError',
       title: 'Camera is busy in another app',
-      summary: 'Another app or browser tab is currently using your camera.',
-      steps: 'Close other video or camera apps, then select Retry Camera.',
+      summary: 'Another app or browser tab is using your camera right now.',
+      steps: 'Close other apps using the camera, then tap Retry Camera.',
     };
   }
 
@@ -237,17 +237,16 @@ function describeCameraError(err) {
     return {
       code: 'OverconstrainedError',
       title: 'Selected camera lens unavailable',
-      summary: 'This device could not start the requested camera lens.',
-      steps: 'Select Retry Camera to reconnect using your default camera.',
+      summary: "This device couldn't start the requested camera lens.",
+      steps: 'Tap Retry Camera to switch back to your default camera.',
     };
   }
 
   return {
     code: name || 'CameraError',
     title: 'Camera unavailable',
-    summary: 'PhotoStudio could not start your camera.',
-    steps:
-      'Check that your camera is connected and allowed in browser settings, then select Retry Camera.',
+    summary: "PhotoStudio couldn't start your camera.",
+    steps: 'Make sure your camera is plugged in and allowed in your browser, then tap Retry Camera.',
   };
 }
 
@@ -2152,7 +2151,7 @@ export function PhotoBoothView({
         ? {
           tone: 'info',
           kind: 'capture',
-          text: 'Live filter preview could not be applied to the exported file in this browser.',
+          text: 'This browser saved the photo without the filter applied.',
         }
         : null
     );
@@ -2407,7 +2406,7 @@ export function PhotoBoothView({
         setBoothNotice({
           tone: 'error',
           kind: 'capture',
-          text: err?.message || 'Unable to assemble captured meme shots.',
+          text: err?.message || "Couldn't build the photo strip. Try again.",
         });
       }
     } finally {
@@ -2512,7 +2511,7 @@ export function PhotoBoothView({
           ? {
             tone: 'info',
             kind: 'capture',
-            text: 'Live filter preview could not be applied to the exported file in this browser.',
+            text: 'This browser saved the photo without the filter applied.',
           }
           : null
       );
@@ -2820,7 +2819,7 @@ export function PhotoBoothView({
         setBoothNotice({
           tone: 'error',
           kind: 'capture',
-          text: 'Add or select at least one meme photo in your deck before starting a strip.',
+          text: 'Pick or upload at least one photo before starting a strip.',
         });
         return;
       }
@@ -3322,7 +3321,7 @@ export function PhotoBoothView({
           setBoothNotice({
             tone: 'info',
             kind: 'album',
-            text: `Created "${createdAlbum.title}". Select Save to Library to save into it.`,
+            text: `Created "${createdAlbum.title}". Tap Save to Library to put your photo in it.`,
           });
         }
       }
@@ -3889,7 +3888,7 @@ export function PhotoBoothView({
                 })}
               </div>
               <p className="text-xs font-semibold text-[#6B1B3D]">
-                Roulette rolls a fresh meme each shot; Same Meme keeps one pose.
+                Roulette switches poses each shot. Same Meme keeps one pose.
               </p>
             </div>
           ) : null}
@@ -3914,8 +3913,8 @@ export function PhotoBoothView({
             {isCountdownActive
               ? `Capturing in ${activeCountdown}s`
               : memeStripSession?.phase === 'paused'
-                ? 'Strip paused · ready when you are'
-                : `Shot ${memeStripSession?.capturedShots?.length ?? 0} captured! Next: ${activeReferenceMeme?.title ?? 'meme'}…`}
+                ? 'Strip paused.'
+                : `Got shot ${memeStripSession?.capturedShots?.length ?? 0}. Next: ${activeReferenceMeme?.title ?? 'pose'}`}
           </span>
         </span>
       </div>
@@ -4258,7 +4257,7 @@ export function PhotoBoothView({
           >
             <Eye className="h-3.5 w-3.5 text-[#6B1B3D]" aria-hidden="true" />
             <span>
-              {isComparingOriginal ? 'Showing Original' : 'Hold to Compare Original'}
+              {isComparingOriginal ? 'Showing original' : 'Hold to compare'}
             </span>
           </button>
         </div>
@@ -4431,15 +4430,15 @@ export function PhotoBoothView({
                       <CheckCircle2 className="h-3.5 w-3.5 text-[#6B1B3D]" aria-hidden="true" />
                       <span>
                         {hasUnsavedMemeEditsAfterSave
-                          ? 'Saved · changes ready to download or save copy'
+                          ? 'Saved. You have new edits to download or save as a copy.'
                           : 'Saved to library'}
                       </span>
                     </span>
                   ) : (
                     <span className="font-semibold text-[#6B1B3D]">
                       {captured.isMemeChallenge
-                        ? 'Save, export, or refine in the panel beside your strip'
-                        : 'Adjust filters before saving'}
+                        ? 'Ready to save or tweak.'
+                        : 'Try a filter before saving.'}
                     </span>
                   )}
                 </div>
@@ -4666,7 +4665,7 @@ export function PhotoBoothView({
                   >
                     <div className="flex items-center justify-between gap-2">
                       <p className="text-xs font-extrabold text-[#6B1B3D]">
-                        Create Album without leaving Photo Booth
+                        New album
                       </p>
                       <button
                         type="button"
@@ -4781,8 +4780,8 @@ export function PhotoBoothView({
                       />
                       <span>
                         {hasUnsavedMemeEditsAfterSave
-                          ? 'Discard your unsaved layout, frame, or filter edits?'
-                          : 'Discard this unsaved photo? It has not been saved to your library yet.'}
+                          ? 'Discard your unsaved edits?'
+                          : "Discard this photo? It hasn't been saved to your library yet."}
                       </span>
                     </div>
                     <div className="flex flex-wrap items-center gap-2">
@@ -4815,7 +4814,7 @@ export function PhotoBoothView({
                   className="flex items-center justify-center gap-1.5 px-1 text-center text-xs font-semibold text-[#6B1B3D] sm:justify-start"
                 >
                   <ShieldCheck className="h-3.5 w-3.5 shrink-0 text-[#C43670]" aria-hidden="true" />
-                  <span>Camera stays on-device · Exports exclude GPS location</span>
+                  <span>Camera stays on your device. Downloads strip GPS.</span>
                 </p>
 
                 {boothNotice ? (
@@ -4976,7 +4975,7 @@ export function PhotoBoothView({
                           Saved with {activeFilterSummary}
                         </p>
                         <p className="text-xs font-semibold text-[#6B1B3D]">
-                          Open Edit in Studio to keep editing, resize pixels, or compress to Target KB.
+                          Open Edit in Studio to resize or adjust this photo.
                         </p>
                       </div>
                     </div>

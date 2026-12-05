@@ -258,7 +258,7 @@ export function BoothFullscreenCaptureStage({
           </div>
           {isMemeMode && memeShotCount > 1 && retakingShotIndex === null ? (
             <p className="text-xs font-semibold text-[#6B1B3D]">
-              Strips require a 3s, 5s, or 10s timer.
+              Strips need a 3s, 5s, or 10s timer.
             </p>
           ) : null}
         </div>
@@ -486,7 +486,7 @@ export function BoothFullscreenCaptureStage({
             {isMemeMode && retakingShotIndex !== null ? (
               <div className="pointer-events-auto flex flex-wrap items-center justify-center gap-2 rounded-full border border-[#C43670] bg-[#F3CC97] py-1 pr-1.5 pl-3.5 text-xs font-extrabold text-[#6B1B3D]">
                 <span className="tabular-nums">
-                  Re-shooting Shot #{retakingShotIndex + 1}
+                  Retaking shot #{retakingShotIndex + 1}
                   {activeReferenceMeme?.title ? ` · ${activeReferenceMeme.title}` : ''}
                 </span>
                 <button
@@ -496,7 +496,7 @@ export function BoothFullscreenCaptureStage({
                   className={`inline-flex min-h-11 items-center gap-1 rounded-full border border-[#C43670] bg-[#FBF4EB] px-3 py-1 text-xs font-bold text-[#6B1B3D] hover:bg-[#FBD9E5] ${PRESS_FX}`}
                 >
                   <X className="h-3.5 w-3.5 text-[#6B1B3D]" aria-hidden="true" />
-                  <span>Back to Strip</span>
+                  <span>Back to strip</span>
                 </button>
               </div>
             ) : null}
@@ -667,7 +667,7 @@ export function BoothFullscreenCaptureStage({
         className="pointer-events-none fixed bottom-3 left-3.5 z-20 hidden items-center gap-1.5 text-xs font-semibold text-[#FBF4EB]/70 lg:inline-flex"
       >
         <ShieldCheck className="h-3.5 w-3.5 shrink-0 text-[#F3CC97]" aria-hidden="true" />
-        <span>Camera stays on-device · Exports exclude GPS location</span>
+        <span>Camera stays on your device. Downloads strip GPS.</span>
       </p>
 
       {/* Lightweight Overlay Drawer: Filters (#booth-filters-drawer) or Choose Pose (#meme-deck-drawer) */}
@@ -729,7 +729,7 @@ export function BoothFullscreenCaptureStage({
                     className={`flex min-h-11 w-full items-center justify-center gap-1.5 rounded-full border border-[#C43670] bg-[#F3CC97] px-3 py-1.5 text-xs font-extrabold text-[#6B1B3D] hover:bg-[#FBC2D6] ${PRESS_FX}`}
                   >
                     <Shuffle className="h-3.5 w-3.5 text-[#C43670]" aria-hidden="true" />
-                    <span>{isSpinningMeme ? 'Rolling…' : 'Roll Random Pose'}</span>
+                    <span>{isSpinningMeme ? 'Rolling…' : 'Random pose'}</span>
                   </button>
                 </div>
               ) : null}

@@ -286,7 +286,7 @@ describe('Photo Booth Meme Challenge', () => {
       const dropzone = container.querySelector('[data-upload-dropzone="true"]');
       expect(dropzone.className).not.toContain('border-2');
       expect(
-        screen.getByRole('button', { name: 'Upload Meme Photos (Multi-Select)' }).className
+        screen.getByRole('button', { name: 'Upload photos' }).className
       ).not.toContain('border-2');
 
       const fileInput = screen.getByLabelText('Upload custom meme images');
@@ -329,7 +329,7 @@ describe('Photo Booth Meme Challenge', () => {
       });
       expect(clearAllDialog).toBeInTheDocument();
       expect(clearAllDialog).toHaveAttribute('aria-describedby');
-      expect(document.activeElement).toBe(screen.getByRole('button', { name: 'Keep Uploads' }));
+      expect(document.activeElement).toBe(screen.getByRole('button', { name: 'Keep them' }));
       fireEvent.keyDown(window, { key: 'Escape' });
       expect(screen.queryByRole('alertdialog')).not.toBeInTheDocument();
       expect(container.querySelector('#meme-deck-drawer')).not.toBeNull();
@@ -337,7 +337,7 @@ describe('Photo Booth Meme Challenge', () => {
         expect(document.activeElement).toBe(screen.getByRole('button', { name: 'Clear All' }))
       );
       fireEvent.click(screen.getByRole('button', { name: 'Clear All' }));
-      fireEvent.click(screen.getByRole('button', { name: 'Keep Uploads' }));
+      fireEvent.click(screen.getByRole('button', { name: 'Keep them' }));
       expect(screen.queryByRole('alertdialog')).not.toBeInTheDocument();
       await waitFor(() =>
         expect(document.activeElement).toBe(screen.getByRole('button', { name: 'Clear All' }))
@@ -375,7 +375,7 @@ describe('Photo Booth Meme Challenge', () => {
       const clearMixBtn = screen.getByRole('button', { name: 'Clear My Mix' });
       expect(clearMixBtn.className).toContain('text-[#6B1B3D]');
       expect(clearMixBtn.className).not.toContain('text-[#C43670]');
-      fireEvent.click(screen.getByRole('button', { name: 'Use Pool' }));
+      fireEvent.click(screen.getByRole('button', { name: 'Use this set' }));
       expect(container.querySelector('[data-deck-scope-badge="true"]')).toHaveTextContent(
         'My Mix · 2'
       );
@@ -508,7 +508,7 @@ describe('Photo Booth Meme Challenge', () => {
         },
       });
 
-      fireEvent.click(screen.getByRole('button', { name: 'Save Set as Album' }));
+      fireEvent.click(screen.getByRole('button', { name: 'Save set as album' }));
       expect(screen.getByText(/counts toward your 5 GB storage/i)).toBeInTheDocument();
       fireEvent.change(screen.getByLabelText('Album Name'), {
         target: { value: 'Friday Meme Deck' },
@@ -655,14 +655,14 @@ describe('Photo Booth Meme Challenge', () => {
     expect(screen.getByRole('button', { name: 'Save New Copy' })).toBeInTheDocument();
     fireEvent.click(screen.getByRole('button', { name: 'Take Another' }));
     expect(
-      screen.getByText('Discard your unsaved layout, frame, or filter edits?')
+      screen.getByText('Discard your unsaved edits?')
     ).toBeInTheDocument();
     fireEvent.click(screen.getByRole('button', { name: 'Keep Photo' }));
 
-    // Switching to Filters tab in Meme Review exposes Vintage + Hold to Compare Original
+    // Switching to Filters tab in Meme Review exposes Vintage + Hold to compare
     fireEvent.click(screen.getByRole('tab', { name: 'Filters' }));
     fireEvent.click(screen.getByRole('button', { name: 'Vintage' }));
-    expect(screen.getByRole('button', { name: 'Hold to Compare Original' })).toBeInTheDocument();
+    expect(screen.getByRole('button', { name: 'Hold to compare' })).toBeInTheDocument();
   });
 
   it('runs a 3-Shot Meme Roulette strip strictly from uploaded photos, keeps Duo guide during countdown, supports Pause & partial cancel guard, and allows retaking shot #2', async () => {
@@ -886,7 +886,7 @@ describe('Photo Booth Meme Challenge', () => {
     const { container } = renderBooth({ initialMode: 'meme' });
 
     await waitFor(() => {
-      expect(screen.getByText('No pictures in Uploads yet')).toBeInTheDocument();
+      expect(screen.getByText('No photos in Uploads yet')).toBeInTheDocument();
     });
     expect(container.querySelector('[data-meme-reference-stage="true"] img')).toBeNull();
     fireEvent.click(container.querySelector('[data-pose-picker-trigger="true"]'));

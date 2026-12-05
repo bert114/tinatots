@@ -441,11 +441,11 @@ export function MemePickerPanel({
           })}
         </div>
 
-        {/* Non-destructive pool switcher banner when browsing a populated source different from the active Roll pool */}
+        {/* Non-destructive set switcher banner when browsing a populated source different from the active Roll set */}
         {!isBrowsedScopeActive && browsedPoolCount > 0 ? (
           <div className="flex items-center justify-between gap-2 rounded-[14px] bg-[#FBF4EB] px-2.5 py-1.5">
             <span className="min-w-0 truncate text-xs font-semibold text-[#6B1B3D]">
-              Browsing ({browsedPoolCount}) · stage unchanged
+              Previewing {browsedPoolCount} {browsedPoolCount === 1 ? 'photo' : 'photos'}
             </span>
             <button
               type="button"
@@ -454,16 +454,14 @@ export function MemePickerPanel({
               className={`inline-flex min-h-11 shrink-0 items-center gap-1 rounded-[14px] border-2 border-[#C43670] bg-[#F3CC97] px-2.5 py-1 text-xs font-extrabold text-[#6B1B3D] shadow-[0_2px_0_#C43670] hover:bg-[#FBC2D6] ${PRESS_FX}`}
             >
               <Shuffle className="h-3.5 w-3.5 text-[#C43670]" aria-hidden="true" />
-              <span>Use Pool</span>
+              <span>Use this set</span>
             </button>
           </div>
         ) : null}
 
         {shotCount > 1 && stripMode === 'roulette' && activeDeck.length > 0 && activeDeck.length < shotCount ? (
           <p className="rounded-[14px] bg-[#FBF4EB] px-2.5 py-1.5 text-xs font-semibold text-[#6B1B3D]">
-            Add {shotCount - activeDeck.length} more{' '}
-            {shotCount - activeDeck.length === 1 ? 'photo' : 'photos'} to avoid repeats in a{' '}
-            {shotCount}-shot strip.
+            Add {shotCount - activeDeck.length} more so shots don&apos;t repeat in a {shotCount}-shot strip.
           </p>
         ) : null}
       </div>
@@ -479,9 +477,9 @@ export function MemePickerPanel({
             {resolvedChosenMemes.length === 0 ? (
               <div className="rounded-[16px] bg-[#FBF4EB] p-4 text-center">
                 <StationeryEmptyAccent />
-                <p className="text-sm font-extrabold text-[#6B1B3D]">Your custom Mix is empty</p>
+                <p className="text-sm font-extrabold text-[#6B1B3D]">My Mix is empty</p>
                 <p className="mt-1 text-xs leading-relaxed font-semibold text-[#6B1B3D]">
-                  Tap the heart icon on any Built-in, Upload, Library, or Album photo to build your custom deck.
+                  Tap the heart on any photo to collect favorites here.
                 </p>
               </div>
             ) : (
@@ -584,16 +582,16 @@ export function MemePickerPanel({
                 className={`flex min-h-11 w-full items-center justify-center gap-2 rounded-[14px] bg-[#FBD9E5] px-3 py-2 text-xs font-extrabold text-[#6B1B3D] hover:bg-[#FBC2D6] ${PRESS_FX}`}
               >
                 <Upload className="h-4 w-4 text-[#C43670]" aria-hidden="true" />
-                <span>Upload Meme Photos (Multi-Select)</span>
+                <span>Upload photos</span>
               </button>
               <p className="mt-1.5 text-xs font-semibold text-[#6B1B3D]">
-                Drop or select JPEG, PNG, WebP, or GIF · kept on this device only
+                Drop or pick JPEG, PNG, WebP, or GIF files. They stay on this device.
               </p>
             </div>
 
             <div className="space-y-1">
               <label htmlFor={customTitleId} className="block text-xs font-bold text-[#6B1B3D]">
-                Label for Next Upload (optional)
+                Name for next upload (optional)
               </label>
               <input
                 id={customTitleId}
@@ -649,7 +647,7 @@ export function MemePickerPanel({
                     className="space-y-2 rounded-[16px] border border-[#C43670] bg-[#FBC2D6] p-3 text-xs font-semibold text-[#6B1B3D]"
                   >
                     <p id={clearAllDescId}>
-                      Remove all {customMemes.length} uploaded memes from this device? This can&rsquo;t be undone.
+                      Delete all {customMemes.length} uploaded photos from this device? You can&rsquo;t undo this.
                     </p>
                     <div className="flex flex-wrap justify-end gap-1.5">
                       <button
@@ -663,7 +661,7 @@ export function MemePickerPanel({
                         }}
                         className={`inline-flex min-h-11 items-center rounded-[14px] border-2 border-[#C43670] bg-[#FBF4EB] px-3 text-xs font-bold text-[#6B1B3D] hover:bg-[#FBD9E5] ${PRESS_FX}`}
                       >
-                        Keep Uploads
+                        Keep them
                       </button>
                       <button
                         type="button"
@@ -677,7 +675,7 @@ export function MemePickerPanel({
                         }}
                         className={`inline-flex min-h-11 items-center rounded-[14px] border-2 border-[#C43670] bg-[#FBC2D6] px-3 text-xs font-extrabold text-[#6B1B3D] shadow-[0_2px_0_#C43670] hover:bg-[#F283AF] ${PRESS_FX}`}
                       >
-                        Remove All
+                        Delete all
                       </button>
                     </div>
                   </div>
@@ -728,8 +726,8 @@ export function MemePickerPanel({
                           data-save-album-disclosure="true"
                           className="text-xs font-semibold text-[#6B1B3D]"
                         >
-                          Uploads up to {MAX_ALBUM_SAVE_FILES} memes to your cloud Library and counts
-                          toward your 5 GB storage. GIFs are saved as still PNGs.
+                          Uploads up to {MAX_ALBUM_SAVE_FILES} photos to your Library (counts toward
+                          your 5 GB storage). GIFs save as still PNGs.
                           {customMemes.length > MAX_ALBUM_SAVE_FILES
                             ? ` Only the first ${MAX_ALBUM_SAVE_FILES} of ${customMemes.length} will be saved.`
                             : ''}
@@ -765,7 +763,7 @@ export function MemePickerPanel({
                         className={`flex min-h-11 w-full items-center justify-center gap-1.5 rounded-[14px] border-2 border-[#C43670] bg-[#FBF4EB] px-3 py-2 text-xs font-bold text-[#6B1B3D] hover:bg-[#FBC2D6] ${PRESS_FX}`}
                       >
                         <FolderPlus className="h-3.5 w-3.5 text-[#C43670]" aria-hidden="true" />
-                        <span>Save Set as Album</span>
+                        <span>Save set as album</span>
                       </button>
                     )}
 
@@ -851,13 +849,13 @@ export function MemePickerPanel({
                   <StationeryEmptyAccent />
                   <p className="text-sm font-extrabold text-[#6B1B3D]">No library photos yet</p>
                   <p className="mt-1 text-xs leading-relaxed font-semibold text-[#6B1B3D]">
-                    Upload custom meme images or pick from Built-in packs to start posing.
+                    Upload your own photos or pick from Built-in.
                   </p>
                 </div>
               ) : (
                 <>
                   <p className="text-xs font-semibold text-[#6B1B3D]">
-                    Latest {libraryPhotos.length} photos · tap any photo to stage it
+                    Latest {libraryPhotos.length} photos. Tap one to use it.
                   </p>
                   <div className="grid grid-cols-2 gap-2.5 lg:max-h-[280px] lg:overflow-y-auto lg:pr-0.5">
                     {libraryPhotos.map((photo) => {
@@ -889,7 +887,7 @@ export function MemePickerPanel({
                     <StationeryEmptyAccent />
                     <p className="text-sm font-extrabold text-[#6B1B3D]">No albums yet</p>
                     <p className="mt-1 text-xs leading-relaxed font-semibold text-[#6B1B3D]">
-                      Upload meme photos and tap &ldquo;Save Set as Album&rdquo; to create a reusable meme deck.
+                      Upload photos and tap &ldquo;Save set as album&rdquo; to reuse them later.
                     </p>
                   </div>
                 ) : (

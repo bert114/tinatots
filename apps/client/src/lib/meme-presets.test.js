@@ -247,7 +247,7 @@ describe('meme-presets catalog, manifest & Active Deck resolver', () => {
       filename: 'Cat-Photo.jpg',
     });
     expect(warnings).toHaveLength(2);
-    expect(warnings[0]).toMatch(/first 3 memes/i);
+    expect(warnings[0]).toMatch(/first 3 photos/i);
     expect(warnings[1]).toMatch(/Skipped "Broken Gif"/i);
   });
 

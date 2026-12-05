@@ -1,14 +1,15 @@
 import { useQuery } from '@tanstack/react-query';
 import {
   AlertCircle,
-  Check,
+  ChevronLeft,
+  ChevronRight,
   FolderHeart,
   Heart,
   Images,
+  Plus,
   Shuffle,
   Sparkles,
   Upload,
-  X,
 } from 'lucide-react';
 import { useEffect, useMemo, useRef, useState } from 'react';
 import { useApiClient } from '../../lib/api';
@@ -22,6 +23,8 @@ import {
   pickRandomMeme,
 } from '../../lib/meme-presets';
 
+const ITEMS_PER_PAGE = 5;
+
 const FOCUS_RING =
   'focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#C43670]';
 
@@ -34,12 +37,9 @@ const SOURCE_TABS = [
   { id: 'custom', label: 'My Mix', Icon: Heart },
 ];
 
-function buildNormalizedSlots(pickedPics, shotCount) {
-  const count = Math.max(1, Number(shotCount) || 1);
-  return Array.from({ length: count }, (_, idx) => pickedPics?.[idx] ?? null);
-}
-
 export function BoothSetupPicPicker({
+  headingId,
+  headingRef,
   picSource = 'builtin',
   playersMode = 'solo',
   shotCount = 1,
@@ -64,13 +64,17 @@ export function BoothSetupPicPicker({
   const fileInputRef = useRef(null);
 
   const [librarySubView, setLibrarySubView] = useState('photos');
+  const [currentPage, setCurrentPage] = useState(1);
   const [uploadErrors, setUploadErrors] = useState([]);
   const [isDraggingFiles, setIsDraggingFiles] = useState(false);
 
   const isMultiShot = shotCount > 1;
-  const slots = useMemo(() => buildNormalizedSlots(pickedPics, shotCount), [pickedPics, shotCount]);
-  const filledCount = slots.filter(Boolean).length;
-  const nextOpenIndex = slots.findIndex((item) => !item);
+  const selectedList = useMemo(
+    () => (Array.isArray(pickedPics) ? pickedPics.filter(Boolean).slice(0, shotCount) : []),
+    [pickedPics, shotCount]
+  );
+  const filledCount = selectedList.length;
+  const remainingCount = Math.max(0, shotCount - filledCount);
   const isReadyToContinue = filledCount >= shotCount;
 
   const activeAlbumId =
@@ -130,6 +134,14 @@ export function BoothSetupPicPicker({
   }, [activeAlbumId, albumDetailQuery.data, onSelectMemeAlbum]);
 
   const packs = getMemePacksForPlayers(playersMode);
+  const packLabelById = useMemo(() => {
+    const map = new Map();
+    for (const pack of packs) {
+      map.set(pack.id, pack.label);
+    }
+    return map;
+  }, [packs]);
+
   const visibleSystemMemes = useMemo(
     () =>
       (Array.isArray(systemMemes) ? systemMemes : []).filter(
@@ -184,17 +196,41 @@ export function BoothSetupPicPicker({
     visibleSystemMemes,
   ]);
 
-  function getSlotNumbersForMeme(memeId) {
-    const numbers = [];
-    slots.forEach((slotItem, idx) => {
-      if (slotItem?.id === memeId) {
-        numbers.push(idx + 1);
-      }
-    });
-    return numbers;
+  const sourceCounts = {
+    builtin: visibleSystemMemes.length,
+    library:
+      librarySubView === 'albums' ? resolvedAlbumEntries.length : recentLibraryEntries.length,
+    uploads: customMemes.length,
+    custom: resolvedMyMix.length,
+  };
+
+  useEffect(() => {
+    setCurrentPage(1);
+  }, [picSource, selectedPackId, librarySubView, activeAlbumId]);
+
+  const totalPages = Math.max(1, Math.ceil(browsedItems.length / ITEMS_PER_PAGE));
+  const safePage = Math.min(Math.max(1, currentPage), totalPages);
+  const pagedItems = useMemo(() => {
+    const start = (safePage - 1) * ITEMS_PER_PAGE;
+    return browsedItems.slice(start, start + ITEMS_PER_PAGE);
+  }, [browsedItems, safePage]);
+
+  function getSelectedNumber(memeId) {
+    const idx = selectedList.findIndex((item) => item?.id === memeId);
+    return idx >= 0 ? idx + 1 : null;
   }
 
-  function handleTileTap(meme) {
+  function getItemMetaLabel(item) {
+    if (item?.source === 'upload') {
+      return 'Device upload';
+    }
+    if (item?.source === 'library') {
+      return librarySubView === 'albums' ? 'Album photo' : 'Library photo';
+    }
+    return packLabelById.get(item?.packId) || 'Built-in';
+  }
+
+  function handleItemTap(meme) {
     if (!meme) {
       return;
     }
@@ -203,20 +239,24 @@ export function BoothSetupPicPicker({
       return;
     }
 
-    const next = [...slots];
-    const targetIdx = nextOpenIndex >= 0 ? nextOpenIndex : shotCount - 1;
-    next[targetIdx] = meme;
+    const existingIdx = selectedList.findIndex((item) => item?.id === meme.id);
+    if (existingIdx >= 0) {
+      const next = selectedList.filter((_, idx) => idx !== existingIdx);
+      onChangePickedPics?.(next, effectiveScope);
+      return;
+    }
+
+    if (selectedList.length < shotCount) {
+      onChangePickedPics?.([...selectedList, meme], effectiveScope);
+      return;
+    }
+
+    const next = [...selectedList.slice(0, shotCount - 1), meme];
     onChangePickedPics?.(next, effectiveScope);
   }
 
-  function handleRemoveSlot(slotIndex) {
-    const next = [...slots];
-    next[slotIndex] = null;
-    onChangePickedPics?.(next, effectiveScope);
-  }
-
-  function handleClearSlots() {
-    onChangePickedPics?.(Array(shotCount).fill(null), effectiveScope);
+  function handleClearSelection() {
+    onChangePickedPics?.([], effectiveScope);
   }
 
   function handleAutoFillRandom() {
@@ -224,15 +264,15 @@ export function BoothSetupPicPicker({
       return;
     }
     if (!isMultiShot) {
-      const rolled = pickRandomMeme(browsedItems, slots[0]?.id);
+      const rolled = pickRandomMeme(browsedItems, selectedList[0]?.id);
       if (rolled) {
         onPickSingle?.(rolled, effectiveScope);
       }
       return;
     }
 
-    const baseSlots = isReadyToContinue ? Array(shotCount).fill(null) : [...slots];
-    const usedIds = new Set(baseSlots.filter(Boolean).map((item) => item.id));
+    const base = isReadyToContinue ? [] : [...selectedList];
+    const usedIds = new Set(base.map((item) => item.id));
     const pool = [...browsedItems];
     for (let i = pool.length - 1; i > 0; i -= 1) {
       const j = Math.floor(Math.random() * (i + 1));
@@ -242,15 +282,13 @@ export function BoothSetupPicPicker({
     }
     const unused = pool.filter((item) => !usedIds.has(item.id));
     const orderedCandidates = [...unused, ...pool];
-    let candidateCursor = 0;
+    let cursor = 0;
 
-    for (let idx = 0; idx < shotCount; idx += 1) {
-      if (!baseSlots[idx] && orderedCandidates.length > 0) {
-        baseSlots[idx] = orderedCandidates[candidateCursor % orderedCandidates.length];
-        candidateCursor += 1;
-      }
+    while (base.length < shotCount && orderedCandidates.length > 0) {
+      base.push(orderedCandidates[cursor % orderedCandidates.length]);
+      cursor += 1;
     }
-    onChangePickedPics?.(baseSlots, effectiveScope);
+    onChangePickedPics?.(base, effectiveScope);
   }
 
   function processUploadedFiles(files) {
@@ -262,12 +300,13 @@ export function BoothSetupPicPicker({
     if (added.length > 0) {
       onAddCustomMemes?.(added);
       if (isMultiShot) {
-        const next = [...slots];
-        let addedCursor = 0;
-        for (let idx = 0; idx < shotCount && addedCursor < added.length; idx += 1) {
-          if (!next[idx]) {
-            next[idx] = added[addedCursor];
-            addedCursor += 1;
+        const next = [...selectedList];
+        for (const item of added) {
+          if (next.length >= shotCount) {
+            break;
+          }
+          if (!next.some((existing) => existing?.id === item.id)) {
+            next.push(item);
           }
         }
         onChangePickedPics?.(next, 'uploads');
@@ -297,155 +336,107 @@ export function BoothSetupPicPicker({
 
   const sourceIds = SOURCE_TABS.map((t) => t.id);
 
+  const multiShotStatusLine = isReadyToContinue
+    ? 'Ready to preview on the next step.'
+    : filledCount === 0
+      ? `Pick ${shotCount} items below. Previews appear on the next step.`
+      : `Pick ${remainingCount} more ${remainingCount === 1 ? 'item' : 'items'} below.`;
+
   return (
-    <div data-setup-pic-picker="true" data-pic-source={picSource} className="space-y-3.5">
-      {/* Compact Multi-Shot Order Tray (#1, #2, #3...) */}
-      {isMultiShot ? (
-        <div
-          data-setup-shot-slots="true"
-          className="space-y-2 rounded-[16px] bg-[#FBD9E5]/85 p-2.5"
-        >
-          <div className="flex flex-wrap items-center justify-between gap-2 px-0.5">
-            <span className="text-xs font-extrabold tabular-nums text-[#6B1B3D]">
-              Shot order · {filledCount} of {shotCount}
-            </span>
-            <div className="flex items-center gap-1.5">
-              <button
-                type="button"
-                data-setup-autofill-random="true"
-                disabled={browsedItems.length === 0}
-                onClick={handleAutoFillRandom}
-                className={`inline-flex min-h-11 items-center gap-1.5 rounded-full border border-[#C43670] bg-[#FBF4EB] px-3 py-1 text-xs font-extrabold text-[#6B1B3D] hover:bg-[#F3CC97] ${PRESS_FX}`}
-              >
-                <Shuffle className="h-3.5 w-3.5 text-[#C43670]" aria-hidden="true" />
-                <span>{isReadyToContinue ? 'Shuffle' : 'Auto-fill'}</span>
-              </button>
+    <div data-setup-pic-picker="true" data-pic-source={picSource} className="space-y-4">
+      {/* Unified Heading + Stats Line + Top-Right Random Action */}
+      <div className="flex flex-wrap items-start justify-between gap-3">
+        <div className="min-w-0 space-y-1">
+          <h2
+            id={headingId}
+            ref={headingRef}
+            tabIndex={-1}
+            className="text-xl font-extrabold tracking-tight text-[#C43670] focus:outline-none sm:text-2xl"
+          >
+            {isMultiShot ? `Pick ${shotCount} photos in order` : 'Pick a photo to copy'}
+          </h2>
+          {isMultiShot ? (
+            <div className="flex flex-wrap items-center gap-x-2 gap-y-1 text-sm font-semibold text-[#6B1B3D]">
+              <span data-setup-selection-count="true" className="font-extrabold tabular-nums">
+                Selected: {filledCount}/{shotCount}
+              </span>
+              <span aria-hidden="true" className="text-[#9B5672]">
+                ·
+              </span>
+              <span className="text-[#9B5672]">{multiShotStatusLine}</span>
               {filledCount > 0 ? (
                 <button
                   type="button"
-                  onClick={handleClearSlots}
-                  className={`inline-flex min-h-11 items-center rounded-full px-2.5 py-1 text-xs font-bold text-[#6B1B3D] underline decoration-2 underline-offset-2 hover:bg-[#FBC2D6] ${PRESS_FX}`}
+                  data-setup-clear-selection="true"
+                  onClick={handleClearSelection}
+                  className={`inline-flex min-h-11 items-center rounded-full px-2.5 text-xs font-extrabold text-[#6B1B3D] underline decoration-2 underline-offset-2 hover:bg-[#FBD9E5] ${PRESS_FX}`}
                 >
                   Clear
                 </button>
               ) : null}
             </div>
-          </div>
-
-          <div
-            role="list"
-            aria-label="Chosen pics in capture order"
-            className={`grid gap-2 ${shotCount === 4 ? 'grid-cols-2 sm:grid-cols-4' : 'grid-cols-3'}`}
-          >
-            {slots.map((slotItem, idx) => {
-              const isNextTarget = idx === nextOpenIndex;
-              return (
-                <div
-                  key={idx}
-                  role="listitem"
-                  data-shot-slot={idx + 1}
-                  className={`relative flex min-h-14 items-center gap-2 rounded-[12px] p-1.5 ${
-                    slotItem
-                      ? 'border border-[#C43670] bg-[#FBF4EB]'
-                      : isNextTarget
-                        ? 'border border-dashed border-[#C43670] bg-[#F3CC97]/80'
-                        : 'border border-dashed border-[#9B5672]/70 bg-[#FBF4EB]/75'
-                  }`}
-                >
-                  {slotItem ? (
-                    <>
-                      <span className="relative h-10 w-10 shrink-0 overflow-hidden rounded-[9px] bg-[#1E1E20]">
-                        <img
-                          src={slotItem.thumbnailUrl || slotItem.imageUrl}
-                          alt=""
-                          aria-hidden="true"
-                          crossOrigin={slotItem.requiresCors ? 'anonymous' : undefined}
-                          className="h-full w-full object-cover"
-                        />
-                        <span className="absolute top-0.5 left-0.5 rounded-full bg-[#F3CC97] px-1 text-xs leading-none font-extrabold tabular-nums text-[#6B1B3D]">
-                          #{idx + 1}
-                        </span>
-                      </span>
-                      <span className="min-w-0 flex-1 truncate text-xs font-bold text-[#6B1B3D]">
-                        {slotItem.title}
-                      </span>
-                      <button
-                        type="button"
-                        aria-label={`Remove Shot #${idx + 1}: ${slotItem.title}`}
-                        onClick={() => handleRemoveSlot(idx)}
-                        className={`inline-flex min-h-11 min-w-11 shrink-0 items-center justify-center rounded-[10px] text-[#6B1B3D] hover:bg-[#FBC2D6] ${PRESS_FX}`}
-                      >
-                        <X className="h-3.5 w-3.5" aria-hidden="true" />
-                      </button>
-                    </>
-                  ) : (
-                    <div className="flex w-full items-center justify-center gap-1.5 px-1 text-center">
-                      <span className="text-xs font-extrabold tabular-nums text-[#6B1B3D]">
-                        #{idx + 1}
-                      </span>
-                      <span className="text-xs font-semibold text-[#6B1B3D]">
-                        {isNextTarget ? 'Next' : 'Empty'}
-                      </span>
-                    </div>
-                  )}
-                </div>
-              );
-            })}
-          </div>
+          ) : (
+            <p className="text-sm font-semibold text-[#9B5672]">
+              Pick an item below. You&apos;ll see its preview on the next step.
+            </p>
+          )}
         </div>
-      ) : null}
 
-      {/* Inline Source Switcher + Optional Surprise Me (1-shot) */}
-      <div className="flex flex-wrap items-center justify-between gap-2">
-        <div
-          role="tablist"
-          aria-label="Picture source"
-          onKeyDown={(event) =>
-            handleTablistKeyDown(event, sourceIds, picSource, (nextId) =>
-              onChangeSource?.(nextId)
-            )
-          }
-          className="grid min-w-0 flex-1 grid-cols-4 gap-1 rounded-[16px] bg-[#FBD9E5] p-1"
+        <button
+          type="button"
+          data-setup-autofill-random={isMultiShot ? 'true' : undefined}
+          data-setup-surprise-me={!isMultiShot ? 'true' : undefined}
+          disabled={browsedItems.length === 0}
+          onClick={handleAutoFillRandom}
+          className={`inline-flex min-h-11 shrink-0 items-center gap-1.5 rounded-full border-2 border-[#C43670] bg-[#FBF4EB] px-4 py-2 text-xs font-extrabold text-[#6B1B3D] shadow-[0_2px_0_#C43670] hover:bg-[#F3CC97] ${PRESS_FX}`}
         >
-          {SOURCE_TABS.map(({ id, label, Icon }) => {
-            const isSelected = picSource === id;
-            return (
-              <button
-                key={id}
-                type="button"
-                role="tab"
-                data-setup-source-tab={id}
-                aria-selected={isSelected}
-                tabIndex={isSelected ? 0 : -1}
-                onClick={() => onChangeSource?.(id)}
-                className={`inline-flex min-h-11 items-center justify-center gap-1.5 rounded-[12px] px-2 py-1.5 text-xs font-extrabold text-[#6B1B3D] ${PRESS_FX} ${
-                  isSelected
-                    ? 'border border-[#C43670] bg-[#F3CC97] shadow-[0_1px_0_#C43670]'
-                    : 'border border-transparent hover:bg-[#FBC2D6]'
-                }`}
-              >
-                <Icon className="h-3.5 w-3.5 shrink-0 text-[#C43670]" aria-hidden="true" />
-                <span className="truncate">{label}</span>
-              </button>
-            );
-          })}
-        </div>
-
-        {!isMultiShot ? (
-          <button
-            type="button"
-            data-setup-surprise-me="true"
-            disabled={browsedItems.length === 0}
-            onClick={handleAutoFillRandom}
-            className={`inline-flex min-h-11 shrink-0 items-center gap-1.5 rounded-full border border-[#C43670] bg-[#F3CC97] px-3.5 py-1.5 text-xs font-extrabold text-[#6B1B3D] hover:bg-[#FBC2D6] ${PRESS_FX}`}
-          >
-            <Shuffle className="h-3.5 w-3.5 text-[#C43670]" aria-hidden="true" />
-            <span>Surprise Me</span>
-          </button>
-        ) : null}
+          <Shuffle className="h-3.5 w-3.5 text-[#C43670]" aria-hidden="true" />
+          <span>
+            {isMultiShot ? (isReadyToContinue ? 'Shuffle' : 'Fill random') : 'Pick random'}
+          </span>
+        </button>
       </div>
 
-      {/* Source-specific sub-controls (minimal & flat) */}
+      {/* Full-Width 4-Tab Pill Source Switcher with Live Counts */}
+      <div
+        role="tablist"
+        aria-label="Picture source"
+        onKeyDown={(event) =>
+          handleTablistKeyDown(event, sourceIds, picSource, (nextId) => onChangeSource?.(nextId))
+        }
+        className="grid grid-cols-2 gap-1 rounded-[20px] bg-[#FBD9E5] p-1 sm:grid-cols-4 sm:rounded-full"
+      >
+        {SOURCE_TABS.map(({ id, label, Icon }) => {
+          const isSelected = picSource === id;
+          const count = sourceCounts[id];
+          const showCount =
+            id !== 'library' || libraryQuery.isSuccess || libraryMemes.length > 0 || albumMemes.length > 0;
+          return (
+            <button
+              key={id}
+              type="button"
+              role="tab"
+              data-setup-source-tab={id}
+              aria-selected={isSelected}
+              tabIndex={isSelected ? 0 : -1}
+              onClick={() => onChangeSource?.(id)}
+              className={`inline-flex min-h-11 items-center justify-center gap-1.5 rounded-full px-3 py-1.5 text-xs font-extrabold text-[#6B1B3D] ${PRESS_FX} ${
+                isSelected
+                  ? 'border-2 border-[#C43670] bg-[#F3CC97] shadow-[0_2px_0_#C43670]'
+                  : 'border-2 border-transparent hover:bg-[#FBC2D6]'
+              }`}
+            >
+              <Icon className="h-3.5 w-3.5 shrink-0 text-[#C43670]" aria-hidden="true" />
+              <span className="truncate">{label}</span>
+              {showCount ? (
+                <span className="tabular-nums text-[#6B1B3D]/80">({count})</span>
+              ) : null}
+            </button>
+          );
+        })}
+      </div>
+
+      {/* Left-Aligned Sub-Filter Row */}
       {picSource === 'builtin' && packs.length > 0 ? (
         <div role="group" aria-label="Built-in meme packs" className="flex flex-wrap gap-1.5">
           {packs.map((pack) => {
@@ -456,7 +447,7 @@ export function BoothSetupPicPicker({
                 type="button"
                 aria-pressed={active}
                 onClick={() => onSelectedPackIdChange?.(pack.id)}
-                className={`inline-flex min-h-11 items-center rounded-full border px-3 py-1 text-xs font-bold text-[#6B1B3D] ${PRESS_FX} ${
+                className={`inline-flex min-h-11 items-center rounded-full border-2 px-3.5 py-1 text-xs font-bold text-[#6B1B3D] ${PRESS_FX} ${
                   active
                     ? 'border-[#C43670] bg-[#F3CC97]'
                     : 'border-[#C43670]/35 bg-[#FBF4EB] hover:border-[#C43670] hover:bg-[#FBD9E5]'
@@ -470,7 +461,7 @@ export function BoothSetupPicPicker({
             type="button"
             aria-pressed={selectedPackId === 'all'}
             onClick={() => onSelectedPackIdChange?.('all')}
-            className={`inline-flex min-h-11 min-w-11 items-center justify-center rounded-full border px-3 py-1 text-xs font-bold text-[#6B1B3D] ${PRESS_FX} ${
+            className={`inline-flex min-h-11 min-w-11 items-center justify-center rounded-full border-2 px-3.5 py-1 text-xs font-bold text-[#6B1B3D] ${PRESS_FX} ${
               selectedPackId === 'all'
                 ? 'border-[#C43670] bg-[#F3CC97]'
                 : 'border-[#C43670]/35 bg-[#FBF4EB] hover:border-[#C43670] hover:bg-[#FBD9E5]'
@@ -492,10 +483,10 @@ export function BoothSetupPicPicker({
               type="button"
               aria-pressed={librarySubView === 'photos'}
               onClick={() => setLibrarySubView('photos')}
-              className={`inline-flex min-h-11 items-center gap-1.5 rounded-full px-3 py-1 text-xs font-bold text-[#6B1B3D] ${PRESS_FX} ${
+              className={`inline-flex min-h-11 items-center gap-1.5 rounded-full px-3.5 py-1 text-xs font-bold text-[#6B1B3D] ${PRESS_FX} ${
                 librarySubView === 'photos'
-                  ? 'border border-[#C43670] bg-[#F3CC97]'
-                  : 'border border-transparent hover:bg-[#FBC2D6]'
+                  ? 'border-2 border-[#C43670] bg-[#F3CC97]'
+                  : 'border-2 border-transparent hover:bg-[#FBC2D6]'
               }`}
             >
               <Images className="h-3.5 w-3.5 text-[#C43670]" aria-hidden="true" />
@@ -510,10 +501,10 @@ export function BoothSetupPicPicker({
                   onSelectMemeAlbum?.(albums[0].id, albumMemes, albums[0].title || '');
                 }
               }}
-              className={`inline-flex min-h-11 items-center gap-1.5 rounded-full px-3 py-1 text-xs font-bold text-[#6B1B3D] ${PRESS_FX} ${
+              className={`inline-flex min-h-11 items-center gap-1.5 rounded-full px-3.5 py-1 text-xs font-bold text-[#6B1B3D] ${PRESS_FX} ${
                 librarySubView === 'albums'
-                  ? 'border border-[#C43670] bg-[#F3CC97]'
-                  : 'border border-transparent hover:bg-[#FBC2D6]'
+                  ? 'border-2 border-[#C43670] bg-[#F3CC97]'
+                  : 'border-2 border-transparent hover:bg-[#FBC2D6]'
               }`}
             >
               <FolderHeart className="h-3.5 w-3.5 text-[#C43670]" aria-hidden="true" />
@@ -531,7 +522,7 @@ export function BoothSetupPicPicker({
                     type="button"
                     aria-pressed={isSelectedAlbum}
                     onClick={() => onSelectMemeAlbum?.(album.id, [], album.title || '')}
-                    className={`inline-flex min-h-11 items-center gap-1 rounded-full border px-3 py-1 text-xs font-bold text-[#6B1B3D] ${PRESS_FX} ${
+                    className={`inline-flex min-h-11 items-center gap-1 rounded-full border-2 px-3 py-1 text-xs font-bold text-[#6B1B3D] ${PRESS_FX} ${
                       isSelectedAlbum
                         ? 'border-[#C43670] bg-[#F3CC97]'
                         : 'border-[#C43670]/35 bg-[#FBF4EB] hover:border-[#C43670] hover:bg-[#FBD9E5]'
@@ -567,7 +558,7 @@ export function BoothSetupPicPicker({
             }}
             onDragLeave={() => setIsDraggingFiles(false)}
             onDrop={handleDrop}
-            className={`flex flex-wrap items-center justify-between gap-2 rounded-[14px] border border-dashed border-[#C43670] px-3 py-2 transition-colors ${
+            className={`flex flex-wrap items-center justify-between gap-2 rounded-[16px] border border-dashed border-[#C43670] px-3 py-2 transition-colors ${
               isDraggingFiles ? 'bg-[#FBC2D6]' : 'bg-[#FBD9E5]/70'
             }`}
           >
@@ -575,13 +566,13 @@ export function BoothSetupPicPicker({
               type="button"
               data-setup-upload-trigger="true"
               onClick={() => fileInputRef.current?.click?.()}
-              className={`inline-flex min-h-11 items-center gap-2 rounded-full border border-[#C43670] bg-[#FBF4EB] px-3.5 py-1.5 text-xs font-extrabold text-[#6B1B3D] hover:bg-[#F3CC97] ${PRESS_FX}`}
+              className={`inline-flex min-h-11 items-center gap-2 rounded-full border-2 border-[#C43670] bg-[#FBF4EB] px-3.5 py-1.5 text-xs font-extrabold text-[#6B1B3D] hover:bg-[#F3CC97] ${PRESS_FX}`}
             >
               <Upload className="h-3.5 w-3.5 text-[#C43670]" aria-hidden="true" />
-              <span>Choose Photos</span>
+              <span>Add photos</span>
             </button>
             <span className="text-xs font-semibold text-[#6B1B3D]">
-              JPEG, PNG, WebP, GIF · kept on this device
+              JPEG, PNG, WebP, or GIF. Kept on this device.
             </span>
           </div>
 
@@ -601,7 +592,7 @@ export function BoothSetupPicPicker({
         </div>
       ) : null}
 
-      {/* Picture Grid — Clean, quiet thumbnails so the images lead */}
+      {/* Stats-Only Selectable List (Zero Image Previews — Visual Previews Appear on Next Step) */}
       {isLibraryLoading ? (
         <p role="status" className="py-10 text-center text-sm font-bold text-[#6B1B3D]">
           Loading your photos…
@@ -617,13 +608,13 @@ export function BoothSetupPicPicker({
             onClick={() =>
               void (librarySubView === 'albums' ? albumDetailQuery.refetch() : libraryQuery.refetch())
             }
-            className={`inline-flex min-h-11 items-center rounded-full border border-[#C43670] bg-[#FBF4EB] px-3 py-1 text-xs font-extrabold text-[#6B1B3D] hover:bg-[#F3CC97] ${PRESS_FX}`}
+            className={`inline-flex min-h-11 items-center rounded-full border-2 border-[#C43670] bg-[#FBF4EB] px-3 py-1 text-xs font-extrabold text-[#6B1B3D] hover:bg-[#F3CC97] ${PRESS_FX}`}
           >
             Retry
           </button>
         </div>
       ) : browsedItems.length === 0 ? (
-        <div className="space-y-2.5 rounded-[16px] bg-[#FBD9E5]/70 px-4 py-6 text-center">
+        <div className="space-y-2 rounded-[16px] bg-[#FBD9E5]/70 px-4 py-8 text-center">
           <p className="text-sm font-extrabold text-[#6B1B3D]">
             {picSource === 'library'
               ? librarySubView === 'albums'
@@ -634,60 +625,123 @@ export function BoothSetupPicPicker({
               : picSource === 'uploads'
                 ? 'No device photos added yet'
                 : picSource === 'custom'
-                  ? 'Your My Mix list is empty'
-                  : 'No pictures in this pack'}
+                  ? 'Nothing in My Mix yet'
+                  : 'No poses in this pack'}
           </p>
           <p className="mx-auto max-w-sm text-xs font-semibold text-[#6B1B3D]">
             {picSource === 'uploads'
-              ? 'Use Choose Photos above or switch tabs to Built-in or Library.'
-              : 'Try Built-in packs or upload a photo from your device.'}
+              ? 'Tap Add photos above, or switch to Built-in or Library.'
+              : 'Try Built-in poses or add photos from your device.'}
           </p>
         </div>
       ) : (
-        <div
-          data-setup-pic-grid="true"
-          className="grid max-h-[340px] grid-cols-2 gap-2.5 overflow-y-auto pr-0.5 sm:grid-cols-3 md:grid-cols-4"
-        >
-          {browsedItems.map((item) => {
-            const slotNumbers = getSlotNumbersForMeme(item.id);
-            const isPicked = slotNumbers.length > 0;
-            return (
-              <button
-                key={item.id}
-                type="button"
-                data-setup-pic-tile={item.id}
-                aria-pressed={isPicked}
-                onClick={() => handleTileTap(item)}
-                className={`group flex min-h-11 flex-col overflow-hidden rounded-[14px] text-left text-[#6B1B3D] ${PRESS_FX} ${
-                  isPicked
-                    ? 'border-2 border-[#C43670] bg-[#F3CC97]'
-                    : 'border border-[#C43670]/30 bg-[#FBF4EB] hover:border-[#C43670] hover:bg-[#FBD9E5]/60'
-                }`}
-              >
-                <span className="relative block aspect-square w-full bg-[#1E1E20]">
-                  <img
-                    src={item.thumbnailUrl || item.imageUrl}
-                    alt=""
-                    aria-hidden="true"
-                    crossOrigin={item.requiresCors ? 'anonymous' : undefined}
-                    className="h-full w-full object-cover"
-                  />
-                  {isPicked ? (
-                    <span
-                      aria-hidden="true"
-                      className="absolute top-1.5 right-1.5 inline-flex items-center gap-0.5 rounded-full border border-[#C43670] bg-[#F3CC97] px-2 py-0.5 text-xs font-extrabold tabular-nums text-[#6B1B3D]"
-                    >
-                      <Check className="h-3 w-3 stroke-[3]" />
-                      <span>{slotNumbers.map((n) => `#${n}`).join(', ')}</span>
+        <div className="space-y-3">
+          <div
+            data-setup-pic-grid="true"
+            className="grid grid-cols-2 gap-2.5 sm:grid-cols-3 lg:grid-cols-5"
+          >
+            {pagedItems.map((item) => {
+              const slotNumber = getSelectedNumber(item.id);
+              const isPicked = slotNumber !== null;
+              return (
+                <button
+                  key={item.id}
+                  type="button"
+                  data-setup-pic-tile={item.id}
+                  data-shot-number={slotNumber ?? undefined}
+                  aria-pressed={isPicked}
+                  aria-label={
+                    isPicked
+                      ? isMultiShot
+                        ? `${item.title}, shot #${slotNumber}. Tap to unselect`
+                        : `${item.title}, selected`
+                      : item.title
+                  }
+                  onClick={() => handleItemTap(item)}
+                  className={`group flex min-h-11 flex-col overflow-hidden rounded-[14px] text-left text-[#6B1B3D] ${PRESS_FX} ${
+                    isPicked
+                      ? 'border-2 border-[#C43670] bg-[#F3CC97] shadow-[0_2px_0_#C43670]'
+                      : 'border border-[#C43670]/40 bg-[#FBF4EB] hover:border-[#C43670] hover:bg-[#FBD9E5]/60'
+                  }`}
+                >
+                  <span className="relative block aspect-square w-full overflow-hidden bg-[#1E1E20]">
+                    <img
+                      src={item.thumbnailUrl || item.imageUrl}
+                      alt=""
+                      loading="lazy"
+                      crossOrigin={item.requiresCors ? 'anonymous' : undefined}
+                      className="h-full w-full object-cover"
+                    />
+                    {isPicked ? (
+                      <span
+                        data-shot-badge={slotNumber}
+                        aria-hidden="true"
+                        className="absolute top-2 right-2 inline-flex h-7 min-w-7 items-center justify-center rounded-full border-2 border-[#FBF4EB] bg-[#C43670] px-1.5 text-xs leading-none font-extrabold tabular-nums text-[#FBF4EB] shadow-[0_2px_0_#6B1B3D]"
+                      >
+                        {slotNumber}
+                      </span>
+                    ) : (
+                      <span
+                        aria-hidden="true"
+                        className="absolute top-2 right-2 inline-flex h-6 w-6 items-center justify-center rounded-full border border-[#C43670] bg-[#FBF4EB]/95 text-[#C43670]"
+                      >
+                        <Plus className="h-3.5 w-3.5" />
+                      </span>
+                    )}
+                  </span>
+                  <span className="block min-w-0 px-2.5 py-2">
+                    <span className="block truncate text-xs font-extrabold text-[#6B1B3D]">
+                      {item.title}
                     </span>
-                  ) : null}
-                </span>
-                <span className="line-clamp-1 px-2 py-1.5 text-xs font-bold text-[#6B1B3D]">
-                  {item.title}
-                </span>
+                    <span
+                      className={`block truncate text-[11px] font-semibold ${
+                        isPicked ? 'text-[#6B1B3D]/85' : 'text-[#9B5672]'
+                      }`}
+                    >
+                      {getItemMetaLabel(item)}
+                    </span>
+                  </span>
+                </button>
+              );
+            })}
+          </div>
+
+          {totalPages > 1 ? (
+            <nav
+              aria-label="Photo list pagination"
+              data-setup-pagination="true"
+              className="flex items-center justify-between gap-2 pt-1"
+            >
+              <button
+                type="button"
+                disabled={safePage <= 1}
+                aria-label="Previous page"
+                onClick={() => setCurrentPage(Math.max(1, safePage - 1))}
+                className={`inline-flex min-h-11 items-center gap-1 rounded-full border-2 border-[#C43670] bg-[#FBF4EB] px-3.5 py-1.5 text-xs font-extrabold text-[#6B1B3D] hover:bg-[#F3CC97] ${PRESS_FX}`}
+              >
+                <ChevronLeft className="h-3.5 w-3.5 text-[#C43670]" aria-hidden="true" />
+                <span>Previous</span>
               </button>
-            );
-          })}
+
+              <span
+                data-setup-page-indicator="true"
+                className="text-xs font-extrabold tabular-nums text-[#6B1B3D]"
+              >
+                Page {safePage} of {totalPages}
+              </span>
+
+              <button
+                type="button"
+                disabled={safePage >= totalPages}
+                aria-label="Next page"
+                onClick={() => setCurrentPage(Math.min(totalPages, safePage + 1))}
+                className={`inline-flex min-h-11 items-center gap-1 rounded-full border-2 border-[#C43670] bg-[#FBF4EB] px-3.5 py-1.5 text-xs font-extrabold text-[#6B1B3D] hover:bg-[#F3CC97] ${PRESS_FX}`}
+              >
+                <span>Next</span>
+                <ChevronRight className="h-3.5 w-3.5 text-[#C43670]" aria-hidden="true" />
+              </button>
+            </nav>
+          ) : null}
         </div>
       )}
     </div>

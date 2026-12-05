@@ -173,12 +173,12 @@ export function MemeReferenceStage({
           <div className="flex max-w-xs flex-col items-center gap-2.5 rounded-[20px] border-2 border-[#C43670] bg-[#FBF4EB] p-5 text-center">
             <StationeryEmptySparkle />
             <p className="text-sm font-extrabold text-[#6B1B3D]">
-              No pictures in {deckScopeLabel} yet
+              No photos in {deckScopeLabel} yet
             </p>
             <p className="text-xs leading-relaxed font-semibold text-[#6B1B3D]">
               {deckScope === 'album'
-                ? 'Choose another album in the pose drawer, or switch to Built-in packs.'
-                : 'Upload your own photos or switch back to Built-in packs.'}
+                ? 'Pick another album, or switch to Built-in.'
+                : 'Add your own photos, or switch to Built-in.'}
             </p>
             <div className="flex flex-wrap items-center justify-center gap-2">
               {deckScope !== 'album' && typeof onOpenUploadTab === 'function' ? (
@@ -217,8 +217,8 @@ export function MemeReferenceStage({
             <Sparkles className="h-3.5 w-3.5 shrink-0 text-[#C43670]" aria-hidden="true" />
             <span className="truncate">
               {stripPhase === 'paused'
-                ? `Paused · Next #${activeStepNumber}: ${meme?.title}`
-                : `Shot ${completedCount} captured · Next #${activeStepNumber}: ${meme?.title}`}
+                ? `Paused. Up next (#${activeStepNumber}): ${meme?.title}`
+                : `Got shot ${completedCount}. Up next (#${activeStepNumber}): ${meme?.title}`}
             </span>
           </div>
         </div>
