@@ -243,7 +243,7 @@ describe('PhotoBoothView guided pre-capture setup wizard', () => {
     });
   });
 
-  it('guides Meme Challenge Solo 1-Shot (6 steps), keeps Step 4 stats-only, shows preview on Step 5, and supports Back + breadcrumb navigation', async () => {
+  it('guides Meme Challenge Solo 1-Shot (6 steps), paginates Step 4 photo grid 5 per page, shows selected preview on Step 5, and supports Back + breadcrumb navigation', async () => {
     const { getUserMediaMock } = mockWorkingCameraAndCanvas();
     const onModeChange = vi.fn();
     const { container } = renderBooth({ onModeChange });
@@ -263,7 +263,7 @@ describe('PhotoBoothView guided pre-capture setup wizard', () => {
       'true'
     );
 
-    // Meme -> Solo -> 1 Shot -> Step 4 is stats-only with zero image previews
+    // Meme -> Solo -> 1 Shot -> Step 4 renders a 5-per-page photo preview grid
     fireEvent.click(container.querySelector('[data-setup-option="mode:meme"]'));
     fireEvent.click(container.querySelector('[data-setup-option="players:solo"]'));
     expect(screen.getByRole('heading', { name: 'How many shots?' })).toBeInTheDocument();
@@ -277,19 +277,21 @@ describe('PhotoBoothView guided pre-capture setup wizard', () => {
       'Step 4 of 6'
     );
     expect(container.querySelector('[data-setup-stats-summary="true"]')).toBeNull();
-    expect(container.querySelectorAll('[data-setup-pic-picker="true"] img')).toHaveLength(0);
-    // Paginates 5 items per page (6 solo_photos -> 5 on Page 1, 1 on Page 2)
+    // Paginates 5 photo preview tiles per page (6 solo_photos -> 5 on Page 1, 1 on Page 2)
     expect(container.querySelectorAll('[data-setup-pic-tile]')).toHaveLength(5);
+    expect(container.querySelectorAll('[data-setup-pic-picker="true"] img')).toHaveLength(5);
     expect(container.querySelector('[data-setup-page-indicator="true"]')).toHaveTextContent(
       'Page 1 of 2'
     );
     fireEvent.click(screen.getByRole('button', { name: 'Next page' }));
     expect(container.querySelectorAll('[data-setup-pic-tile]')).toHaveLength(1);
+    expect(container.querySelectorAll('[data-setup-pic-picker="true"] img')).toHaveLength(1);
     expect(container.querySelector('[data-setup-page-indicator="true"]')).toHaveTextContent(
       'Page 2 of 2'
     );
     fireEvent.click(screen.getByRole('button', { name: 'Previous page' }));
     expect(container.querySelectorAll('[data-setup-pic-tile]')).toHaveLength(5);
+    expect(container.querySelectorAll('[data-setup-pic-picker="true"] img')).toHaveLength(5);
 
     // Picking a single meme advances to Step 5 (Preview) showing the visual preview
     fireEvent.click(container.querySelector('[data-setup-pic-tile="photo_solo_mind_blown"]'));
@@ -392,9 +394,13 @@ describe('PhotoBoothView guided pre-capture setup wizard', () => {
     const continueBtn = container.querySelector('[data-setup-continue-pics="true"]');
     expect(continueBtn).toBeDisabled();
 
-    // No image previews on Step 4 (stats-only selection); previews appear only after clicking Next
+    // Renders the 3 album photo preview tiles in the Step 4 grid (no separate shot-order tray)
     expect(container.querySelector('[data-setup-shot-slots="true"]')).toBeNull();
-    expect(container.querySelectorAll('[data-setup-pic-picker="true"] img')).toHaveLength(0);
+    const albumImgs = container.querySelectorAll('[data-setup-pic-picker="true"] img');
+    expect(albumImgs).toHaveLength(3);
+    albumImgs.forEach((img) => {
+      expect(img).toHaveAttribute('crossorigin', 'anonymous');
+    });
     expect(container.querySelector('[data-setup-selection-count="true"]')).toHaveTextContent(
       'Selected: 0/3'
     );

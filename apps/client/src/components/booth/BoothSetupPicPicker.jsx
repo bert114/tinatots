@@ -337,10 +337,10 @@ export function BoothSetupPicPicker({
   const sourceIds = SOURCE_TABS.map((t) => t.id);
 
   const multiShotStatusLine = isReadyToContinue
-    ? 'Ready to preview on the next step.'
+    ? 'Ready to review your order on the next step.'
     : filledCount === 0
-      ? `Pick ${shotCount} items below. Previews appear on the next step.`
-      : `Pick ${remainingCount} more ${remainingCount === 1 ? 'item' : 'items'} below.`;
+      ? `Tap ${shotCount} photos below in the order you want.`
+      : `Pick ${remainingCount} more ${remainingCount === 1 ? 'photo' : 'photos'} below.`;
 
   return (
     <div data-setup-pic-picker="true" data-pic-source={picSource} className="space-y-4">
@@ -377,7 +377,7 @@ export function BoothSetupPicPicker({
             </div>
           ) : (
             <p className="text-sm font-semibold text-[#9B5672]">
-              Pick an item below. You&apos;ll see its preview on the next step.
+              Tap any photo below to continue.
             </p>
           )}
         </div>
@@ -592,7 +592,7 @@ export function BoothSetupPicPicker({
         </div>
       ) : null}
 
-      {/* Stats-Only Selectable List (Zero Image Previews — Visual Previews Appear on Next Step) */}
+      {/* Paginated 5-Up Square Photo Preview Grid */}
       {isLibraryLoading ? (
         <p role="status" className="py-10 text-center text-sm font-bold text-[#6B1B3D]">
           Loading your photos…
