@@ -3355,7 +3355,11 @@ export function PhotoBoothView({
       if (event.defaultPrevented || event.repeat || event.ctrlKey || event.metaKey || event.altKey) {
         return;
       }
-      if (document.querySelector('[role="dialog"][aria-modal="true"]')) {
+      if (
+        document.querySelector(
+          '[role="dialog"][aria-modal="true"]:not([data-fullscreen-capture-stage="true"]), [role="alertdialog"][aria-modal="true"]'
+        )
+      ) {
         return;
       }
       if (isSessionSetupOpen || isTimerPopoverOpen || activeCaptureDrawer !== null) {

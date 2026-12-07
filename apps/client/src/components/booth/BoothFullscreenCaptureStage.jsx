@@ -28,6 +28,44 @@ const PRESS_FX =
 const DARK_STAGE_PRESS_FX =
   'transition-[transform,box-shadow,background-color,color] duration-150 ease-[cubic-bezier(0.16,1,0.3,1)] active:translate-y-[2px] active:shadow-none motion-reduce:transition-none motion-reduce:active:translate-y-0 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#FBF4EB] focus-visible:ring-2 focus-visible:ring-[#C43670] disabled:cursor-not-allowed disabled:opacity-55 disabled:active:translate-y-0';
 
+const STAGE_FOCUSABLE_SELECTOR = [
+  'a[href]',
+  'button:not([disabled])',
+  'input:not([disabled]):not([type="hidden"])',
+  'select:not([disabled])',
+  'textarea:not([disabled])',
+  '[tabindex]:not([tabindex="-1"]):not([disabled])',
+].join(', ');
+
+function getVisibleStageFocusables(container) {
+  if (!container) {
+    return [];
+  }
+  return Array.from(container.querySelectorAll(STAGE_FOCUSABLE_SELECTOR)).filter((el) => {
+    if (el.hasAttribute('disabled')) {
+      return false;
+    }
+    let node = el;
+    while (node && node !== container) {
+      if (
+        node.hasAttribute('hidden') ||
+        node.hasAttribute('inert') ||
+        node.getAttribute('aria-hidden') === 'true'
+      ) {
+        return false;
+      }
+      if (typeof window.getComputedStyle === 'function') {
+        const style = window.getComputedStyle(node);
+        if (style.display === 'none' || style.visibility === 'hidden') {
+          return false;
+        }
+      }
+      node = node.parentElement;
+    }
+    return true;
+  });
+}
+
 function floatingPill(active = false) {
   return `inline-flex min-h-11 items-center justify-center gap-1 rounded-full border-2 border-[#C43670] px-2.5 py-1.5 text-xs font-extrabold text-[#6B1B3D] shadow-[0_2px_0_#C43670] sm:gap-1.5 sm:px-3 ${PRESS_FX} ${
     active
@@ -125,9 +163,100 @@ export function BoothFullscreenCaptureStage({
 }) {
   const drawerHeadingId = useId();
   const timerHeadingId = useId();
+  const stageRootRef = useRef(null);
   const timerCloseBtnRef = useRef(null);
   const localTimerDialogRef = useRef(null);
   const resolvedTimerDialogRef = timerContainerRef ?? localTimerDialogRef;
+  const hasInnerModalOpen = Boolean(
+    isTimerPopoverOpen || activeCaptureDrawer || isSessionSetupOpen
+  );
+
+  // Mark underlying HomePage siblings inert while fullscreen capture covers the viewport (WCAG 2.4.3 / 2.4.11).
+  useEffect(() => {
+    const stageEl = stageRootRef.current;
+    if (!stageEl) {
+      return undefined;
+    }
+    const previouslyFocusedNode =
+      document.activeElement instanceof HTMLElement ? document.activeElement : null;
+    const restoredNodes = [];
+    let current = stageEl;
+    while (current && current !== document.body && current.parentElement) {
+      const parent = current.parentElement;
+      for (const sibling of Array.from(parent.children)) {
+        if (sibling === current || sibling.tagName === 'SCRIPT' || sibling.tagName === 'STYLE') {
+          continue;
+        }
+        const hadInertAttr = sibling.hasAttribute('inert');
+        const prevInertProp = Boolean(sibling.inert);
+        const prevAriaHidden = sibling.getAttribute('aria-hidden');
+        if (!hadInertAttr) {
+          sibling.setAttribute('inert', '');
+        }
+        sibling.inert = true;
+        if (prevAriaHidden !== 'true') {
+          sibling.setAttribute('aria-hidden', 'true');
+        }
+        restoredNodes.push({ sibling, hadInertAttr, prevInertProp, prevAriaHidden });
+      }
+      current = parent;
+    }
+    return () => {
+      for (const { sibling, hadInertAttr, prevInertProp, prevAriaHidden } of restoredNodes) {
+        if (!hadInertAttr) {
+          sibling.removeAttribute('inert');
+        }
+        sibling.inert = prevInertProp;
+        if (prevAriaHidden === null) {
+          sibling.removeAttribute('aria-hidden');
+        } else {
+          sibling.setAttribute('aria-hidden', prevAriaHidden);
+        }
+      }
+      if (
+        previouslyFocusedNode?.isConnected &&
+        (!document.activeElement || document.activeElement === document.body)
+      ) {
+        previouslyFocusedNode.focus?.();
+      }
+    };
+  }, []);
+
+  // Contain Tab / Shift+Tab inside fullscreen capture whenever no nested popover/drawer trap is active.
+  useEffect(() => {
+    if (hasInnerModalOpen) {
+      return undefined;
+    }
+    function handleStageTabKeyDown(event) {
+      if (event.key !== 'Tab') {
+        return;
+      }
+      const stageEl = stageRootRef.current;
+      if (!stageEl) {
+        return;
+      }
+      const focusables = getVisibleStageFocusables(stageEl);
+      if (focusables.length === 0) {
+        event.preventDefault();
+        stageEl.focus?.();
+        return;
+      }
+      const first = focusables[0];
+      const last = focusables[focusables.length - 1];
+      const active = document.activeElement;
+      if (event.shiftKey) {
+        if (active === first || active === stageEl || !stageEl.contains(active)) {
+          event.preventDefault();
+          last.focus();
+        }
+      } else if (active === last || !stageEl.contains(active)) {
+        event.preventDefault();
+        first.focus();
+      }
+    }
+    window.addEventListener('keydown', handleStageTabKeyDown);
+    return () => window.removeEventListener('keydown', handleStageTabKeyDown);
+  }, [hasInnerModalOpen]);
 
   const handleCloseTimer = useCallback(() => {
     if (typeof onCloseTimerPopover === 'function') {
@@ -491,9 +620,14 @@ export function BoothFullscreenCaptureStage({
 
   return (
     <div
+      ref={stageRootRef}
+      role="dialog"
+      aria-modal="true"
+      aria-label={isMemeMode ? 'Meme Challenge live camera' : 'Photo Booth live camera'}
+      tabIndex={-1}
       data-fullscreen-capture-stage="true"
       data-booth-mode={isMemeMode ? 'meme' : 'classic'}
-      className="fixed inset-0 z-40 h-dvh w-full overflow-hidden bg-[#1E1E20] text-[#6B1B3D]"
+      className="fixed inset-0 z-40 h-dvh w-full overflow-hidden bg-[#1E1E20] text-[#6B1B3D] focus:outline-none"
     >
       <div aria-live="polite" aria-atomic="true" className="sr-only">
         {countdownAnnouncement}

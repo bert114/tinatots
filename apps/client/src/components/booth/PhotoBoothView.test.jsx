@@ -1048,4 +1048,56 @@ describe('PhotoBoothView hardening', () => {
       await screen.findByText('Check your internet connection and try again.')
     ).toBeInTheDocument();
   });
+
+  it('marks background shell siblings inert and wraps Tab/Shift+Tab inside fullscreen capture until exit', async () => {
+    mockWorkingCameraAndCanvas();
+    const client = new QueryClient({
+      defaultOptions: { queries: { retry: false } },
+    });
+
+    const { container } = render(
+      <QueryClientProvider client={client}>
+        <div data-shell="true">
+          <header data-outside-header="true">
+            <button type="button">Outside Header Action</button>
+          </header>
+          <main>
+            <PhotoBoothView initialStage="capture" />
+          </main>
+        </div>
+      </QueryClientProvider>
+    );
+
+    const captureBtn = await screen.findByRole('button', { name: 'Capture Photo' });
+    await waitFor(() => expect(captureBtn).not.toBeDisabled());
+
+    const outsideHeader = container.querySelector('[data-outside-header="true"]');
+    const stage = container.querySelector('[data-fullscreen-capture-stage="true"]');
+    expect(stage).toHaveAttribute('role', 'dialog');
+    expect(stage).toHaveAttribute('aria-modal', 'true');
+    expect(outsideHeader).toHaveAttribute('inert');
+    expect(outsideHeader).toHaveAttribute('aria-hidden', 'true');
+
+    // Shift+Tab from the first focusable wraps to the last focusable inside capture stage
+    const stageButtons = Array.from(stage.querySelectorAll('button:not([disabled])'));
+    stageButtons[0].focus();
+    fireEvent.keyDown(window, { key: 'Tab', shiftKey: true });
+    expect(document.activeElement).toBe(stageButtons[stageButtons.length - 1]);
+
+    // Tab from the last focusable wraps back to the first focusable inside capture stage
+    fireEvent.keyDown(window, { key: 'Tab' });
+    expect(document.activeElement).toBe(stageButtons[0]);
+
+    // Opening and closing an inner popover keeps outsideHeader inert while still in capture
+    fireEvent.click(screen.getByRole('button', { name: 'Timer: Off' }));
+    fireEvent.keyDown(window, { key: 'Escape' });
+    expect(outsideHeader).toHaveAttribute('inert');
+    expect(outsideHeader).toHaveAttribute('aria-hidden', 'true');
+
+    // Capturing exits fullscreen to Review and restores outsideHeader cleanly
+    fireEvent.click(captureBtn);
+    await screen.findByAltText('Photo Booth capture preview');
+    expect(outsideHeader).not.toHaveAttribute('inert');
+    expect(outsideHeader).not.toHaveAttribute('aria-hidden');
+  });
 });
