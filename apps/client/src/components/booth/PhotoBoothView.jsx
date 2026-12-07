@@ -16,6 +16,7 @@ import {
   FolderPlus,
   Images,
   Layers,
+  Maximize2,
   Pause,
   Play,
   RefreshCw,
@@ -389,6 +390,7 @@ export function PhotoBoothView({
   const newAlbumDateId = useId();
   const sidebarTabsBaseId = useId();
   const sessionSetupHeadingId = useId();
+  const previewZoomHeadingId = useId();
 
   const viewfinderRef = useRef(null);
   const shutterBtnRef = useRef(null);
@@ -410,6 +412,9 @@ export function PhotoBoothView({
   const sessionSetupContainerRef = useRef(null);
   const sessionSetupTriggerRef = useRef(null);
   const sessionSetupCloseBtnRef = useRef(null);
+  const previewZoomDialogRef = useRef(null);
+  const previewZoomTriggerRef = useRef(null);
+  const previewZoomCloseBtnRef = useRef(null);
   const pendingUndoUploadRef = useRef(null);
   const setupEditSnapshotRef = useRef(null);
   const hasUserEditedQueueRef = useRef(false);
@@ -523,6 +528,7 @@ export function PhotoBoothView({
   const [intensity, setIntensity] = useState(100);
   const [activeMobileFilterGroupId, setActiveMobileFilterGroupId] = useState('natural');
   const [isComparingOriginal, setIsComparingOriginal] = useState(false);
+  const [isPreviewZoomOpen, setIsPreviewZoomOpen] = useState(false);
   const [cameraRetryKey, setCameraRetryKey] = useState(0);
   const [cameraReconnectToken, setCameraReconnectToken] = useState(0);
   const [cameraStatus, setCameraStatus] = useState(() =>
@@ -999,14 +1005,22 @@ export function PhotoBoothView({
   ]);
 
   useEffect(() => {
-    const hasCustomDraftState =
-      hasEnteredCaptureOnce ||
-      plannedMemeQueue.length > 0 ||
+    const hasMutatedStyleState =
       presetId !== 'original' ||
       intensity !== 100 ||
       memeFrameTheme !== 'blush_stationery' ||
       memeLayout !== 'side_by_side' ||
-      !showMemeCaptions ||
+      !showMemeCaptions;
+    const initialDraftAlbumId = initialSessionDraft?.selectedAlbumId || '';
+    const hasMutatedSetupDraft =
+      hasUserEditedQueueRef.current || selectedMemeAlbumId !== initialDraftAlbumId;
+    if (!hasEnteredCaptureOnce && !hasMutatedStyleState && !hasMutatedSetupDraft) {
+      return;
+    }
+    const hasCustomDraftState =
+      hasEnteredCaptureOnce ||
+      plannedMemeQueue.length > 0 ||
+      hasMutatedStyleState ||
       Boolean(selectedMemeAlbumId);
     if (!hasCustomDraftState) {
       return;
@@ -1015,18 +1029,21 @@ export function PhotoBoothView({
       !hasUserEditedQueueRef.current &&
       pendingDraftQueueIds.length > 0 &&
       plannedMemeQueue.length < pendingDraftQueueIds.length;
+    const preserveInitialStyles =
+      !hasEnteredCaptureOnce && !hasMutatedStyleState && Boolean(initialSessionDraft);
     saveBoothSessionDraft({
       queuedMemeIds: preserveUnresolvedDraftIds
         ? pendingDraftQueueIds
         : plannedMemeQueue.map((item) => item?.id).filter(Boolean),
-      presetId,
-      intensity,
-      frameTheme: memeFrameTheme,
-      layout: memeLayout,
-      showCaptions: showMemeCaptions,
+      presetId: preserveInitialStyles ? initialSessionDraft.presetId : presetId,
+      intensity: preserveInitialStyles ? initialSessionDraft.intensity : intensity,
+      frameTheme: preserveInitialStyles ? initialSessionDraft.frameTheme : memeFrameTheme,
+      layout: preserveInitialStyles ? initialSessionDraft.layout : memeLayout,
+      showCaptions: preserveInitialStyles ? initialSessionDraft.showCaptions : showMemeCaptions,
       selectedAlbumId: selectedMemeAlbumId,
     });
   }, [
+    initialSessionDraft,
     hasEnteredCaptureOnce,
     pendingDraftQueueIds,
     plannedMemeQueue,
@@ -1243,6 +1260,31 @@ export function PhotoBoothView({
     returnFocusRef: sessionSetupTriggerRef,
     onClose: () => setIsSessionSetupOpen(false),
   });
+
+  useEffect(() => {
+    if (!isReviewing && isPreviewZoomOpen) {
+      setIsPreviewZoomOpen(false);
+    }
+  }, [isReviewing, isPreviewZoomOpen]);
+
+  useDialogFocusTrap({
+    isOpen: Boolean(isPreviewZoomOpen && isReviewing && captured),
+    dialogRef: previewZoomDialogRef,
+    initialFocusRef: previewZoomCloseBtnRef,
+    returnFocusRef: previewZoomTriggerRef,
+    onClose: () => setIsPreviewZoomOpen(false),
+  });
+
+  useEffect(() => {
+    if (!isPreviewZoomOpen || !isReviewing) {
+      return undefined;
+    }
+    const prevOverflow = document.body.style.overflow;
+    document.body.style.overflow = 'hidden';
+    return () => {
+      document.body.style.overflow = prevOverflow;
+    };
+  }, [isPreviewZoomOpen, isReviewing]);
 
   useEffect(() => {
     if (!isSessionSetupOpen) {
@@ -4303,6 +4345,23 @@ export function PhotoBoothView({
           Updating preview…
         </span>
       ) : null}
+
+      {captured ? (
+        <button
+          ref={previewZoomTriggerRef}
+          type="button"
+          data-review-zoom-trigger="true"
+          aria-haspopup="dialog"
+          aria-expanded={isPreviewZoomOpen}
+          aria-controls="booth-review-zoom-dialog"
+          aria-label="Zoom — view full-size preview"
+          onClick={() => setIsPreviewZoomOpen(true)}
+          className="absolute right-2.5 bottom-2.5 z-10 inline-flex min-h-11 min-w-11 items-center justify-center gap-1.5 rounded-full border-2 border-[#C43670] bg-[#FBF4EB] px-3 py-1.5 text-xs font-extrabold text-[#6B1B3D] shadow-[0_2px_0_#C43670] transition-[transform,box-shadow,background-color,color] duration-150 ease-[cubic-bezier(0.16,1,0.3,1)] hover:bg-[#F3CC97] active:translate-y-[2px] active:shadow-none motion-reduce:transition-none motion-reduce:active:translate-y-0 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#FBF4EB] focus-visible:ring-2 focus-visible:ring-[#C43670]"
+        >
+          <Maximize2 className="h-3.5 w-3.5 text-[#C43670]" aria-hidden="true" />
+          <span>Zoom</span>
+        </button>
+      ) : null}
     </div>
   );
 
@@ -5137,9 +5196,9 @@ export function PhotoBoothView({
                 aria-label={
                   showMemeReviewTabsInSidebar ? 'Meme Strip Inspector' : 'Photo Booth filters'
                 }
-                className="min-w-0 overflow-hidden rounded-[24px] border-2 border-[#C43670] bg-[#FBD9E5] lg:sticky lg:top-[calc(var(--app-header-height,82px)+12px)] lg:col-start-2 lg:row-span-2 lg:row-start-1 lg:self-start"
+                className="min-w-0 overflow-hidden rounded-[24px] border-2 border-[#C43670] bg-[#FBD9E5] lg:sticky lg:top-[calc(var(--app-header-height,82px)+12px)] lg:col-start-2 lg:row-span-2 lg:row-start-1 lg:flex lg:max-h-[calc(100dvh-var(--app-header-height,82px)-24px)] lg:flex-col lg:self-start"
               >
-                <div className="flex items-center justify-between gap-2 border-b-2 border-[#C43670]/30 bg-[#FBD9E5] px-3.5 py-2.5">
+                <div className="flex shrink-0 items-center justify-between gap-2 border-b-2 border-[#C43670]/30 bg-[#FBD9E5] px-3.5 py-2.5">
                   {showMemeReviewTabsInSidebar ? (
                     <div
                       role="tablist"
@@ -5205,49 +5264,54 @@ export function PhotoBoothView({
                   )}
                 </div>
 
-                {showMemeReviewCustomizeInSidebar ? (
-                  <div
-                    id={`${sidebarTabsBaseId}-panel`}
-                    role="tabpanel"
-                    aria-labelledby={`${sidebarTabsBaseId}-tab-customize`}
-                    className="p-3.5"
-                  >
-                    <MemeReviewControls
-                      shots={capturedMemeShots}
-                      playersMode={memePlayersMode}
-                      layout={resolveLayoutForShotCount(memeLayout, capturedMemeShots.length)}
-                      onLayoutChange={setMemeLayout}
-                      frameTheme={memeFrameTheme}
-                      onFrameThemeChange={setMemeFrameTheme}
-                      showCaptions={showMemeCaptions}
-                      onShowCaptionsChange={setShowMemeCaptions}
-                      onRetakeShot={handleStartSingleShotRetake}
-                      disabled={isPersistBusy}
-                    />
-                  </div>
-                ) : showClassicSavedFilterSummary ? (
-                  <div data-saved-filter-summary="true" className="space-y-3 p-4">
-                    <div className="flex items-center gap-3">
-                      <span className="block h-12 w-16 shrink-0 overflow-hidden rounded-[16px] border-2 border-[#C43670] bg-[#1E1E20]">
-                        <FilterSwatchPreview
-                          presetId={presetId}
-                          intensity={intensity}
-                          previewUrl={captured?.swatchPreviewUrl ?? captured?.previewUrl ?? null}
-                        />
-                      </span>
-                      <div className="min-w-0">
-                        <p className="truncate text-xs font-extrabold text-[#6B1B3D]">
-                          Saved with {activeFilterSummary}
-                        </p>
-                        <p className="text-xs font-semibold text-[#6B1B3D]">
-                          Open Edit in Studio to resize or adjust this photo.
-                        </p>
+                <div
+                  data-review-inspector-scroll="true"
+                  className="lg:min-h-0 lg:flex-1 lg:overflow-y-auto"
+                >
+                  {showMemeReviewCustomizeInSidebar ? (
+                    <div
+                      id={`${sidebarTabsBaseId}-panel`}
+                      role="tabpanel"
+                      aria-labelledby={`${sidebarTabsBaseId}-tab-customize`}
+                      className="p-3.5"
+                    >
+                      <MemeReviewControls
+                        shots={capturedMemeShots}
+                        playersMode={memePlayersMode}
+                        layout={resolveLayoutForShotCount(memeLayout, capturedMemeShots.length)}
+                        onLayoutChange={setMemeLayout}
+                        frameTheme={memeFrameTheme}
+                        onFrameThemeChange={setMemeFrameTheme}
+                        showCaptions={showMemeCaptions}
+                        onShowCaptionsChange={setShowMemeCaptions}
+                        onRetakeShot={handleStartSingleShotRetake}
+                        disabled={isPersistBusy}
+                      />
+                    </div>
+                  ) : showClassicSavedFilterSummary ? (
+                    <div data-saved-filter-summary="true" className="space-y-3 p-4">
+                      <div className="flex items-center gap-3">
+                        <span className="block h-12 w-16 shrink-0 overflow-hidden rounded-[16px] border-2 border-[#C43670] bg-[#1E1E20]">
+                          <FilterSwatchPreview
+                            presetId={presetId}
+                            intensity={intensity}
+                            previewUrl={captured?.swatchPreviewUrl ?? captured?.previewUrl ?? null}
+                          />
+                        </span>
+                        <div className="min-w-0">
+                          <p className="truncate text-xs font-extrabold text-[#6B1B3D]">
+                            Saved with {activeFilterSummary}
+                          </p>
+                          <p className="text-xs font-semibold text-[#6B1B3D]">
+                            Open Edit in Studio to resize or adjust this photo.
+                          </p>
+                        </div>
                       </div>
                     </div>
-                  </div>
-                ) : (
-                  filtersControlsContent
-                )}
+                  ) : (
+                    filtersControlsContent
+                  )}
+                </div>
               </aside>
             ) : null}
 
@@ -5695,6 +5759,67 @@ export function PhotoBoothView({
               </p>
             </div>
           </div>
+          {isPreviewZoomOpen && captured ? (
+            <div
+              ref={previewZoomDialogRef}
+              id="booth-review-zoom-dialog"
+              role="dialog"
+              aria-modal="true"
+              aria-labelledby={previewZoomHeadingId}
+              className="fixed inset-0 z-50 flex flex-col bg-[#1E1E20] text-[#FBF4EB]"
+            >
+              <div className="flex shrink-0 items-center justify-between gap-3 border-b-2 border-[#C43670] bg-[#1E1E20] px-4 pt-[max(0.75rem,env(safe-area-inset-top))] pb-3">
+                <div className="min-w-0">
+                  <h2 id={previewZoomHeadingId} className="truncate text-sm font-extrabold text-[#FBF4EB]">
+                    Full-Size Preview
+                  </h2>
+                  {captureSpecsLabel ? (
+                    <p className="truncate text-xs font-semibold tabular-nums text-[#FBD9E5]">
+                      {captureSpecsLabel}
+                    </p>
+                  ) : null}
+                </div>
+                <button
+                  ref={previewZoomCloseBtnRef}
+                  type="button"
+                  aria-label="Close full-size preview"
+                  onClick={() => setIsPreviewZoomOpen(false)}
+                  className="inline-flex min-h-11 min-w-11 shrink-0 items-center justify-center gap-1.5 rounded-full border-2 border-[#C43670] bg-[#FBF4EB] px-3.5 py-1.5 text-xs font-extrabold text-[#6B1B3D] shadow-[0_2px_0_#C43670] transition-[transform,box-shadow,background-color,color] duration-150 ease-[cubic-bezier(0.16,1,0.3,1)] hover:bg-[#F3CC97] active:translate-y-[2px] active:shadow-none motion-reduce:transition-none motion-reduce:active:translate-y-0 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#FBF4EB] focus-visible:ring-2 focus-visible:ring-[#C43670]"
+                >
+                  <X className="h-4 w-4 text-[#C43670]" aria-hidden="true" />
+                  <span>Close</span>
+                </button>
+              </div>
+              <div
+                data-review-zoom-stage="true"
+                onClick={(event) => {
+                  if (event.target === event.currentTarget) {
+                    setIsPreviewZoomOpen(false);
+                  }
+                }}
+                className="flex min-h-0 flex-1 items-start justify-center overflow-auto p-4 pb-[max(1rem,env(safe-area-inset-bottom))]"
+              >
+                <img
+                  src={
+                    captured.isMemeChallenge && isComparingOriginal && hasFreshUnfilteredMemePreview
+                      ? unfilteredMemePreviewUrl
+                      : captured.previewUrl
+                  }
+                  alt={
+                    captured.isMemeChallenge
+                      ? 'Full-size Meme Challenge capture preview'
+                      : 'Full-size Photo Booth capture preview'
+                  }
+                  style={{ filter: captured.isMemeChallenge ? 'none' : displayedCssFilter }}
+                  className={
+                    captured.isMemeChallenge && captured.height > captured.width * 1.35
+                      ? 'mx-auto h-auto w-full max-w-2xl rounded-[16px] bg-[#1E1E20] object-contain'
+                      : 'my-auto h-auto max-h-full w-auto max-w-full rounded-[16px] bg-[#1E1E20] object-contain'
+                  }
+                />
+              </div>
+            </div>
+          ) : null}
         </>
       )}
     </div>

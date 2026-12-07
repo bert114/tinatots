@@ -1548,4 +1548,68 @@ describe('Photo Booth Meme Challenge', () => {
       URL.revokeObjectURL = originalRevokeObjectUrl;
     }
   });
+
+  it('preserves persisted style draft in localStorage across reload mount until Use last setup restores it', async () => {
+    mockCameraCanvasAndImages();
+    localStorage.setItem(
+      'photostudio:booth-setup-prefs:v1',
+      JSON.stringify({
+        mode: 'meme',
+        playersMode: 'solo',
+        showDuoGuide: true,
+        shotCount: 1,
+        picSource: 'builtin',
+        countdownSec: 0,
+        hasCompletedSetup: true,
+      })
+    );
+    const savedDraft = {
+      queuedMemeIds: ['photo_solo_side_eye'],
+      presetId: 'vintage',
+      intensity: 65,
+      frameTheme: 'midnight_film',
+      layout: 'vertical_strip',
+      showCaptions: false,
+      selectedAlbumId: 'alb_keep',
+    };
+    localStorage.setItem('photostudio:booth-session-draft:v1', JSON.stringify(savedDraft));
+
+    const { container } = renderBooth({ initialMode: 'classic', initialStage: 'setup' });
+
+    // Even after reload hydration runs in setup, saved style fields must NOT be clobbered to defaults
+    await waitFor(() => {
+      const current = JSON.parse(localStorage.getItem('photostudio:booth-session-draft:v1') || '{}');
+      expect(current).toMatchObject({
+        presetId: 'vintage',
+        intensity: 65,
+        frameTheme: 'midnight_film',
+        layout: 'vertical_strip',
+        showCaptions: false,
+        selectedAlbumId: 'alb_keep',
+      });
+    });
+
+    // Clicking "Use last setup" restores the filter preset & intensity into live capture and review style
+    fireEvent.click(screen.getByRole('button', { name: /Use last setup: Solo 1 Shot \(Off\)/i }));
+    const captureBtn = await screen.findByRole('button', { name: 'Capture Meme Shot' });
+    await waitFor(() => expect(captureBtn).not.toBeDisabled());
+    expect(container.querySelector('[data-active-filter-pill="true"]')).toHaveTextContent(
+      'Vintage · 65%'
+    );
+
+    fireEvent.click(captureBtn);
+    await screen.findByAltText('Meme Challenge capture preview');
+    expect(screen.getByRole('button', { name: /Midnight Film/i })).toHaveAttribute(
+      'aria-pressed',
+      'true'
+    );
+    expect(screen.getByRole('button', { name: /Vertical Strip/i })).toHaveAttribute(
+      'aria-pressed',
+      'true'
+    );
+    expect(screen.getByRole('button', { name: /Badges & Captions/i })).toHaveAttribute(
+      'aria-pressed',
+      'false'
+    );
+  });
 });

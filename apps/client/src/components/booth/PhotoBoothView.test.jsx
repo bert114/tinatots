@@ -1042,6 +1042,26 @@ describe('PhotoBoothView hardening', () => {
     expect(stickyPreview.className).toContain('[@media(max-height:540px)]:static');
     const inspectorAside = screen.getByRole('complementary', { name: 'Photo Booth filters' });
     expect(inspectorAside.className).toContain('lg:top-[calc(var(--app-header-height,82px)+12px)]');
+    expect(inspectorAside.className).toContain(
+      'lg:max-h-[calc(100dvh-var(--app-header-height,82px)-24px)]'
+    );
+    expect(
+      inspectorAside.querySelector('[data-review-inspector-scroll="true"]').className
+    ).toContain('lg:overflow-y-auto');
+
+    // Full-size zoom preview modal opens with focus trap, closes on Escape, and restores focus
+    const zoomBtn = screen.getByRole('button', { name: /Zoom — view full-size preview/i });
+    fireEvent.click(zoomBtn);
+    const zoomDialog = screen.getByRole('dialog', { name: 'Full-Size Preview' });
+    expect(zoomDialog).toHaveAttribute('aria-modal', 'true');
+    const closeZoomBtn = screen.getByRole('button', { name: 'Close full-size preview' });
+    expect(document.activeElement).toBe(closeZoomBtn);
+    expect(screen.getByAltText('Full-size Photo Booth capture preview').className).toContain(
+      'object-contain'
+    );
+    fireEvent.keyDown(window, { key: 'Escape' });
+    expect(screen.queryByRole('dialog', { name: 'Full-Size Preview' })).not.toBeInTheDocument();
+    expect(document.activeElement).toBe(zoomBtn);
 
     fireEvent.click(screen.getByRole('button', { name: 'Save to Library' }));
     expect(

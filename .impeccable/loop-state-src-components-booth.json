@@ -1,0 +1,34 @@
+{
+  "target": "apps/client/src/components/booth",
+  "round": 4,
+  "round_start_commit": "d313e3d",
+  "best_score": 28,
+  "best_p0": 0,
+  "best_p1": 4,
+  "stagnant_rounds": 1,
+  "completed_issues": [
+    "Fix upload_ ID prefix and hoist Library/Album lookup for draft hydration and Use last setup (d1cb68c)",
+    "Fix Classic Booth Review preview object-cover portrait cropping to uncropped object-contain (e02cd56)",
+    "Guard unsaved post-save exits (remove force: true) and sync album copy state (c73f1f1)",
+    "Fix tablet (768–1023px) #booth-filters-drawer 52px horizontal overflow via md:grid-cols-2 and min-w-0 (b08ecd3)",
+    "Fix sticky Review preview & sidebar clipping behind HomePage sticky header via live --app-header-height ResizeObserver sync (4511f32)",
+    "Compact mobile multi-shot split capture dock inline with shutter, pin Roll outside scroll track, and add short-landscape side-by-side split (f83c750)",
+    "Fix MemePickerPanel album empty state, zero-match search, stale preview clearing, and blank select reset (9a5d21c)",
+    "Pin upload delete Undo toast outside scroll regions with 15s timer paused on focus/hover and commit on dismiss (52fc101)",
+    "Add role=dialog aria-modal, ancestor-sibling inert, and Tab wrap on BoothFullscreenCaptureStage while preserving shortcuts (d313e3d)"
+  ],
+  "failed_attempts": [
+    {
+      "round": 4,
+      "rolled_back_to": "d313e3d",
+      "rolled_back_commits": ["598edb7", "08775a2", "e02a94a"],
+      "result": { "score": 28, "p0": 0, "p1": 4 },
+      "issues_attempted": [
+        "Preserve persisted style draft across reload before quick start (598edb7)",
+        "Skip hidden descendants inside useDialogFocusTrap (08775a2)",
+        "Add Review full-size zoom dialog and scrollable lg+ sticky inspector (e02a94a)"
+      ],
+      "reason": "No score or P0/P1 improvement (stayed at 28/40, P0: 0, P1: 4). Although all 3 fixes passed tests, lint, build, and static verification, the unanchored critique still reported 4 P1s because: (1) auto-setting memeLayout='vertical_strip' on 3-Strip/4-Strip toggled hasMutatedStyleState (and in-camera pinned upload sync + queue-clear + album scope remained open); (2) #booth-review-zoom-dialog and lg+ sidebar scroll didn't solve <lg Review burying Save below the ~740px inspector (or 2x zoom on wide landscape strips); (3) Step 2 sticky footer overlap with fixed Undo toast and capture mount/error focus + inline alertdialog inert remained open. Next attempt should use a manual-style-edit ref, add a sticky/elevated <lg Review Save bar + 2x zoom toggle, and dock Step 2 Undo inside the sticky footer."
+    }
+  ]
+}

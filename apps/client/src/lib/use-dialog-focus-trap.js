@@ -9,13 +9,37 @@ const FOCUSABLE_SELECTOR = [
   '[tabindex]:not([tabindex="-1"]):not([disabled])',
 ].join(', ');
 
-function getFocusableElements(container) {
+export function getVisibleFocusableElements(container) {
   if (!container) {
     return [];
   }
-  return Array.from(container.querySelectorAll(FOCUSABLE_SELECTOR)).filter(
-    (el) => !el.hasAttribute('disabled') && el.getAttribute('aria-hidden') !== 'true'
-  );
+  return Array.from(container.querySelectorAll(FOCUSABLE_SELECTOR)).filter((el) => {
+    if (el.hasAttribute('disabled')) {
+      return false;
+    }
+    let node = el;
+    while (node && node !== container) {
+      if (
+        node.hasAttribute('hidden') ||
+        node.hasAttribute('inert') ||
+        node.getAttribute('aria-hidden') === 'true'
+      ) {
+        return false;
+      }
+      if (typeof window.getComputedStyle === 'function') {
+        const style = window.getComputedStyle(node);
+        if (style.display === 'none' || style.visibility === 'hidden') {
+          return false;
+        }
+      }
+      node = node.parentElement;
+    }
+    return true;
+  });
+}
+
+function getFocusableElements(container) {
+  return getVisibleFocusableElements(container);
 }
 
 /**
