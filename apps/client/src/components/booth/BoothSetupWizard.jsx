@@ -494,7 +494,7 @@ export function BoothSetupWizard({
 
       {/* Main Champagne Sheet */}
       <div className="space-y-5 px-4 pt-5 pb-6 sm:px-6 sm:pt-6 sm:pb-7">
-        {setupNotice ? (
+        {setupNotice && typeof setupNotice.onUndo !== 'function' ? (
           <div
             data-setup-notice="true"
             role={setupNotice.tone === 'error' ? 'alert' : 'status'}
@@ -507,16 +507,6 @@ export function BoothSetupWizard({
               <span className="min-w-0 break-words">{setupNotice.text}</span>
             </div>
             <div className="flex shrink-0 items-center gap-1">
-              {typeof setupNotice.onUndo === 'function' ? (
-                <button
-                  type="button"
-                  onClick={() => setupNotice.onUndo()}
-                  className={`inline-flex min-h-11 items-center gap-1 rounded-full border-2 border-[#C43670] bg-[#FBF4EB] px-3 py-1 text-xs font-extrabold text-[#6B1B3D] shadow-[0_2px_0_#C43670] hover:bg-[#FBD9E5] ${PRESS_FX}`}
-                >
-                  <Undo2 className="h-3.5 w-3.5 text-[#C43670]" aria-hidden="true" />
-                  <span>{setupNotice.undoLabel || 'Undo'}</span>
-                </button>
-              ) : null}
               {typeof onDismissSetupNotice === 'function' ? (
                 <button
                   type="button"
@@ -959,6 +949,56 @@ export function BoothSetupWizard({
           </div>
         )}
       </div>
+
+      {setupNotice && typeof setupNotice.onUndo === 'function' ? (
+        <div
+          className={`pointer-events-none fixed inset-x-3 z-30 flex justify-center ${
+            resolvedStepId === 'poses'
+              ? 'bottom-[max(5.5rem,calc(4.75rem+env(safe-area-inset-bottom)))] md:bottom-[max(1.25rem,env(safe-area-inset-bottom))]'
+              : 'bottom-[max(1rem,env(safe-area-inset-bottom))]'
+          }`}
+        >
+          <div
+            data-setup-notice="true"
+            data-setup-undo-toast="true"
+            role={setupNotice.tone === 'error' ? 'alert' : 'status'}
+            onMouseEnter={() => setupNotice.onPauseTimer?.()}
+            onMouseLeave={() => setupNotice.onResumeTimer?.()}
+            onFocus={() => setupNotice.onPauseTimer?.()}
+            onBlur={(event) => {
+              if (!event.currentTarget.contains(event.relatedTarget)) {
+                setupNotice.onResumeTimer?.();
+              }
+            }}
+            className="pointer-events-auto flex w-full max-w-lg flex-wrap items-center justify-between gap-2 rounded-[16px] border-2 border-[#C43670] bg-[#F3CC97] py-1.5 pr-1.5 pl-3.5 text-xs font-bold text-[#6B1B3D] shadow-[0_2px_0_#C43670]"
+          >
+            <div className="flex min-w-0 items-center gap-2">
+              <AlertCircle className="h-4 w-4 shrink-0 text-[#6B1B3D]" aria-hidden="true" />
+              <span className="min-w-0 break-words">{setupNotice.text}</span>
+            </div>
+            <div className="flex shrink-0 items-center gap-1">
+              <button
+                type="button"
+                onClick={() => setupNotice.onUndo()}
+                className={`inline-flex min-h-11 items-center gap-1 rounded-full border-2 border-[#C43670] bg-[#FBF4EB] px-3 py-1 text-xs font-extrabold text-[#6B1B3D] shadow-[0_2px_0_#C43670] hover:bg-[#FBD9E5] ${PRESS_FX}`}
+              >
+                <Undo2 className="h-3.5 w-3.5 text-[#C43670]" aria-hidden="true" />
+                <span>{setupNotice.undoLabel || 'Undo'}</span>
+              </button>
+              {typeof onDismissSetupNotice === 'function' ? (
+                <button
+                  type="button"
+                  aria-label="Dismiss notification"
+                  onClick={onDismissSetupNotice}
+                  className={`inline-flex min-h-11 min-w-11 items-center justify-center rounded-full text-[#6B1B3D] hover:bg-[#FBF4EB]/70 ${PRESS_FX}`}
+                >
+                  <X className="h-4 w-4" aria-hidden="true" />
+                </button>
+              ) : null}
+            </div>
+          </div>
+        </div>
+      ) : null}
 
       {/* Footer Bar — sticky on mobile Step 2 so Casey always sees progress, slot-full notice & Next CTA */}
       <div

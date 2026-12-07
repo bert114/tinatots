@@ -1494,4 +1494,58 @@ describe('Photo Booth Meme Challenge', () => {
     expect(albumSelect).toHaveValue('');
     expect(screen.getByText('Choose an album above to browse its photos.')).toBeInTheDocument();
   });
+
+  it('pins upload delete Undo toast outside drawer scroll body and pauses its 15s timer on focus/hover', async () => {
+    mockCameraCanvasAndImages();
+    const originalCreateObjectUrl = URL.createObjectURL;
+    const originalRevokeObjectUrl = URL.revokeObjectURL;
+    URL.createObjectURL = vi.fn(() => 'blob:http://localhost/undo-me');
+    URL.revokeObjectURL = vi.fn();
+    vi.useFakeTimers();
+
+    try {
+      const { container } = renderBooth({ initialMode: 'meme', initialStage: 'capture' });
+      await act(async () => {
+        await vi.advanceTimersByTimeAsync(0);
+      });
+
+      fireEvent.click(container.querySelector('[data-pose-picker-trigger="true"]'));
+      fireEvent.click(screen.getByRole('tab', { name: 'Uploads' }));
+      fireEvent.change(screen.getByLabelText('Upload custom meme images'), {
+        target: { files: [new File(['abc'], 'keep_me.jpg', { type: 'image/jpeg' })] },
+      });
+      expect(screen.getAllByText('keep me').length).toBeGreaterThan(0);
+
+      fireEvent.click(screen.getByRole('button', { name: /Remove keep me/i }));
+      const pinnedRegion = container.querySelector('[data-drawer-pinned-notice="true"]');
+      const scrollBody = container.querySelector('[data-drawer-scroll-body="true"]');
+      expect(pinnedRegion).not.toBeNull();
+      expect(scrollBody.contains(pinnedRegion)).toBe(false);
+
+      const undoBtn = screen.getByRole('button', { name: 'Undo' });
+      expect(pinnedRegion.contains(undoBtn)).toBe(true);
+
+      // Still present past the old 6s cutoff
+      await act(async () => {
+        await vi.advanceTimersByTimeAsync(7000);
+      });
+      expect(screen.getByRole('button', { name: 'Undo' })).toBeInTheDocument();
+
+      // Focusing Undo pauses the 15s timer indefinitely while hovered/focused
+      fireEvent.focus(undoBtn);
+      await act(async () => {
+        await vi.advanceTimersByTimeAsync(20000);
+      });
+      expect(screen.getByRole('button', { name: 'Undo' })).toBeInTheDocument();
+
+      // Clicking Undo restores the uploaded item cleanly
+      fireEvent.click(undoBtn);
+      expect(screen.getAllByText('keep me').length).toBeGreaterThan(0);
+      expect(URL.revokeObjectURL).not.toHaveBeenCalledWith('blob:http://localhost/undo-me');
+    } finally {
+      vi.useRealTimers();
+      URL.createObjectURL = originalCreateObjectUrl;
+      URL.revokeObjectURL = originalRevokeObjectUrl;
+    }
+  });
 });

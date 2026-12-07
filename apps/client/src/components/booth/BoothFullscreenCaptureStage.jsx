@@ -422,6 +422,14 @@ export function BoothFullscreenCaptureStage({
     <div
       data-booth-notice="true"
       role={boothNotice.tone === 'error' ? 'alert' : 'status'}
+      onMouseEnter={() => boothNotice.onPauseTimer?.()}
+      onMouseLeave={() => boothNotice.onResumeTimer?.()}
+      onFocus={() => boothNotice.onPauseTimer?.()}
+      onBlur={(event) => {
+        if (!event.currentTarget.contains(event.relatedTarget)) {
+          boothNotice.onResumeTimer?.();
+        }
+      }}
       className={`pointer-events-auto flex w-full max-w-lg items-center justify-between gap-2 rounded-[16px] border-2 border-[#C43670] py-1.5 pr-1.5 pl-3.5 text-xs font-semibold text-[#6B1B3D] ${
         boothNotice.tone === 'error'
           ? 'bg-[#FBC2D6]'
@@ -949,8 +957,10 @@ export function BoothFullscreenCaptureStage({
               ) : null}
             </div>
 
-            <div className="min-h-0 flex-1 overflow-y-auto pb-[max(0.75rem,env(safe-area-inset-bottom))] md:pb-4">
-              {boothNoticeBanner ? <div className="px-3.5 pt-3">{boothNoticeBanner}</div> : null}
+            <div
+              data-drawer-scroll-body="true"
+              className="min-h-0 flex-1 overflow-y-auto pb-[max(0.75rem,env(safe-area-inset-bottom))] md:pb-4"
+            >
               {activeCaptureDrawer === 'deck' ? (
                 <div className="px-3.5 pt-3">
                   <button
@@ -969,6 +979,14 @@ export function BoothFullscreenCaptureStage({
               ) : null}
               {isFiltersDrawer ? filtersPanelElement : memePickerElement}
             </div>
+            {boothNoticeBanner ? (
+              <div
+                data-drawer-pinned-notice="true"
+                className="shrink-0 border-t-2 border-[#C43670]/25 bg-[#FBD9E5] px-3.5 pt-2.5 pb-[max(0.75rem,env(safe-area-inset-bottom))] md:pb-3"
+              >
+                {boothNoticeBanner}
+              </div>
+            ) : null}
           </aside>
         </>
       ) : null}

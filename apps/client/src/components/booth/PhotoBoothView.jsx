@@ -2084,12 +2084,55 @@ export function PhotoBoothView({
     runSpinStep();
   }
 
+  const UPLOAD_UNDO_TIMEOUT_MS = 15000;
+
+  function schedulePendingUndoUploadTimer(delayMs) {
+    const pending = pendingUndoUploadRef.current;
+    if (!pending) {
+      return;
+    }
+    if (pending.timerId !== null) {
+      clearTimeout(pending.timerId);
+    }
+    pending.isPaused = false;
+    pending.startedAt = Date.now();
+    pending.remainingMs = delayMs;
+    pending.timerId = setTimeout(() => {
+      commitPendingUndoUpload();
+      if (isMountedRef.current) {
+        setBoothNotice((prev) => (prev?.kind === 'undo-upload' ? null : prev));
+      }
+    }, delayMs);
+  }
+
+  function pausePendingUndoUpload() {
+    const pending = pendingUndoUploadRef.current;
+    if (!pending || pending.isPaused || pending.timerId === null) {
+      return;
+    }
+    clearTimeout(pending.timerId);
+    pending.timerId = null;
+    pending.isPaused = true;
+    const elapsed = Date.now() - pending.startedAt;
+    pending.remainingMs = Math.max(2000, pending.remainingMs - elapsed);
+  }
+
+  function resumePendingUndoUpload() {
+    const pending = pendingUndoUploadRef.current;
+    if (!pending || !pending.isPaused) {
+      return;
+    }
+    schedulePendingUndoUploadTimer(pending.remainingMs);
+  }
+
   function commitPendingUndoUpload() {
     if (!pendingUndoUploadRef.current) {
       return;
     }
     const { item, timerId } = pendingUndoUploadRef.current;
-    clearTimeout(timerId);
+    if (timerId !== null) {
+      clearTimeout(timerId);
+    }
     pendingUndoUploadRef.current = null;
     if (item?.id) {
       void deletePersistedUploadedMeme(item.id);
@@ -2097,6 +2140,13 @@ export function PhotoBoothView({
         URL.revokeObjectURL(item.imageUrl);
       }
     }
+  }
+
+  function handleDismissBoothNotice() {
+    if (boothNotice?.kind === 'undo-upload') {
+      commitPendingUndoUpload();
+    }
+    setBoothNotice(null);
   }
 
   function handleUndoRemovedUpload() {
@@ -2171,20 +2221,18 @@ export function PhotoBoothView({
     setChosenMemeIds(nextChosen);
     setPlannedMemeQueue((prev) => prev.filter((item) => item?.id !== memeId));
 
-    const timerId = setTimeout(() => {
-      commitPendingUndoUpload();
-      if (isMountedRef.current) {
-        setBoothNotice((prev) => (prev?.kind === 'undo-upload' ? null : prev));
-      }
-    }, 6000);
     pendingUndoUploadRef.current = {
       item: target,
       index: targetIndex,
       wasInChosenMix,
       wasSelected,
       prevPlannedQueue,
-      timerId,
+      timerId: null,
+      remainingMs: UPLOAD_UNDO_TIMEOUT_MS,
+      startedAt: Date.now(),
+      isPaused: false,
     };
+    schedulePendingUndoUploadTimer(UPLOAD_UNDO_TIMEOUT_MS);
 
     setBoothNotice({
       tone: 'info',
@@ -2192,6 +2240,8 @@ export function PhotoBoothView({
       text: `Removed "${target.title}" from Uploads.`,
       undoLabel: 'Undo',
       onUndo: handleUndoRemovedUpload,
+      onPauseTimer: pausePendingUndoUpload,
+      onResumeTimer: resumePendingUndoUpload,
     });
 
     if (wasSelected) {
@@ -4902,7 +4952,7 @@ export function PhotoBoothView({
             quickStartLabel={quickStartLabel}
             isEditingExistingSession={hasEnteredCaptureOnce}
             setupNotice={boothNotice}
-            onDismissSetupNotice={() => setBoothNotice(null)}
+            onDismissSetupNotice={handleDismissBoothNotice}
             onSelectMode={handleSwitchBoothMode}
             onSelectPlayersMode={handleMemePlayersModeChange}
             onSelectDuoGuide={(nextGuide) => setShowDuoGuide(Boolean(nextGuide))}
@@ -5002,7 +5052,7 @@ export function PhotoBoothView({
             openCaptureDrawer('deck', event?.currentTarget ?? null);
           }}
           onUseBuiltinDeck={() => handleDeckScopeChange('builtin')}
-          onDismissNotice={() => setBoothNotice(null)}
+          onDismissNotice={handleDismissBoothNotice}
         />
       ) : (
         <>
