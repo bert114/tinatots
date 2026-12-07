@@ -4184,10 +4184,10 @@ export function PhotoBoothView({
   const reviewViewfinderElement = (
     <div
       aria-busy={isPreviewBusy}
-      className={`relative w-full overflow-hidden rounded-[24px] border-2 border-[#C43670] bg-[#1E1E20] ${
+      className={`relative flex w-full items-center justify-center overflow-hidden rounded-[24px] border-2 border-[#C43670] bg-[#1E1E20] p-2.5 lg:p-3 ${
         captured?.isMemeChallenge
-          ? 'flex max-h-[34dvh] min-h-[120px] items-center justify-center p-2.5 lg:max-h-[64dvh] lg:min-h-[280px] lg:p-3'
-          : 'aspect-[4/3] max-h-[34dvh] min-h-[120px] lg:aspect-video lg:max-h-[calc(100dvh-336px)] lg:min-h-[240px]'
+          ? 'max-h-[34dvh] min-h-[120px] lg:max-h-[64dvh] lg:min-h-[280px]'
+          : 'max-h-[34dvh] min-h-[120px] lg:max-h-[calc(100dvh-336px)] lg:min-h-[240px]'
       }`}
     >
       {captured ? (
@@ -4206,7 +4206,7 @@ export function PhotoBoothView({
           className={
             captured.isMemeChallenge
               ? 'max-h-[30dvh] w-full rounded-[16px] bg-[#1E1E20] object-contain object-center lg:max-h-[58dvh]'
-              : 'h-full w-full bg-[#1E1E20] object-cover object-center'
+              : 'h-auto max-h-[30dvh] w-auto max-w-full rounded-[16px] bg-[#1E1E20] object-contain object-center lg:max-h-[calc(100dvh-364px)]'
           }
         />
       ) : null}

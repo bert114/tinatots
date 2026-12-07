@@ -465,7 +465,10 @@ describe('PhotoBoothView hardening', () => {
     fireEvent.keyDown(document.body, { key: ' ', code: 'Space' });
 
     const previewImg = await screen.findByAltText('Photo Booth capture preview');
-    expect(previewImg.className).toContain('object-cover');
+    expect(previewImg.className).toContain('object-contain');
+    expect(previewImg.className).not.toContain('object-cover');
+    expect(previewImg.parentElement.className).not.toContain('aspect-[4/3]');
+    expect(previewImg.parentElement.className).not.toContain('aspect-video');
     expect(flashEl).toHaveAttribute('data-shutter-flash', 'active');
 
     await waitFor(() => {
