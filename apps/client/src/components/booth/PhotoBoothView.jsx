@@ -5023,7 +5023,7 @@ export function PhotoBoothView({
             {/* Sticky Composite Preview + Elevated Notice Banner (clears sticky header & unsticks at 200% zoom) */}
             <div
               data-review-preview-sticky="true"
-              className="sticky top-[56px] z-[15] min-w-0 space-y-2 bg-[#FBF4EB] pb-1 sm:top-[72px] [@media(max-height:540px)]:static lg:static lg:z-auto lg:col-start-1 lg:row-start-1 lg:space-y-3 lg:bg-transparent lg:pb-0"
+              className="sticky top-[var(--app-header-height,66px)] z-[15] min-w-0 space-y-2 bg-[#FBF4EB] pt-2 pb-1 sm:top-[var(--app-header-height,82px)] [@media(max-height:540px)]:static [@media(max-height:540px)]:pt-0 lg:static lg:z-auto lg:col-start-1 lg:row-start-1 lg:space-y-3 lg:bg-transparent lg:pt-0 lg:pb-0"
             >
               {reviewViewfinderElement}
 
@@ -5083,7 +5083,7 @@ export function PhotoBoothView({
                 aria-label={
                   showMemeReviewTabsInSidebar ? 'Meme Strip Inspector' : 'Photo Booth filters'
                 }
-                className="min-w-0 overflow-hidden rounded-[24px] border-2 border-[#C43670] bg-[#FBD9E5] lg:sticky lg:top-[84px] lg:col-start-2 lg:row-span-2 lg:row-start-1 lg:self-start"
+                className="min-w-0 overflow-hidden rounded-[24px] border-2 border-[#C43670] bg-[#FBD9E5] lg:sticky lg:top-[calc(var(--app-header-height,82px)+12px)] lg:col-start-2 lg:row-span-2 lg:row-start-1 lg:self-start"
               >
                 <div className="flex items-center justify-between gap-2 border-b-2 border-[#C43670]/30 bg-[#FBD9E5] px-3.5 py-2.5">
                   {showMemeReviewTabsInSidebar ? (

@@ -1036,9 +1036,12 @@ describe('PhotoBoothView hardening', () => {
     await screen.findByAltText('Photo Booth capture preview');
 
     const stickyPreview = container.querySelector('[data-review-preview-sticky="true"]');
-    expect(stickyPreview.className).toContain('top-[56px]');
-    expect(stickyPreview.className).toContain('sm:top-[72px]');
+    expect(stickyPreview.className).toContain('top-[var(--app-header-height,66px)]');
+    expect(stickyPreview.className).toContain('sm:top-[var(--app-header-height,82px)]');
+    expect(stickyPreview.className).toContain('pt-2');
     expect(stickyPreview.className).toContain('[@media(max-height:540px)]:static');
+    const inspectorAside = screen.getByRole('complementary', { name: 'Photo Booth filters' });
+    expect(inspectorAside.className).toContain('lg:top-[calc(var(--app-header-height,82px)+12px)]');
 
     fireEvent.click(screen.getByRole('button', { name: 'Save to Library' }));
     expect(

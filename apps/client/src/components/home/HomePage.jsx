@@ -176,6 +176,32 @@ export function HomePage({ view = null, user = null, isMeLoading = false, isMeEr
   const pendingViewSwitchRef = useRef(null);
   const pendingUploadAfterSwitchRef = useRef(false);
   const stayInBoothBtnRef = useRef(null);
+  const shellRootRef = useRef(null);
+  const headerRef = useRef(null);
+
+  useEffect(() => {
+    const headerEl = headerRef.current;
+    const rootEl = shellRootRef.current;
+    if (!headerEl || !rootEl) {
+      return undefined;
+    }
+    const syncHeaderHeight = () => {
+      const nextHeight = Math.ceil(headerEl.getBoundingClientRect().height);
+      if (nextHeight > 0) {
+        rootEl.style.setProperty('--app-header-height', `${nextHeight}px`);
+      } else {
+        rootEl.style.removeProperty('--app-header-height');
+      }
+    };
+    syncHeaderHeight();
+    if (typeof ResizeObserver === 'function') {
+      const observer = new ResizeObserver(syncHeaderHeight);
+      observer.observe(headerEl);
+      return () => observer.disconnect();
+    }
+    window.addEventListener('resize', syncHeaderHeight);
+    return () => window.removeEventListener('resize', syncHeaderHeight);
+  }, [isMeError, isMeLoading, user]);
 
   const handleBoothUnsavedCaptureChange = useCallback((nextUnsaved) => {
     const flag = Boolean(nextUnsaved);
@@ -821,8 +847,14 @@ export function HomePage({ view = null, user = null, isMeLoading = false, isMeEr
     batchTrashMutation.error;
 
   return (
-    <div className="min-h-screen bg-[#FBF4EB] text-[#6B1B3D] selection:bg-[#F283AF]/40 selection:text-[#6B1B3D]">
-      <header className="sticky top-0 z-20 border-b-2 border-[#C43670] bg-[#FBD9E5]">
+    <div
+      ref={shellRootRef}
+      className="min-h-screen bg-[#FBF4EB] text-[#6B1B3D] selection:bg-[#F283AF]/40 selection:text-[#6B1B3D]"
+    >
+      <header
+        ref={headerRef}
+        className="sticky top-0 z-20 border-b-2 border-[#C43670] bg-[#FBD9E5]"
+      >
         <div className="mx-auto flex max-w-7xl flex-nowrap items-center justify-between gap-1.5 px-3 py-2 sm:gap-4 sm:px-6 sm:py-3.5">
           <div className="flex min-w-0 items-center gap-2 sm:gap-2.5">
             <img
