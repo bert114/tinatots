@@ -1011,17 +1011,19 @@ describe('HomePage Upload, Quota & Photo Gallery flow (Axios)', () => {
       expect(screen.getByRole('heading', { name: 'Pick a booth mode' })).toBeInTheDocument();
       expect(screen.queryByText('Camera permission blocked')).not.toBeInTheDocument();
       fireEvent.click(screen.getByRole('button', { name: /Classic Booth/i }));
-      expect(screen.getByRole('heading', { name: 'Set a timer' })).toBeInTheDocument();
-      fireEvent.click(screen.getByRole('button', { name: /Off.*No timer/i }));
+      fireEvent.click(screen.getByRole('button', { name: /Next: Timer & Ready/i }));
+      expect(screen.getByRole('heading', { name: 'Timer & ready' })).toBeInTheDocument();
+      fireEvent.click(screen.getByRole('button', { name: /Off.*No countdown/i }));
+      fireEvent.click(screen.getByRole('button', { name: 'Open Camera' }));
 
-      // 1. Permission error fallback shows plain-language unblock instructions + Upload fallback
+      // 1. Permission error fallback shows plain-language unblock instructions + transparent Leave Booth fallback
       await waitFor(() => {
         expect(screen.getByText('Camera permission blocked')).toBeInTheDocument();
         expect(
-          screen.getByText(/Click the camera or lock icon in your address bar/i)
+          screen.getByText(/Open your browser address bar settings.*Safari "aA".*allow camera access/i)
         ).toBeInTheDocument();
         expect(
-          screen.getByRole('button', { name: 'Upload a Photo Instead' })
+          screen.getByRole('button', { name: 'Leave Booth & Upload Photo' })
         ).toBeInTheDocument();
       });
 
@@ -1066,11 +1068,11 @@ describe('HomePage Upload, Quota & Photo Gallery flow (Axios)', () => {
         expect(screen.getByText('Downloaded image for sharing')).toBeInTheDocument();
       });
 
-      // 4. Select album and save JPEG to library
+      // 4. Select album and save JPEG to library (primary CTA reflects selected album)
       fireEvent.change(screen.getByLabelText('Album'), {
         target: { value: 'album_booth_1' },
       });
-      fireEvent.click(screen.getByRole('button', { name: 'Save to Library' }));
+      fireEvent.click(screen.getByRole('button', { name: /Save to Library · Party Booth/i }));
 
       await waitFor(() => {
         expect(

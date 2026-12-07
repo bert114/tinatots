@@ -166,4 +166,40 @@ describe('meme-compositor', () => {
     ).toBe('photostudio-meme-duo-4strip-2026-12-02-0905.webp');
     expect(MEME_FRAME_THEME_CONFIGS.blush_stationery.mutedInk).toBe('#6B1B3D');
   });
+
+  it('keeps partial 2-shot side_by_side slots balanced (<1.6:1) and scales badge font down on compact grid_2x2 cells', async () => {
+    const twoShot = computeMemeLayoutGeometry({ shotCount: 2, layout: 'side_by_side' });
+    expect(twoShot.width).toBe(1400);
+    expect(twoShot.height).toBe(1120);
+    expect(twoShot.slots).toHaveLength(2);
+    const ratio = twoShot.slots[0].memeRect.w / twoShot.slots[0].memeRect.h;
+    expect(ratio).toBeLessThan(1.6);
+
+    const { canvas, ctx } = createMockCanvas();
+    const seenFonts = [];
+    Object.defineProperty(ctx, 'font', {
+      configurable: true,
+      get() {
+        return seenFonts[seenFonts.length - 1] ?? '';
+      },
+      set(val) {
+        seenFonts.push(val);
+      },
+    });
+    const memeImage = { naturalWidth: 640, naturalHeight: 640 };
+    const rawCanvas = { width: 640, height: 480 };
+    await composeMemeChallengeToBlob({
+      shots: [
+        { meme: { title: 'One' }, memeImage, rawCanvas },
+        { meme: { title: 'Two' }, memeImage, rawCanvas },
+        { meme: { title: 'Three' }, memeImage, rawCanvas },
+        { meme: { title: 'Four' }, memeImage, rawCanvas },
+      ],
+      layout: 'grid_2x2',
+      frameTheme: 'blush_stationery',
+      playersMode: 'duo',
+      outputCanvas: canvas,
+    });
+    expect(seenFonts.some((font) => font.includes('13px'))).toBe(true);
+  });
 });

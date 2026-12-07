@@ -212,12 +212,10 @@ function buildMemeCardSvg({
   bg = '#FBF4EB',
   band = '#FBD9E5',
   accent = '#F3CC97',
-  badge = 'SOLO',
   topText = '',
   bottomText = '',
   scene = '',
 }) {
-  const safeBadge = escapeXml(badge);
   const safeTop = escapeXml(topText);
   const safeBottom = escapeXml(bottomText);
 
@@ -230,13 +228,10 @@ function buildMemeCardSvg({
     `<circle cx="554" cy="462" r="58" fill="${accent}" opacity="0.45"/>`,
     `<line x1="0" y1="128" x2="640" y2="128" stroke="${ROSE}" stroke-width="4"/>`,
     `<line x1="0" y1="516" x2="640" y2="516" stroke="${ROSE}" stroke-width="4"/>`,
-    // Corner badge
-    `<rect x="24" y="20" width="96" height="34" rx="17" fill="${accent}" stroke="${ROSE}" stroke-width="3"/>`,
-    `<text x="72" y="43" text-anchor="middle" font-family="${SVG_FONT}" font-size="16" font-weight="900" fill="${INK}" letter-spacing="1.2">${safeBadge}</text>`,
-    // Sparkles
+    // Sparkles (top-left kept open so compositor MEME / #1 MEME pill never collides)
     `<path d="M582 28 L588 42 L602 48 L588 54 L582 68 L576 54 L562 48 L576 42 Z" fill="${accent}" stroke="${ROSE}" stroke-width="3" stroke-linejoin="round"/>`,
-    // Top title
-    `<text x="320" y="96" text-anchor="middle" font-family="${SVG_FONT}" font-size="34" font-weight="900" fill="${INK}">${safeTop}</text>`,
+    // Top title (shifted lower inside band so compact top-left MEME badges never overlap)
+    `<text x="320" y="102" text-anchor="middle" font-family="${SVG_FONT}" font-size="34" font-weight="900" fill="${INK}">${safeTop}</text>`,
     // Main illustration scene
     scene,
     // Bottom caption pill
@@ -316,7 +311,6 @@ const RAW_MEME_PRESETS = [
       bg: '#FBF4EB',
       band: '#FBD9E5',
       accent: '#F3CC97',
-      badge: 'SOLO',
       topText: 'BOMBASTIC SIDE-EYE',
       bottomText: 'Turn slightly · Lock eyes sideways',
       scene: [
@@ -350,7 +344,6 @@ const RAW_MEME_PRESETS = [
       bg: '#FBF4EB',
       band: '#F3CC97',
       accent: '#F283AF',
-      badge: 'SOLO',
       topText: 'MIND BLOWN',
       bottomText: 'Hands by temples · Pop fingers out!',
       scene: [
@@ -392,7 +385,6 @@ const RAW_MEME_PRESETS = [
       bg: '#FBF4EB',
       band: '#FBD9E5',
       accent: '#F3CC97',
-      badge: 'SOLO',
       topText: 'BIG BRAIN MATH',
       bottomText: 'Finger on chin · Squint upward',
       scene: [
@@ -429,7 +421,6 @@ const RAW_MEME_PRESETS = [
       bg: '#FBF4EB',
       band: '#FBC2D6',
       accent: '#F3CC97',
-      badge: 'SOLO',
       topText: 'PLOT TWIST GASP',
       bottomText: 'Palms on cheeks · Biggest gasp!',
       scene: [
@@ -463,7 +454,6 @@ const RAW_MEME_PRESETS = [
       bg: '#FBF4EB',
       band: '#F3CC97',
       accent: '#FBD9E5',
-      badge: 'SOLO',
       topText: 'UNBOTHERED SIP',
       bottomText: 'Sip invisible tea · Raised eyebrow',
       scene: [
@@ -487,6 +477,7 @@ const RAW_MEME_PRESETS = [
   },
   {
     id: 'solo_chaos_scream',
+    conceptId: 'chaos_smile',
     title: 'Internal Screaming',
     caption: "I'm fine, totally fine",
     packId: 'solo_reactions',
@@ -496,7 +487,6 @@ const RAW_MEME_PRESETS = [
       bg: '#FBF4EB',
       band: '#FBD9E5',
       accent: '#F283AF',
-      badge: 'SOLO',
       topText: 'INTERNAL SCREAMING',
       bottomText: 'Grip your head · Smile through chaos',
       scene: [
@@ -534,7 +524,6 @@ const RAW_MEME_PRESETS = [
       bg: '#FBF4EB',
       band: '#F3CC97',
       accent: '#F283AF',
-      badge: 'SOLO',
       topText: 'SMOOTH FINGER GUNS',
       bottomText: 'Wink + Double finger guns at lens',
       scene: [
@@ -573,7 +562,6 @@ const RAW_MEME_PRESETS = [
       bg: '#FBF4EB',
       band: '#FBD9E5',
       accent: '#F3CC97',
-      badge: 'SOLO',
       topText: 'TOO COOL PEACE',
       bottomText: 'Chin up · Peace sign by one eye',
       scene: [
@@ -609,7 +597,6 @@ const RAW_MEME_PRESETS = [
       bg: '#FBF4EB',
       band: '#FBC2D6',
       accent: '#F3CC97',
-      badge: 'SOLO',
       topText: 'VICTORIAN FAINT',
       bottomText: 'Back of hand on forehead · Tilt back',
       scene: [
@@ -637,7 +624,6 @@ const RAW_MEME_PRESETS = [
       bg: '#FBF4EB',
       band: '#FBD9E5',
       accent: '#F3CC97',
-      badge: 'SOLO',
       topText: "CHEF'S KISS",
       bottomText: 'Pinched fingers by lips · Happy squint',
       scene: [
@@ -674,7 +660,6 @@ const RAW_MEME_PRESETS = [
       bg: '#FBF4EB',
       band: '#FBD9E5',
       accent: '#F3CC97',
-      badge: 'DUO',
       topText: 'THE POINTING STANDOFF',
       bottomText: 'P1 points right · P2 points left!',
       scene: [
@@ -715,7 +700,6 @@ const RAW_MEME_PRESETS = [
       bg: '#FBF4EB',
       band: '#F3CC97',
       accent: '#F283AF',
-      badge: 'DUO',
       topText: 'SPILLING THE TEA',
       bottomText: 'P1 whispers secret · P2 jaw drops!',
       scene: [
@@ -751,7 +735,6 @@ const RAW_MEME_PRESETS = [
       bg: '#FBF4EB',
       band: '#FBD9E5',
       accent: '#F3CC97',
-      badge: 'DUO',
       topText: 'TWIN SIDE-EYE',
       bottomText: 'Both cross arms · Matching side-eye',
       scene: [
@@ -786,7 +769,6 @@ const RAW_MEME_PRESETS = [
       bg: '#FBF4EB',
       band: '#FBC2D6',
       accent: '#F3CC97',
-      badge: 'DUO',
       topText: 'CAUGHT LOOKING',
       bottomText: 'P1 stares off-frame · P2 glares!',
       scene: [
@@ -825,7 +807,6 @@ const RAW_MEME_PRESETS = [
       bg: '#FBF4EB',
       band: '#F3CC97',
       accent: '#FBD9E5',
-      badge: 'DUO',
       topText: 'SECRET AGENTS',
       bottomText: 'Back-to-back · Dead-serious faces',
       scene: [
@@ -857,7 +838,6 @@ const RAW_MEME_PRESETS = [
       bg: '#FBF4EB',
       band: '#FBD9E5',
       accent: '#F3CC97',
-      badge: 'DUO',
       topText: 'SUNSHINE & DEADPAN',
       bottomText: 'P1 max happy · P2 zero expression',
       scene: [
@@ -895,7 +875,6 @@ const RAW_MEME_PRESETS = [
       bg: '#FBF4EB',
       band: '#FBD9E5',
       accent: '#F283AF',
-      badge: 'DUO',
       topText: 'HALF-HEART BESTIES',
       bottomText: 'Meet in the center to form a heart',
       scene: [
@@ -927,7 +906,6 @@ const RAW_MEME_PRESETS = [
       bg: '#FBF4EB',
       band: '#F3CC97',
       accent: '#F283AF',
-      badge: 'DUO',
       topText: 'SAME BRAINCELL GASP',
       bottomText: 'Both point at center & gasp wide!',
       scene: [
@@ -964,7 +942,6 @@ const RAW_MEME_PRESETS = [
       bg: '#FBF4EB',
       band: '#FBC2D6',
       accent: '#F3CC97',
-      badge: 'DUO',
       topText: 'THUMBS UP THROUGH PAIN',
       bottomText: 'P1 awkward thumbs up · P2 fake tear',
       scene: [
@@ -1003,7 +980,6 @@ const RAW_MEME_PRESETS = [
       bg: '#FBF4EB',
       band: '#F3CC97',
       accent: '#F283AF',
-      badge: 'DUO',
       topText: 'MISSION PASSED!',
       bottomText: 'Center fist bump or double peace!',
       scene: [
@@ -1058,8 +1034,11 @@ function normalizeManifestMeme(item) {
   const players = item.players === 'duo' ? 'duo' : item.players === 'both' ? 'both' : 'solo';
   const defaultPackId = players === 'duo' ? 'duo_photos' : 'solo_photos';
 
+  const conceptId = String(item.conceptId || '').trim();
+
   return {
     id,
+    ...(conceptId ? { conceptId } : {}),
     title,
     caption: String(item.caption || '').trim() || 'Meme Challenge',
     packId: String(item.packId || defaultPackId),

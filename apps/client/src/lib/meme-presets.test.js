@@ -38,7 +38,19 @@ describe('meme-presets catalog, manifest & Active Deck resolver', () => {
       expect(decoded).toContain('width="640"');
       expect(decoded).toContain('height="640"');
       expect(decoded.toLowerCase()).not.toContain('foreignobject');
+      // Top-left corner stays clear of baked SOLO/DUO pills so compositor MEME badges never collide
+      expect(decoded).not.toContain('<rect x="24" y="20"');
+      expect(decoded).not.toContain('>SOLO</text>');
+      expect(decoded).not.toContain('>DUO</text>');
+      // Preserves decorative top-right sparkle, top title (shifted for compact badge clearance), and bottom caption pill
+      expect(decoded).toContain('M582 28 L588 42');
+      expect(decoded).toContain('y="102"');
+      expect(decoded).toContain('y="587"');
     }
+
+    // Verified twin deduplication metadata on illustrated chaos smile preset
+    const chaosScream = MEME_PRESETS.find((m) => m.id === 'solo_chaos_scream');
+    expect(chaosScream?.conceptId).toBe('chaos_smile');
 
     expect(getMemePacksForPlayers('solo').map((p) => p.id)).toEqual([
       'solo_photos',

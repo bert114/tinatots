@@ -175,9 +175,11 @@ describe('Photo Booth Meme Challenge', () => {
     });
 
     try {
+      const onExitBooth = vi.fn();
       const { container, unmount } = renderBooth({
         initialMode: 'meme',
         albums: [sampleAlbum],
+        onExitBooth,
       });
 
       const memeCaptureBtn = await screen.findByRole('button', { name: 'Capture Meme Shot' });
@@ -194,27 +196,38 @@ describe('Photo Booth Meme Challenge', () => {
       const refImg = screen.getByAltText(/Reference meme: Suspicious Side-Eye/i);
       expect(refImg.className).toContain('object-contain');
       expect(screen.getByLabelText('Live camera preview').className).toContain('object-cover');
+      // Solo poseTip hint surfaces cleanly on MemeReferenceStage
+      expect(container.querySelector('[data-pose-tip="true"]')).not.toBeNull();
       // Active pool badge lives cleanly inside the Choose Pose drawer instead of cluttering the live canvas
       expect(container.querySelector('[data-deck-scope-badge="true"]')).toBeNull();
 
-      // Mobile timer pill cycles cleanly
-      const mobileTimerBtn = screen.getByRole('button', {
-        name: /Countdown timer: Off\. Tap to cycle/i,
-      });
-      fireEvent.click(mobileTimerBtn);
-      expect(
-        screen.getByRole('button', { name: /Countdown timer: 3s\. Tap to cycle/i })
-      ).toBeInTheDocument();
-      fireEvent.click(container.querySelector('[data-timer-pill="true"]'));
+      // Unified Timer popover/sheet opens outside cameraPane with focus trap + top-half mobile dock
+      const timerTrigger = container.querySelector('[data-timer-pill="true"]');
+      fireEvent.click(timerTrigger);
+      const timerDialog = container.querySelector('#booth-timer-popover');
+      expect(timerDialog).toHaveAttribute('role', 'dialog');
+      expect(timerDialog).toHaveAttribute('aria-modal', 'true');
+      expect(timerDialog.className).toContain('top-0');
+      fireEvent.click(screen.getByRole('button', { name: '3s' }));
+      expect(timerTrigger).toHaveTextContent('3s');
+      fireEvent.click(timerTrigger);
       fireEvent.click(screen.getByRole('button', { name: 'Off' }));
+      expect(timerTrigger).toHaveTextContent('Timer');
 
-      // Pose pill opens the Meme Deck overlay drawer with aria-modal, focus move, Tab trap, and Escape restore
+      // Pose pill opens the Meme Deck overlay drawer with canonical tab order, aria-modal, Tab trap, and Escape restore
       const poseTrigger = container.querySelector('[data-pose-picker-trigger="true"]');
       poseTrigger.focus();
       fireEvent.click(poseTrigger);
       const drawer = container.querySelector('#meme-deck-drawer');
       expect(drawer).toHaveAttribute('role', 'dialog');
       expect(drawer).toHaveAttribute('aria-modal', 'true');
+      const deckTabs = Array.from(drawer.querySelectorAll('[role="tab"]'));
+      expect(deckTabs.map((t) => t.getAttribute('data-tab-id'))).toEqual([
+        'builtin',
+        'library',
+        'uploads',
+        'custom',
+      ]);
       expect(container.querySelector('[data-deck-scope-badge="true"]')).toHaveTextContent(
         'Built-in · 6'
       );
@@ -234,9 +247,12 @@ describe('Photo Booth Meme Challenge', () => {
       expect(container.querySelector('#meme-deck-drawer')).toBeNull();
       await waitFor(() => expect(document.activeElement).toBe(poseTrigger));
 
-      // Filters pill opens Filters overlay drawer -> Reset link uses accessible Deep Berry Ink (#6B1B3D)
+      // Filters pill opens top-half Filters overlay drawer on mobile Meme Split -> Reset link uses Deep Berry Ink (#6B1B3D)
       fireEvent.click(container.querySelector('[data-filters-drawer-trigger="true"]'));
-      expect(container.querySelector('#booth-filters-drawer')).toHaveAttribute('aria-modal', 'true');
+      const filtersDrawer = container.querySelector('#booth-filters-drawer');
+      expect(filtersDrawer).toHaveAttribute('aria-modal', 'true');
+      expect(filtersDrawer.className).toContain('top-0');
+      expect(filtersDrawer.className).toContain('max-h-[50dvh]');
       fireEvent.click(screen.getByRole('button', { name: /Warm/i }));
       fireEvent.change(screen.getByLabelText('Filter Intensity'), { target: { value: '60' } });
       const resetIntensityBtn = screen.getByRole('button', {
@@ -246,7 +262,7 @@ describe('Photo Booth Meme Challenge', () => {
       expect(resetIntensityBtn.className).toContain('min-w-11');
       expect(resetIntensityBtn.className).not.toContain('text-[#C43670]');
       fireEvent.click(screen.getByRole('button', { name: 'Original' }));
-      fireEvent.click(screen.getByRole('button', { name: 'Done' }));
+      fireEvent.click(screen.getByRole('button', { name: /Done/i }));
       expect(container.querySelector('#booth-filters-drawer')).toBeNull();
 
       // Session options collapse into a single compact icon trigger + popover (Solo · 1 Shot)
@@ -255,9 +271,10 @@ describe('Photo Booth Meme Challenge', () => {
       fireEvent.click(setupTrigger);
       expect(screen.getByRole('dialog', { name: 'Session Options' })).toBeInTheDocument();
 
-      // Switch to Duo -> Duo Photo Reactions pack loads + P1|P2 guide toggles cleanly inside popover
+      // Switch to Duo -> Duo Photo Reactions pack loads + Duo P1/P2 role cues & framing guide
       fireEvent.click(screen.getByRole('button', { name: 'Duo (2)' }));
       expect(screen.getByAltText(/Reference meme: Pointing Standoff/i)).toBeInTheDocument();
+      expect(container.querySelector('[data-pose-tip="true"]')).toHaveTextContent(/P1.*P2/i);
       expect(container.querySelector('[data-duo-framing-guide="true"]')).not.toBeNull();
       expect(setupTrigger).toHaveAttribute('aria-label', expect.stringContaining('Duo · 1 Shot'));
 
@@ -290,6 +307,11 @@ describe('Photo Booth Meme Challenge', () => {
       ).not.toContain('border-2');
 
       const fileInput = screen.getByLabelText('Upload custom meme images');
+      // Invalid upload shows a dismissible uploadErrors alert
+      fireEvent.change(fileInput, {
+        target: { files: [new File(['bad'], 'readme.txt', { type: 'text/plain' })] },
+      });
+      fireEvent.click(screen.getByRole('button', { name: 'Dismiss upload errors' }));
       const uploadedFiles = [
         new File(['a'], 'cat_stare.png', { type: 'image/png' }),
         new File(['b'], 'dog_shock.jpg', { type: 'image/jpeg' }),
@@ -380,16 +402,28 @@ describe('Photo Booth Meme Challenge', () => {
         'My Mix · 2'
       );
 
-      // Load an Album inside the Library tab -> Album: Trip Memes · 2
+      // Browsing an Album inside the Library tab is non-destructive until clicking "Use this set"
       fireEvent.click(screen.getByRole('tab', { name: 'Library' }));
       fireEvent.click(screen.getByRole('button', { name: /Albums \(1\)/i }));
       fireEvent.click(screen.getByRole('button', { name: /Trip Memes/i }));
+      await screen.findByText('funny face 1');
+      expect(container.querySelector('[data-deck-scope-badge="true"]')).toHaveTextContent(
+        'My Mix · 2'
+      );
+      fireEvent.click(screen.getByRole('button', { name: 'Use this set' }));
       await waitFor(() => {
         expect(container.querySelector('[data-deck-scope-badge="true"]')).toHaveTextContent(
           'Album: Trip Memes · 2'
         );
       });
       expect(screen.getByAltText('Reference meme: funny face 1')).toBeInTheDocument();
+
+      // Close drawer and verify direct Exit button calls onExitBooth
+      fireEvent.click(screen.getByRole('button', { name: /Done/i }));
+      const exitBtn = container.querySelector('[data-exit-booth-trigger="true"]');
+      expect(exitBtn).toHaveTextContent('Exit');
+      fireEvent.click(exitBtn);
+      expect(onExitBooth).toHaveBeenCalledTimes(1);
 
       unmount();
       expect(URL.revokeObjectURL).toHaveBeenCalledWith('blob:http://localhost/meme-1');
@@ -614,10 +648,12 @@ describe('Photo Booth Meme Challenge', () => {
     expect(preview).toBeInTheDocument();
     expect(container.querySelector('[data-capture-specs="true"]')).toHaveTextContent('1280 × 840');
 
-    // Active Labels: On toggle uses standardized #F3CC97 (never invisible #FBD9E5 on #FBD9E5 card)
-    const labelsToggle = screen.getByRole('button', { name: 'Labels: On' });
+    // Active Badges & Captions: On toggle uses standardized #F3CC97 (never invisible #FBD9E5 on #FBD9E5 card)
+    const labelsToggle = screen.getByRole('button', { name: 'Badges & Captions: On' });
     expect(labelsToggle.className).toContain('bg-[#F3CC97]');
     expect(labelsToggle.className).not.toContain('bg-[#FBD9E5]');
+    // Unfiltered Review hides the "Original" pill so the composite stays unobstructed
+    expect(container.querySelector('[data-active-filter-pill="true"]')).toBeNull();
 
     // Inline New Album form flattens nested border-2 and uses #F3CC97 active trigger
     const newAlbumBtn = screen.getByRole('button', { name: 'New Album' });
@@ -687,23 +723,30 @@ describe('Photo Booth Meme Challenge', () => {
       fireEvent.click(screen.getByRole('button', { name: 'Duo (2)' }));
       expect(container.querySelector('[data-duo-framing-guide="true"]')).not.toBeNull();
 
-      // Switch to 3-Strip inside setup popover -> timer jumps to 3s, Off disables, Roulette uses #F3CC97
+      // Switch to 3-Strip inside hoisted setup popover -> timer jumps to 3s, Off disables, Different poses uses #F3CC97
+      const setupDialog = container.querySelector('#meme-session-setup-popover');
+      expect(setupDialog).toHaveAttribute('aria-modal', 'true');
+      expect(setupDialog.className).toContain('top-0');
+      expect(setupDialog.className).toContain('max-h-[50dvh]');
       fireEvent.click(screen.getByRole('button', { name: '3-Strip' }));
       expect(setupTrigger).toHaveAttribute(
         'aria-label',
-        expect.stringContaining('Duo · 3-Strip · Roulette')
+        expect.stringContaining('Duo · 3-Strip · Different poses')
       );
-      const rouletteBtn = screen.getByRole('button', { name: 'Meme Roulette' });
+      const rouletteBtn = screen.getByRole('button', { name: 'Different poses (Roulette)' });
       expect(rouletteBtn.className).toContain('bg-[#F3CC97]');
       expect(rouletteBtn.className).not.toContain('bg-[#F283AF]');
-      fireEvent.click(screen.getByRole('button', { name: 'Close session setup' }));
+      fireEvent.click(screen.getByRole('button', { name: 'Done, close session options' }));
       fireEvent.click(container.querySelector('[data-timer-pill="true"]'));
       expect(screen.getByRole('button', { name: 'Off' })).toBeDisabled();
       expect(screen.getByRole('button', { name: '3s' })).toHaveAttribute('aria-pressed', 'true');
       fireEvent.keyDown(window, { key: 'Escape' });
 
-      // Upload 3 custom meme photos via Meme Deck drawer -> Active Deck becomes Uploads · 3
+      // Upload 3 custom meme photos via Meme Deck drawer -> shows Editing Shot #1 of 3 banner
       fireEvent.click(container.querySelector('[data-pose-picker-trigger="true"]'));
+      expect(container.querySelector('[data-editing-slot-banner="true"]')).toHaveTextContent(
+        'Editing Shot #1 of 3'
+      );
       fireEvent.click(screen.getByRole('tab', { name: 'Uploads' }));
       fireEvent.change(screen.getByLabelText('Upload custom meme images'), {
         target: {
@@ -714,7 +757,7 @@ describe('Photo Booth Meme Challenge', () => {
           ],
         },
       });
-      fireEvent.click(screen.getByRole('button', { name: 'Done' }));
+      fireEvent.click(screen.getByRole('button', { name: /Done/i }));
       const expectedTitles = new Set(['custom one', 'custom two', 'custom three']);
 
       // Start strip -> Duo guide stays mounted during countdown; HUD lives in controls deck (outside overflow-hidden viewfinder)
@@ -744,7 +787,12 @@ describe('Photo Booth Meme Challenge', () => {
       await act(async () => {
         await vi.advanceTimersByTimeAsync(3000);
       });
-      expect(container.querySelector('[data-strip-intermission="true"]')).not.toBeNull();
+      // Single authoritative strip status banner (no redundant intermission overlay on reference pane)
+      expect(container.querySelector('[data-strip-intermission="true"]')).toBeNull();
+      expect(container.querySelector('[data-stage-status-pill="true"]')).toBeNull();
+      expect(container.querySelector('[data-countdown-hud="true"]')).toHaveTextContent(
+        /Got shot 1/i
+      );
 
       // Pressing Escape after Shot #1 opens confirmation and focuses Resume Strip;
       // a second Escape safely dismisses confirmation WITHOUT discarding Shot #1 (stays paused)
@@ -787,8 +835,10 @@ describe('Photo Booth Meme Challenge', () => {
       });
 
       expect(screen.getByAltText('Meme Challenge capture preview')).toBeInTheDocument();
+      // Multi-shot review clearly labels full-strip discard as Retake All
+      expect(screen.getByRole('button', { name: 'Retake All' })).toBeInTheDocument();
       const retake2Btn = screen.getByRole('button', { name: new RegExp(`Retake #2.*${shot2Alt}`, 'i') });
-      expect(retake2Btn.querySelector('img')).not.toBeNull();
+      expect(retake2Btn.querySelector('img').className).toContain('object-contain');
       fireEvent.click(retake2Btn);
       expect(container.querySelector('[data-retaking-shot-badge="true"]')).toHaveTextContent(
         'Retaking Shot #2'
@@ -846,7 +896,7 @@ describe('Photo Booth Meme Challenge', () => {
       const setupTrigger = screen.getByRole('button', { name: /Session setup:.*Solo · 1 Shot/i });
       fireEvent.click(setupTrigger);
       fireEvent.click(screen.getByRole('button', { name: '3-Strip' }));
-      fireEvent.click(screen.getByRole('button', { name: 'Close session setup' }));
+      fireEvent.click(screen.getByRole('button', { name: 'Done, close session options' }));
 
       fireEvent.click(screen.getByRole('button', { name: 'Start 3-Shot Strip' }));
       // Shot #1 succeeds -> intermission
@@ -893,5 +943,56 @@ describe('Photo Booth Meme Challenge', () => {
     expect(container.querySelector('[data-deck-scope-badge="true"]')).toHaveTextContent(
       'Uploads · 0'
     );
+  });
+
+  it('supports M/F/T/P/R capture keyboard shortcuts, Clear My Mix Undo, and Duo MEME/US caption copy', async () => {
+    mockCameraCanvasAndImages();
+    const { container } = renderBooth({ initialMode: 'meme' });
+
+    const captureBtn = await screen.findByRole('button', { name: 'Capture Meme Shot' });
+    await waitFor(() => expect(captureBtn).not.toBeDisabled());
+
+    // M toggles Mirror
+    const mirrorBtn = screen.getByRole('button', { name: 'Mirror: On' });
+    fireEvent.keyDown(window, { key: 'm' });
+    expect(screen.getByRole('button', { name: 'Mirror: Off' })).toBe(mirrorBtn);
+
+    // T toggles Timer popover and Escape closes it
+    fireEvent.keyDown(window, { key: 't' });
+    expect(container.querySelector('#booth-timer-popover')).not.toBeNull();
+    fireEvent.keyDown(document, { key: 'Escape' });
+    await waitFor(() => {
+      expect(container.querySelector('#booth-timer-popover')).toBeNull();
+    });
+
+    // F opens Filters drawer and Escape closes it
+    fireEvent.keyDown(window, { key: 'f' });
+    expect(container.querySelector('#booth-filters-drawer')).not.toBeNull();
+    fireEvent.keyDown(document, { key: 'Escape' });
+    await waitFor(() => {
+      expect(container.querySelector('#booth-filters-drawer')).toBeNull();
+    });
+
+    // P opens Choose Pose drawer; add to My Mix -> Clear My Mix -> Undo restores it
+    fireEvent.keyDown(window, { key: 'p' });
+    expect(container.querySelector('#meme-deck-drawer')).not.toBeNull();
+    const heartBtns = screen.getAllByRole('button', { name: /Add .* to My Mix/i });
+    fireEvent.click(heartBtns[0]);
+    fireEvent.click(screen.getByRole('tab', { name: /My Mix \(1\)/i }));
+    fireEvent.click(screen.getByRole('button', { name: 'Clear My Mix' }));
+    expect(screen.getByText(/Cleared 1 favorite from My Mix/i)).toBeInTheDocument();
+    fireEvent.click(screen.getByRole('button', { name: 'Undo' }));
+    expect(screen.getByRole('tab', { name: /My Mix \(1\)/i })).toBeInTheDocument();
+    fireEvent.click(screen.getByRole('button', { name: /Done/i }));
+
+    // Switch to Duo, capture 1 shot, and verify Badges & Captions helper says MEME/US (not MEME/ME)
+    fireEvent.click(container.querySelector('[data-meme-setup-trigger="true"]'));
+    fireEvent.click(screen.getByRole('button', { name: 'Duo (2)' }));
+    fireEvent.click(screen.getByRole('button', { name: /Done/i }));
+    fireEvent.click(captureBtn);
+    await screen.findByAltText('Meme Challenge capture preview');
+    expect(
+      screen.getByText(/Shows MEME\/US tags and pose captions on your photo\./i)
+    ).toBeInTheDocument();
   });
 });

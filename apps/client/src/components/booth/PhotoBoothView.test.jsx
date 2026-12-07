@@ -306,8 +306,9 @@ describe('PhotoBoothView hardening', () => {
     const stageHeading = screen.getByRole('heading', { level: 2, name: 'Photo Booth' });
     expect(stageHeading).toBeInTheDocument();
     expect(stageHeading.className).toContain('sr-only');
-    const connectingPill = container.querySelector('[data-stage-status-pill="true"]');
-    expect(connectingPill).toHaveTextContent('Connecting camera');
+    // Loading state uses a single centered status card (no duplicate top-bar pill)
+    expect(container.querySelector('[data-stage-status-pill="true"]')).toBeNull();
+    expect(screen.getByRole('status')).toHaveTextContent('Starting camera...');
     const liveRegion = container.querySelector('[aria-live="polite"]');
     expect(liveRegion).not.toBeNull();
     expect(liveRegion.textContent).toBe('');
@@ -613,10 +614,10 @@ describe('PhotoBoothView hardening', () => {
     const onUploadInstead = vi.fn();
     renderBooth({ albums: [], onUploadInstead });
 
-    // 1. NotFoundError -> plain language + perched stationery camera accent + Upload a Photo Instead fallback
+    // 1. NotFoundError -> plain language + perched stationery camera accent + transparent Leave Booth fallback
     expect(await screen.findByText('No camera detected')).toBeInTheDocument();
     expect(document.querySelector('[data-stationery-accent="camera"]')).not.toBeNull();
-    fireEvent.click(screen.getByRole('button', { name: 'Upload a Photo Instead' }));
+    fireEvent.click(screen.getByRole('button', { name: 'Leave Booth & Upload Photo' }));
     expect(onUploadInstead).toHaveBeenCalledTimes(1);
 
     // 2. NotReadableError -> busy in another app
@@ -815,8 +816,27 @@ describe('PhotoBoothView hardening', () => {
       customDate: '2026-11-30T00:00:00.000Z',
     });
 
-    // Save photo -> saves directly into newly created album
-    fireEvent.click(screen.getByRole('button', { name: 'Save to Library' }));
+    // Elevated notice sits directly beneath the sticky preview wrapper, and unfiltered Review hides Original pill
+    const stickyPreviewWrap = document.querySelector('[data-review-preview-sticky="true"]');
+    expect(stickyPreviewWrap).not.toBeNull();
+    expect(stickyPreviewWrap.contains(document.querySelector('[data-booth-notice="true"]'))).toBe(true);
+    expect(document.querySelector('[data-active-filter-pill="true"]')).toBeNull();
+
+    // Filtering triggers Updating preview... busy state and displays the active filter pill
+    fireEvent.click(screen.getByRole('button', { name: /Warm/i }));
+    expect(document.querySelector('[data-recompositing-indicator="true"]')).toHaveTextContent(
+      'Updating preview…'
+    );
+    expect(document.querySelector('[data-active-filter-pill="true"]')).toHaveTextContent(
+      /Warm · 100%/i
+    );
+    fireEvent.click(screen.getByRole('button', { name: 'Original' }));
+
+    // Save photo -> primary CTA reflects the newly selected album target directly
+    const saveWithAlbumBtn = screen.getByRole('button', {
+      name: /Save to Library · Graduation Night/i,
+    });
+    fireEvent.click(saveWithAlbumBtn);
     await waitFor(() => {
       expect(
         screen.getByText('Saved to your library and added to "Graduation Night 🎉".')
@@ -994,5 +1014,28 @@ describe('PhotoBoothView hardening', () => {
     } finally {
       vi.useRealTimers();
     }
+  });
+
+  it('sanitizes raw network errors into plain guidance and offsets sticky review below the app header', async () => {
+    mockWorkingCameraAndCanvas();
+    axios.defaults.adapter = vi.fn(async () => {
+      throw new Error('Network Error');
+    });
+
+    const { container } = renderBooth();
+    const captureBtn = await screen.findByRole('button', { name: 'Capture Photo' });
+    await waitFor(() => expect(captureBtn).not.toBeDisabled());
+    fireEvent.click(captureBtn);
+    await screen.findByAltText('Photo Booth capture preview');
+
+    const stickyPreview = container.querySelector('[data-review-preview-sticky="true"]');
+    expect(stickyPreview.className).toContain('top-[56px]');
+    expect(stickyPreview.className).toContain('sm:top-[72px]');
+    expect(stickyPreview.className).toContain('[@media(max-height:540px)]:static');
+
+    fireEvent.click(screen.getByRole('button', { name: 'Save to Library' }));
+    expect(
+      await screen.findByText('Check your internet connection and try again.')
+    ).toBeInTheDocument();
   });
 });

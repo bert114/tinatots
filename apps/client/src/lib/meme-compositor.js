@@ -179,14 +179,15 @@ export function computeMemeLayoutGeometry({ shotCount = 1, layout = 'side_by_sid
   }
 
   if (resolvedLayout === 'side_by_side') {
-    const width = count >= 4 ? 1920 : 1680;
-    const height = count >= 4 ? 1020 : 1060;
+    const isPair = count === 2;
+    const width = count >= 4 ? 1920 : isPair ? 1400 : 1680;
+    const height = count >= 4 ? 1020 : isPair ? 1120 : 1060;
     const headerHeight = 110;
     const footerHeight = 88;
-    const padX = count >= 4 ? 56 : 54;
-    const gapX = count >= 4 ? 28 : 36;
+    const padX = count >= 4 ? 56 : isPair ? 64 : 54;
+    const gapX = count >= 4 ? 28 : isPair ? 40 : 36;
     const colW = Math.floor((width - padX * 2 - gapX * (count - 1)) / count);
-    const slotH = count >= 4 ? 356 : 374;
+    const slotH = count >= 4 ? 356 : isPair ? 416 : 374;
     const topY = headerHeight + 22;
     const captionY = topY + slotH + 8;
     const bottomY = captionY + 42;
@@ -338,23 +339,62 @@ function fillRoundedBox(ctx, x, y, w, h, radius, fillStyle, strokeStyle = null, 
   }
 }
 
-function drawBadgePill(ctx, { x, y, text, bg, ink, border }) {
+function drawBadgePill(ctx, { x, y, text, bg, ink, border, compact = false }) {
   if (typeof ctx.fillText !== 'function') {
     return;
   }
-  const fontSize = 18;
+  const fontSize = compact ? 13 : 18;
+  const pillH = compact ? 24 : 32;
+  const minW = compact ? 58 : 76;
+  const padX = compact ? 18 : 26;
+  const radius = Math.round(pillH / 2);
   ctx.save?.();
   try {
     ctx.font = `900 ${fontSize}px ${CANVAS_FONT_FAMILY}`;
     const measured =
-      typeof ctx.measureText === 'function' ? ctx.measureText(text).width : text.length * 11;
-    const pillW = Math.max(76, Math.round(measured + 28));
-    const pillH = 34;
-    fillRoundedBox(ctx, x, y, pillW, pillH, 17, bg, border, 3);
+      typeof ctx.measureText === 'function'
+        ? ctx.measureText(text).width
+        : text.length * (compact ? 8 : 11);
+    const pillW = Math.max(minW, Math.round(measured + padX));
+    fillRoundedBox(ctx, x, y, pillW, pillH, radius, bg, border, compact ? 2 : 3);
     ctx.fillStyle = ink;
     ctx.textAlign = 'center';
     ctx.textBaseline = 'middle';
-    ctx.fillText(text, x + pillW / 2, y + pillH / 2 + 1);
+    ctx.fillText(text, x + pillW / 2, y + pillH / 2 + 0.5);
+  } finally {
+    ctx.restore?.();
+  }
+}
+
+function drawFourPointSparkle(ctx, cx, cy, outerR, fill, stroke) {
+  if (
+    typeof ctx.beginPath !== 'function' ||
+    typeof ctx.moveTo !== 'function' ||
+    typeof ctx.lineTo !== 'function'
+  ) {
+    return;
+  }
+  const innerR = outerR * 0.34;
+  ctx.save?.();
+  try {
+    ctx.beginPath();
+    for (let i = 0; i < 8; i += 1) {
+      const r = i % 2 === 0 ? outerR : innerR;
+      const angle = (i * Math.PI) / 4 - Math.PI / 2;
+      const px = cx + Math.cos(angle) * r;
+      const py = cy + Math.sin(angle) * r;
+      if (i === 0) {
+        ctx.moveTo(px, py);
+      } else {
+        ctx.lineTo(px, py);
+      }
+    }
+    ctx.closePath?.();
+    ctx.fillStyle = fill;
+    ctx.fill?.();
+    ctx.strokeStyle = stroke;
+    ctx.lineWidth = 2;
+    ctx.stroke?.();
   } finally {
     ctx.restore?.();
   }
@@ -622,6 +662,13 @@ export async function composeMemeChallengeToBlob({
 
     if (theme.sprockets) {
       drawFilmSprockets(ctx, geometry.width, geometry.height, '#3B3B42');
+    } else if (frameTheme === 'blush_stationery') {
+      const headerCy = geometry.headerHeight / 2;
+      const footerCy = footerY + geometry.footerHeight / 2;
+      drawFourPointSparkle(ctx, 48, headerCy, 14, theme.badgeMemeBg, theme.border);
+      drawFourPointSparkle(ctx, geometry.width - 48, headerCy, 14, theme.badgeMemeBg, theme.border);
+      drawFourPointSparkle(ctx, 48, footerCy, 11, theme.badgeMemeBg, theme.border);
+      drawFourPointSparkle(ctx, geometry.width - 48, footerCy, 11, theme.badgeMemeBg, theme.border);
     }
 
     // Header title
@@ -675,21 +722,25 @@ export async function composeMemeChallengeToBlob({
 
       if (showCaptions) {
         const prefix = shots.length > 1 ? `#${slot.index + 1} ` : '';
+        const isCompactSlot = slot.memeRect.w < 430 || slot.memeRect.h < 430;
+        const badgeInset = isCompactSlot ? 8 : 12;
         drawBadgePill(ctx, {
-          x: slot.memeRect.x + 14,
-          y: slot.memeRect.y + 14,
+          x: slot.memeRect.x + badgeInset,
+          y: slot.memeRect.y + badgeInset,
           text: `${prefix}MEME`,
           bg: theme.badgeMemeBg,
           ink: theme.badgeMemeInk,
           border: theme.border,
+          compact: isCompactSlot,
         });
         drawBadgePill(ctx, {
-          x: slot.photoRect.x + 14,
-          y: slot.photoRect.y + 14,
+          x: slot.photoRect.x + badgeInset,
+          y: slot.photoRect.y + badgeInset,
           text: `${prefix}${photoBadgeLabel}`,
           bg: theme.badgePhotoBg,
           ink: theme.badgePhotoInk,
           border: theme.border,
+          compact: isCompactSlot,
         });
 
         const captionTitle = shot.meme?.title || `Pose #${slot.index + 1}`;

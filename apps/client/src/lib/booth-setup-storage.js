@@ -88,18 +88,15 @@ export function saveBoothSetupPreferences(prefs = {}, storageImpl = globalThis.l
 }
 
 /**
- * Returns the ordered setup steps relevant to the active booth choices:
+ * Returns the ordered setup steps relevant to the active booth mode:
  * - Classic Booth: mode -> timer (2 steps)
- * - Meme Solo: mode -> players -> shots -> pick_pics -> preview -> timer (6 steps)
- * - Meme Duo: mode -> players -> duo_guide -> shots -> pick_pics -> preview -> timer (7 steps)
+ * - Meme Challenge (Solo or Duo): mode -> poses -> timer (3 steps)
  */
-export function getBoothSetupSteps({ mode = 'classic', playersMode = 'solo' } = {}) {
+export function getBoothSetupSteps({ mode = 'classic' } = {}) {
   if (mode !== 'meme') {
     return ['mode', 'timer'];
   }
-  return playersMode === 'duo'
-    ? ['mode', 'players', 'duo_guide', 'shots', 'pick_pics', 'preview', 'timer']
-    : ['mode', 'players', 'shots', 'pick_pics', 'preview', 'timer'];
+  return ['mode', 'poses', 'timer'];
 }
 
 /** Formats concise timer text for setup summary chips and Quick Start labels. */
@@ -131,4 +128,64 @@ export function formatQuickStartLabel(prefs, { fallbackMode = 'classic' } = {}) 
   }
 
   return `Use last setup: Classic (${timerLabel})`;
+}
+
+const SESSION_DRAFT_STORAGE_KEY = 'photostudio:booth-session-draft:v1';
+
+/** Loads persisted session extras (queued pose IDs, style prefs) for reload resilience & Use last setup. */
+export function loadBoothSessionDraft(storageImpl = globalThis.localStorage) {
+  try {
+    if (!storageImpl || typeof storageImpl.getItem !== 'function') {
+      return null;
+    }
+    const raw = storageImpl.getItem(SESSION_DRAFT_STORAGE_KEY);
+    if (!raw) {
+      return null;
+    }
+    const parsed = JSON.parse(raw);
+    if (!parsed || typeof parsed !== 'object') {
+      return null;
+    }
+    return {
+      queuedMemeIds: Array.isArray(parsed.queuedMemeIds)
+        ? parsed.queuedMemeIds.filter((id) => typeof id === 'string' && id.trim().length > 0).slice(0, 4)
+        : [],
+      presetId: typeof parsed.presetId === 'string' && parsed.presetId ? parsed.presetId : 'original',
+      intensity: Number.isFinite(Number(parsed.intensity))
+        ? Math.min(100, Math.max(0, Number(parsed.intensity)))
+        : 100,
+      frameTheme: typeof parsed.frameTheme === 'string' ? parsed.frameTheme : 'blush_stationery',
+      layout: typeof parsed.layout === 'string' ? parsed.layout : 'side_by_side',
+      showCaptions: typeof parsed.showCaptions === 'boolean' ? parsed.showCaptions : true,
+      selectedAlbumId: typeof parsed.selectedAlbumId === 'string' ? parsed.selectedAlbumId : '',
+    };
+  } catch {
+    return null;
+  }
+}
+
+/** Saves optional booth session draft (queued pose IDs & style preferences) safely to localStorage. */
+export function saveBoothSessionDraft(draft = {}, storageImpl = globalThis.localStorage) {
+  try {
+    if (!storageImpl || typeof storageImpl.setItem !== 'function') {
+      return false;
+    }
+    const payload = {
+      queuedMemeIds: Array.isArray(draft.queuedMemeIds)
+        ? draft.queuedMemeIds.filter((id) => typeof id === 'string' && id.trim().length > 0).slice(0, 4)
+        : [],
+      presetId: typeof draft.presetId === 'string' && draft.presetId ? draft.presetId : 'original',
+      intensity: Number.isFinite(Number(draft.intensity))
+        ? Math.min(100, Math.max(0, Number(draft.intensity)))
+        : 100,
+      frameTheme: typeof draft.frameTheme === 'string' ? draft.frameTheme : 'blush_stationery',
+      layout: typeof draft.layout === 'string' ? draft.layout : 'side_by_side',
+      showCaptions: typeof draft.showCaptions === 'boolean' ? draft.showCaptions : true,
+      selectedAlbumId: typeof draft.selectedAlbumId === 'string' ? draft.selectedAlbumId : '',
+    };
+    storageImpl.setItem(SESSION_DRAFT_STORAGE_KEY, JSON.stringify(payload));
+    return true;
+  } catch {
+    return false;
+  }
 }

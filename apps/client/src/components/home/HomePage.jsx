@@ -1292,6 +1292,9 @@ export function HomePage({ view = null, user = null, isMeLoading = false, isMeEr
               onViewInLibrary={() => {
                 handleSelectView('library', { force: true });
               }}
+              onExitBooth={() => {
+                handleSelectView('library');
+              }}
               onUploadInstead={() => {
                 handleSelectView('library', { force: true });
                 openShelfPanel('upload');
