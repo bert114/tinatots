@@ -359,6 +359,14 @@ const PRIMARY_BTN = `inline-flex min-h-11 items-center gap-2 rounded-[16px] bord
 
 const DESTRUCTIVE_BTN = `inline-flex min-h-11 items-center gap-1.5 rounded-[14px] border-2 border-[#C43670] bg-[#FBC2D6] px-3.5 py-2 text-xs font-extrabold text-[#6B1B3D] shadow-[0_2px_0_#C43670] hover:bg-[#F283AF] disabled:hover:bg-[#FBC2D6] ${PRESS_FX}`;
 
+function isUploadedMemeId(id) {
+  return typeof id === 'string' && id.startsWith('upload_');
+}
+
+function isLibraryMemeId(id) {
+  return typeof id === 'string' && id.startsWith('library_');
+}
+
 export function PhotoBoothView({
   albums = [],
   initialMode = 'classic',
@@ -436,9 +444,10 @@ export function PhotoBoothView({
   const initialDeckPrefs = useMemo(() => loadDeckPreferences(), []);
   const initialSetupPrefs = useMemo(() => loadBoothSetupPreferences(), []);
   const initialSessionDraft = useMemo(() => loadBoothSessionDraft(), []);
-  const pendingDraftQueueIdsRef = useRef(
+  const [pendingDraftQueueIds, setPendingDraftQueueIds] = useState(() =>
     initialSessionDraft?.queuedMemeIds?.length ? [...initialSessionDraft.queuedMemeIds] : []
   );
+  const [manifestHydrated, setManifestHydrated] = useState(false);
   const prevInitialModeRef = useRef(initialMode);
   const [savedSetupPrefs, setSavedSetupPrefs] = useState(() => initialSetupPrefs);
   const [boothStage, setBoothStage] = useState(() =>
@@ -465,7 +474,9 @@ export function PhotoBoothView({
   const [customMemes, setCustomMemes] = useState([]);
   const [uploadsHydrated, setUploadsHydrated] = useState(false);
   const [libraryMemes, setLibraryMemes] = useState([]);
-  const [selectedMemeAlbumId, setSelectedMemeAlbumId] = useState('');
+  const [selectedMemeAlbumId, setSelectedMemeAlbumId] = useState(
+    () => initialSessionDraft?.selectedAlbumId || ''
+  );
   const [selectedMemeAlbumTitle, setSelectedMemeAlbumTitle] = useState('');
   const [albumMemePhotos, setAlbumMemePhotos] = useState([]);
   const [selectedMeme, setSelectedMeme] = useState(() =>
@@ -799,11 +810,17 @@ export function PhotoBoothView({
 
   useEffect(() => {
     let active = true;
-    void loadSystemMemeManifest().then((loaded) => {
-      if (active && isMountedRef.current && Array.isArray(loaded) && loaded.length > 0) {
-        setSystemMemes(loaded);
-      }
-    });
+    void loadSystemMemeManifest()
+      .then((loaded) => {
+        if (active && isMountedRef.current && Array.isArray(loaded) && loaded.length > 0) {
+          setSystemMemes(loaded);
+        }
+      })
+      .finally(() => {
+        if (active && isMountedRef.current) {
+          setManifestHydrated(true);
+        }
+      });
     void loadPersistedUploadedMemes().then((restored) => {
       if (!active || !isMountedRef.current) {
         if (typeof URL.revokeObjectURL === 'function') {
@@ -829,15 +846,20 @@ export function PhotoBoothView({
     };
   }, []);
 
-  const pendingDraftHasLibrary = pendingDraftQueueIdsRef.current.some((id) =>
-    id.startsWith('library_')
-  );
+  const pendingDraftHasLibrary = pendingDraftQueueIds.some(isLibraryMemeId);
+  const pendingDraftHasUpload = pendingDraftQueueIds.some(isUploadedMemeId);
+  const isMemeContextActive =
+    isMemeMode ||
+    (savedSetupPrefs.hasCompletedSetup && savedSetupPrefs.mode === 'meme') ||
+    pendingDraftHasLibrary;
+  const hasPhotosListApi = typeof api?.photos?.list === 'function';
   const shouldHoistLibraryQuery = Boolean(
-    typeof api?.photos?.list === 'function' &&
-      isMemeMode &&
+    hasPhotosListApi &&
+      isMemeContextActive &&
       (deckScope === 'library' ||
         wizardPicSource === 'library' ||
-        chosenMemeIds.some((id) => id.startsWith('library_')) ||
+        (savedSetupPrefs.hasCompletedSetup && savedSetupPrefs.picSource === 'library') ||
+        chosenMemeIds.some(isLibraryMemeId) ||
         pendingDraftHasLibrary)
   );
   const hoistedLibraryQuery = useQuery({
@@ -848,52 +870,132 @@ export function PhotoBoothView({
     retry: false,
   });
 
-  useEffect(() => {
+  const hoistedLibraryEntries = useMemo(() => {
     const photos = hoistedLibraryQuery.data?.photos;
-    if (!Array.isArray(photos)) {
-      return;
-    }
-    const entries = photos.map(createLibraryMemeEntry).filter(Boolean);
-    setLibraryMemes((prev) => {
-      const prevIds = prev.map((item) => item.id).join(',');
-      const nextIds = entries.map((item) => item.id).join(',');
-      return prevIds === nextIds ? prev : entries;
-    });
+    return Array.isArray(photos) ? photos.map(createLibraryMemeEntry).filter(Boolean) : [];
   }, [hoistedLibraryQuery.data]);
 
   useEffect(() => {
-    const draftIds = pendingDraftQueueIdsRef.current;
-    if (hasUserEditedQueueRef.current || draftIds.length === 0) {
+    if (!Array.isArray(hoistedLibraryQuery.data?.photos)) {
+      return;
+    }
+    setLibraryMemes((prev) => {
+      const prevIds = prev.map((item) => item.id).join(',');
+      const nextIds = hoistedLibraryEntries.map((item) => item.id).join(',');
+      return prevIds === nextIds ? prev : hoistedLibraryEntries;
+    });
+  }, [hoistedLibraryQuery.data, hoistedLibraryEntries]);
+
+  const shouldHoistAlbumQuery = Boolean(
+    typeof api?.albums?.getById === 'function' &&
+      selectedMemeAlbumId &&
+      (pendingDraftHasLibrary ||
+        (isMemeMode && deckScope === 'album') ||
+        (isMemeContextActive && chosenMemeIds.some(isLibraryMemeId)))
+  );
+  const hoistedAlbumQuery = useQuery({
+    queryKey: ['album', 'meme-challenge-deck', selectedMemeAlbumId],
+    queryFn: () => api.albums.getById(selectedMemeAlbumId),
+    enabled: shouldHoistAlbumQuery,
+    staleTime: 60_000,
+    retry: false,
+  });
+
+  const hoistedAlbumEntries = useMemo(() => {
+    const photos = hoistedAlbumQuery.data?.photos;
+    if (!Array.isArray(photos) || !selectedMemeAlbumId) {
+      return [];
+    }
+    return photos
+      .filter((photo) => !photo.isTrashed)
+      .map(createLibraryMemeEntry)
+      .filter(Boolean);
+  }, [hoistedAlbumQuery.data, selectedMemeAlbumId]);
+
+  useEffect(() => {
+    if (!Array.isArray(hoistedAlbumQuery.data?.photos) || !selectedMemeAlbumId) {
+      return;
+    }
+    setAlbumMemePhotos((prev) => {
+      const prevIds = prev.map((item) => item.id).join(',');
+      const nextIds = hoistedAlbumEntries.map((item) => item.id).join(',');
+      return prevIds === nextIds ? prev : hoistedAlbumEntries;
+    });
+    const albumTitle = hoistedAlbumQuery.data?.album?.title || '';
+    if (albumTitle) {
+      setSelectedMemeAlbumTitle((prev) => (prev === albumTitle ? prev : albumTitle));
+    }
+  }, [hoistedAlbumQuery.data, hoistedAlbumEntries, selectedMemeAlbumId]);
+
+  useEffect(() => {
+    if (hasUserEditedQueueRef.current || pendingDraftQueueIds.length === 0) {
       return;
     }
     const lookup = new Map();
-    for (const item of [...systemMemes, ...customMemes, ...libraryMemes]) {
+    for (const item of [
+      ...systemMemes,
+      ...customMemes,
+      ...libraryMemes,
+      ...hoistedLibraryEntries,
+      ...albumMemePhotos,
+      ...hoistedAlbumEntries,
+    ]) {
       if (item?.id) {
         lookup.set(item.id, item);
       }
     }
-    const resolved = draftIds.map((id) => lookup.get(id)).filter(Boolean);
+    const resolved = pendingDraftQueueIds.map((id) => lookup.get(id)).filter(Boolean);
     if (resolved.length > 0) {
-      setPlannedMemeQueue(resolved);
+      setPlannedMemeQueue((prev) => {
+        const prevIds = prev.map((item) => item?.id).join(',');
+        const nextIds = resolved.map((item) => item.id).join(',');
+        return prevIds === nextIds ? prev : resolved;
+      });
       setSelectedMeme((prev) => prev ?? resolved[0]);
     }
-    const waitingOnUploads = !uploadsHydrated && draftIds.some((id) => id.startsWith('custom_'));
+    const unresolvedIds = pendingDraftQueueIds.filter((id) => !lookup.has(id));
+    const waitingOnManifest =
+      !manifestHydrated &&
+      unresolvedIds.some((id) => !isUploadedMemeId(id) && !isLibraryMemeId(id));
+    const waitingOnUploads = !uploadsHydrated && unresolvedIds.some(isUploadedMemeId);
+    const hasUnresolvedLibrary = unresolvedIds.some(isLibraryMemeId);
     const waitingOnLibrary =
-      libraryMemes.length === 0 &&
+      hasUnresolvedLibrary &&
       shouldHoistLibraryQuery &&
-      (hoistedLibraryQuery.isLoading || hoistedLibraryQuery.isFetching) &&
-      draftIds.some((id) => id.startsWith('library_'));
-    if (resolved.length === draftIds.length || (!waitingOnUploads && !waitingOnLibrary)) {
-      pendingDraftQueueIdsRef.current = [];
+      (hoistedLibraryQuery.isPending || hoistedLibraryQuery.isFetching);
+    const waitingOnAlbum =
+      hasUnresolvedLibrary &&
+      shouldHoistAlbumQuery &&
+      (hoistedAlbumQuery.isPending || hoistedAlbumQuery.isFetching);
+    const waitingOnLibraryActivation =
+      hasUnresolvedLibrary && !shouldHoistLibraryQuery && hasPhotosListApi;
+    if (
+      unresolvedIds.length === 0 ||
+      (!waitingOnManifest &&
+        !waitingOnUploads &&
+        !waitingOnLibrary &&
+        !waitingOnAlbum &&
+        !waitingOnLibraryActivation)
+    ) {
+      setPendingDraftQueueIds([]);
     }
   }, [
+    pendingDraftQueueIds,
     systemMemes,
     customMemes,
     libraryMemes,
+    hoistedLibraryEntries,
+    albumMemePhotos,
+    hoistedAlbumEntries,
+    manifestHydrated,
     uploadsHydrated,
     shouldHoistLibraryQuery,
-    hoistedLibraryQuery.isLoading,
+    hasPhotosListApi,
+    hoistedLibraryQuery.isPending,
     hoistedLibraryQuery.isFetching,
+    shouldHoistAlbumQuery,
+    hoistedAlbumQuery.isPending,
+    hoistedAlbumQuery.isFetching,
   ]);
 
   useEffect(() => {
@@ -909,8 +1011,14 @@ export function PhotoBoothView({
     if (!hasCustomDraftState) {
       return;
     }
+    const preserveUnresolvedDraftIds =
+      !hasUserEditedQueueRef.current &&
+      pendingDraftQueueIds.length > 0 &&
+      plannedMemeQueue.length < pendingDraftQueueIds.length;
     saveBoothSessionDraft({
-      queuedMemeIds: plannedMemeQueue.map((item) => item?.id).filter(Boolean),
+      queuedMemeIds: preserveUnresolvedDraftIds
+        ? pendingDraftQueueIds
+        : plannedMemeQueue.map((item) => item?.id).filter(Boolean),
       presetId,
       intensity,
       frameTheme: memeFrameTheme,
@@ -920,6 +1028,7 @@ export function PhotoBoothView({
     });
   }, [
     hasEnteredCaptureOnce,
+    pendingDraftQueueIds,
     plannedMemeQueue,
     presetId,
     intensity,
@@ -1419,6 +1528,7 @@ export function PhotoBoothView({
     pickedPics: nextPickedPics = null,
     countdownSec: nextSec,
     layoutOverride = null,
+    preservePendingDraftHydration = false,
   }) {
     const normalizedMode = nextMode === 'meme' ? 'meme' : 'classic';
     const normalizedPlayers = nextPlayers === 'duo' ? 'duo' : 'solo';
@@ -1449,7 +1559,12 @@ export function PhotoBoothView({
       const cleanPicked = Array.isArray(nextPickedPics)
         ? nextPickedPics.filter(Boolean).slice(0, normalizedShotCount)
         : [];
-      hasUserEditedQueueRef.current = true;
+      if (preservePendingDraftHydration) {
+        hasUserEditedQueueRef.current = false;
+      } else {
+        hasUserEditedQueueRef.current = true;
+        setPendingDraftQueueIds([]);
+      }
       if (cleanPicked.length > 0) {
         setPlannedMemeQueue(cleanPicked);
         setFocusedQueueSlot(0);
@@ -1502,6 +1617,7 @@ export function PhotoBoothView({
           ? 3
           : savedSetupPrefs.countdownSec;
       let restoredQueue = plannedMemeQueue;
+      let shouldDeferDraftHydration = false;
       if (draft) {
         if (
           draft.presetId &&
@@ -1515,17 +1631,56 @@ export function PhotoBoothView({
             setMemeFrameTheme(draft.frameTheme);
           }
           setShowMemeCaptions(draft.showCaptions);
-          if (restoredQueue.length === 0 && draft.queuedMemeIds.length > 0) {
+          if (draft.selectedAlbumId && selectedMemeAlbumId !== draft.selectedAlbumId) {
+            setSelectedMemeAlbumId(draft.selectedAlbumId);
+          }
+          const targetDraftIds = draft.queuedMemeIds.slice(0, targetShotCount);
+          if (restoredQueue.length < targetDraftIds.length && targetDraftIds.length > 0) {
             const lookup = new Map();
-            for (const item of [...systemMemes, ...customMemes, ...libraryMemes]) {
+            for (const item of [
+              ...systemMemes,
+              ...customMemes,
+              ...libraryMemes,
+              ...hoistedLibraryEntries,
+              ...albumMemePhotos,
+              ...hoistedAlbumEntries,
+              ...plannedMemeQueue,
+            ]) {
               if (item?.id) {
                 lookup.set(item.id, item);
               }
             }
-            restoredQueue = draft.queuedMemeIds
-              .map((id) => lookup.get(id))
-              .filter(Boolean)
-              .slice(0, targetShotCount);
+            restoredQueue = targetDraftIds.map((id) => lookup.get(id)).filter(Boolean);
+            const unresolvedDraftIds = targetDraftIds.filter((id) => !lookup.has(id));
+            const needsAsyncManifest =
+              !manifestHydrated &&
+              unresolvedDraftIds.some((id) => !isUploadedMemeId(id) && !isLibraryMemeId(id));
+            const needsAsyncUploads =
+              !uploadsHydrated && unresolvedDraftIds.some(isUploadedMemeId);
+            const hasUnresolvedLibrary = unresolvedDraftIds.some(isLibraryMemeId);
+            const needsAsyncLibrary =
+              hasUnresolvedLibrary &&
+              typeof api?.photos?.list === 'function' &&
+              (!shouldHoistLibraryQuery ||
+                hoistedLibraryQuery.isPending ||
+                hoistedLibraryQuery.isFetching);
+            const needsAsyncAlbum =
+              hasUnresolvedLibrary &&
+              typeof api?.albums?.getById === 'function' &&
+              Boolean(draft.selectedAlbumId || selectedMemeAlbumId) &&
+              (!shouldHoistAlbumQuery ||
+                draft.selectedAlbumId !== selectedMemeAlbumId ||
+                hoistedAlbumQuery.isPending ||
+                hoistedAlbumQuery.isFetching);
+            if (
+              needsAsyncManifest ||
+              needsAsyncUploads ||
+              needsAsyncLibrary ||
+              needsAsyncAlbum
+            ) {
+              shouldDeferDraftHydration = true;
+              setPendingDraftQueueIds(targetDraftIds);
+            }
           }
         }
       }
@@ -1539,6 +1694,7 @@ export function PhotoBoothView({
         pickedPics: restoredQueue,
         countdownSec: targetTimer,
         layoutOverride: draft?.layout || null,
+        preservePendingDraftHydration: shouldDeferDraftHydration,
       });
       return;
     }
@@ -1637,6 +1793,7 @@ export function PhotoBoothView({
 
   function handleWizardSelectPickedPics(nextPics, effectiveScope = null) {
     hasUserEditedQueueRef.current = true;
+    setPendingDraftQueueIds([]);
     const slots = Array.isArray(nextPics) ? nextPics : [];
     setPlannedMemeQueue(slots);
     const firstValid = slots.find(Boolean) ?? null;
@@ -1807,6 +1964,7 @@ export function PhotoBoothView({
     setMemeLayout(getDefaultLayoutForShotCount(normalizedCount));
     if (prevQueue.length > normalizedCount) {
       hasUserEditedQueueRef.current = true;
+      setPendingDraftQueueIds([]);
       setPlannedMemeQueue(prevQueue.slice(0, normalizedCount));
     }
     setFocusedQueueSlot((prev) => Math.min(prev, Math.max(0, normalizedCount - 1)));
@@ -3745,13 +3903,20 @@ export function PhotoBoothView({
   const isDeckLoading = Boolean(
     isMemeMode &&
       ((deckScope === 'uploads' && !uploadsHydrated) ||
+        (pendingDraftHasUpload && !uploadsHydrated && plannedMemeQueue.length === 0) ||
         (deckScope === 'custom' &&
           !uploadsHydrated &&
-          chosenMemeIds.some((id) => id.startsWith('custom_'))) ||
+          chosenMemeIds.some(isUploadedMemeId)) ||
         ((deckScope === 'library' ||
-          (deckScope === 'custom' && chosenMemeIds.some((id) => id.startsWith('library_')))) &&
+          pendingDraftHasLibrary ||
+          (deckScope === 'custom' && chosenMemeIds.some(isLibraryMemeId))) &&
           libraryMemes.length === 0 &&
-          (hoistedLibraryQuery.isLoading || hoistedLibraryQuery.isFetching)))
+          shouldHoistLibraryQuery &&
+          (hoistedLibraryQuery.isLoading || hoistedLibraryQuery.isFetching)) ||
+        ((deckScope === 'album' || pendingDraftHasLibrary) &&
+          albumMemePhotos.length === 0 &&
+          shouldHoistAlbumQuery &&
+          (hoistedAlbumQuery.isLoading || hoistedAlbumQuery.isFetching)))
   );
   const showCameraSwitchButton = videoInputCount === null || videoInputCount >= 2;
   const selectedAlbumObj = selectedAlbumId

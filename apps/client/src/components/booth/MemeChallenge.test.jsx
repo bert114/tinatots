@@ -995,4 +995,239 @@ describe('Photo Booth Meme Challenge', () => {
       screen.getByText(/Shows MEME\/US tags and pose captions on your photo\./i)
     ).toBeInTheDocument();
   });
+
+  it('hydrates upload_* and album library_* draft poses across reload and immediate Use last setup', async () => {
+    mockCameraCanvasAndImages();
+    const originalCreateObjectUrl = URL.createObjectURL;
+    const originalRevokeObjectUrl = URL.revokeObjectURL;
+    const originalIndexedDb = globalThis.indexedDB;
+    URL.createObjectURL = vi.fn(() => 'blob:http://localhost/restored-upload');
+    URL.revokeObjectURL = vi.fn();
+
+    let resolveIdbRecords;
+    const idbRecordsPromise = new Promise((resolve) => {
+      resolveIdbRecords = resolve;
+    });
+    globalThis.indexedDB = {
+      open: vi.fn(() => {
+        const openReq = { result: null, error: null, onsuccess: null, onerror: null, onupgradeneeded: null };
+        queueMicrotask(() => {
+          openReq.result = {
+            objectStoreNames: { contains: () => true },
+            close: vi.fn(),
+            transaction: () => ({
+              objectStore: () => ({
+                getAll: () => {
+                  const getReq = { result: [], error: null, onsuccess: null, onerror: null };
+                  void idbRecordsPromise.then((records) => {
+                    getReq.result = records;
+                    getReq.onsuccess?.();
+                  });
+                  return getReq;
+                },
+              }),
+            }),
+          };
+          openReq.onsuccess?.();
+        });
+        return openReq;
+      }),
+    };
+
+    let resolveAlbumFetch;
+    const albumFetchPromise = new Promise((resolve) => {
+      resolveAlbumFetch = resolve;
+    });
+
+    axios.defaults.adapter = vi.fn(async (config) => {
+      const uri = axios.getUri(config);
+      const parsed = new URL(uri, 'http://localhost');
+      if (parsed.pathname === '/api/photos') {
+        return adapterResponse(config, { photos: [], total: 0 });
+      }
+      if (parsed.pathname === '/api/albums/alb_saved_1') {
+        const data = await albumFetchPromise;
+        return adapterResponse(config, data);
+      }
+      throw new Error(`Unexpected request: ${parsed.pathname}`);
+    });
+
+    localStorage.setItem(
+      'photostudio:booth-setup-prefs:v1',
+      JSON.stringify({
+        mode: 'meme',
+        playersMode: 'solo',
+        showDuoGuide: true,
+        shotCount: 3,
+        picSource: 'uploads',
+        countdownSec: 3,
+        hasCompletedSetup: true,
+      })
+    );
+    localStorage.setItem(
+      'photostudio:booth-session-draft:v1',
+      JSON.stringify({
+        queuedMemeIds: ['upload_saved_1', 'library_p_album_old'],
+        presetId: 'original',
+        intensity: 100,
+        frameTheme: 'blush_stationery',
+        layout: 'side_by_side',
+        showCaptions: true,
+        selectedAlbumId: 'alb_saved_1',
+      })
+    );
+
+    try {
+      const { container } = renderBooth({ initialMode: 'classic', initialStage: 'setup' });
+
+      // Click "Use last setup" immediately BEFORE IndexedDB upload & album queries finish
+      fireEvent.click(
+        screen.getByRole('button', { name: /Use last setup: Solo 3-Strip \(3s\)/i })
+      );
+
+      // Should NOT flash an empty deck notice while upload_* & album library_* are hydrating
+      expect(screen.queryByText('No photos in Uploads yet')).not.toBeInTheDocument();
+
+      // Draft queue in localStorage must NOT have been wiped to [] while hydrating
+      const inFlightDraft = JSON.parse(
+        localStorage.getItem('photostudio:booth-session-draft:v1') || '{}'
+      );
+      expect(inFlightDraft.queuedMemeIds).toEqual(['upload_saved_1', 'library_p_album_old']);
+
+      await act(async () => {
+        resolveIdbRecords([
+          {
+            id: 'upload_saved_1',
+            title: 'Reaction Cat',
+            caption: 'Your uploaded meme',
+            blob: new Blob(['img'], { type: 'image/jpeg' }),
+            mimeType: 'image/jpeg',
+            createdAt: 1700000000000,
+          },
+        ]);
+        resolveAlbumFetch({
+          album: {
+            id: 'alb_saved_1',
+            title: 'Throwback Pack',
+            description: null,
+            customDate: null,
+            coverPhotoId: null,
+            coverThumbnailUrl: null,
+            sortPreference: 'date_taken_desc',
+            photoCount: 1,
+            createdAt: '2026-12-01T10:00:00.000Z',
+            updatedAt: '2026-12-01T10:00:00.000Z',
+          },
+          photos: [
+            {
+              id: 'p_album_old',
+              filename: 'Throwback_Pose.jpg',
+              mimeType: 'image/jpeg',
+              sizeBytes: 1200,
+              editedBytes: 0,
+              width: 800,
+              height: 600,
+              capturedAt: null,
+              caption: null,
+              tags: [],
+              isTrashed: false,
+              trashedAt: null,
+              createdAt: '2026-12-01T10:00:00.000Z',
+              updatedAt: '2026-12-01T10:00:00.000Z',
+              thumbnailUrl: 'https://res.cloudinary.com/demo/image/upload/thumb/throwback.webp',
+              viewUrl: 'https://res.cloudinary.com/demo/image/upload/orig/throwback.jpg',
+            },
+          ],
+        });
+      });
+
+      await waitFor(() => {
+        expect(container.querySelector('[data-pose-picker-trigger="true"]')).toHaveTextContent(
+          'Reaction Cat'
+        );
+      });
+      // Slot #2 should hold the album-only library photo
+      await waitFor(() => {
+        expect(
+          screen.getByRole('button', { name: /Shot #2: Throwback Pose/i })
+        ).toBeInTheDocument();
+      });
+    } finally {
+      URL.createObjectURL = originalCreateObjectUrl;
+      URL.revokeObjectURL = originalRevokeObjectUrl;
+      globalThis.indexedDB = originalIndexedDb;
+    }
+  });
+
+  it('shows loading instead of false empty My Mix while upload_* favorites hydrate from IndexedDB', async () => {
+    mockCameraCanvasAndImages();
+    const originalCreateObjectUrl = URL.createObjectURL;
+    const originalRevokeObjectUrl = URL.revokeObjectURL;
+    const originalIndexedDb = globalThis.indexedDB;
+    URL.createObjectURL = vi.fn(() => 'blob:http://localhost/fav-upload');
+    URL.revokeObjectURL = vi.fn();
+
+    let resolveIdbRecords;
+    const idbRecordsPromise = new Promise((resolve) => {
+      resolveIdbRecords = resolve;
+    });
+    globalThis.indexedDB = {
+      open: vi.fn(() => {
+        const openReq = { result: null, error: null, onsuccess: null, onerror: null, onupgradeneeded: null };
+        queueMicrotask(() => {
+          openReq.result = {
+            objectStoreNames: { contains: () => true },
+            close: vi.fn(),
+            transaction: () => ({
+              objectStore: () => ({
+                getAll: () => {
+                  const getReq = { result: [], error: null, onsuccess: null, onerror: null };
+                  void idbRecordsPromise.then((records) => {
+                    getReq.result = records;
+                    getReq.onsuccess?.();
+                  });
+                  return getReq;
+                },
+              }),
+            }),
+          };
+          openReq.onsuccess?.();
+        });
+        return openReq;
+      }),
+    };
+
+    localStorage.setItem(
+      'photostudio:meme-deck-prefs:v1',
+      JSON.stringify({ deckScope: 'custom', chosenMemeIds: ['upload_fav_1'] })
+    );
+
+    try {
+      const { container } = renderBooth({ initialMode: 'meme', initialStage: 'capture' });
+      expect(screen.queryByText('No photos in My Mix yet')).not.toBeInTheDocument();
+
+      await act(async () => {
+        resolveIdbRecords([
+          {
+            id: 'upload_fav_1',
+            title: 'Fav Upload Pose',
+            caption: 'Your uploaded meme',
+            blob: new Blob(['img'], { type: 'image/jpeg' }),
+            mimeType: 'image/jpeg',
+            createdAt: 1700000000000,
+          },
+        ]);
+      });
+
+      await waitFor(() => {
+        expect(container.querySelector('[data-pose-picker-trigger="true"]')).toHaveTextContent(
+          'Fav Upload Pose'
+        );
+      });
+    } finally {
+      URL.createObjectURL = originalCreateObjectUrl;
+      URL.revokeObjectURL = originalRevokeObjectUrl;
+      globalThis.indexedDB = originalIndexedDb;
+    }
+  });
 });
