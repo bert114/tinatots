@@ -1396,4 +1396,102 @@ describe('Photo Booth Meme Challenge', () => {
     expect(screen.queryByText('In Album')).not.toBeInTheDocument();
     expect(screen.getByRole('button', { name: 'Add to Album' })).toBeInTheDocument();
   });
+
+  it('clears stale album previews on switch, renders empty-album and zero-match search states, and clears select on blank option', async () => {
+    mockCameraCanvasAndImages();
+    const makeAlbum = (id, title, photoCount) => ({
+      id,
+      title,
+      description: null,
+      customDate: null,
+      coverPhotoId: null,
+      coverThumbnailUrl: null,
+      sortPreference: 'date_taken_desc',
+      photoCount,
+      createdAt: '2026-12-01T10:00:00.000Z',
+      updatedAt: '2026-12-01T10:00:00.000Z',
+    });
+    const albums = [
+      makeAlbum('alb_full', 'Big Party', 7),
+      makeAlbum('alb_empty', 'Empty Folder', 0),
+      makeAlbum('alb_3', 'Trip 3', 0),
+      makeAlbum('alb_4', 'Trip 4', 0),
+      makeAlbum('alb_5', 'Trip 5', 0),
+    ];
+    const fullPhotos = Array.from({ length: 7 }, (_, i) => ({
+      id: `p_party_${i + 1}`,
+      filename: `Party_Shot_${i + 1}.jpg`,
+      mimeType: 'image/jpeg',
+      sizeBytes: 1000,
+      editedBytes: 0,
+      width: 800,
+      height: 600,
+      capturedAt: null,
+      caption: null,
+      tags: [],
+      isTrashed: false,
+      trashedAt: null,
+      createdAt: '2026-12-01T10:00:00.000Z',
+      updatedAt: '2026-12-01T10:00:00.000Z',
+      thumbnailUrl: `https://res.cloudinary.com/demo/image/upload/thumb/p${i + 1}.webp`,
+      viewUrl: `https://res.cloudinary.com/demo/image/upload/orig/p${i + 1}.jpg`,
+    }));
+
+    let resolveEmptyAlbum;
+    const emptyAlbumPromise = new Promise((resolve) => {
+      resolveEmptyAlbum = resolve;
+    });
+
+    axios.defaults.adapter = vi.fn(async (config) => {
+      const parsed = new URL(axios.getUri(config), 'http://localhost');
+      if (parsed.pathname === '/api/photos') {
+        return adapterResponse(config, { photos: [], total: 0 });
+      }
+      if (parsed.pathname === '/api/albums/alb_full') {
+        return adapterResponse(config, { album: albums[0], photos: fullPhotos });
+      }
+      if (parsed.pathname === '/api/albums/alb_empty') {
+        await emptyAlbumPromise;
+        return adapterResponse(config, { album: albums[1], photos: [] });
+      }
+      return adapterResponse(config, {}, 404);
+    });
+
+    const { container } = renderBooth({ initialMode: 'meme', initialStage: 'capture', albums });
+    fireEvent.click(container.querySelector('[data-pose-picker-trigger="true"]'));
+    fireEvent.click(screen.getByRole('tab', { name: /Library/i }));
+    fireEvent.click(screen.getByRole('button', { name: /Albums/i }));
+
+    expect(screen.getByText('Choose an album above to browse its photos.')).toBeInTheDocument();
+
+    const albumSelect = screen.getByLabelText('Choose album');
+    fireEvent.change(albumSelect, { target: { value: 'alb_full' } });
+    await waitFor(() => {
+      expect(screen.getByText('Previewing 7 photos')).toBeInTheDocument();
+    });
+
+    // Zero-match search inside album shows recovery action
+    const searchInput = screen.getByRole('searchbox');
+    fireEvent.change(searchInput, { target: { value: 'zzznomatch' } });
+    expect(screen.getByText(/No photos match/i)).toBeInTheDocument();
+    fireEvent.click(screen.getByRole('button', { name: 'Clear search' }));
+    expect(screen.getByText('Party Shot 1')).toBeInTheDocument();
+
+    // Switching to another album clears stale "Previewing 7 photos" immediately while loading
+    fireEvent.change(albumSelect, { target: { value: 'alb_empty' } });
+    expect(screen.queryByText('Previewing 7 photos')).not.toBeInTheDocument();
+    expect(screen.getByText('Loading album photos…')).toBeInTheDocument();
+
+    await act(async () => {
+      resolveEmptyAlbum();
+    });
+    await waitFor(() => {
+      expect(screen.getByText('This album is empty')).toBeInTheDocument();
+    });
+
+    // Choosing blank "Select an album…" option clears selection instead of snapping back
+    fireEvent.change(albumSelect, { target: { value: '' } });
+    expect(albumSelect).toHaveValue('');
+    expect(screen.getByText('Choose an album above to browse its photos.')).toBeInTheDocument();
+  });
 });

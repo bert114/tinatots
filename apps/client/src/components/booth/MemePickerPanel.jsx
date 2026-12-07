@@ -499,6 +499,25 @@ export function MemePickerPanel({
     [libraryPhotos]
   );
 
+  const resolvedAlbumEntries = useMemo(() => {
+    if (!selectedMemeAlbumId || albumDetailQuery.isLoading || albumDetailQuery.isError) {
+      return [];
+    }
+    if (Array.isArray(albumDetailQuery.data?.photos)) {
+      return albumDetailQuery.data.photos
+        .filter((photo) => !photo.isTrashed)
+        .map(createLibraryMemeEntry)
+        .filter(Boolean);
+    }
+    return Array.isArray(albumMemes) ? albumMemes : [];
+  }, [
+    selectedMemeAlbumId,
+    albumDetailQuery.isLoading,
+    albumDetailQuery.isError,
+    albumDetailQuery.data,
+    albumMemes,
+  ]);
+
   const browsedScope =
     normalizedBrowseTab === 'library' && librarySubView === 'albums'
       ? 'album'
@@ -511,7 +530,7 @@ export function MemePickerPanel({
         : browsedScope === 'library'
           ? libraryEntries
           : browsedScope === 'album'
-            ? albumMemes
+            ? resolvedAlbumEntries
             : resolvedChosenMemes;
   const browsedPoolCount = activePoolForSearch.length;
   const isBrowsedScopeActive = deckScope === browsedScope;
@@ -1196,9 +1215,16 @@ export function MemePickerPanel({
                       value={selectedMemeAlbumId}
                       onChange={(event) => {
                         const nextId = event.target.value;
+                        if (!nextId) {
+                          onSelectMemeAlbum?.('', [], '');
+                          return;
+                        }
+                        if (nextId === selectedMemeAlbumId) {
+                          return;
+                        }
                         const match = albums.find((a) => a.id === nextId);
                         if (match) {
-                          onSelectMemeAlbum?.(match.id, null, match.title);
+                          onSelectMemeAlbum?.(match.id, [], match.title);
                         }
                       }}
                       className={`min-h-11 w-full rounded-[14px] border-2 border-[#C43670] bg-[#FBF4EB] px-3 py-2 text-base font-bold text-[#6B1B3D] shadow-[0_2px_0_#C43670] sm:text-xs ${FOCUS_RING}`}
@@ -1222,7 +1248,10 @@ export function MemePickerPanel({
                           disabled={controlsLocked}
                           aria-pressed={isActive}
                           onClick={() => {
-                            onSelectMemeAlbum?.(album.id, null, album.title);
+                            if (album.id === selectedMemeAlbumId) {
+                              return;
+                            }
+                            onSelectMemeAlbum?.(album.id, [], album.title);
                           }}
                           className={`flex min-h-11 w-full items-center justify-between gap-2 rounded-[14px] border-2 px-3 py-2 text-left text-xs font-bold text-[#6B1B3D] ${PRESS_FX} ${
                             isActive
@@ -1264,7 +1293,38 @@ export function MemePickerPanel({
                       Retry
                     </button>
                   </div>
-                ) : selectedMemeAlbumId && albumMemes.length > 0 ? (
+                ) : selectedMemeAlbumId && resolvedAlbumEntries.length === 0 ? (
+                  <div className="space-y-2.5 rounded-[16px] bg-[#FBF4EB] p-4 text-center">
+                    <StationeryEmptyAccent />
+                    <div className="space-y-1">
+                      <p className="text-sm font-extrabold text-[#6B1B3D]">This album is empty</p>
+                      <p className="text-xs leading-relaxed font-semibold text-[#6B1B3D]">
+                        Try another album, upload photos, or browse Built-in poses.
+                      </p>
+                    </div>
+                    <button
+                      type="button"
+                      onClick={() => handleBrowseTabSelect('builtin')}
+                      className={`inline-flex min-h-11 items-center gap-1.5 rounded-full border-2 border-[#C43670] bg-[#FBD9E5] px-3.5 py-1.5 text-xs font-extrabold text-[#6B1B3D] hover:bg-[#F3CC97] ${PRESS_FX}`}
+                    >
+                      <Sparkles className="h-3.5 w-3.5 text-[#C43670]" aria-hidden="true" />
+                      <span>Browse Built-in poses</span>
+                    </button>
+                  </div>
+                ) : selectedMemeAlbumId && filteredPool.length === 0 ? (
+                  <div className="space-y-2 rounded-[16px] bg-[#FBF4EB] p-4 text-center">
+                    <p className="text-xs font-extrabold text-[#6B1B3D]">
+                      No photos match &ldquo;{searchQuery.trim()}&rdquo;
+                    </p>
+                    <button
+                      type="button"
+                      onClick={() => setSearchQuery('')}
+                      className={`inline-flex min-h-11 items-center rounded-full border-2 border-[#C43670] bg-[#FBD9E5] px-3 py-1 text-xs font-bold text-[#6B1B3D] ${PRESS_FX}`}
+                    >
+                      Clear search
+                    </button>
+                  </div>
+                ) : selectedMemeAlbumId && resolvedAlbumEntries.length > 0 ? (
                   <>
                     <div className="grid grid-cols-2 gap-2.5 border-t-2 border-[#C43670]/25 pt-2.5">
                       {pagedPool.map((entry) => (
@@ -1287,6 +1347,10 @@ export function MemePickerPanel({
                       onPageChange={setCurrentPage}
                     />
                   </>
+                ) : albums.length > 0 ? (
+                  <p className="rounded-[16px] bg-[#FBF4EB] px-3 py-4 text-center text-xs font-semibold text-[#6B1B3D]">
+                    Choose an album above to browse its photos.
+                  </p>
                 ) : null}
               </div>
             )}
