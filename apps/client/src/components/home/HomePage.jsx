@@ -174,6 +174,7 @@ export function HomePage({ view = null, user = null, isMeLoading = false, isMeEr
   const hasUnsavedBoothCaptureRef = useRef(false);
   const [pendingViewSwitch, setPendingViewSwitch] = useState(null);
   const pendingViewSwitchRef = useRef(null);
+  const pendingUploadAfterSwitchRef = useRef(false);
   const stayInBoothBtnRef = useRef(null);
 
   const handleBoothUnsavedCaptureChange = useCallback((nextUnsaved) => {
@@ -699,6 +700,7 @@ export function HomePage({ view = null, user = null, isMeLoading = false, isMeEr
       return false;
     }
     if (isBoothView && (hasUnsavedBoothCapture || hasUnsavedBoothCaptureRef.current) && !force) {
+      pendingUploadAfterSwitchRef.current = false;
       setPendingViewSwitch(nextView);
       return false;
     }
@@ -1246,6 +1248,7 @@ export function HomePage({ view = null, user = null, isMeLoading = false, isMeEr
                 ref={stayInBoothBtnRef}
                 type="button"
                 onClick={() => {
+                  pendingUploadAfterSwitchRef.current = false;
                   setPendingViewSwitch(null);
                   tabRefs.current.booth?.focus?.();
                 }}
@@ -1255,7 +1258,14 @@ export function HomePage({ view = null, user = null, isMeLoading = false, isMeEr
               </button>
               <button
                 type="button"
-                onClick={() => handleSelectView(activePendingViewSwitch, { force: true })}
+                onClick={() => {
+                  const shouldOpenUpload = pendingUploadAfterSwitchRef.current;
+                  pendingUploadAfterSwitchRef.current = false;
+                  handleSelectView(activePendingViewSwitch, { force: true });
+                  if (shouldOpenUpload) {
+                    openShelfPanel('upload');
+                  }
+                }}
                 className={`inline-flex min-h-11 items-center rounded-[16px] border-2 border-[#C43670] bg-[#C43670] px-3.5 py-2 text-sm font-bold text-[#FBF4EB] shadow-[0_2px_0_#6B1B3D] hover:bg-[#F283AF] hover:text-[#6B1B3D] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#C43670] ${TACTILE_PRESS}`}
               >
                 Discard &amp; Leave
@@ -1290,14 +1300,18 @@ export function HomePage({ view = null, user = null, isMeLoading = false, isMeEr
                 setEditingPhoto(photo);
               }}
               onViewInLibrary={() => {
-                handleSelectView('library', { force: true });
+                handleSelectView('library');
               }}
               onExitBooth={() => {
                 handleSelectView('library');
               }}
               onUploadInstead={() => {
-                handleSelectView('library', { force: true });
-                openShelfPanel('upload');
+                const switched = handleSelectView('library');
+                if (switched) {
+                  openShelfPanel('upload');
+                } else {
+                  pendingUploadAfterSwitchRef.current = true;
+                }
               }}
               onUnsavedCaptureChange={handleBoothUnsavedCaptureChange}
             />

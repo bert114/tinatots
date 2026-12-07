@@ -1230,4 +1230,170 @@ describe('Photo Booth Meme Challenge', () => {
       globalThis.indexedDB = originalIndexedDb;
     }
   });
+
+  it('clears stale In Album badge, labels Save Copy to Album, avoids attaching pre-edit photo on New Album, and resets savedAlbumIds after saving a new copy', async () => {
+    mockCameraCanvasAndImages();
+    const albumA = {
+      id: 'alb_a',
+      title: 'Grad Night',
+      description: null,
+      customDate: null,
+      coverPhotoId: null,
+      coverThumbnailUrl: null,
+      sortPreference: 'date_taken_desc',
+      photoCount: 0,
+      createdAt: '2026-12-01T10:00:00.000Z',
+      updatedAt: '2026-12-01T10:00:00.000Z',
+    };
+    const albumAdds = [];
+    let saveSeq = 0;
+
+    axios.defaults.adapter = vi.fn(async (config) => {
+      const uri = axios.getUri(config);
+      const method = config.method?.toUpperCase();
+      const parsed = new URL(uri, 'http://localhost');
+
+      if (parsed.pathname === '/api/photos/presign-batch' && method === 'POST') {
+        const body = JSON.parse(config.data);
+        const photoId = `photo_v${++saveSeq}`;
+        return adapterResponse(
+          config,
+          {
+            items: [
+              {
+                photoId,
+                filename: body.files[0].filename,
+                mimeType: 'image/jpeg',
+                sizeBytes: body.files[0].sizeBytes,
+                objectKey: `originals/user_maya/${photoId}.jpg`,
+                uploadUrl: 'https://api.cloudinary.com/v1_1/demo/image/upload',
+                method: 'POST',
+                headers: {},
+                fields: { api_key: '123', timestamp: '1', public_id: photoId, signature: 'sig' },
+                expiresAt: '2026-12-02T04:00:00.000Z',
+              },
+            ],
+          },
+          201
+        );
+      }
+      if (uri === 'https://api.cloudinary.com/v1_1/demo/image/upload' && method === 'POST') {
+        return adapterResponse(config, null, 200);
+      }
+      const completeMatch = parsed.pathname.match(/^\/api\/photos\/([^/]+)\/complete$/);
+      if (completeMatch && method === 'POST') {
+        const photoId = completeMatch[1];
+        return adapterResponse(config, {
+          photo: {
+            id: photoId,
+            filename: `${photoId}.jpg`,
+            mimeType: 'image/jpeg',
+            sizeBytes: 21,
+            editedBytes: 0,
+            width: 1080,
+            height: 1920,
+            capturedAt: '2026-12-02T03:30:00.000Z',
+            caption: null,
+            tags: [],
+            isTrashed: false,
+            trashedAt: null,
+            createdAt: '2026-12-02T03:30:00.000Z',
+            updatedAt: '2026-12-02T03:30:00.000Z',
+            thumbnailUrl: `https://res.cloudinary.com/demo/image/upload/thumb/${photoId}.webp`,
+            viewUrl: `https://res.cloudinary.com/demo/image/upload/orig/${photoId}.jpg`,
+          },
+          user: {
+            id: 'user_maya',
+            email: 'maya@example.com',
+            username: 'maya',
+            storageUsedBytes: 21 * saveSeq,
+            storageQuotaBytes: DEFAULT_QUOTA_BYTES,
+            createdAt: '2026-11-17T04:00:00.000Z',
+          },
+        });
+      }
+      const addMatch = parsed.pathname.match(/^\/api\/albums\/([^/]+)\/photos$/);
+      if (addMatch && method === 'POST') {
+        const body = JSON.parse(config.data);
+        albumAdds.push({ albumId: addMatch[1], photoIds: body.photoIds });
+        return adapterResponse(config, {
+          album: { ...albumA, id: addMatch[1], photoCount: body.photoIds.length },
+          addedCount: body.photoIds.length,
+        });
+      }
+      if (parsed.pathname === '/api/albums' && method === 'POST') {
+        const body = JSON.parse(config.data);
+        return adapterResponse(
+          config,
+          {
+            album: {
+              id: 'alb_new',
+              title: body.title,
+              description: null,
+              customDate: null,
+              coverPhotoId: null,
+              coverThumbnailUrl: null,
+              sortPreference: 'date_taken_desc',
+              photoCount: 0,
+              createdAt: '2026-12-02T03:35:00.000Z',
+              updatedAt: '2026-12-02T03:35:00.000Z',
+            },
+          },
+          201
+        );
+      }
+      return adapterResponse(config, {}, 404);
+    });
+
+    const onUnsavedCaptureChange = vi.fn();
+    renderBooth({
+      initialMode: 'meme',
+      initialStage: 'capture',
+      albums: [albumA],
+      onUnsavedCaptureChange,
+      onViewInLibrary: vi.fn(),
+    });
+
+    const captureBtn = await screen.findByRole('button', { name: 'Capture Meme Shot' });
+    await waitFor(() => expect(captureBtn).not.toBeDisabled());
+    fireEvent.click(captureBtn);
+    await screen.findByAltText('Meme Challenge capture preview');
+
+    // Select Album A and save v1
+    fireEvent.change(screen.getByLabelText('Album'), { target: { value: 'alb_a' } });
+    fireEvent.click(screen.getByRole('button', { name: /Save to Library/i }));
+    await waitFor(() => expect(screen.getByText('In Album')).toBeInTheDocument());
+    expect(albumAdds).toEqual([{ albumId: 'alb_a', photoIds: ['photo_v1'] }]);
+
+    // Tweak frame theme after saving -> hasUnsavedMemeEditsAfterSave becomes true
+    fireEvent.click(screen.getByRole('button', { name: /Classic Cream/i }));
+    await waitFor(() => {
+      expect(screen.queryByText('In Album')).not.toBeInTheDocument();
+    });
+    expect(screen.getByRole('button', { name: 'Save Copy to Album' })).toBeInTheDocument();
+    expect(onUnsavedCaptureChange).toHaveBeenLastCalledWith(true);
+
+    // Inline New Album while dirty must NOT silently attach stale photo_v1
+    fireEvent.click(screen.getByRole('button', { name: 'New Album' }));
+    fireEvent.change(screen.getByLabelText('Album Title'), { target: { value: 'Edited Strip' } });
+    fireEvent.click(screen.getByRole('button', { name: 'Create Album' }));
+    await waitFor(() => {
+      expect(
+        screen.getByText(
+          'Created "Edited Strip". Tap Save New Copy or Save Copy to Album to add your edited photo.'
+        )
+      ).toBeInTheDocument();
+    });
+    expect(albumAdds).toEqual([{ albumId: 'alb_a', photoIds: ['photo_v1'] }]);
+
+    // Save v2 to Library Only -> savedAlbumIds must reset so Album A is NOT falsely marked In Album
+    fireEvent.change(screen.getByLabelText('Album'), { target: { value: '' } });
+    fireEvent.click(screen.getByRole('button', { name: /Save New Copy/i }));
+    await waitFor(() => {
+      expect(screen.getByText('Saved to your library.')).toBeInTheDocument();
+    });
+    fireEvent.change(screen.getByLabelText('Album'), { target: { value: 'alb_a' } });
+    expect(screen.queryByText('In Album')).not.toBeInTheDocument();
+    expect(screen.getByRole('button', { name: 'Add to Album' })).toBeInTheDocument();
+  });
 });

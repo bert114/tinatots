@@ -3540,6 +3540,7 @@ export function PhotoBoothView({
 
       stopActiveStream();
       setSavedPhoto(persistedPhoto);
+      setSavedAlbumIds([]);
       if (fresh.isMemeChallenge) {
         setSavedMemeSignature(
           `${resolveLayoutForShotCount(memeLayout, fresh.shotCount || 1)}|${memeFrameTheme}|${showMemeCaptions ? 1 : 0}|${presetId}|${intensity}`
@@ -3735,7 +3736,7 @@ export function PhotoBoothView({
       setCreateAlbumStatus('idle');
       onAlbumCreated?.(createdAlbum);
 
-      if (savedPhoto) {
+      if (savedPhoto && !hasUnsavedMemeEditsAfterSave) {
         try {
           await api.albums.addPhotos(createdAlbum.id, [savedPhoto.id]);
           await Promise.all([
@@ -3766,6 +3767,16 @@ export function PhotoBoothView({
               )}`,
             });
           }
+        }
+      } else if (savedPhoto && hasUnsavedMemeEditsAfterSave) {
+        await queryClient.invalidateQueries({ queryKey: ['albums'] });
+        if (isMountedRef.current) {
+          setAlbumAssignStatus('idle');
+          setBoothNotice({
+            tone: 'info',
+            kind: 'album',
+            text: `Created "${createdAlbum.title}". Tap Save New Copy or Save Copy to Album to add your edited photo.`,
+          });
         }
       } else {
         await queryClient.invalidateQueries({ queryKey: ['albums'] });
@@ -3923,7 +3934,10 @@ export function PhotoBoothView({
     ? availableAlbums.find((album) => album.id === selectedAlbumId) ?? null
     : null;
   const isSelectedAlbumAlreadyAdded = Boolean(
-    savedPhoto && selectedAlbumId && savedAlbumIds.includes(selectedAlbumId)
+    savedPhoto &&
+      !hasUnsavedMemeEditsAfterSave &&
+      selectedAlbumId &&
+      savedAlbumIds.includes(selectedAlbumId)
   );
   const canAssignSavedPhotoToAlbum = Boolean(
     savedPhoto && selectedAlbumId && !isSelectedAlbumAlreadyAdded
@@ -4109,7 +4123,12 @@ export function PhotoBoothView({
               {typeof onUploadInstead === 'function' ? (
                 <button
                   type="button"
-                  onClick={() => onUploadInstead()}
+                  onClick={() => {
+                    if (retakingShotIndex !== null && hasUnsavedCapture) {
+                      setRetakingShotIndex(null);
+                    }
+                    onUploadInstead();
+                  }}
                   className={SECONDARY_BTN}
                 >
                   <Upload className="h-3.5 w-3.5 text-[#6B1B3D]" aria-hidden="true" />
@@ -5335,13 +5354,19 @@ export function PhotoBoothView({
                         {canAssignSavedPhotoToAlbum ? (
                           <button
                             type="button"
-                            disabled={albumAssignStatus === 'assigning'}
+                            disabled={isPersistBusy || albumAssignStatus === 'assigning'}
                             onClick={() => void handleAssignSavedPhotoToAlbum()}
                             className={SECONDARY_BTN}
                           >
                             <FolderPlus className="h-3.5 w-3.5 text-[#6B1B3D]" aria-hidden="true" />
                             <span>
-                              {albumAssignStatus === 'assigning' ? 'Adding...' : 'Add to Album'}
+                              {hasUnsavedMemeEditsAfterSave
+                                ? saveStatus === 'saving'
+                                  ? 'Saving Copy…'
+                                  : 'Save Copy to Album'
+                                : albumAssignStatus === 'assigning'
+                                  ? 'Adding...'
+                                  : 'Add to Album'}
                             </span>
                           </button>
                         ) : isSelectedAlbumAlreadyAdded ? (
