@@ -350,7 +350,11 @@ describe('PhotoBoothView hardening', () => {
     // Select Vintage -> Filter Intensity reveals BELOW filter grid (zero layout jump),
     // with 44px hit box, aria-valuetext, active checkmark, and Hold to Compare Original
     const vintageBtn = screen.getByRole('button', { name: 'Vintage' });
-    expect(vintageBtn.className).toContain('min-w-[88px]');
+    expect(vintageBtn.className).toContain('min-w-0');
+    expect(vintageBtn.className).not.toContain('min-w-[88px]');
+    expect(vintageBtn.closest('[data-filter-preset-grid="true"]').className).toContain(
+      'md:grid-cols-2'
+    );
     fireEvent.click(vintageBtn);
     expect(vintageBtn.querySelector('[data-selected-check="true"]')).not.toBeNull();
     const filterGroupsEl = container.querySelector('[data-filter-groups="true"]');

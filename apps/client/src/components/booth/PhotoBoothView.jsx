@@ -4690,7 +4690,12 @@ export function PhotoBoothView({
             <h3 className="hidden text-xs font-extrabold tracking-wide text-[#6B1B3D] uppercase lg:block">
               {group.label}
             </h3>
-            <div className="grid grid-cols-2 gap-2 sm:grid-cols-4 lg:grid-cols-2">
+            <div
+              data-filter-preset-grid="true"
+              className={`grid grid-cols-2 gap-2 sm:grid-cols-4 ${
+                isReviewing ? 'lg:grid-cols-2' : 'md:grid-cols-2'
+              }`}
+            >
               {group.presets.map((preset) => {
                 const isSelected = presetId === preset.id;
                 return (
@@ -4700,7 +4705,7 @@ export function PhotoBoothView({
                     disabled={areFilterControlsLocked}
                     aria-pressed={isSelected}
                     onClick={() => handleSelectPreset(preset.id)}
-                    className={`flex min-h-11 min-w-[88px] flex-col overflow-hidden rounded-[16px] border-2 border-[#C43670] text-left text-xs font-bold text-[#6B1B3D] ${PRESS_FX} ${
+                    className={`flex min-h-11 min-w-0 flex-col overflow-hidden rounded-[16px] border-2 border-[#C43670] text-left text-xs font-bold text-[#6B1B3D] ${PRESS_FX} ${
                       isSelected
                         ? 'bg-[#F3CC97] shadow-[0_2px_0_#C43670]'
                         : 'bg-[#FBF4EB] hover:bg-[#FBC2D6] disabled:hover:bg-[#FBF4EB]'
