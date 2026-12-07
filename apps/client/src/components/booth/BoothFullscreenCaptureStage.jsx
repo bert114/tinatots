@@ -243,7 +243,7 @@ export function BoothFullscreenCaptureStage({
     <div
       className={`pointer-events-none absolute inset-x-0 top-0 z-20 flex flex-wrap items-start justify-between gap-1.5 px-2 sm:px-3 xl:px-4 ${
         showMemeSplitStage
-          ? 'pt-2 md:pt-[max(0.75rem,env(safe-area-inset-top))]'
+          ? 'pt-1.5 md:pt-[max(0.75rem,env(safe-area-inset-top))]'
           : 'pt-[max(0.5rem,env(safe-area-inset-top))] md:pt-[max(0.75rem,env(safe-area-inset-top))]'
       }`}
     >
@@ -474,6 +474,13 @@ export function BoothFullscreenCaptureStage({
     activeCaptureDrawer !== 'deck' &&
     activeMemeDeck.length > 1;
 
+  const hasPinnedMultiShotDock = Boolean(
+    showMemeSplitStage &&
+      retakingShotIndex === null &&
+      memeShotCount > 1 &&
+      liveQueuePreview.length > 0
+  );
+
   return (
     <div
       data-fullscreen-capture-stage="true"
@@ -485,13 +492,13 @@ export function BoothFullscreenCaptureStage({
       </div>
       <h2 className="sr-only">Photo Booth</h2>
 
-      {/* Primary Viewport Split: 50/50 Top-Bottom on Mobile (<md), 50/50 Left-Right on Desktop (md+) */}
+      {/* Primary Viewport Split: 50/50 Top-Bottom on Mobile (<md), Side-by-Side on Short Landscape / 200% Zoom & Desktop (md+) */}
       {showMemeSplitStage ? (
         <div
           data-meme-split-stage="true"
-          className="grid h-full w-full grid-rows-2 md:grid-cols-2 md:grid-rows-1"
+          className="grid h-full w-full grid-rows-2 [@media(max-height:540px)_and_(min-width:560px)]:grid-cols-2 [@media(max-height:540px)_and_(min-width:560px)]:grid-rows-1 md:grid-cols-2 md:grid-rows-1"
         >
-          <div className="relative min-h-0 min-w-0 border-b-2 border-[#C43670] md:border-r-2 md:border-b-0">
+          <div className="relative min-h-0 min-w-0 border-b-2 border-[#C43670] [@media(max-height:540px)_and_(min-width:560px)]:border-r-2 [@media(max-height:540px)_and_(min-width:560px)]:border-b-0 md:border-r-2 md:border-b-0">
             <MemeReferenceStage
               meme={activeReferenceMeme}
               playersMode={memePlayersMode}
@@ -520,7 +527,7 @@ export function BoothFullscreenCaptureStage({
       {/* Floating Bottom-Center Capture Dock */}
       <div
         data-booth-controls-deck="true"
-        className="pointer-events-none fixed inset-x-0 bottom-0 z-30 flex flex-col items-center gap-1.5 px-2.5 pb-[max(0.625rem,env(safe-area-inset-bottom))] md:gap-2 md:px-3 md:pb-[max(1rem,env(safe-area-inset-bottom))]"
+        className="pointer-events-none fixed inset-x-0 bottom-0 z-30 flex flex-col items-center gap-1.5 px-2 pb-[max(0.5rem,env(safe-area-inset-bottom))] md:gap-2 md:px-3 md:pb-[max(1rem,env(safe-area-inset-bottom))]"
       >
         {!activeCaptureDrawer && !isSessionSetupOpen ? boothNoticeBanner : null}
 
@@ -549,199 +556,218 @@ export function BoothFullscreenCaptureStage({
               </div>
             ) : null}
 
-            {/* Floating Pose / Shot Order Pill Capsule (valid ARIA role="group", never role="listitem" on <button>) */}
-            {showMemeSplitStage && retakingShotIndex === null ? (
-              memeShotCount > 1 && liveQueuePreview.length > 0 ? (
-                <div
-                  data-floating-pose-dock="true"
-                  data-chosen-queue-strip="true"
-                  role="group"
-                  aria-label="Chosen pics capture order"
-                  className="pointer-events-auto flex max-w-full items-center gap-1 overflow-x-auto rounded-full border-2 border-[#C43670] bg-[#FBF4EB] p-1"
-                >
-                  {liveQueuePreview.slice(0, memeShotCount).map((item, idx) => {
-                    const isDone = idx < completedCount;
-                    const isCurrent = isStripRunning
-                      ? idx === stripCurrentIndex
-                      : idx === focusedQueueSlot;
-                    const pillTone = isCurrent
-                      ? 'bg-[#C43670] text-[#FBF4EB]'
-                      : isDone
-                        ? 'bg-[#F283AF] text-[#6B1B3D]'
-                        : 'bg-transparent text-[#6B1B3D] hover:bg-[#FBD9E5]';
+            <div
+              data-capture-dock-row={hasPinnedMultiShotDock ? 'inline-mobile' : 'stacked'}
+              className={`flex max-w-full items-center justify-center ${
+                hasPinnedMultiShotDock
+                  ? 'flex-wrap gap-1.5 md:flex-col md:flex-nowrap md:gap-2'
+                  : 'flex-col gap-1.5 md:gap-2'
+              }`}
+            >
+              {/* Floating Pose / Shot Order Pill Capsule (valid ARIA role="group", never role="listitem" on <button>) */}
+              {showMemeSplitStage && retakingShotIndex === null ? (
+                memeShotCount > 1 && liveQueuePreview.length > 0 ? (
+                  <div
+                    data-floating-pose-dock="true"
+                    data-chosen-queue-strip="true"
+                    role="group"
+                    aria-label="Chosen pics capture order"
+                    className="pointer-events-auto flex max-w-full items-center rounded-full border-2 border-[#C43670] bg-[#FBF4EB] p-0.5 md:p-1"
+                  >
+                    <div
+                      data-queue-slots-track="true"
+                      className="flex min-w-0 items-center gap-0.5 overflow-x-auto p-0.5 md:gap-1 md:p-1"
+                    >
+                      {liveQueuePreview.slice(0, memeShotCount).map((item, idx) => {
+                        const isDone = idx < completedCount;
+                        const isCurrent = isStripRunning
+                          ? idx === stripCurrentIndex
+                          : idx === focusedQueueSlot;
+                        const pillTone = isCurrent
+                          ? 'bg-[#C43670] text-[#FBF4EB]'
+                          : isDone
+                            ? 'bg-[#F283AF] text-[#6B1B3D]'
+                            : 'bg-transparent text-[#6B1B3D] hover:bg-[#FBD9E5]';
 
-                    if (canSwitchQueueSlot) {
+                        if (canSwitchQueueSlot) {
+                          return (
+                            <button
+                              key={`${item?.id ?? 'slot'}-${idx}`}
+                              type="button"
+                              data-queue-slot={idx + 1}
+                              aria-pressed={isCurrent}
+                              aria-label={`Shot #${idx + 1}: ${item?.title || 'Chosen pic'}`}
+                              onClick={() => onSelectQueueSlot(idx)}
+                              className={`inline-flex min-h-11 min-w-11 shrink-0 items-center justify-center gap-1 rounded-full px-1.5 py-1.5 text-xs font-extrabold tabular-nums md:min-w-0 md:px-3 ${PRESS_FX} ${pillTone}`}
+                            >
+                              <span>#{idx + 1}</span>
+                              <span className="hidden max-w-[96px] truncate md:inline lg:max-w-[110px]">
+                                {item?.title || 'Chosen pic'}
+                              </span>
+                            </button>
+                          );
+                        }
+
+                        return (
+                          <span
+                            key={`${item?.id ?? 'slot'}-${idx}`}
+                            data-queue-slot={idx + 1}
+                            aria-current={isCurrent ? 'step' : undefined}
+                            className={`inline-flex min-h-11 min-w-11 shrink-0 items-center justify-center gap-1 rounded-full px-1.5 py-1.5 text-xs font-extrabold tabular-nums md:min-w-0 md:px-3 ${pillTone}`}
+                          >
+                            {isDone ? (
+                              <Check className="h-3.5 w-3.5 stroke-[3]" aria-hidden="true" />
+                            ) : null}
+                            <span>#{idx + 1}</span>
+                            <span className="hidden max-w-[96px] truncate md:inline lg:max-w-[110px]">
+                              {item?.title || 'Chosen pic'}
+                            </span>
+                          </span>
+                        );
+                      })}
+                    </div>
+                    {activeCaptureDrawer !== 'deck' ? (
+                      <div className="shrink-0 border-l-2 border-[#C43670]/20 pl-0.5 md:pl-1">
+                        <button
+                          type="button"
+                          disabled={
+                            areMemeSetupControlsLocked || activeMemeDeck.length < 1 || isSpinningMeme
+                          }
+                          aria-keyshortcuts="r"
+                          aria-label={isSpinningMeme ? 'Rolling random meme…' : 'Roll random meme'}
+                          title="Randomize slot (R)"
+                          onClick={onRandomMeme}
+                          className={`inline-flex min-h-11 min-w-11 shrink-0 items-center justify-center gap-1 rounded-full px-2 text-xs font-extrabold text-[#6B1B3D] hover:bg-[#FBD9E5] md:px-2.5 ${PRESS_FX}`}
+                        >
+                          <Shuffle
+                            className={`h-3.5 w-3.5 text-[#C43670] ${
+                              isSpinningMeme ? 'animate-spin motion-reduce:animate-none' : ''
+                            }`}
+                            aria-hidden="true"
+                          />
+                          <span>Roll</span>
+                        </button>
+                      </div>
+                    ) : null}
+                  </div>
+                ) : quickPosePills.length > 0 ? (
+                  <div
+                    data-floating-pose-dock="true"
+                    role="group"
+                    aria-label="Quick pose switcher"
+                    className="pointer-events-auto hidden max-w-full items-center gap-1 overflow-x-auto rounded-full border-2 border-[#C43670] bg-[#FBF4EB] p-1 md:inline-flex"
+                  >
+                    {quickPosePills.map((pose) => {
+                      const isCurrent = activeReferenceMeme?.id === pose.id;
                       return (
                         <button
-                          key={`${item?.id ?? 'slot'}-${idx}`}
+                          key={pose.id}
                           type="button"
-                          data-queue-slot={idx + 1}
+                          disabled={areMemeSetupControlsLocked}
                           aria-pressed={isCurrent}
-                          aria-label={`Shot #${idx + 1}: ${item?.title || 'Chosen pic'}`}
-                          onClick={() => onSelectQueueSlot(idx)}
-                          className={`inline-flex min-h-11 shrink-0 items-center gap-1 rounded-full px-2.5 py-1.5 text-xs font-extrabold tabular-nums sm:px-3 ${PRESS_FX} ${pillTone}`}
+                          onClick={() => onSelectQuickPose?.(pose)}
+                          className={`inline-flex min-h-11 max-w-[144px] shrink-0 items-center truncate rounded-full px-3.5 py-1.5 text-xs font-extrabold ${PRESS_FX} ${
+                            isCurrent
+                              ? 'bg-[#C43670] text-[#FBF4EB]'
+                              : 'text-[#6B1B3D] hover:bg-[#FBD9E5]'
+                          }`}
                         >
-                          <span>#{idx + 1}</span>
-                          <span className="max-w-[96px] truncate sm:max-w-[110px]">
-                            {item?.title || 'Chosen pic'}
-                          </span>
+                          <span className="truncate">{pose.title}</span>
                         </button>
                       );
-                    }
-
-                    return (
-                      <span
-                        key={`${item?.id ?? 'slot'}-${idx}`}
-                        data-queue-slot={idx + 1}
-                        aria-current={isCurrent ? 'step' : undefined}
-                        className={`inline-flex min-h-11 shrink-0 items-center gap-1 rounded-full px-2.5 py-1.5 text-xs font-extrabold tabular-nums sm:px-3 ${pillTone}`}
-                      >
-                        {isDone ? (
-                          <Check className="h-3.5 w-3.5 stroke-[3]" aria-hidden="true" />
-                        ) : null}
-                        <span>#{idx + 1}</span>
-                        <span className="max-w-[96px] truncate sm:max-w-[110px]">
-                          {item?.title || 'Chosen pic'}
-                        </span>
-                      </span>
-                    );
-                  })}
-                  {activeCaptureDrawer !== 'deck' ? (
-                    <button
-                      type="button"
-                      disabled={
-                        areMemeSetupControlsLocked || activeMemeDeck.length < 1 || isSpinningMeme
-                      }
-                      aria-keyshortcuts="r"
-                      aria-label={isSpinningMeme ? 'Rolling random meme…' : 'Roll random meme'}
-                      title="Randomize slot (R)"
-                      onClick={onRandomMeme}
-                      className={`inline-flex min-h-11 shrink-0 items-center justify-center gap-1 rounded-full px-2.5 text-xs font-extrabold text-[#6B1B3D] hover:bg-[#FBD9E5] ${PRESS_FX}`}
-                    >
-                      <Shuffle
-                        className={`h-3.5 w-3.5 text-[#C43670] ${
-                          isSpinningMeme ? 'animate-spin motion-reduce:animate-none' : ''
-                        }`}
-                        aria-hidden="true"
-                      />
-                      <span>Roll</span>
-                    </button>
-                  ) : null}
-                </div>
-              ) : quickPosePills.length > 0 ? (
-                <div
-                  data-floating-pose-dock="true"
-                  role="group"
-                  aria-label="Quick pose switcher"
-                  className="pointer-events-auto hidden max-w-full items-center gap-1 overflow-x-auto rounded-full border-2 border-[#C43670] bg-[#FBF4EB] p-1 md:inline-flex"
-                >
-                  {quickPosePills.map((pose) => {
-                    const isCurrent = activeReferenceMeme?.id === pose.id;
-                    return (
+                    })}
+                    {activeCaptureDrawer !== 'deck' ? (
                       <button
-                        key={pose.id}
                         type="button"
-                        disabled={areMemeSetupControlsLocked}
-                        aria-pressed={isCurrent}
-                        onClick={() => onSelectQuickPose?.(pose)}
-                        className={`inline-flex min-h-11 max-w-[144px] shrink-0 items-center truncate rounded-full px-3.5 py-1.5 text-xs font-extrabold ${PRESS_FX} ${
-                          isCurrent
-                            ? 'bg-[#C43670] text-[#FBF4EB]'
-                            : 'text-[#6B1B3D] hover:bg-[#FBD9E5]'
-                        }`}
+                        disabled={
+                          areMemeSetupControlsLocked || activeMemeDeck.length < 1 || isSpinningMeme
+                        }
+                        aria-keyshortcuts="r"
+                        aria-label={isSpinningMeme ? 'Rolling random meme…' : 'Roll random meme'}
+                        title="Roll random pose (R)"
+                        onClick={onRandomMeme}
+                        className={`inline-flex min-h-11 shrink-0 items-center justify-center gap-1 rounded-full px-3 text-xs font-extrabold text-[#6B1B3D] hover:bg-[#FBD9E5] ${PRESS_FX}`}
                       >
-                        <span className="truncate">{pose.title}</span>
+                        <Shuffle
+                          className={`h-3.5 w-3.5 text-[#C43670] ${
+                            isSpinningMeme ? 'animate-spin motion-reduce:animate-none' : ''
+                          }`}
+                          aria-hidden="true"
+                        />
+                        <span>Roll</span>
                       </button>
-                    );
-                  })}
-                  {activeCaptureDrawer !== 'deck' ? (
+                    ) : null}
+                  </div>
+                ) : null
+              ) : null}
+
+              {/* Primary Shutter Control + Mobile 1-Shot Thumb-Zone Roll Button */}
+              {cameraStatus !== 'error' ? (
+                <div className="pointer-events-auto flex shrink-0 flex-col items-center gap-1">
+                  <div className="flex items-center justify-center gap-3">
                     <button
+                      ref={shutterBtnRef}
                       type="button"
-                      disabled={
-                        areMemeSetupControlsLocked || activeMemeDeck.length < 1 || isSpinningMeme
-                      }
-                      aria-keyshortcuts="r"
-                      aria-label={isSpinningMeme ? 'Rolling random meme…' : 'Roll random meme'}
-                      title="Roll random pose (R)"
-                      onClick={onRandomMeme}
-                      className={`inline-flex min-h-11 shrink-0 items-center justify-center gap-1 rounded-full px-3 text-xs font-extrabold text-[#6B1B3D] hover:bg-[#FBD9E5] ${PRESS_FX}`}
+                      disabled={cameraStatus !== 'ready' || isCountdownActive || isStripRunning}
+                      aria-keyshortcuts="Space"
+                      aria-label={shutterAriaLabel}
+                      onClick={onCaptureClick}
+                      className={`group relative inline-flex h-14 w-14 items-center justify-center rounded-full border-2 border-[#C43670] bg-[#FBF4EB] p-1 shadow-[0_2px_0_#C43670] md:h-auto md:w-auto md:min-h-12 md:gap-2 md:bg-[#C43670] md:px-6 md:py-2.5 md:text-sm md:font-extrabold md:text-[#FBF4EB] md:shadow-[0_2px_0_#6B1B3D] md:hover:bg-[#F283AF] md:hover:text-[#6B1B3D] md:disabled:hover:bg-[#C43670] md:disabled:hover:text-[#FBF4EB] ${DARK_STAGE_PRESS_FX}`}
                     >
-                      <Shuffle
-                        className={`h-3.5 w-3.5 text-[#C43670] ${
-                          isSpinningMeme ? 'animate-spin motion-reduce:animate-none' : ''
-                        }`}
-                        aria-hidden="true"
-                      />
-                      <span>Roll</span>
+                      <span className="flex h-full w-full items-center justify-center rounded-full border-2 border-[#C43670] bg-[#C43670] text-[#FBF4EB] transition-colors duration-150 group-hover:bg-[#F283AF] group-hover:text-[#6B1B3D] group-disabled:bg-[#C43670] group-disabled:text-[#FBF4EB] motion-reduce:transition-none md:h-auto md:w-auto md:border-0 md:bg-transparent md:text-inherit md:group-hover:bg-transparent md:group-hover:text-inherit">
+                        {isCountdownActive ? (
+                          <span className="text-lg font-extrabold tabular-nums">
+                            {activeCountdown}
+                          </span>
+                        ) : (
+                          <Camera className="h-5 w-5 md:h-4 md:w-4" aria-hidden="true" />
+                        )}
+                      </span>
+                      <span className="hidden whitespace-nowrap md:inline">
+                        {desktopShutterLabel}
+                        {!isCountdownActive && !isStripRunning ? (
+                          <span
+                            data-desktop-shortcut-hint="true"
+                            className="hidden [@media(hover:hover)_and_(pointer:fine)]:inline"
+                          >
+                            {' '}
+                            · Space
+                          </span>
+                        ) : null}
+                      </span>
                     </button>
+
+                    {showMobileSingleShotRoll ? (
+                      <button
+                        type="button"
+                        data-mobile-roll-button="true"
+                        disabled={areMemeSetupControlsLocked || isSpinningMeme}
+                        aria-label={isSpinningMeme ? 'Rolling random meme…' : 'Roll random pose'}
+                        onClick={onRandomMeme}
+                        className={`inline-flex min-h-11 items-center gap-1.5 rounded-full border-2 border-[#C43670] bg-[#FBF4EB] px-3.5 py-1.5 text-xs font-extrabold text-[#6B1B3D] shadow-[0_2px_0_#C43670] hover:bg-[#F3CC97] md:hidden ${DARK_STAGE_PRESS_FX}`}
+                      >
+                        <Shuffle
+                          className={`h-3.5 w-3.5 text-[#C43670] ${
+                            isSpinningMeme ? 'animate-spin motion-reduce:animate-none' : ''
+                          }`}
+                          aria-hidden="true"
+                        />
+                        <span>Roll</span>
+                      </button>
+                    ) : null}
+                  </div>
+
+                  {isMemeMode &&
+                  memeShotCount > 1 &&
+                  retakingShotIndex === null &&
+                  !hasPinnedMultiShotDock ? (
+                    <span className="rounded-full border-2 border-[#FBF4EB]/35 bg-[#1E1E20]/90 px-2.5 py-0.5 text-xs font-bold text-[#FBF4EB] md:hidden">
+                      {shutterCaptionText}
+                    </span>
                   ) : null}
                 </div>
-              ) : null
-            ) : null}
-
-            {/* Primary Shutter Control + Mobile 1-Shot Thumb-Zone Roll Button */}
-            {cameraStatus !== 'error' ? (
-              <div className="pointer-events-auto flex flex-col items-center gap-1">
-                <div className="flex items-center justify-center gap-3">
-                  <button
-                    ref={shutterBtnRef}
-                    type="button"
-                    disabled={cameraStatus !== 'ready' || isCountdownActive || isStripRunning}
-                    aria-keyshortcuts="Space"
-                    aria-label={shutterAriaLabel}
-                    onClick={onCaptureClick}
-                    className={`group relative inline-flex h-14 w-14 items-center justify-center rounded-full border-2 border-[#C43670] bg-[#FBF4EB] p-1 shadow-[0_2px_0_#C43670] md:h-auto md:w-auto md:min-h-12 md:gap-2 md:bg-[#C43670] md:px-6 md:py-2.5 md:text-sm md:font-extrabold md:text-[#FBF4EB] md:shadow-[0_2px_0_#6B1B3D] md:hover:bg-[#F283AF] md:hover:text-[#6B1B3D] md:disabled:hover:bg-[#C43670] md:disabled:hover:text-[#FBF4EB] ${DARK_STAGE_PRESS_FX}`}
-                  >
-                    <span className="flex h-full w-full items-center justify-center rounded-full border-2 border-[#C43670] bg-[#C43670] text-[#FBF4EB] transition-colors duration-150 group-hover:bg-[#F283AF] group-hover:text-[#6B1B3D] group-disabled:bg-[#C43670] group-disabled:text-[#FBF4EB] motion-reduce:transition-none md:h-auto md:w-auto md:border-0 md:bg-transparent md:text-inherit md:group-hover:bg-transparent md:group-hover:text-inherit">
-                      {isCountdownActive ? (
-                        <span className="text-lg font-extrabold tabular-nums">
-                          {activeCountdown}
-                        </span>
-                      ) : (
-                        <Camera className="h-5 w-5 md:h-4 md:w-4" aria-hidden="true" />
-                      )}
-                    </span>
-                    <span className="hidden whitespace-nowrap md:inline">
-                      {desktopShutterLabel}
-                      {!isCountdownActive && !isStripRunning ? (
-                        <span
-                          data-desktop-shortcut-hint="true"
-                          className="hidden [@media(hover:hover)_and_(pointer:fine)]:inline"
-                        >
-                          {' '}
-                          · Space
-                        </span>
-                      ) : null}
-                    </span>
-                  </button>
-
-                  {showMobileSingleShotRoll ? (
-                    <button
-                      type="button"
-                      data-mobile-roll-button="true"
-                      disabled={areMemeSetupControlsLocked || isSpinningMeme}
-                      aria-label={isSpinningMeme ? 'Rolling random meme…' : 'Roll random pose'}
-                      onClick={onRandomMeme}
-                      className={`inline-flex min-h-11 items-center gap-1.5 rounded-full border-2 border-[#C43670] bg-[#FBF4EB] px-3.5 py-1.5 text-xs font-extrabold text-[#6B1B3D] shadow-[0_2px_0_#C43670] hover:bg-[#F3CC97] md:hidden ${DARK_STAGE_PRESS_FX}`}
-                    >
-                      <Shuffle
-                        className={`h-3.5 w-3.5 text-[#C43670] ${
-                          isSpinningMeme ? 'animate-spin motion-reduce:animate-none' : ''
-                        }`}
-                        aria-hidden="true"
-                      />
-                      <span>Roll</span>
-                    </button>
-                  ) : null}
-                </div>
-
-                {isMemeMode && memeShotCount > 1 && retakingShotIndex === null ? (
-                  <span className="rounded-full border-2 border-[#FBF4EB]/35 bg-[#1E1E20]/90 px-2.5 py-0.5 text-xs font-bold text-[#FBF4EB] md:hidden">
-                    {shutterCaptionText}
-                  </span>
-                ) : null}
-              </div>
-            ) : null}
+              ) : null}
+            </div>
           </>
         )}
       </div>

@@ -476,6 +476,16 @@ describe('PhotoBoothView 3-step guided pre-capture setup wizard', () => {
     expect(queueStrip.querySelector('[data-queue-slot="1"]')).toHaveTextContent('sunglasses cool');
     expect(queueStrip.querySelector('[data-queue-slot="2"]')).toHaveTextContent('jump pose');
     expect(queueStrip.querySelector('[data-queue-slot="3"]')).toHaveTextContent('heart hands');
+    // Mobile multi-shot dock collapses slot titles on <md, pins Roll outside the scroll track, and sits inline with shutter
+    expect(container.querySelector('[data-capture-dock-row="inline-mobile"]')).not.toBeNull();
+    expect(queueStrip.className).not.toContain('overflow-x-auto');
+    const slotsTrack = queueStrip.querySelector('[data-queue-slots-track="true"]');
+    const rollBtn = screen.getByRole('button', { name: 'Roll random meme' });
+    expect(slotsTrack.contains(rollBtn)).toBe(false);
+    expect(queueStrip.querySelector('[data-queue-slot="1"]').className).toContain('min-w-11');
+    expect(
+      container.querySelector('[data-meme-split-stage="true"]').className
+    ).toContain('[@media(max-height:540px)_and_(min-width:560px)]:grid-cols-2');
 
     // Tapping slot #2 previews Shot #2 before capture
     fireEvent.click(queueStrip.querySelector('[data-queue-slot="2"]'));
