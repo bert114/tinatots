@@ -125,6 +125,7 @@ export function HomePage({
   const stayInBoothBtnRef = useRef(null);
   const shellRootRef = useRef(null);
   const headerRef = useRef(null);
+  const batchBarRef = useRef(null);
 
   useEffect(() => {
     const headerEl = headerRef.current;
@@ -791,6 +792,39 @@ export function HomePage({
         : null;
 
   const isSelectionBarOpen = Boolean(!isBoothView && !isAlbumsView && !isTrashView && isSelecting);
+  const batchError =
+    batchDownloadZipMutation.error ||
+    batchAddToAlbumMutation.error ||
+    batchTrashMutation.error;
+
+  useEffect(() => {
+    const rootEl = shellRootRef.current;
+    const barEl = batchBarRef.current;
+    if (!rootEl || !isSelectionBarOpen || !barEl) {
+      rootEl?.style.removeProperty('--batch-bar-height');
+      return undefined;
+    }
+    const syncBarHeight = () => {
+      const nextHeight = Math.ceil(barEl.getBoundingClientRect().height);
+      if (nextHeight > 0) {
+        rootEl.style.setProperty('--batch-bar-height', `${nextHeight}px`);
+      }
+    };
+    syncBarHeight();
+    if (typeof ResizeObserver === 'function') {
+      const observer = new ResizeObserver(syncBarHeight);
+      observer.observe(barEl);
+      return () => {
+        observer.disconnect();
+        rootEl.style.removeProperty('--batch-bar-height');
+      };
+    }
+    window.addEventListener('resize', syncBarHeight);
+    return () => {
+      window.removeEventListener('resize', syncBarHeight);
+      rootEl.style.removeProperty('--batch-bar-height');
+    };
+  }, [isSelectionBarOpen, selectedPhotoIds.length, batchActionStatus, selectionLimitNotice, batchError]);
   const albumsList = albumsQuery.data?.albums ?? [];
   const activeAlbumSummary = activeAlbumId
     ? activeAlbumMeta?.id === activeAlbumId && activeAlbumMeta?.status === 'ready'
@@ -846,10 +880,6 @@ export function HomePage({
     toolbarCountLabel = `${totalPhotos} ${totalPhotos === 1 ? 'photo' : 'photos'}`;
   }
   const effectiveBatchAlbumId = batchAlbumId || albumsList[0]?.id || '';
-  const batchError =
-    batchDownloadZipMutation.error ||
-    batchAddToAlbumMutation.error ||
-    batchTrashMutation.error;
 
   const ribbonTitle = isTrashView ? 'Trash' : isAlbumsView ? 'Albums' : 'Library';
   const ribbonWave = isTrashView ? 'sunset' : isAlbumsView ? 'blossom' : 'blush';
@@ -932,7 +962,7 @@ export function HomePage({
           className={`mx-auto w-full max-w-7xl flex-1 px-3 sm:px-6 ${isBoothView
             ? 'space-y-3 py-3 sm:space-y-4 sm:py-4'
             : 'space-y-4 py-4 sm:space-y-5 sm:py-6'
-            } ${isSelectionBarOpen ? 'pb-52 md:pb-8' : ''}`}
+            } ${isSelectionBarOpen ? 'bs-main-with-batch' : ''}`}
         >
           {!isBoothView ? (
             <div
@@ -1206,9 +1236,10 @@ export function HomePage({
 
           {isSelectionBarOpen ? (
             <div
+              ref={batchBarRef}
               role="region"
               aria-label="Batch selection actions"
-              className="fixed inset-x-0 bottom-0 z-30 space-y-2.5 border-t-[2.5px] border-[#C43670] bg-[#FBD9E5] px-4 pt-3 pb-[max(0.75rem,env(safe-area-inset-bottom))] text-xs text-[#6B1B3D] md:static md:rounded-[22px] md:border-[2.5px] md:border-[#C43670] md:px-4 md:py-3"
+              className="fixed right-0 bottom-0 left-[var(--rail-width)] z-30 max-h-[48dvh] space-y-2 overflow-y-auto border-t-[2.5px] border-[#C43670] bg-[#FBD9E5] px-3 pt-2.5 pb-[max(0.75rem,env(safe-area-inset-bottom))] text-xs text-[#6B1B3D] md:static md:max-h-none md:overflow-visible md:rounded-[22px] md:border-[2.5px] md:border-[#C43670] md:px-4 md:py-3"
             >
               <div className="mx-auto flex max-w-7xl flex-col gap-2.5 md:flex-row md:flex-wrap md:items-center md:justify-between">
                 <div className="flex flex-wrap items-center justify-between gap-2 md:justify-start">
@@ -1246,13 +1277,13 @@ export function HomePage({
 
                 <div className="flex flex-wrap items-center gap-2">
                   {albumsList.length > 0 ? (
-                    <div className="flex flex-wrap items-center gap-2">
+                    <div className="flex min-w-0 max-w-full flex-wrap items-center gap-2">
                       <select
                         aria-label="Target album for batch add"
                         value={effectiveBatchAlbumId}
                         disabled={isBatchBusy}
                         onChange={(event) => setBatchAlbumId(event.target.value)}
-                        className="bs-input px-3 py-2 text-base sm:text-xs"
+                        className="bs-input min-w-0 max-w-full flex-1 px-3 py-2 text-base sm:flex-none sm:text-xs"
                       >
                         {albumsList.map((album) => (
                           <option key={album.id} value={album.id}>
@@ -1357,10 +1388,19 @@ export function HomePage({
                   {batchActionStatus}
                 </p>
               ) : null}
+
+              {batchError ? (
+                <div
+                  role="alert"
+                  className="mx-auto max-w-7xl rounded-[16px] border-[2.5px] border-[#C43670] bg-[#F9C6D8] px-3.5 py-2 text-xs font-bold text-[#6B1B3D]"
+                >
+                  {batchError.message || 'Unable to complete batch action'}
+                </div>
+              ) : null}
             </div>
           ) : null}
 
-          {batchError ? (
+          {!isSelectionBarOpen && batchError ? (
             <div
               role="alert"
               className="rounded-[16px] border-[2.5px] border-[#C43670] bg-[#F9C6D8] px-3.5 py-2.5 text-xs font-bold text-[#6B1B3D]"

@@ -1,4 +1,5 @@
 import { Camera, Image as ImageIcon, RotateCw, Upload } from 'lucide-react';
+import { useState } from 'react';
 import { formatBytes, formatTrashDaysRemaining } from '../../lib/format';
 import {
   CheckmarkSvg,
@@ -24,6 +25,8 @@ export function PhotoGrid({
   selectedPhotoIds = [],
   onToggleSelectPhoto,
 }) {
+  const [failedThumbSrcs, setFailedThumbSrcs] = useState(() => new Set());
+
   if (isLoading) {
     return (
       <div
@@ -149,6 +152,7 @@ export function PhotoGrid({
     <div className="grid grid-cols-2 gap-3 sm:grid-cols-3 lg:grid-cols-4">
       {photos.map((photo) => {
         const previewSrc = photo.thumbnailUrl ?? photo.viewUrl;
+        const showImage = Boolean(previewSrc && !failedThumbSrcs.has(previewSrc));
         const isSelected = selectionMode && selectedPhotoIds.includes(photo.id);
         const isEdited = Number(photo.editedBytes) > 0;
         return (
@@ -165,16 +169,26 @@ export function PhotoGrid({
             className="bs-photo-card bs-focus group relative flex min-w-0 flex-col overflow-hidden text-left"
           >
             <div className="relative aspect-square w-full overflow-hidden border-b-[2.5px] border-[#C43670] bg-[#1E1E20]">
-              {previewSrc ? (
+              {showImage ? (
                 <img
                   src={previewSrc}
-                  alt={photo.filename}
+                  alt={photo.caption || photo.filename}
                   crossOrigin="anonymous"
                   loading="lazy"
+                  onError={() => {
+                    setFailedThumbSrcs((prev) => {
+                      if (prev.has(previewSrc)) {
+                        return prev;
+                      }
+                      const next = new Set(prev);
+                      next.add(previewSrc);
+                      return next;
+                    });
+                  }}
                   className="h-full w-full object-cover transition-transform duration-200 ease-out group-hover:scale-[1.03] motion-reduce:transform-none"
                 />
               ) : (
-                <div className="flex h-full w-full items-center justify-center bg-[#FBD9E5] text-[#C43670]">
+                <div className="flex h-full w-full items-center justify-center bg-[#FBD9E5] text-[#6B1B3D]">
                   <ImageIcon className="h-8 w-8" aria-hidden="true" />
                 </div>
               )}
@@ -193,14 +207,18 @@ export function PhotoGrid({
               ) : null}
 
               {photo.isTrashed || isEdited ? (
-                <div className="pointer-events-none absolute top-2.5 left-2.5 flex max-w-[calc(100%-3rem)] flex-wrap items-center gap-1.5">
+                <div
+                  className={`pointer-events-none absolute top-2 left-2 flex flex-wrap items-center gap-1 ${
+                    selectionMode ? 'max-w-[calc(100%-3rem)]' : 'max-w-[calc(100%-1rem)]'
+                  }`}
+                >
                   {photo.isTrashed ? (
-                    <span className="rounded-full border-2 border-[#C43670] bg-[#F3CC97] px-2.5 py-0.5 text-xs font-bold tabular-nums text-[#6B1B3D]">
+                    <span className="rounded-full border-2 border-[#C43670] bg-[#F3CC97] px-2 py-0.5 text-xs font-bold leading-tight tabular-nums text-[#6B1B3D]">
                       {formatTrashDaysRemaining(photo.trashedAt)}
                     </span>
                   ) : null}
                   {isEdited ? (
-                    <span className="rounded-full border-2 border-[#C43670] bg-[#FBF4EB] px-2.5 py-0.5 text-xs font-bold text-[#6B1B3D]">
+                    <span className="rounded-full border-2 border-[#C43670] bg-[#FBF4EB] px-2 py-0.5 text-xs font-bold leading-tight text-[#6B1B3D]">
                       Edited
                     </span>
                   ) : null}
@@ -208,8 +226,11 @@ export function PhotoGrid({
               ) : null}
             </div>
 
-            <div className="flex w-full min-w-0 items-center justify-between gap-2 px-3 py-2.5 text-xs">
-              <span title={photo.filename} className="min-w-0 truncate font-bold text-[#6B1B3D]">
+            <div className="flex w-full min-w-0 flex-col items-start gap-0.5 px-2.5 py-2 text-xs sm:flex-row sm:items-center sm:justify-between sm:gap-2 sm:px-3 sm:py-2.5">
+              <span
+                title={photo.filename}
+                className="w-full min-w-0 truncate font-bold text-[#6B1B3D] sm:w-auto"
+              >
                 {photo.filename}
               </span>
               <span className="shrink-0 font-semibold tabular-nums text-[#6B1B3D]">

@@ -220,28 +220,30 @@ function UploadDropzoneView({
             {items.map((entry) => (
               <li
                 key={entry.id}
-                className="flex min-h-11 min-w-0 items-center justify-between gap-3 px-3.5 py-2 text-xs odd:bg-[#FBD9E5] even:bg-[#FBF4EB]"
+                className="flex min-h-11 min-w-0 flex-wrap items-center justify-between gap-x-3 gap-y-1.5 px-3.5 py-2 text-xs odd:bg-[#FBD9E5] even:bg-[#FBF4EB]"
               >
-                <span className="min-w-0 truncate font-bold text-[#6B1B3D]">{entry.filename}</span>
+                <span className="min-w-0 max-w-full flex-1 truncate font-bold text-[#6B1B3D]">
+                  {entry.filename}
+                </span>
                 <span
-                  className={`inline-flex shrink-0 items-center gap-1.5 font-bold tabular-nums ${
+                  className={`inline-flex max-w-full items-center gap-1.5 font-bold tabular-nums break-words ${
                     entry.status === 'done'
-                      ? 'text-[#6B1B3D]'
+                      ? 'shrink-0 text-[#6B1B3D]'
                       : entry.status === 'error'
-                        ? 'rounded-full border-2 border-[#C43670] bg-[#F9C6D8] px-2.5 py-0.5 text-[#6B1B3D]'
+                        ? 'rounded-[12px] border-2 border-[#C43670] bg-[#F9C6D8] px-2.5 py-0.5 text-[#6B1B3D]'
                         : entry.status === 'cancelled'
-                          ? 'rounded-full border-2 border-[#C43670] bg-[#F3CC97] px-2.5 py-0.5 text-[#6B1B3D]'
-                          : 'text-[#6B1B3D]'
+                          ? 'rounded-[12px] border-2 border-[#C43670] bg-[#F3CC97] px-2.5 py-0.5 text-[#6B1B3D]'
+                          : 'shrink-0 text-[#6B1B3D]'
                   }`}
                 >
                   {entry.status === 'done' ? (
-                    <CheckCircle2 className="h-3.5 w-3.5 text-[#C43670]" aria-hidden="true" />
+                    <CheckCircle2 className="h-3.5 w-3.5 shrink-0 text-[#6B1B3D]" aria-hidden="true" />
                   ) : entry.status === 'error' || entry.status === 'cancelled' ? (
-                    <AlertCircle className="h-3.5 w-3.5 text-[#C43670]" aria-hidden="true" />
+                    <AlertCircle className="h-3.5 w-3.5 shrink-0 text-[#6B1B3D]" aria-hidden="true" />
                   ) : (
-                    <Loader2 className="h-3.5 w-3.5 animate-spin text-[#C43670] motion-reduce:animate-none" aria-hidden="true" />
+                    <Loader2 className="h-3.5 w-3.5 shrink-0 animate-spin text-[#C43670] motion-reduce:animate-none" aria-hidden="true" />
                   )}
-                  <span>{entry.message}</span>
+                  <span className="min-w-0 break-words">{entry.message}</span>
                 </span>
               </li>
             ))}

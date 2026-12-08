@@ -102,9 +102,9 @@ export function PhotoFilterBar({ filters, onChange, onClear }) {
         </div>
       </div>
 
-      <div className="flex flex-wrap items-center gap-2.5">
-        <div className="flex items-center gap-2">
-          <label htmlFor={dateModeId} className="text-xs font-bold text-[#6B1B3D]">
+      <div className="grid grid-cols-1 gap-2.5 sm:flex sm:flex-wrap sm:items-center">
+        <div className="flex min-w-0 flex-col gap-1 sm:flex-row sm:items-center sm:gap-2">
+          <label htmlFor={dateModeId} className="shrink-0 text-xs font-bold text-[#6B1B3D]">
             Date by
           </label>
           <select
@@ -112,15 +112,15 @@ export function PhotoFilterBar({ filters, onChange, onClear }) {
             aria-label="Date filter mode"
             value={filters.dateMode}
             onChange={(event) => updateField('dateMode', event.target.value)}
-            className="bs-input px-3 py-2 text-base sm:text-xs"
+            className="bs-input w-full min-w-0 px-3 py-2 text-base sm:w-auto sm:text-xs"
           >
             <option value="uploaded">Upload date</option>
             <option value="captured">Capture date</option>
           </select>
         </div>
 
-        <div className="flex items-center gap-1.5">
-          <label htmlFor={fromId} className="text-xs font-bold text-[#6B1B3D]">
+        <div className="flex min-w-0 flex-col gap-1 sm:flex-row sm:items-center sm:gap-1.5">
+          <label htmlFor={fromId} className="shrink-0 text-xs font-bold text-[#6B1B3D]">
             From
           </label>
           <input
@@ -128,13 +128,14 @@ export function PhotoFilterBar({ filters, onChange, onClear }) {
             type="date"
             aria-label="From date"
             value={filters.from}
+            max={filters.to || undefined}
             onChange={(event) => updateField('from', event.target.value)}
-            className="bs-input px-3 py-2 text-base tabular-nums sm:text-xs"
+            className="bs-input w-full min-w-0 px-3 py-2 text-base tabular-nums sm:w-auto sm:text-xs"
           />
         </div>
 
-        <div className="flex items-center gap-1.5">
-          <label htmlFor={toId} className="text-xs font-bold text-[#6B1B3D]">
+        <div className="flex min-w-0 flex-col gap-1 sm:flex-row sm:items-center sm:gap-1.5">
+          <label htmlFor={toId} className="shrink-0 text-xs font-bold text-[#6B1B3D]">
             To
           </label>
           <input
@@ -142,8 +143,9 @@ export function PhotoFilterBar({ filters, onChange, onClear }) {
             type="date"
             aria-label="To date"
             value={filters.to}
+            min={filters.from || undefined}
             onChange={(event) => updateField('to', event.target.value)}
-            className="bs-input px-3 py-2 text-base tabular-nums sm:text-xs"
+            className="bs-input w-full min-w-0 px-3 py-2 text-base tabular-nums sm:w-auto sm:text-xs"
           />
         </div>
 
@@ -151,13 +153,19 @@ export function PhotoFilterBar({ filters, onChange, onClear }) {
           <button
             type="button"
             onClick={onClear}
-            className="bs-press bs-focus ml-auto inline-flex min-h-11 items-center gap-1.5 rounded-full border-[2.5px] border-[#C43670] bg-[#F3CC97] px-4 py-2 text-xs font-bold text-[#6B1B3D] hover:bg-[#E5B678]"
+            className="bs-press bs-focus inline-flex min-h-11 items-center justify-center gap-1.5 rounded-full border-[2.5px] border-[#C43670] bg-[#F3CC97] px-4 py-2 text-xs font-bold text-[#6B1B3D] hover:bg-[#E5B678] sm:ml-auto"
           >
             <X className="h-3.5 w-3.5" aria-hidden="true" />
             <span>Clear Filters</span>
           </button>
         ) : null}
       </div>
+
+      {filters.dateMode === 'captured' && !filters.from && !filters.to ? (
+        <p className="text-xs font-semibold text-[#6B1B3D]">
+          Pick a From or To date to filter by capture date.
+        </p>
+      ) : null}
     </div>
   );
 }
