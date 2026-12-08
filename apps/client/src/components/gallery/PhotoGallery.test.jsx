@@ -478,7 +478,17 @@ describe('HomePage Upload, Quota & Photo Gallery flow (Axios)', () => {
     expect(screen.getByLabelText('Photo info and details')).toBeInTheDocument();
     expect(screen.getByText('3:2')).toBeInTheDocument();
 
-    // Edit Filename, Caption, Tags and save
+    // Reject tags over 32 characters and whitespace-only filenames before submitting
+    fireEvent.change(screen.getByLabelText('Tags (comma-separated)'), {
+      target: { value: 'a'.repeat(33) },
+    });
+    expect(screen.getByRole('alert')).toHaveTextContent('32 characters or fewer');
+    expect(screen.getByRole('button', { name: 'Save Details' })).toBeDisabled();
+
+    fireEvent.change(screen.getByLabelText('Filename'), { target: { value: '   ' } });
+    expect(screen.getByText('Enter a filename before saving.')).toBeInTheDocument();
+
+    // Edit Filename, Caption, Tags and save (untouched capturedAt must NOT be sent)
     fireEvent.change(screen.getByLabelText('Filename'), {
       target: { value: 'manila-bay.png' },
     });
@@ -495,7 +505,6 @@ describe('HomePage Upload, Quota & Photo Gallery flow (Axios)', () => {
         filename: 'manila-bay.png',
         caption: 'Golden hour by the bay',
         tags: ['sunset', 'manila'],
-        capturedAt: null,
       });
       expect(screen.getByRole('dialog', { name: 'manila-bay.png' })).toBeInTheDocument();
     });

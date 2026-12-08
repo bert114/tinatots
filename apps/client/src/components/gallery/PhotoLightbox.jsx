@@ -16,12 +16,21 @@ import { useCallback, useEffect, useId, useRef, useState } from 'react';
 import {
   formatAspectRatio,
   formatBytes,
+  formatCalendarDate,
   formatMimeLabel,
   formatShortDate,
   formatTrashDaysRemaining,
 } from '../../lib/format';
 import { useDialogFocusTrap } from '../../lib/use-dialog-focus-trap';
 import { CheckmarkSvg, PeekingChecklistCritters } from '../landing/StorybookIllustrations';
+
+const MAX_TAGS = 20;
+const MAX_TAG_LENGTH = 32;
+const UTC_MIDNIGHT_PATTERN = /^\d{4}-\d{2}-\d{2}T00:00:00(?:\.0+)?Z$/i;
+
+function isUtcMidnightIso(isoValue) {
+  return UTC_MIDNIGHT_PATTERN.test(String(isoValue ?? '').trim());
+}
 
 function extractUniqueTags(rawValue) {
   const seen = new Set();
@@ -37,15 +46,33 @@ function extractUniqueTags(rawValue) {
 }
 
 function parseTagsInput(rawValue) {
-  return extractUniqueTags(rawValue).slice(0, 20);
+  return extractUniqueTags(rawValue).slice(0, MAX_TAGS);
 }
 
 function toDateInputValue(isoValue) {
   if (!isoValue) {
     return '';
   }
-  const match = String(isoValue).match(/^(\d{4}-\d{2}-\d{2})/);
+  const raw = String(isoValue).trim();
+  if (isUtcMidnightIso(raw)) {
+    return raw.slice(0, 10);
+  }
+  const date = new Date(raw);
+  if (!Number.isNaN(date.getTime())) {
+    const year = date.getFullYear();
+    const month = String(date.getMonth() + 1).padStart(2, '0');
+    const day = String(date.getDate()).padStart(2, '0');
+    return `${year}-${month}-${day}`;
+  }
+  const match = raw.match(/^(\d{4}-\d{2}-\d{2})/);
   return match ? match[1] : '';
+}
+
+function formatCapturedDateDisplay(isoValue) {
+  if (!isoValue) {
+    return '—';
+  }
+  return isUtcMidnightIso(isoValue) ? formatCalendarDate(isoValue) : formatShortDate(isoValue);
 }
 
 function isEditableElement(target) {
@@ -68,8 +95,11 @@ function MetadataEditForm({
   onUpdateMetadata,
 }) {
   const filenameId = useId();
+  const filenameErrorId = useId();
   const captionId = useId();
   const tagsId = useId();
+  const tagsErrorId = useId();
+  const tagsOverflowId = useId();
   const capturedDateId = useId();
 
   const initialFilename = photo.filename ?? '';
@@ -92,8 +122,19 @@ function MetadataEditForm({
   }
 
   const isDirty = computeIsDirty(filename, caption, tagsInput, capturedDate);
-  const uniqueTagCount = extractUniqueTags(tagsInput).length;
-  const parsedTagCount = Math.min(20, uniqueTagCount);
+  const uniqueTags = extractUniqueTags(tagsInput);
+  const uniqueTagCount = uniqueTags.length;
+  const parsedTags = uniqueTags.slice(0, MAX_TAGS);
+  const parsedTagCount = parsedTags.length;
+  const tooLongTags = parsedTags.filter((tag) => tag.length > MAX_TAG_LENGTH);
+  const isFilenameBlank = filename.trim().length === 0;
+  const hasTagLengthError = tooLongTags.length > 0;
+  const tagsDescribedBy = [
+    hasTagLengthError ? tagsErrorId : null,
+    uniqueTagCount > MAX_TAGS ? tagsOverflowId : null,
+  ]
+    .filter(Boolean)
+    .join(' ');
 
   function handleFieldUpdate(nextValues) {
     const nextFilename = nextValues.filename ?? filename;
@@ -112,16 +153,32 @@ function MetadataEditForm({
   function handleSubmit(event) {
     event.preventDefault();
     const trimmedName = filename.trim();
-    if (!trimmedName || isUpdating || !isDirty) {
+    if (!trimmedName || isUpdating || !isDirty || hasTagLengthError) {
       return;
     }
 
-    onUpdateMetadata?.(photo.id, {
-      filename: trimmedName,
-      caption: caption.trim() || null,
-      tags: parseTagsInput(tagsInput),
-      capturedAt: capturedDate ? new Date(`${capturedDate}T00:00:00.000Z`).toISOString() : null,
-    });
+    const patch = {};
+    if (trimmedName !== initialFilename.trim()) {
+      patch.filename = trimmedName;
+    }
+    const trimmedCaption = caption.trim();
+    if (trimmedCaption !== initialCaption.trim()) {
+      patch.caption = trimmedCaption || null;
+    }
+    if (parsedTags.join(',') !== initialTagsKey) {
+      patch.tags = parsedTags;
+    }
+    if (capturedDate !== initialCapturedDate) {
+      patch.capturedAt = capturedDate
+        ? new Date(`${capturedDate}T00:00:00.000Z`).toISOString()
+        : null;
+    }
+
+    if (Object.keys(patch).length === 0) {
+      return;
+    }
+
+    onUpdateMetadata?.(photo.id, patch);
   }
 
   return (
@@ -165,9 +222,16 @@ function MetadataEditForm({
           value={filename}
           maxLength={255}
           required
+          aria-invalid={isFilenameBlank || undefined}
+          aria-describedby={isFilenameBlank ? filenameErrorId : undefined}
           onChange={(event) => handleFieldUpdate({ filename: event.target.value })}
           className={INPUT_CLASS}
         />
+        {isFilenameBlank ? (
+          <p id={filenameErrorId} role="alert" className="text-xs font-bold text-[#9B2656]">
+            Enter a filename before saving.
+          </p>
+        ) : null}
       </div>
 
       <div className="space-y-1">
@@ -199,12 +263,19 @@ function MetadataEditForm({
           type="text"
           value={tagsInput}
           placeholder="e.g. travel, beach, sunset"
+          aria-invalid={hasTagLengthError || undefined}
+          aria-describedby={tagsDescribedBy || undefined}
           onChange={(event) => handleFieldUpdate({ tagsInput: event.target.value })}
           className={INPUT_CLASS}
         />
-        {uniqueTagCount > 20 ? (
-          <p role="note" className="text-xs font-bold text-[#9B2656]">
-            Only the first 20 tags will be saved ({uniqueTagCount - 20} extra ignored).
+        {hasTagLengthError ? (
+          <p id={tagsErrorId} role="alert" className="text-xs font-bold text-[#9B2656]">
+            Each tag must be {MAX_TAG_LENGTH} characters or fewer ({tooLongTags.length} too long).
+          </p>
+        ) : null}
+        {uniqueTagCount > MAX_TAGS ? (
+          <p id={tagsOverflowId} role="note" className="text-xs font-bold text-[#9B2656]">
+            Only the first {MAX_TAGS} tags will be saved ({uniqueTagCount - MAX_TAGS} extra ignored).
           </p>
         ) : null}
       </div>
@@ -224,7 +295,7 @@ function MetadataEditForm({
 
       <button
         type="submit"
-        disabled={isUpdating || !filename.trim() || !isDirty}
+        disabled={isUpdating || isFilenameBlank || hasTagLengthError || !isDirty}
         className="bs-press-pill bs-focus inline-flex min-h-11 w-full items-center justify-center gap-1.5 rounded-full border-[2.5px] border-[#C43670] bg-[#C43670] px-4 py-2.5 text-xs font-bold text-[#FBF4EB] hover:bg-[#9B2656] disabled:cursor-not-allowed disabled:opacity-45"
       >
         <Save className="h-3.5 w-3.5" aria-hidden="true" />
@@ -431,13 +502,21 @@ export function PhotoLightbox({
   const imageSrc =
     fallbackToThumb || !photo.viewUrl ? photo.thumbnailUrl : photo.viewUrl;
   const formatLabel = formatMimeLabel(photo.mimeType);
+  const hasValidDimensions = Number(photo.width) > 0 && Number(photo.height) > 0;
+  const dimensionsLabel = hasValidDimensions ? `${photo.width} × ${photo.height} px` : '—';
   const totalPhotoBytes = Number(photo.sizeBytes ?? 0) + Number(photo.editedBytes ?? 0);
+  const resolvedAlbumId = albums.some((album) => album.id === selectedAlbumId)
+    ? selectedAlbumId
+    : albums[0]?.id || '';
   const metadataRows = [
-    { label: 'Dimensions', value: `${photo.width} × ${photo.height} px`, tabular: true },
+    { label: 'Dimensions', value: dimensionsLabel, tabular: true },
     { label: 'Aspect ratio', value: formatAspectRatio(photo.width, photo.height), tabular: true },
     { label: 'File size', value: formatBytes(photo.sizeBytes), tabular: true },
+    ...(hasEditedVersion
+      ? [{ label: 'Edited size', value: formatBytes(photo.editedBytes), tabular: true }]
+      : []),
     { label: 'Format', value: formatLabel, tabular: false },
-    { label: 'Captured', value: formatShortDate(photo.capturedAt), tabular: true },
+    { label: 'Captured', value: formatCapturedDateDisplay(photo.capturedAt), tabular: true },
     { label: 'Uploaded', value: formatShortDate(photo.createdAt), tabular: true },
   ];
 
@@ -469,7 +548,9 @@ export function PhotoLightbox({
               ) : null}
             </div>
             <p className="truncate text-xs font-semibold tabular-nums text-[#6B1B3D]">
-              {photo.width} × {photo.height} px · {formatBytes(photo.sizeBytes)} · {formatLabel}
+              {hasValidDimensions ? `${dimensionsLabel} · ` : ''}
+              {formatBytes(photo.sizeBytes)}
+              {hasEditedVersion ? ` (edited ${formatBytes(photo.editedBytes)})` : ''} · {formatLabel}
               {photo.isTrashed ? ` · ${formatTrashDaysRemaining(photo.trashedAt)}` : ''}
             </p>
           </div>
@@ -758,7 +839,7 @@ export function PhotoLightbox({
                         <select
                           id={albumSelectId}
                           aria-label="Select album"
-                          value={selectedAlbumId || albums[0]?.id || ''}
+                          value={resolvedAlbumId}
                           onChange={(event) => setSelectedAlbumId(event.target.value)}
                           className={`${INPUT_CLASS} min-w-0 flex-1`}
                         >
@@ -770,11 +851,10 @@ export function PhotoLightbox({
                         </select>
                         <button
                           type="button"
-                          disabled={isAddingToAlbum}
+                          disabled={isAddingToAlbum || !resolvedAlbumId}
                           onClick={() => {
-                            const targetId = selectedAlbumId || albums[0]?.id;
-                            if (targetId) {
-                              onAddToAlbum?.(targetId, photo.id);
+                            if (resolvedAlbumId) {
+                              onAddToAlbum?.(resolvedAlbumId, photo.id);
                             }
                           }}
                           className="bs-press bs-focus min-h-11 shrink-0 rounded-[16px] border-[2.5px] border-[#C43670] bg-[#F3CC97] px-4 py-2 text-xs font-bold text-[#6B1B3D] hover:bg-[#E5B678] disabled:opacity-45"
@@ -855,7 +935,10 @@ export function PhotoLightbox({
                 </select>
               ) : null}
 
-              <label className="inline-flex min-h-11 cursor-pointer items-center gap-2 rounded-[16px] border-[2.5px] border-[#C43670] bg-[#FBF4EB] px-3 py-1.5 text-xs font-bold text-[#6B1B3D]">
+              <label
+                title="Strips GPS and camera info from exported copies only; vault originals stay unchanged."
+                className="inline-flex min-h-11 cursor-pointer items-center gap-2 rounded-[16px] border-[2.5px] border-[#C43670] bg-[#FBF4EB] px-3 py-1.5 text-xs font-bold text-[#6B1B3D]"
+              >
                 <input
                   type="checkbox"
                   aria-label="Remove location (GPS) & camera info"
@@ -874,7 +957,10 @@ export function PhotoLightbox({
                     <CheckmarkSvg className="bs-sticker-svg bs-check-wiggle h-3.5 w-3.5" />
                   ) : null}
                 </span>
-                <span>Remove location (GPS) &amp; camera info</span>
+                <span>
+                  Remove location (GPS) &amp; camera info{' '}
+                  <span className="font-semibold text-[#9B2656]">(export only)</span>
+                </span>
               </label>
             </div>
 
