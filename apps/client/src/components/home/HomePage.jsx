@@ -1,6 +1,6 @@
 import { UserButton, useAuth } from '@clerk/react';
 import { MAX_BATCH_FILES, TRASH_RETENTION_DAYS } from '@photostudio/shared';
-import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
+import { useInfiniteQuery, useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import {
   AlertCircle,
   CheckSquare,
@@ -44,6 +44,7 @@ import {
 } from '../landing/StorybookIllustrations';
 
 const SEARCH_DEBOUNCE_MS = 250;
+const PHOTO_PAGE_SIZE = 60;
 
 const VIEW_TABS = [
   { id: 'library', label: 'Library', railLabel: 'library', tone: 'blush', path: '/library', icon: VaultFrameIcon },
@@ -225,14 +226,52 @@ export function HomePage({ view = null, user = null, isMeLoading = false, isMeEr
     return params;
   }, [isTrashView, effectiveSearchQ, filters.dateMode, filters.from, filters.to, filters.format, filters.sizeBucket, filters.orientation]);
 
-  const photosQuery = useQuery({
+  const photosQuery = useInfiniteQuery({
     queryKey: ['photos', userId, activeView, queryParams],
-    queryFn: () => api.photos.list(queryParams),
+    initialPageParam: 0,
+    queryFn: ({ pageParam = 0 }) =>
+      api.photos.list({
+        ...queryParams,
+        limit: PHOTO_PAGE_SIZE,
+        offset: pageParam,
+      }),
+    getNextPageParam: (lastPage, allPages) => {
+      const loaded = allPages.reduce((sum, page) => sum + (page?.photos?.length ?? 0), 0);
+      const total = lastPage?.total ?? loaded;
+      return (lastPage?.photos?.length ?? 0) > 0 && loaded < total ? loaded : undefined;
+    },
     enabled: Boolean(userId && !isAlbumsView && !isBoothView),
     placeholderData: (previousData, previousQuery) =>
       previousQuery?.queryKey?.[2] === activeView ? previousData : undefined,
     retry: false,
   });
+
+  const visiblePhotos = useMemo(() => {
+    const pages = photosQuery.data?.pages ?? [];
+    if (pages.length === 0) {
+      return [];
+    }
+    const seen = new Set();
+    const flattened = [];
+    for (const page of pages) {
+      for (const photo of page?.photos ?? []) {
+        if (!seen.has(photo.id)) {
+          seen.add(photo.id);
+          flattened.push(photo);
+        }
+      }
+    }
+    return flattened;
+  }, [photosQuery.data]);
+
+  const totalPhotos = photosQuery.data?.pages?.[0]?.total ?? visiblePhotos.length;
+  const isPhotosUpdating = Boolean(
+    !isAlbumsView &&
+      !isBoothView &&
+      photosQuery.isFetching &&
+      !photosQuery.isLoading &&
+      !photosQuery.isFetchingNextPage
+  );
 
   const albumsQuery = useQuery({
     queryKey: ['albums', userId],
@@ -409,7 +448,6 @@ export function HomePage({ view = null, user = null, isMeLoading = false, isMeEr
   }
 
   function handleSelectAllVisible() {
-    const visiblePhotos = photosQuery.data?.photos ?? [];
     const nextIds = visiblePhotos.slice(0, MAX_BATCH_FILES).map((photo) => photo.id);
     setSelectedPhotoIds(nextIds);
     setBatchActionStatus(null);
@@ -777,8 +815,15 @@ export function HomePage({ view = null, user = null, isMeLoading = false, isMeEr
       const totalAlbums = albumIndexSummary?.totalCount ?? albumsList.length;
       toolbarCountLabel = `${totalAlbums} ${totalAlbums === 1 ? 'album' : 'albums'}`;
     }
+  } else if (photosQuery.isLoading && !photosQuery.data) {
+    toolbarCountLabel = 'Loading…';
+  } else if (photosQuery.error && !photosQuery.data) {
+    toolbarCountLabel = isTrashView ? 'Trash unavailable' : 'Library unavailable';
+  } else if (visiblePhotos.length < totalPhotos) {
+    toolbarCountLabel = `${visiblePhotos.length} of ${totalPhotos} ${
+      totalPhotos === 1 ? 'photo' : 'photos'
+    }`;
   } else {
-    const totalPhotos = photosQuery.data?.total ?? 0;
     toolbarCountLabel = `${totalPhotos} ${totalPhotos === 1 ? 'photo' : 'photos'}`;
   }
   const effectiveBatchAlbumId = batchAlbumId || albumsList[0]?.id || '';
@@ -896,10 +941,19 @@ export function HomePage({ view = null, user = null, isMeLoading = false, isMeEr
                     </span>
                     <span className="sr-only sm:not-sr-only">{toolbarCountLabel}</span>
                   </span>
+                  {isPhotosUpdating ? (
+                    <span
+                      role="status"
+                      aria-live="polite"
+                      className="hidden items-center rounded-full border-2 border-[#C43670] bg-[#F3CC97] px-2.5 py-0.5 text-xs font-bold text-[#9B2656] sm:inline-flex"
+                    >
+                      Updating…
+                    </span>
+                  ) : null}
                 </div>
 
                 <div className="flex shrink-0 items-center gap-2">
-                  {!isAlbumsView && !isTrashView && (photosQuery.data?.photos?.length ?? 0) > 0 ? (
+                  {!isAlbumsView && !isTrashView && visiblePhotos.length > 0 ? (
                     <button
                       type="button"
                       aria-label={isSelecting ? 'Done' : 'Select'}
@@ -1347,22 +1401,53 @@ export function HomePage({ view = null, user = null, isMeLoading = false, isMeEr
                 onIndexSummaryChange={setAlbumIndexSummary}
               />
             ) : (
-              <PhotoGrid
-                photos={photosQuery.data?.photos ?? []}
-                isLoading={photosQuery.isLoading}
-                error={photosQuery.error}
-                onRetry={() => photosQuery.refetch()}
-                isRetrying={photosQuery.isFetching}
-                onSelectPhoto={setSelectedPhoto}
-                onUploadClick={() => openShelfPanel('upload')}
-                onOpenBooth={() => handleSelectView('booth')}
-                mode={activeView}
-                hasActiveFilters={isFiltered}
-                onClearFilters={() => updateScopedFilters(DEFAULT_PHOTO_FILTERS)}
-                selectionMode={!isTrashView && isSelecting}
-                selectedPhotoIds={selectedPhotoIds}
-                onToggleSelectPhoto={togglePhotoSelection}
-              />
+              <div className="space-y-4">
+                <PhotoGrid
+                  photos={visiblePhotos}
+                  isLoading={photosQuery.isLoading}
+                  error={visiblePhotos.length === 0 ? photosQuery.error : null}
+                  onRetry={() => photosQuery.refetch()}
+                  isRetrying={photosQuery.isFetching}
+                  onSelectPhoto={setSelectedPhoto}
+                  onUploadClick={() => openShelfPanel('upload')}
+                  onOpenBooth={() => handleSelectView('booth')}
+                  mode={activeView}
+                  hasActiveFilters={isFiltered}
+                  onClearFilters={() => updateScopedFilters(DEFAULT_PHOTO_FILTERS)}
+                  selectionMode={!isTrashView && isSelecting}
+                  selectedPhotoIds={selectedPhotoIds}
+                  onToggleSelectPhoto={togglePhotoSelection}
+                />
+
+                {visiblePhotos.length > 0 &&
+                (photosQuery.hasNextPage || photosQuery.isFetchNextPageError) ? (
+                  <div className="flex flex-col items-center justify-center gap-2.5 rounded-[22px] border-[2.5px] border-[#C43670] bg-[#FBD9E5] px-4 py-4 text-center sm:flex-row sm:justify-between">
+                    <p className="text-xs font-bold tabular-nums text-[#9B2656]">
+                      Showing {visiblePhotos.length} of {totalPhotos}{' '}
+                      {totalPhotos === 1 ? 'photo' : 'photos'}
+                    </p>
+                    <div className="flex flex-wrap items-center justify-center gap-2">
+                      {photosQuery.isFetchNextPageError ? (
+                        <span role="alert" className="text-xs font-bold text-[#9B2656]">
+                          {photosQuery.error?.message || 'Could not load more photos.'}
+                        </span>
+                      ) : null}
+                      <button
+                        type="button"
+                        disabled={photosQuery.isFetchingNextPage}
+                        onClick={() => photosQuery.fetchNextPage()}
+                        className="bs-press-pill bs-focus inline-flex min-h-11 items-center justify-center rounded-full border-[2.5px] border-[#C43670] bg-[#FBF4EB] px-5 py-2 text-xs font-bold text-[#9B2656] hover:bg-[#F3CC97] disabled:opacity-50"
+                      >
+                        {photosQuery.isFetchingNextPage
+                          ? 'Loading more…'
+                          : photosQuery.isFetchNextPageError
+                            ? 'Retry loading more'
+                            : 'Load more photos'}
+                      </button>
+                    </div>
+                  </div>
+                ) : null}
+              </div>
             )}
           </section>
         </main>
