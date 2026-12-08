@@ -1,0 +1,684 @@
+/* =====================================================================
+   Blossom Storybook workspace shell & Library surface
+   Unifies the authenticated Library page with LandingPage.jsx using the
+   exact token layers from design_direction.md and the tactile storybook
+   utility principles from design_direction_visual_guidelines.md.
+   ===================================================================== */
+
+.blossom-shell {
+  /* 1. Primitive tokens (design_direction.md) */
+  --primitive-champagne: #FBF4EB;
+  --primitive-sunset: #F3CC97;
+  --primitive-sunset-deep: #E5B678;
+  --primitive-blush: #FBD9E5;
+  --primitive-cherry-blossom: #F9C6D8;
+  --primitive-tickle-pink: #F283AF;
+  --primitive-tickle-pink-deep: #E06B9A;
+  --primitive-raspberry-rose: #C43670;
+  --primitive-raspberry-dark: #9B2656;
+  --primitive-plum-900: #3B1F2D;
+
+  --primitive-font-display: 'Fredoka', 'Nunito', 'Quicksand', system-ui, sans-serif;
+  --primitive-font-sans: 'Nunito', 'Quicksand', system-ui, sans-serif;
+
+  --primitive-stroke-ink: 2.5px;
+  --primitive-radius-sm: 6px;
+  --primitive-radius-md: 16px;
+  --primitive-radius-lg: 22px;
+  --primitive-radius-pill: 9999px;
+
+  --primitive-ease-spring: cubic-bezier(0.34, 1.56, 0.64, 1);
+  --primitive-duration-fast: 160ms;
+  --primitive-duration-base: 220ms;
+
+  /* 2. Semantic tokens */
+  --color-bg-canvas: var(--primitive-champagne);
+  --color-bg-rail: var(--primitive-sunset);
+  --color-surface-card: var(--primitive-champagne);
+  --color-surface-blush: var(--primitive-blush);
+  --color-surface-blossom: var(--primitive-cherry-blossom);
+  --color-surface-warm: var(--primitive-sunset);
+  --color-accent-primary: var(--primitive-tickle-pink);
+  --color-accent-primary-hover: var(--primitive-tickle-pink-deep);
+  --color-accent-warm: var(--primitive-sunset);
+  --color-accent-warm-hover: var(--primitive-sunset-deep);
+  --color-ink-primary: var(--primitive-raspberry-rose);
+  --color-ink-strong: var(--primitive-raspberry-dark);
+  --color-ink-inverse: var(--primitive-champagne);
+  --color-border-ink: var(--primitive-raspberry-rose);
+
+  /* 3. Component tokens */
+  --card-border: var(--primitive-stroke-ink) solid var(--color-border-ink);
+  --card-radius: var(--primitive-radius-lg);
+  --icon-tile-size: 48px;
+  --icon-tile-radius: var(--primitive-radius-md);
+  --rail-width: 72px;
+  --bs-wave-mask: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 240 44' preserveAspectRatio='none'%3E%3Cpath d='M0 12 C42 2 80 2 120 12 S198 22 240 10 V44 H0 Z'/%3E%3C/svg%3E");
+
+  display: flex;
+  min-height: 100vh;
+  min-height: 100dvh;
+  background: var(--color-bg-canvas);
+  color: var(--color-ink-strong);
+  font-family: var(--primitive-font-sans);
+}
+
+.blossom-shell .bs-sticker-svg * {
+  vector-effect: non-scaling-stroke;
+}
+
+.bs-font-display {
+  font-family: var(--primitive-font-display);
+}
+
+.bs-focus:focus-visible {
+  outline: 3px solid var(--color-ink-strong);
+  outline-offset: 3px;
+}
+
+/* Tactile flat sticker spring press (no harsh drop shadows) */
+.bs-press {
+  transition:
+    transform var(--primitive-duration-fast) var(--primitive-ease-spring),
+    background-color var(--primitive-duration-fast) ease,
+    border-color var(--primitive-duration-fast) ease,
+    color var(--primitive-duration-fast) ease;
+}
+
+.bs-press:active:not(:disabled) {
+  transform: scale(0.94);
+}
+
+.bs-press-pill {
+  transition:
+    transform var(--primitive-duration-fast) var(--primitive-ease-spring),
+    background-color var(--primitive-duration-fast) ease,
+    border-color var(--primitive-duration-fast) ease,
+    color var(--primitive-duration-fast) ease;
+}
+
+.bs-press-pill:active:not(:disabled) {
+  transform: scale(0.96);
+}
+
+/* ---------------------------------------------------------------------
+   Persistent asymmetric left navigation rail (Sunset #F3CC97)
+   --------------------------------------------------------------------- */
+
+.bs-rail {
+  position: sticky;
+  top: 0;
+  z-index: 22;
+  display: flex;
+  flex: 0 0 var(--rail-width);
+  width: var(--rail-width);
+  height: 100vh;
+  height: 100dvh;
+  flex-direction: column;
+  align-items: center;
+  gap: 1.25rem;
+  overflow-y: auto;
+  scrollbar-width: none;
+  padding: 0.75rem 0.25rem max(1rem, env(safe-area-inset-bottom));
+  border-right: var(--card-border);
+  background: var(--color-bg-rail);
+}
+
+.bs-rail::-webkit-scrollbar {
+  display: none;
+}
+
+.bs-rail-brand {
+  display: grid;
+  place-items: center;
+  width: 44px;
+  height: 44px;
+  flex-shrink: 0;
+  border: var(--card-border);
+  border-radius: var(--primitive-radius-md);
+  background: var(--color-bg-canvas);
+  padding: 3px;
+}
+
+.bs-rail-brand img {
+  width: 100%;
+  height: 100%;
+  border-radius: 10px;
+}
+
+.bs-rail-tabs {
+  display: flex;
+  width: 100%;
+  flex-direction: column;
+  align-items: center;
+  gap: 0.875rem;
+}
+
+.bs-rail-tab {
+  display: inline-flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 5px;
+  min-width: 44px;
+  min-height: 44px;
+  padding: 2px;
+  border-radius: var(--primitive-radius-md);
+  background: transparent;
+  color: var(--color-ink-strong);
+  cursor: pointer;
+  -webkit-tap-highlight-color: transparent;
+}
+
+.bs-rail-tile {
+  --tile-fill: var(--color-surface-blush);
+  --tile-fill-hover: var(--color-surface-blossom);
+  --tile-inner: var(--color-bg-canvas);
+  display: grid;
+  place-items: center;
+  width: var(--icon-tile-size);
+  height: var(--icon-tile-size);
+  border: var(--card-border);
+  border-radius: var(--icon-tile-radius);
+  background: var(--tile-fill);
+  transition:
+    transform var(--primitive-duration-fast) var(--primitive-ease-spring),
+    background-color var(--primitive-duration-fast) ease,
+    box-shadow var(--primitive-duration-fast) ease;
+}
+
+.bs-rail-tile[data-tone='sunset'] {
+  --tile-fill: var(--color-surface-warm);
+  --tile-fill-hover: var(--color-accent-warm-hover);
+}
+
+.bs-rail-tile[data-tone='blush'] {
+  --tile-fill: var(--color-surface-blush);
+  --tile-fill-hover: var(--color-surface-blossom);
+}
+
+.bs-rail-tile[data-tone='blossom'] {
+  --tile-fill: var(--color-surface-blossom);
+  --tile-fill-hover: var(--color-accent-primary);
+}
+
+.bs-rail-tile[data-tone='canvas'] {
+  --tile-fill: var(--color-bg-canvas);
+  --tile-fill-hover: var(--color-surface-blush);
+}
+
+.bs-rail-tab[data-active='true'] .bs-rail-tile {
+  --tile-fill: var(--color-accent-primary);
+  --tile-fill-hover: var(--color-accent-primary-hover);
+  --tile-inner: var(--color-surface-blush);
+  box-shadow: inset 0 0 0 3px var(--color-bg-canvas);
+}
+
+.bs-rail-tile-inner {
+  display: grid;
+  place-items: center;
+  width: calc(100% - 10px);
+  height: calc(100% - 10px);
+  border-radius: 10px;
+  background: var(--tile-inner);
+}
+
+.bs-rail-tile-icon {
+  width: 24px;
+  height: 24px;
+}
+
+.bs-rail-label {
+  font-size: 0.75rem;
+  font-weight: 700;
+  line-height: 1.15;
+  text-align: center;
+  color: var(--color-ink-strong);
+}
+
+.bs-rail-tab:active .bs-rail-tile {
+  transform: scale(0.94);
+}
+
+@media (hover: hover) {
+  .bs-rail-tab:hover .bs-rail-tile {
+    background: var(--tile-fill-hover);
+  }
+}
+
+/* ---------------------------------------------------------------------
+   Right canvas + top header
+   --------------------------------------------------------------------- */
+
+.bs-canvas {
+  display: flex;
+  flex: 1 1 auto;
+  flex-direction: column;
+  min-width: 0;
+  background: var(--color-bg-canvas);
+}
+
+.bs-header {
+  position: sticky;
+  top: 0;
+  z-index: 20;
+  border-bottom: var(--card-border);
+  background: var(--color-bg-canvas);
+}
+
+/* ---------------------------------------------------------------------
+   Wavy two-tone toolbar card (Library / Trash / Albums header ribbon)
+   --------------------------------------------------------------------- */
+
+.bs-ribbon {
+  --ribbon-wave: var(--color-surface-blush);
+  position: relative;
+  isolation: isolate;
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 0.75rem;
+  border: var(--card-border);
+  border-radius: var(--card-radius);
+  background: var(--color-surface-card);
+  padding: 0.75rem 1rem;
+}
+
+.bs-ribbon[data-wave='sunset'] {
+  --ribbon-wave: var(--color-surface-warm);
+}
+
+.bs-ribbon[data-wave='blossom'] {
+  --ribbon-wave: var(--color-surface-blossom);
+}
+
+.bs-ribbon-wave {
+  position: absolute;
+  inset: auto 0 0 0;
+  z-index: -1;
+  height: 48%;
+  overflow: hidden;
+  border-bottom-left-radius: calc(var(--card-radius) - 2.5px);
+  border-bottom-right-radius: calc(var(--card-radius) - 2.5px);
+  background: var(--ribbon-wave);
+  -webkit-mask: var(--bs-wave-mask) center top / 100% 100% no-repeat;
+  mask: var(--bs-wave-mask) center top / 100% 100% no-repeat;
+  pointer-events: none;
+}
+
+/* Mascot perched optically on top-left corner of the Library ribbon */
+.bs-ribbon-mascot {
+  position: absolute;
+  top: -33px;
+  left: 20px;
+  z-index: 2;
+  width: 68px;
+  pointer-events: none;
+}
+
+.bs-ribbon-wrap-mascot {
+  margin-top: 1.5rem;
+}
+
+/* Wavy two-tone empty state card */
+.bs-empty-card {
+  --empty-wave: var(--color-surface-blush);
+  position: relative;
+  isolation: isolate;
+  overflow: hidden;
+  border: var(--card-border);
+  border-radius: var(--card-radius);
+  background: var(--color-surface-card);
+}
+
+.bs-empty-card[data-wave='sunset'] {
+  --empty-wave: var(--color-surface-warm);
+}
+
+.bs-empty-card::before {
+  content: '';
+  position: absolute;
+  inset: auto 0 0 0;
+  z-index: -1;
+  height: 44%;
+  background: var(--empty-wave);
+  -webkit-mask: var(--bs-wave-mask) center top / 100% 100% no-repeat;
+  mask: var(--bs-wave-mask) center top / 100% 100% no-repeat;
+}
+
+/* ---------------------------------------------------------------------
+   Tethered popover shelf (preserves .gallery-popover-layer test hook)
+   --------------------------------------------------------------------- */
+
+.blossom-shell .gallery-popover-notch {
+  border-top: var(--primitive-stroke-ink) solid var(--color-border-ink);
+  border-left: var(--primitive-stroke-ink) solid var(--color-border-ink);
+  background: var(--color-surface-warm);
+}
+
+.bs-shelf-card {
+  position: relative;
+  z-index: 1;
+  overflow: hidden;
+  border: var(--card-border);
+  border-radius: var(--card-radius);
+  background: var(--color-surface-blush);
+  color: var(--color-ink-strong);
+}
+
+.bs-shelf-header {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 0.75rem;
+  border-bottom: var(--card-border);
+  background: var(--color-surface-warm);
+  padding: 0.625rem 1rem;
+}
+
+/* ---------------------------------------------------------------------
+   Sticker action buttons
+   --------------------------------------------------------------------- */
+
+.bs-action-btn {
+  position: relative;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 0.4rem;
+  min-width: 44px;
+  min-height: 44px;
+  padding: 0 0.75rem;
+  border: var(--card-border);
+  border-radius: var(--primitive-radius-md);
+  background: var(--color-bg-canvas);
+  color: var(--color-ink-strong);
+  font-size: 0.8125rem;
+  font-weight: 700;
+  cursor: pointer;
+}
+
+.bs-action-btn[data-active='true'] {
+  background: var(--color-accent-primary);
+  color: var(--color-ink-strong);
+  box-shadow: inset 0 0 0 2.5px var(--color-bg-canvas);
+}
+
+.bs-action-btn[data-kind='select'][data-active='true'] {
+  background: var(--color-surface-warm);
+  box-shadow: inset 0 0 0 2.5px var(--color-bg-canvas);
+}
+
+.bs-action-btn[data-kind='upload'] {
+  border-radius: var(--primitive-radius-pill);
+  background: var(--color-ink-primary);
+  color: var(--color-ink-inverse);
+  padding: 0 1rem;
+}
+
+.bs-action-btn[data-kind='upload'][data-active='true'] {
+  background: var(--color-ink-strong);
+  color: var(--color-ink-inverse);
+  box-shadow: none;
+}
+
+@media (hover: hover) {
+  .bs-action-btn:hover:not(:disabled) {
+    background: var(--color-surface-blossom);
+  }
+
+  .bs-action-btn[data-kind='upload']:hover:not(:disabled) {
+    background: var(--color-ink-strong);
+    color: var(--color-ink-inverse);
+  }
+}
+
+/* ---------------------------------------------------------------------
+   Sticker form controls (PhotoFilterBar & batch controls)
+   --------------------------------------------------------------------- */
+
+.bs-input {
+  min-height: 44px;
+  border: var(--card-border);
+  border-radius: var(--primitive-radius-md);
+  background: var(--color-bg-canvas);
+  color: var(--color-ink-strong);
+  font-weight: 600;
+  transition:
+    background-color var(--primitive-duration-fast) ease,
+    border-color var(--primitive-duration-fast) ease;
+}
+
+.bs-input::placeholder {
+  color: var(--color-ink-primary);
+  opacity: 0.82;
+}
+
+.bs-input:focus-visible {
+  outline: 3px solid var(--color-ink-strong);
+  outline-offset: 2px;
+}
+
+/* ---------------------------------------------------------------------
+   Segmented quota gauge (4 pill bars with flat inner shine)
+   --------------------------------------------------------------------- */
+
+.bs-quota-bar {
+  position: relative;
+  overflow: hidden;
+  border: 2px solid var(--color-border-ink);
+  border-radius: var(--primitive-radius-pill);
+  background: var(--color-bg-canvas);
+}
+
+.bs-quota-fill {
+  position: relative;
+  display: block;
+  height: 100%;
+  border-radius: var(--primitive-radius-pill);
+  transition: width var(--primitive-duration-base) var(--primitive-ease-spring);
+}
+
+.bs-quota-fill::after {
+  content: '';
+  position: absolute;
+  top: 2px;
+  left: 3px;
+  right: 3px;
+  height: 30%;
+  border-radius: var(--primitive-radius-pill);
+  background: var(--color-bg-canvas);
+  opacity: 0.55;
+}
+
+/* ---------------------------------------------------------------------
+   Sticker Photo Card + checkbox wiggle
+   --------------------------------------------------------------------- */
+
+.bs-photo-card {
+  border: var(--card-border);
+  border-radius: var(--card-radius);
+  background: var(--color-surface-card);
+  transition:
+    transform var(--primitive-duration-fast) var(--primitive-ease-spring),
+    background-color var(--primitive-duration-fast) ease;
+}
+
+.bs-photo-card[data-selected='true'] {
+  background: var(--color-surface-warm);
+}
+
+.bs-photo-card:active {
+  transform: scale(0.98);
+}
+
+@media (hover: hover) {
+  .bs-photo-card:hover {
+    transform: translateY(-2px);
+    background: var(--color-surface-blush);
+  }
+
+  .bs-photo-card[data-selected='true']:hover {
+    background: var(--color-accent-warm-hover);
+  }
+
+  .bs-photo-card:active {
+    transform: scale(0.98);
+  }
+}
+
+.bs-check-wiggle {
+  animation: bs-check-pop 320ms var(--primitive-ease-spring) both;
+}
+
+@keyframes bs-check-pop {
+  0% { transform: scale(0.45) rotate(0deg); }
+  45% { transform: scale(1.1) rotate(-3deg); }
+  75% { transform: scale(1) rotate(3deg); }
+  100% { transform: scale(1) rotate(0deg); }
+}
+
+/* ---------------------------------------------------------------------
+   Compact scenic ground footer (Library / Trash visual anchor)
+   --------------------------------------------------------------------- */
+
+.bs-footer {
+  margin-top: auto;
+  padding-top: 2rem;
+}
+
+.bs-footer-scene {
+  position: relative;
+  height: 86px;
+  overflow: hidden;
+  pointer-events: none;
+}
+
+.bs-footer-trees {
+  position: absolute;
+  bottom: 0;
+  left: -18px;
+  height: 82px;
+}
+
+.bs-footer-cloud {
+  position: absolute;
+  top: 14px;
+  left: 44%;
+  width: 52px;
+}
+
+.bs-footer-buds {
+  position: absolute;
+  bottom: 0;
+  right: 18%;
+  width: 48px;
+}
+
+.bs-footer-bunny {
+  position: absolute;
+  right: 4%;
+  bottom: 0;
+  height: 78px;
+}
+
+.bs-footer-ground {
+  height: 18px;
+  border-top: var(--card-border);
+  background: var(--color-bg-rail);
+}
+
+/* ---------------------------------------------------------------------
+   Responsive rail & scale
+   --------------------------------------------------------------------- */
+
+@media (max-width: 359.98px) {
+  .blossom-shell {
+    --rail-width: 64px;
+    --icon-tile-size: 44px;
+  }
+
+  .bs-rail-tile-icon {
+    width: 21px;
+    height: 21px;
+  }
+
+  .bs-rail-label {
+    font-size: 0.6875rem;
+  }
+
+  .bs-footer-buds {
+    display: none;
+  }
+}
+
+@media (min-width: 640px) {
+  .blossom-shell {
+    --rail-width: 84px;
+    --icon-tile-size: 52px;
+  }
+
+  .bs-rail-tile-icon {
+    width: 26px;
+    height: 26px;
+  }
+
+  .bs-ribbon {
+    padding: 0.875rem 1.25rem;
+  }
+}
+
+@media (min-width: 768px) {
+  .blossom-shell {
+    --rail-width: 104px;
+    --icon-tile-size: 60px;
+  }
+
+  .bs-rail {
+    gap: 1.5rem;
+    padding-top: 1rem;
+  }
+
+  .bs-rail-brand {
+    width: 52px;
+    height: 52px;
+  }
+
+  .bs-rail-tile-icon {
+    width: 30px;
+    height: 30px;
+  }
+
+  .bs-footer-scene {
+    height: 106px;
+  }
+
+  .bs-footer-trees {
+    height: 100px;
+  }
+
+  .bs-footer-bunny {
+    height: 96px;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .blossom-shell .bs-press,
+  .blossom-shell .bs-press-pill,
+  .blossom-shell .bs-rail-tile,
+  .blossom-shell .bs-photo-card,
+  .blossom-shell .bs-quota-fill,
+  .blossom-shell .bs-check-wiggle {
+    animation: none !important;
+    transition: none !important;
+    transform: none !important;
+  }
+
+  .bs-photo-card:hover,
+  .bs-photo-card:active,
+  .bs-rail-tab:active .bs-rail-tile,
+  .bs-press:active,
+  .bs-press-pill:active {
+    transform: none !important;
+  }
+}

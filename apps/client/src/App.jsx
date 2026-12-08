@@ -3,9 +3,25 @@ import { useQuery } from '@tanstack/react-query';
 import { Navigate, Route, Routes } from 'react-router';
 import { SignInView, SignUpView } from './components/auth/ClerkAuthViews';
 import { HomePage } from './components/home/HomePage';
+import { LandingPage } from './components/landing/LandingPage';
 import { useApiClient } from './lib/api';
 
-function ProtectedHome({ view = 'library' }) {
+function SessionLoader() {
+  return (
+    <div
+      role="status"
+      className="flex min-h-screen items-center justify-center bg-[#FBF4EB] p-6 text-sm font-bold text-[#6B1B3D]"
+    >
+      <span className="inline-flex items-center gap-2 rounded-full border-2 border-[#C43670] bg-[#FBD9E5] px-5 py-2.5">
+        Loading PhotoStudio...
+      </span>
+    </div>
+  );
+}
+
+// Keeps the same ProtectedHome instance across /, /library, /albums, /booth, and /trash
+// so HomePage state (open filter shelf, per-view filters) survives signed-in navigation.
+function ProtectedHome({ view = 'library', publicFallback = null }) {
   const { isLoaded, isSignedIn, userId } = useAuth();
   const api = useApiClient();
 
@@ -19,20 +35,11 @@ function ProtectedHome({ view = 'library' }) {
   });
 
   if (!isLoaded) {
-    return (
-      <div
-        role="status"
-        className="flex min-h-screen items-center justify-center bg-[#FBF4EB] p-6 text-sm font-bold text-[#6B1B3D]"
-      >
-        <span className="inline-flex items-center gap-2 rounded-full border-2 border-[#C43670] bg-[#FBD9E5] px-5 py-2.5">
-          Loading PhotoStudio...
-        </span>
-      </div>
-    );
+    return <SessionLoader />;
   }
 
   if (!isSignedIn) {
-    return <Navigate to="/sign-in" replace />;
+    return publicFallback ?? <Navigate to="/sign-in" replace />;
   }
 
   return (
@@ -48,7 +55,8 @@ function ProtectedHome({ view = 'library' }) {
 export function App() {
   return (
     <Routes>
-      <Route path="/" element={<ProtectedHome view="library" />} />
+      <Route path="/" element={<ProtectedHome view="library" publicFallback={<LandingPage />} />} />
+      <Route path="/welcome" element={<LandingPage />} />
       <Route path="/library" element={<ProtectedHome view="library" />} />
       <Route path="/albums" element={<ProtectedHome view="albums" />} />
       <Route path="/albums/:albumId" element={<ProtectedHome view="albums" />} />

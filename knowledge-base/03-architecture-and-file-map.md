@@ -53,8 +53,9 @@
 ### `apps/client/src/`
 - `main.jsx`, `AppProviders.jsx` (`ClerkProvider` + `QueryClientProvider`), `App.jsx`, `index.css`.
 - `components/auth/ClerkAuthViews.jsx` — `/sign-in/*` and `/sign-up/*` Clerk screens.
+- `components/landing/` — Public Blossom Storybook landing page: `LandingPage.jsx` (left rail, swept-notch hero, 2x2 feature squircles, wavy CTA pills, `SegmentedMeter`, `StripedChecklist`, 2-page dots, scenic footer), `StorybookIllustrations.jsx` (inline `2.5px`-stroke SVG mascots, scenery and icons), and `landing.css` (`design_direction.md` tokens scoped to `.blossom-landing`).
 - `components/home/HomePage.jsx` — Main authenticated shell, view switcher tabs (`library`, `albums`, `booth`, `trash`), quota badge, upload/search shelf popovers, batch selection bar, Photo Lightbox & Studio Editor modal host.
-- `components/gallery/` — `PhotoGrid.jsx`, `PhotoFilterBar.jsx`, `PhotoLightbox.jsx`, `QuotaBadge.jsx`, `UploadDropzone.jsx`.
+- `components/gallery/` — `PhotoGrid.jsx`, `PhotoFilterBar.jsx`, `PhotoLightbox.jsx`, `QuotaBadge.jsx`, `UploadDropzone.jsx`, `library.css` (Blossom Storybook shell rail, wavy ribbon, flat sticker tokens).
 - `components/albums/AlbumsView.jsx` — Album index, detail folio header, inline create/edit/delete dialogs, add-photos infinite modal, in-album batch selection.
 - `components/booth/` — `PhotoBoothView.jsx` (Classic Booth + Meme Challenge), `BoothSetupWizard.jsx` & `BoothSetupPicPicker.jsx` (guided pre-capture setup stepper & ordered pic picker), `BoothFullscreenCaptureStage.jsx` (true full-viewport 50/50 split capture overlay + Deck/Filters overlay drawers), `MemeReferenceStage.jsx`, `MemePickerPanel.jsx`, `MemeReviewControls.jsx`.
 - `components/editor/StudioEditorModal.jsx` — Non-destructive Canvas2D editor, layers, emoji catalog, pixel resize, Target-KB preview, Save Copy / Overwrite / Revert.
@@ -72,7 +73,9 @@
 
 | Route | Component | Auth |
 | --- | --- | --- |
-| `/`, `/library` | `<ProtectedHome view="library" />` | Clerk signed-in (redirects to `/sign-in`) |
+| `/` | `<ProtectedHome view="library" publicFallback={<LandingPage />} />` (`LandingPage` when signed out; preserves mounted shell across signed-in tab routes) | Public / Clerk |
+| `/welcome` | `LandingPage` (always public preview) | Public |
+| `/library` | `<ProtectedHome view="library" />` | Clerk signed-in (redirects to `/sign-in`) |
 | `/albums`, `/albums/:albumId` | `<ProtectedHome view="albums" />` | Clerk signed-in |
 | `/booth` (supports `?mode=meme`) | `<ProtectedHome view="booth" />` | Clerk signed-in |
 | `/trash` | `<ProtectedHome view="trash" />` | Clerk signed-in |

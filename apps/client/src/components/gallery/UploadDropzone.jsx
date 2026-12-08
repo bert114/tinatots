@@ -301,9 +301,9 @@ export function UploadDropzone({
       {targetAlbum ? (
         <div
           role="note"
-          className="flex items-center gap-2 rounded-[16px] border-2 border-[#C43670] bg-[#F3CC97] px-3.5 py-2 text-xs font-bold text-[#6B1B3D]"
+          className="flex items-center gap-2 rounded-[16px] border-[2.5px] border-[#C43670] bg-[#F3CC97] px-3.5 py-2 text-xs font-bold text-[#9B2656]"
         >
-          <FolderPlus className="h-4 w-4 shrink-0 text-[#6B1B3D]" aria-hidden="true" />
+          <FolderPlus className="h-4 w-4 shrink-0 text-[#C43670]" aria-hidden="true" />
           <span>{`Uploading into "${targetAlbum.title}"`}</span>
         </div>
       ) : null}
@@ -313,17 +313,17 @@ export function UploadDropzone({
         onDragOver={handleDragOver}
         onDragLeave={handleDragLeave}
         onDrop={handleDrop}
-        className={`upload-dropzone-well flex flex-col items-center justify-between gap-4 rounded-[24px] border-2 border-[#C43670] p-5 transition-colors sm:flex-row ${
+        className={`upload-dropzone-well flex flex-col items-center justify-between gap-4 rounded-[22px] border-[2.5px] border-[#C43670] p-5 transition-colors sm:flex-row ${
           isDragging
             ? 'border-solid bg-[#F3CC97]'
-            : 'border-dashed bg-[#FBF4EB] hover:bg-[#FBD9E5]/40'
+            : 'border-dashed bg-[#FBF4EB] hover:bg-[#FBD9E5]/60'
         }`}
       >
         <div className="space-y-1 text-center sm:text-left">
-          <p className="text-sm font-extrabold text-[#6B1B3D]">
+          <p className="text-sm font-extrabold text-[#9B2656]">
             Upload JPEG, PNG, WebP, or HEIC photos
           </p>
-          <p className={`text-xs font-semibold ${isDragging ? 'text-[#6B1B3D]' : 'text-[#9B5672]'}`}>
+          <p className="text-xs font-semibold text-[#9B2656]">
             Up to 20 MB per photo and 25 files per batch inside your 5 GB vault.
           </p>
         </div>
@@ -344,7 +344,7 @@ export function UploadDropzone({
             type="button"
             disabled={isUploading}
             onClick={() => inputRef.current?.click()}
-            className="inline-flex min-h-11 items-center gap-2 rounded-[16px] border-2 border-[#C43670] bg-[#C43670] px-4 py-2.5 text-sm font-bold text-[#FBF4EB] shadow-[0_2px_0_#6B1B3D] transition-colors hover:bg-[#F283AF] hover:text-[#6B1B3D] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#C43670] disabled:cursor-not-allowed disabled:opacity-60"
+            className="bs-press-pill bs-focus inline-flex min-h-11 items-center gap-2 rounded-full border-[2.5px] border-[#C43670] bg-[#C43670] px-5 py-2.5 text-sm font-bold text-[#FBF4EB] hover:bg-[#9B2656] disabled:cursor-not-allowed disabled:opacity-50"
           >
             {isUploading ? (
               <Loader2 className="h-4 w-4 animate-spin motion-reduce:animate-none" aria-hidden="true" />
@@ -360,14 +360,14 @@ export function UploadDropzone({
         <div
           role="status"
           aria-live="polite"
-          className="flex items-center justify-between gap-2 rounded-[16px] border-2 border-[#C43670] bg-[#FBF4EB] px-3.5 py-2 text-xs font-semibold text-[#6B1B3D]"
+          className="flex items-center justify-between gap-2 rounded-[16px] border-[2.5px] border-[#C43670] bg-[#FBF4EB] px-3.5 py-2 text-xs font-semibold text-[#9B2656]"
         >
           <span>{albumAttachStatus}</span>
           <button
             type="button"
             aria-label="Dismiss album upload notice"
             onClick={() => setAlbumAttachStatus(null)}
-            className="inline-flex min-h-11 min-w-11 items-center justify-center rounded-full text-[#6B1B3D] transition-colors hover:bg-[#FBD9E5] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#C43670]"
+            className="bs-press bs-focus inline-flex min-h-11 min-w-11 items-center justify-center rounded-full text-[#9B2656] hover:bg-[#FBD9E5]"
           >
             <X className="h-3.5 w-3.5" aria-hidden="true" />
           </button>
@@ -377,7 +377,7 @@ export function UploadDropzone({
       {batchError ? (
         <div
           role="alert"
-          className="flex items-center gap-2 rounded-[16px] border-2 border-[#C43670] bg-[#FBC2D6] px-3.5 py-2.5 text-xs font-bold text-[#6B1B3D]"
+          className="flex items-center gap-2 rounded-[16px] border-[2.5px] border-[#C43670] bg-[#F9C6D8] px-3.5 py-2.5 text-xs font-bold text-[#9B2656]"
         >
           <AlertCircle className="h-4 w-4 shrink-0 text-[#C43670]" aria-hidden="true" />
           <span>{batchError}</span>
@@ -387,10 +387,10 @@ export function UploadDropzone({
       {items.length > 0 ? (
         <div
           aria-live="polite"
-          className="overflow-hidden rounded-[24px] border-2 border-[#C43670] bg-[#FBD9E5]"
+          className="overflow-hidden rounded-[22px] border-[2.5px] border-[#C43670] bg-[#FBF4EB]"
         >
-          <div className="flex flex-wrap items-center justify-between gap-2 border-b-2 border-[#C43670] bg-[#F3CC97] px-3.5 py-2">
-            <span className="tabular-nums text-xs font-extrabold text-[#6B1B3D]">
+          <div className="flex flex-wrap items-center justify-between gap-2 border-b-[2.5px] border-[#C43670] bg-[#F3CC97] px-3.5 py-2">
+            <span className="bs-font-display tabular-nums text-sm font-semibold text-[#9B2656]">
               Upload queue ({items.length})
             </span>
             <div className="flex flex-wrap items-center gap-1.5">
@@ -398,7 +398,7 @@ export function UploadDropzone({
                 <button
                   type="button"
                   onClick={handleCancelUpload}
-                  className="inline-flex min-h-11 items-center gap-1.5 rounded-[16px] border-2 border-[#6B1B3D] bg-[#6B1B3D] px-3 py-2 text-xs font-bold text-[#FBF4EB] shadow-[0_2px_0_#C43670] transition-colors hover:bg-[#FBC2D6] hover:text-[#6B1B3D] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#C43670]"
+                  className="bs-press bs-focus inline-flex min-h-11 items-center gap-1.5 rounded-full border-[2.5px] border-[#C43670] bg-[#9B2656] px-3.5 py-2 text-xs font-bold text-[#FBF4EB] hover:bg-[#C43670]"
                 >
                   <X className="h-3.5 w-3.5" aria-hidden="true" />
                   <span>Cancel</span>
@@ -409,9 +409,9 @@ export function UploadDropzone({
                     <button
                       type="button"
                       onClick={handleRetryFailed}
-                      className="inline-flex min-h-11 items-center gap-1.5 rounded-[16px] border-2 border-[#C43670] bg-[#FBF4EB] px-3 py-2 text-xs font-bold text-[#6B1B3D] shadow-[0_2px_0_#C43670] transition-colors hover:bg-[#F283AF] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#C43670]"
+                      className="bs-press bs-focus inline-flex min-h-11 items-center gap-1.5 rounded-full border-[2.5px] border-[#C43670] bg-[#FBF4EB] px-3.5 py-2 text-xs font-bold text-[#9B2656] hover:bg-[#FBD9E5]"
                     >
-                      <RotateCw className="h-3.5 w-3.5" aria-hidden="true" />
+                      <RotateCw className="h-3.5 w-3.5 text-[#C43670]" aria-hidden="true" />
                       <span>Retry Failed ({retryableCount})</span>
                     </button>
                   ) : null}
@@ -422,37 +422,37 @@ export function UploadDropzone({
                       setBatchError(null);
                       setAlbumAttachStatus(null);
                     }}
-                    className="inline-flex min-h-11 items-center gap-1 rounded-[16px] border-2 border-[#C43670] bg-[#FBF4EB] px-3 py-2 text-xs font-bold text-[#6B1B3D] transition-colors hover:bg-[#FBC2D6] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#C43670]"
+                    className="bs-press bs-focus inline-flex min-h-11 items-center gap-1 rounded-full border-[2.5px] border-[#C43670] bg-[#FBF4EB] px-3.5 py-2 text-xs font-bold text-[#9B2656] hover:bg-[#FBD9E5]"
                   >
-                    <X className="h-3.5 w-3.5" aria-hidden="true" />
+                    <X className="h-3.5 w-3.5 text-[#C43670]" aria-hidden="true" />
                     <span>Clear</span>
                   </button>
                 </>
               )}
             </div>
           </div>
-          <ul className="divide-y-2 divide-[#C43670]/20">
+          <ul>
             {items.map((entry) => (
               <li
                 key={entry.id}
-                className="flex min-w-0 items-center justify-between gap-3 px-3.5 py-2.5 text-xs odd:bg-[#FBF4EB] even:bg-[#FBD9E5]"
+                className="flex min-h-11 min-w-0 items-center justify-between gap-3 px-3.5 py-2 text-xs odd:bg-[#FBD9E5] even:bg-[#FBF4EB]"
               >
-                <span className="min-w-0 truncate font-bold text-[#6B1B3D]">{entry.filename}</span>
+                <span className="min-w-0 truncate font-bold text-[#9B2656]">{entry.filename}</span>
                 <span
                   className={`inline-flex shrink-0 items-center gap-1.5 font-bold ${
                     entry.status === 'done'
-                      ? 'text-[#6B1B3D]'
+                      ? 'text-[#9B2656]'
                       : entry.status === 'error'
-                        ? 'rounded-full border-2 border-[#6B1B3D] bg-[#FBC2D6] px-2 py-0.5 text-[#6B1B3D]'
+                        ? 'rounded-full border-2 border-[#C43670] bg-[#F9C6D8] px-2.5 py-0.5 text-[#9B2656]'
                         : entry.status === 'cancelled'
-                          ? 'rounded-full border-2 border-[#C43670] bg-[#F3CC97] px-2 py-0.5 text-[#6B1B3D]'
-                          : 'text-[#6B1B3D]'
+                          ? 'rounded-full border-2 border-[#C43670] bg-[#F3CC97] px-2.5 py-0.5 text-[#9B2656]'
+                          : 'text-[#9B2656]'
                   }`}
                 >
                   {entry.status === 'done' ? (
                     <CheckCircle2 className="h-3.5 w-3.5 text-[#C43670]" aria-hidden="true" />
                   ) : entry.status === 'error' || entry.status === 'cancelled' ? (
-                    <AlertCircle className="h-3.5 w-3.5 text-[#6B1B3D]" aria-hidden="true" />
+                    <AlertCircle className="h-3.5 w-3.5 text-[#C43670]" aria-hidden="true" />
                   ) : (
                     <Loader2 className="h-3.5 w-3.5 animate-spin text-[#C43670] motion-reduce:animate-none" aria-hidden="true" />
                   )}

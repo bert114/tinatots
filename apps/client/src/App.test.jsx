@@ -51,7 +51,7 @@ describe('PhotoStudio Clerk Routing & Centralized Axios Homepage', () => {
     expect(status.className).not.toContain('bg-zinc-950');
   });
 
-  it('redirects unauthenticated visitors from / to Clerk /sign-in', async () => {
+  it('shows the public Blossom Storybook landing page to unauthenticated visitors on /', () => {
     mockUseAuth.mockReturnValue({
       isLoaded: true,
       isSignedIn: false,
@@ -60,6 +60,21 @@ describe('PhotoStudio Clerk Routing & Centralized Axios Homepage', () => {
     });
 
     renderApp(['/']);
+
+    expect(screen.getByRole('heading', { level: 1, name: 'PhotoStudio' })).toBeInTheDocument();
+    expect(screen.getByRole('link', { name: 'start free' })).toHaveAttribute('href', '/sign-up');
+    expect(screen.queryByTestId('clerk-sign-in')).not.toBeInTheDocument();
+  });
+
+  it('still redirects unauthenticated visitors from protected routes to Clerk /sign-in', async () => {
+    mockUseAuth.mockReturnValue({
+      isLoaded: true,
+      isSignedIn: false,
+      userId: null,
+      getToken: vi.fn().mockResolvedValue(null),
+    });
+
+    renderApp(['/library']);
 
     await waitFor(() => {
       expect(screen.getByTestId('clerk-sign-in')).toBeInTheDocument();

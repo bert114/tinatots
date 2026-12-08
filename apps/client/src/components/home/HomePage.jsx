@@ -29,17 +29,27 @@ import { PhotoGrid } from '../gallery/PhotoGrid';
 import { PhotoLightbox } from '../gallery/PhotoLightbox';
 import { QuotaBadge } from '../gallery/QuotaBadge';
 import { UploadDropzone } from '../gallery/UploadDropzone';
+import '../gallery/library.css';
+import {
+  AlbumFolderIcon,
+  BoothCameraIcon,
+  CheckmarkSvg,
+  FooterTreesLeft,
+  PuffyCloud,
+  ReadingBunnyScene,
+  SquirrelMascot,
+  TrashBinIcon,
+  TwinBudsSticker,
+  VaultFrameIcon,
+} from '../landing/StorybookIllustrations';
 
 const SEARCH_DEBOUNCE_MS = 250;
 
-const TACTILE_PRESS =
-  'transition-[transform,box-shadow,background-color,color,border-color] duration-150 ease-out active:translate-y-[2px] active:shadow-none disabled:active:translate-y-0 motion-reduce:transition-none motion-reduce:active:translate-y-0';
-
 const VIEW_TABS = [
-  { id: 'library', label: 'Library', path: '/library' },
-  { id: 'albums', label: 'Albums', path: '/albums' },
-  { id: 'booth', label: 'Photo Booth', path: '/booth' },
-  { id: 'trash', label: 'Trash', path: '/trash' },
+  { id: 'library', label: 'Library', railLabel: 'library', tone: 'blush', path: '/library', icon: VaultFrameIcon },
+  { id: 'albums', label: 'Albums', railLabel: 'albums', tone: 'canvas', path: '/albums', icon: AlbumFolderIcon },
+  { id: 'booth', label: 'Photo Booth', railLabel: 'booth', tone: 'blossom', path: '/booth', icon: BoothCameraIcon },
+  { id: 'trash', label: 'Trash', railLabel: 'trash', tone: 'blush', path: '/trash', icon: TrashBinIcon },
 ];
 
 const VIEW_PATHS = Object.fromEntries(VIEW_TABS.map((tab) => [tab.id, tab.path]));
@@ -55,78 +65,6 @@ function resolveViewFromPathname(pathname) {
     return 'trash';
   }
   return 'library';
-}
-
-function ViewTabIcon({ tabId }) {
-  if (tabId === 'library') {
-    return (
-      <svg viewBox="0 0 24 24" className="h-5 w-5 shrink-0" aria-hidden="true">
-        <rect x="3" y="4" width="18" height="16" rx="4" fill="#FBF4EB" stroke="#C43670" strokeWidth="2" />
-        <circle cx="8.5" cy="9.5" r="2" fill="#F3CC97" stroke="#C43670" strokeWidth="1.5" />
-        <path
-          d="M5.5 17.5 10.5 12.5 14 15.5 16.5 13 19 17.5Z"
-          fill="#F283AF"
-          stroke="#C43670"
-          strokeWidth="1.5"
-          strokeLinejoin="round"
-        />
-      </svg>
-    );
-  }
-  if (tabId === 'albums') {
-    return (
-      <svg viewBox="0 0 24 24" className="h-5 w-5 shrink-0" aria-hidden="true">
-        <path
-          d="M4 7.5A2.5 2.5 0 0 1 6.5 5h3.2l1.8 2H17.5A2.5 2.5 0 0 1 20 9.5v8A2.5 2.5 0 0 1 17.5 20h-11A2.5 2.5 0 0 1 4 17.5v-10Z"
-          fill="#F3CC97"
-          stroke="#C43670"
-          strokeWidth="2"
-          strokeLinejoin="round"
-        />
-        <path
-          d="M12 15.8s-2.6-1.6-2.6-3.3a1.55 1.55 0 0 1 2.6-1.1 1.55 1.55 0 0 1 2.6 1.1c0 1.7-2.6 3.3-2.6 3.3Z"
-          fill="#F283AF"
-          stroke="#C43670"
-          strokeWidth="1.4"
-          strokeLinejoin="round"
-        />
-      </svg>
-    );
-  }
-  if (tabId === 'booth') {
-    return (
-      <svg viewBox="0 0 24 24" className="h-5 w-5 shrink-0" aria-hidden="true">
-        <path
-          d="M4 9.5A2.5 2.5 0 0 1 6.5 7h2l1.2-2h4.6l1.2 2h2A2.5 2.5 0 0 1 20 9.5v8A2.5 2.5 0 0 1 17.5 20h-11A2.5 2.5 0 0 1 4 17.5v-8Z"
-          fill="#FBD9E5"
-          stroke="#C43670"
-          strokeWidth="2"
-          strokeLinejoin="round"
-        />
-        <circle cx="12" cy="13.2" r="3.4" fill="#F3CC97" stroke="#C43670" strokeWidth="1.8" />
-        <circle cx="16.8" cy="10" r="1" fill="#C43670" />
-      </svg>
-    );
-  }
-  return (
-    <svg viewBox="0 0 24 24" className="h-5 w-5 shrink-0" aria-hidden="true">
-      <path d="M5 7h14" stroke="#C43670" strokeWidth="2" strokeLinecap="round" />
-      <path
-        d="M9 7V5.5A1.5 1.5 0 0 1 10.5 4h3A1.5 1.5 0 0 1 15 5.5V7"
-        fill="#F3CC97"
-        stroke="#C43670"
-        strokeWidth="1.8"
-      />
-      <path
-        d="M7 7h10l-.8 11.2A2 2 0 0 1 14.2 20H9.8a2 2 0 0 1-2-1.8L7 7Z"
-        fill="#FBF4EB"
-        stroke="#C43670"
-        strokeWidth="2"
-        strokeLinejoin="round"
-      />
-      <path d="M10.5 11v5M13.5 11v5" stroke="#C43670" strokeWidth="1.6" strokeLinecap="round" />
-    </svg>
-  );
 }
 
 function formatCompactCountBadge(label) {
@@ -153,6 +91,7 @@ export function HomePage({ view = null, user = null, isMeLoading = false, isMeEr
   const navigate = useNavigate();
   const { albumId: routeAlbumId } = useParams();
   const tabRefs = useRef({});
+  const railRef = useRef(null);
   const toolbarShellRef = useRef(null);
   const filterTriggerRef = useRef(null);
   const uploadTriggerRef = useRef(null);
@@ -590,7 +529,9 @@ export function HomePage({ view = null, user = null, isMeLoading = false, isMeEr
     }
 
     function handlePointerDown(event) {
-      if (toolbarShellRef.current && !toolbarShellRef.current.contains(event.target)) {
+      const insideToolbar = toolbarShellRef.current?.contains(event.target);
+      const insideRail = railRef.current?.contains(event.target);
+      if (!insideToolbar && !insideRail) {
         closeShelfPanel();
       }
     }
@@ -752,9 +693,9 @@ export function HomePage({ view = null, user = null, isMeLoading = false, isMeEr
 
   function handleTabKeyDown(event, index) {
     let nextIndex = null;
-    if (event.key === 'ArrowRight') {
+    if (event.key === 'ArrowRight' || event.key === 'ArrowDown') {
       nextIndex = (index + 1) % VIEW_TABS.length;
-    } else if (event.key === 'ArrowLeft') {
+    } else if (event.key === 'ArrowLeft' || event.key === 'ArrowUp') {
       nextIndex = (index - 1 + VIEW_TABS.length) % VIEW_TABS.length;
     } else if (event.key === 'Home') {
       nextIndex = 0;
@@ -846,539 +787,598 @@ export function HomePage({ view = null, user = null, isMeLoading = false, isMeEr
     batchAddToAlbumMutation.error ||
     batchTrashMutation.error;
 
+  const ribbonTitle = isTrashView ? 'Trash' : isAlbumsView ? 'Albums' : 'Library';
+  const ribbonWave = isTrashView ? 'sunset' : isAlbumsView ? 'blossom' : 'blush';
+  const showLibraryMascot = !isTrashView && !isAlbumsView && !isBoothView;
+
   return (
     <div
       ref={shellRootRef}
-      className="min-h-screen bg-[#FBF4EB] text-[#6B1B3D] selection:bg-[#F283AF]/40 selection:text-[#6B1B3D]"
+      className="blossom-shell selection:bg-[#F283AF]/40 selection:text-[#9B2656]"
     >
-      <header
-        ref={headerRef}
-        className="sticky top-0 z-20 border-b-2 border-[#C43670] bg-[#FBD9E5]"
-      >
-        <div className="mx-auto flex max-w-7xl flex-nowrap items-center justify-between gap-1.5 px-3 py-2 sm:gap-4 sm:px-6 sm:py-3.5">
-          <div className="flex min-w-0 items-center gap-2 sm:gap-2.5">
-            <img
-              src="/favicon.svg"
-              alt=""
-              aria-hidden="true"
-              className="h-8 w-8 shrink-0 rounded-[16px] border-2 border-[#C43670] bg-[#FBF4EB] p-0.5 sm:h-9 sm:w-9"
-            />
-            <h1 className="min-w-0 truncate text-base font-extrabold tracking-tight text-[#6B1B3D] sm:text-xl">
+      <nav ref={railRef} className="bs-rail" aria-label="Workspace navigation">
+        <span className="bs-rail-brand" aria-hidden="true">
+          <img src="/favicon.svg" alt="" />
+        </span>
+
+        <div
+          role="tablist"
+          aria-label="Gallery view"
+          aria-orientation="vertical"
+          className="bs-rail-tabs"
+        >
+          {VIEW_TABS.map((tab, index) => {
+            const isSelectedTab = activeView === tab.id;
+            const TabIcon = tab.icon;
+            return (
+              <button
+                key={tab.id}
+                ref={(node) => {
+                  tabRefs.current[tab.id] = node;
+                }}
+                id={`tab-${tab.id}`}
+                type="button"
+                role="tab"
+                aria-label={tab.label}
+                title={tab.label}
+                aria-selected={isSelectedTab}
+                aria-controls={`panel-${tab.id}`}
+                tabIndex={isSelectedTab ? 0 : -1}
+                data-active={isSelectedTab ? 'true' : 'false'}
+                onClick={() => handleSelectView(tab.id)}
+                onKeyDown={(event) => handleTabKeyDown(event, index)}
+                className="bs-rail-tab bs-focus"
+              >
+                <span className="bs-rail-tile" data-tone={tab.tone}>
+                  <span className="bs-rail-tile-inner">
+                    <TabIcon className="bs-sticker-svg bs-rail-tile-icon" />
+                  </span>
+                </span>
+                <span className="bs-rail-label" aria-hidden="true">
+                  {tab.railLabel}
+                </span>
+              </button>
+            );
+          })}
+        </div>
+      </nav>
+
+      <div className="bs-canvas">
+        <header ref={headerRef} className="bs-header">
+          <div className="mx-auto flex max-w-7xl flex-nowrap items-center justify-between gap-2 px-3 py-2.5 sm:gap-4 sm:px-6 sm:py-3">
+            <h1 className="bs-font-display min-w-0 truncate text-lg font-bold tracking-tight text-[#C43670] sm:text-2xl">
               PhotoStudio
             </h1>
-          </div>
 
-          <div className="flex shrink-0 items-center gap-1.5 sm:gap-3.5">
-            <QuotaBadge user={user} isLoading={isMeLoading} isError={isMeError} />
-            <UserButton />
+            <div className="flex shrink-0 items-center gap-2 sm:gap-3">
+              <QuotaBadge user={user} isLoading={isMeLoading} isError={isMeError} />
+              <UserButton />
+            </div>
           </div>
-        </div>
-      </header>
+        </header>
 
-      <main
-        className={`mx-auto w-full max-w-7xl px-4 sm:px-6 ${isBoothView
+        <main
+          className={`mx-auto w-full max-w-7xl flex-1 px-3 sm:px-6 ${isBoothView
             ? 'space-y-3 py-3 sm:space-y-4 sm:py-4'
-            : 'space-y-5 py-5 sm:py-6'
-          } ${isSelectionBarOpen ? 'pb-52 md:pb-12' : ''}`}
-      >
-        <div ref={toolbarShellRef} className="relative z-[25]">
-          <div className="gallery-floating-dock-wrap">
-            <div className="gallery-floating-dock">
-              <div role="tablist" aria-label="Gallery view" className="gallery-dock-track">
-                {VIEW_TABS.map((tab, index) => {
-                  const isSelectedTab = activeView === tab.id;
-                  return (
-                    <button
-                      key={tab.id}
-                      ref={(node) => {
-                        tabRefs.current[tab.id] = node;
-                      }}
-                      id={`tab-${tab.id}`}
-                      type="button"
-                      role="tab"
-                      aria-label={tab.label}
-                      title={tab.label}
-                      aria-selected={isSelectedTab}
-                      aria-controls={`panel-${tab.id}`}
-                      tabIndex={isSelectedTab ? 0 : -1}
-                      data-active={isSelectedTab ? 'true' : 'false'}
-                      onClick={() => handleSelectView(tab.id)}
-                      onKeyDown={(event) => handleTabKeyDown(event, index)}
-                      className="gallery-dock-pill focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#C43670]"
-                    >
-                      <ViewTabIcon tabId={tab.id} />
-                    </button>
-                  );
-                })}
-              </div>
-
-              <div className={`gallery-dock-bay ${isBoothView ? 'hidden sm:flex' : ''}`}>
-                {isBoothView ? (
-                  <span className="gallery-dock-badge">booth</span>
-                ) : (
-                  <>
-                    <span
-                      className="gallery-dock-badge"
-                      aria-live="polite"
-                      title={toolbarCountLabel}
-                    >
-                      <span aria-hidden="true">{formatCompactCountBadge(toolbarCountLabel)}</span>
-                      <span className="sr-only">{toolbarCountLabel}</span>
-                    </span>
-
-                    <div className="gallery-dock-actions">
-                      {!isAlbumsView && !isTrashView && (photosQuery.data?.photos?.length ?? 0) > 0 ? (
-                        <button
-                          type="button"
-                          aria-label={isSelecting ? 'Done' : 'Select'}
-                          title={isSelecting ? 'Done' : 'Select'}
-                          aria-pressed={isSelecting}
-                          data-kind="select"
-                          data-active={isSelecting ? 'true' : 'false'}
-                          onClick={() => {
-                            if (isSelecting) {
-                              resetSelectionMode();
-                            } else {
-                              setIsSelecting(true);
-                            }
-                          }}
-                          className="gallery-dock-action focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#C43670]"
-                        >
-                          <CheckSquare className="h-4 w-4" aria-hidden="true" />
-                        </button>
-                      ) : null}
-
-                      {!isAlbumsView ? (
-                        <button
-                          ref={filterTriggerRef}
-                          type="button"
-                          aria-label={
-                            activeFilterChips.length > 0
-                              ? `Search & Filter (${activeFilterChips.length})`
-                              : 'Search & Filter'
-                          }
-                          title={
-                            activeFilterChips.length > 0
-                              ? `Search & Filter (${activeFilterChips.length})`
-                              : 'Search & Filter'
-                          }
-                          aria-expanded={activeShelfPanel === 'filters'}
-                          aria-controls="gallery-shelf-panel"
-                          data-active={
-                            activeShelfPanel === 'filters' || activeFilterChips.length > 0
-                              ? 'true'
-                              : 'false'
-                          }
-                          onClick={() => handleTogglePanel('filters')}
-                          className="gallery-dock-action focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#C43670]"
-                        >
-                          <SlidersHorizontal className="h-4 w-4" aria-hidden="true" />
-                          {activeFilterChips.length > 0 ? (
-                            <span
-                              aria-hidden="true"
-                              className="absolute -top-1 -right-1 inline-flex h-5 min-w-5 items-center justify-center rounded-full border-2 border-[#C43670] bg-[#F3CC97] px-1 text-[10px] font-extrabold tabular-nums text-[#6B1B3D]"
-                            >
-                              {activeFilterChips.length}
-                            </span>
-                          ) : null}
-                        </button>
-                      ) : null}
-
-                      {!isTrashView ? (
-                        <button
-                          ref={uploadTriggerRef}
-                          type="button"
-                          aria-label="Upload"
-                          title="Upload"
-                          aria-expanded={activeShelfPanel === 'upload'}
-                          aria-controls="gallery-shelf-panel"
-                          data-kind="upload"
-                          data-active={activeShelfPanel === 'upload' ? 'true' : 'false'}
-                          onClick={() => handleTogglePanel('upload')}
-                          className="gallery-dock-action focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#C43670]"
-                        >
-                          <Upload className="h-4 w-4" aria-hidden="true" />
-                        </button>
-                      ) : null}
-                    </div>
-                  </>
-                )}
-              </div>
-            </div>
-          </div>
-
-          {visibleShelfPanel ? (
+            : 'space-y-4 py-4 sm:space-y-5 sm:py-6'
+            } ${isSelectionBarOpen ? 'pb-52 md:pb-8' : ''}`}
+        >
+          {!isBoothView ? (
             <div
-              id="gallery-shelf-panel"
-              role={isPanelClosing ? undefined : 'region'}
-              aria-hidden={isPanelClosing || undefined}
-              aria-label={
-                isPanelClosing
-                  ? undefined
-                  : visibleShelfPanel === 'upload'
-                    ? 'Upload photos panel'
-                    : 'Search and filter photos panel'
-              }
-              data-state={isPanelClosing ? 'closing' : 'open'}
-              style={{
-                '--popover-anchor-x': popoverAnchor.x,
-                '--popover-top': popoverAnchor.top,
-              }}
-              className="gallery-popover-layer pt-1.5"
+              ref={toolbarShellRef}
+              className={`relative z-[25] ${showLibraryMascot ? 'sm:mt-6' : ''}`}
             >
-              <div
-                className="gallery-popover-notch top-[0px] rounded-tl-[2px] border-t-2 border-l-2 border-[#C43670] bg-[#FBD9E5]"
-                aria-hidden="true"
-              />
-              <div className="gallery-shelf-card relative z-[1] space-y-3 rounded-[24px] border-2 border-[#C43670] p-4 text-[#6B1B3D] shadow-[0_2px_0_#C43670] sm:p-5 [&_[role=search]]:rounded-none [&_[role=search]]:border-0 [&_[role=search]]:bg-transparent [&_[role=search]]:p-0">
-                <div className="flex items-center justify-between gap-3">
-                  <h2 className="text-xs font-extrabold tracking-wider text-[#6B1B3D] uppercase">
-                    {visibleShelfPanel === 'upload' ? 'Upload Photos' : 'Search & Filter'}
-                  </h2>
-                  <button
-                    type="button"
-                    aria-label="Close panel"
-                    onClick={() => closeShelfPanel()}
-                    className="inline-flex min-h-11 min-w-11 items-center justify-center rounded-[16px] border-2 border-[#C43670] bg-[#FBF4EB] text-[#6B1B3D] transition-colors hover:bg-[#F283AF] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#C43670]"
-                  >
-                    <X className="h-4 w-4" aria-hidden="true" />
-                  </button>
-                </div>
+              <div className="bs-ribbon" data-wave={ribbonWave}>
+                <span className="bs-ribbon-wave" aria-hidden="true" />
+                {showLibraryMascot ? (
+                  <SquirrelMascot
+                    className="bs-sticker-svg bs-ribbon-mascot hidden sm:block"
+                  />
+                ) : null}
 
-                <div key={visibleShelfPanel} className="gallery-popover-content">
-                  {visibleShelfPanel === 'upload' ? (
-                    <UploadDropzone
-                      pendingFilesBatch={pendingDropBatch}
-                      onPendingFilesHandled={() => setPendingDropBatch(null)}
-                      targetAlbum={uploadTargetAlbum}
-                    />
+                <div className="flex min-w-0 items-center gap-2.5">
+                  {isAlbumsView ? (
+                    <span className="bs-font-display truncate text-lg font-semibold text-[#C43670] sm:text-xl">
+                      {ribbonTitle}
+                    </span>
                   ) : (
-                    <PhotoFilterBar
-                      filters={filters}
-                      onChange={updateScopedFilters}
-                      onClear={() => updateScopedFilters(DEFAULT_PHOTO_FILTERS)}
-                    />
+                    <h2 className="bs-font-display truncate text-lg font-semibold text-[#C43670] sm:text-xl">
+                      {ribbonTitle}
+                    </h2>
                   )}
-                </div>
-              </div>
-            </div>
-          ) : null}
-        </div>
-
-        {!isBoothView && !isAlbumsView && activeFilterChips.length > 0 ? (
-          <div
-            role="region"
-            aria-label="Active filters"
-            className="flex flex-wrap items-center gap-2 text-xs"
-          >
-            {activeFilterChips.map((chip) => (
-              <button
-                key={chip.key}
-                type="button"
-                aria-label={`Remove ${chip.label} filter`}
-                onClick={() =>
-                  updateScopedFilters((prev) => ({
-                    ...prev,
-                    ...chip.removePatch,
-                  }))
-                }
-                className={`inline-flex min-h-11 items-center gap-1.5 rounded-full border-2 border-[#C43670] bg-[#FBC2D6] px-3.5 py-2 font-semibold text-[#6B1B3D] shadow-[0_2px_0_#C43670] hover:bg-[#F283AF] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#C43670] ${TACTILE_PRESS}`}
-              >
-                <span>{chip.label}</span>
-                <X className="h-3.5 w-3.5 text-[#6B1B3D]" aria-hidden="true" />
-              </button>
-            ))}
-            <button
-              type="button"
-              onClick={() => updateScopedFilters(DEFAULT_PHOTO_FILTERS)}
-              className="min-h-11 rounded-full border-2 border-[#C43670] bg-[#FBF4EB] px-3.5 py-2 font-semibold text-[#6B1B3D] transition-colors hover:bg-[#FBD9E5] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#C43670]"
-            >
-              Clear all
-            </button>
-          </div>
-        ) : null}
-
-        {isTrashView ? (
-          <p
-            role="note"
-            className="rounded-[16px] border-2 border-[#C43670] bg-[#F3CC97] px-3.5 py-2.5 text-xs font-semibold text-[#6B1B3D]"
-          >
-            Trash keeps photos for {TRASH_RETENTION_DAYS} days and counts toward your 5 GB quota.
-          </p>
-        ) : null}
-
-        {isSelectionBarOpen ? (
-          <div
-            role="region"
-            aria-label="Batch selection actions"
-            className="fixed inset-x-0 bottom-0 z-30 space-y-2.5 border-t-2 border-[#C43670] bg-[#FBD9E5] px-4 pt-3 pb-[max(0.75rem,env(safe-area-inset-bottom))] text-xs text-[#6B1B3D] md:static md:rounded-[24px] md:border-2 md:border-[#C43670] md:px-4 md:py-3"
-          >
-            <div className="mx-auto flex max-w-7xl flex-col gap-2.5 md:flex-row md:flex-wrap md:items-center md:justify-between">
-              <div className="flex flex-wrap items-center justify-between gap-2 md:justify-start">
-                <span className="rounded-full border-2 border-[#C43670] bg-[#FBF4EB] px-3 py-1 font-bold tabular-nums text-[#6B1B3D]">
-                  {selectedPhotoIds.length} / {MAX_BATCH_FILES} selected
-                </span>
-
-                <div className="flex flex-wrap items-center gap-2">
-                  <button
-                    type="button"
-                    disabled={isBatchBusy}
-                    onClick={handleSelectAllVisible}
-                    className="inline-flex min-h-11 items-center gap-1.5 rounded-[16px] border-2 border-[#C43670] bg-[#FBF4EB] px-3 py-2 font-semibold text-[#6B1B3D] transition-colors hover:bg-[#FBC2D6] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#C43670] disabled:opacity-50"
+                  <span
+                    className="inline-flex h-7 min-w-7 shrink-0 items-center justify-center rounded-full border-2 border-[#C43670] bg-[#FBF4EB] px-2.5 text-xs font-bold tabular-nums text-[#9B2656]"
+                    aria-live="polite"
+                    title={toolbarCountLabel}
                   >
-                    <CheckSquare className="h-3.5 w-3.5" aria-hidden="true" />
-                    <span>Select All (up to {MAX_BATCH_FILES})</span>
-                  </button>
+                    <span aria-hidden="true" className="sm:hidden">
+                      {formatCompactCountBadge(toolbarCountLabel)}
+                    </span>
+                    <span className="sr-only sm:not-sr-only">{toolbarCountLabel}</span>
+                  </span>
+                </div>
 
-                  {selectedPhotoIds.length > 0 ? (
+                <div className="flex shrink-0 items-center gap-2">
+                  {!isAlbumsView && !isTrashView && (photosQuery.data?.photos?.length ?? 0) > 0 ? (
                     <button
                       type="button"
-                      disabled={isBatchBusy}
+                      aria-label={isSelecting ? 'Done' : 'Select'}
+                      title={isSelecting ? 'Done' : 'Select'}
+                      aria-pressed={isSelecting}
+                      data-kind="select"
+                      data-active={isSelecting ? 'true' : 'false'}
                       onClick={() => {
-                        setSelectedPhotoIds([]);
-                        setSelectionLimitNotice(null);
-                        setBatchActionStatus(null);
+                        if (isSelecting) {
+                          resetSelectionMode();
+                        } else {
+                          setIsSelecting(true);
+                        }
                       }}
-                      className="min-h-11 rounded-[16px] border-2 border-[#C43670] bg-[#FBF4EB] px-3 py-2 font-semibold text-[#6B1B3D] transition-colors hover:bg-[#FBC2D6] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#C43670] disabled:opacity-50"
+                      className="bs-action-btn bs-press bs-focus"
                     >
-                      Clear
+                      <CheckSquare className="h-4 w-4 text-[#C43670]" aria-hidden="true" />
+                      <span aria-hidden="true" className="hidden sm:inline">
+                        {isSelecting ? 'Done' : 'Select'}
+                      </span>
+                    </button>
+                  ) : null}
+
+                  {!isAlbumsView ? (
+                    <button
+                      ref={filterTriggerRef}
+                      type="button"
+                      aria-label={
+                        activeFilterChips.length > 0
+                          ? `Search & Filter (${activeFilterChips.length})`
+                          : 'Search & Filter'
+                      }
+                      title={
+                        activeFilterChips.length > 0
+                          ? `Search & Filter (${activeFilterChips.length})`
+                          : 'Search & Filter'
+                      }
+                      aria-expanded={activeShelfPanel === 'filters'}
+                      aria-controls="gallery-shelf-panel"
+                      data-active={
+                        activeShelfPanel === 'filters' || activeFilterChips.length > 0
+                          ? 'true'
+                          : 'false'
+                      }
+                      onClick={() => handleTogglePanel('filters')}
+                      className="bs-action-btn bs-press bs-focus"
+                    >
+                      <SlidersHorizontal className="h-4 w-4 text-[#C43670]" aria-hidden="true" />
+                      <span aria-hidden="true" className="hidden md:inline">
+                        Filter
+                      </span>
+                      {activeFilterChips.length > 0 ? (
+                        <span
+                          aria-hidden="true"
+                          className="absolute -top-1.5 -right-1.5 inline-flex h-5 min-w-5 items-center justify-center rounded-full border-2 border-[#C43670] bg-[#F3CC97] px-1 text-[10px] font-extrabold tabular-nums text-[#9B2656]"
+                        >
+                          {activeFilterChips.length}
+                        </span>
+                      ) : null}
+                    </button>
+                  ) : null}
+
+                  {!isTrashView ? (
+                    <button
+                      ref={uploadTriggerRef}
+                      type="button"
+                      aria-label="Upload"
+                      title="Upload"
+                      aria-expanded={activeShelfPanel === 'upload'}
+                      aria-controls="gallery-shelf-panel"
+                      data-kind="upload"
+                      data-active={activeShelfPanel === 'upload' ? 'true' : 'false'}
+                      onClick={() => handleTogglePanel('upload')}
+                      className="bs-action-btn bs-press-pill bs-focus"
+                    >
+                      <Upload className="h-4 w-4" aria-hidden="true" />
+                      <span aria-hidden="true" className="hidden sm:inline">
+                        Upload
+                      </span>
                     </button>
                   ) : null}
                 </div>
               </div>
 
-              <div className="flex flex-wrap items-center gap-2">
-                {albumsList.length > 0 ? (
-                  <div className="flex flex-wrap items-center gap-2">
-                    <select
-                      aria-label="Target album for batch add"
-                      value={effectiveBatchAlbumId}
-                      disabled={isBatchBusy}
-                      onChange={(event) => setBatchAlbumId(event.target.value)}
-                      className="min-h-11 rounded-[16px] border-2 border-[#C43670] bg-[#FBF4EB] px-3 py-2 text-base font-semibold text-[#6B1B3D] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#C43670] sm:text-xs"
+              {visibleShelfPanel ? (
+                <div
+                  id="gallery-shelf-panel"
+                  role={isPanelClosing ? undefined : 'region'}
+                  aria-hidden={isPanelClosing || undefined}
+                  aria-label={
+                    isPanelClosing
+                      ? undefined
+                      : visibleShelfPanel === 'upload'
+                        ? 'Upload photos panel'
+                        : 'Search and filter photos panel'
+                  }
+                  data-state={isPanelClosing ? 'closing' : 'open'}
+                  style={{
+                    '--popover-anchor-x': popoverAnchor.x,
+                    '--popover-top': popoverAnchor.top,
+                  }}
+                  className="gallery-popover-layer pt-1.5"
+                >
+                  <div className="gallery-popover-notch top-[0px]" aria-hidden="true" />
+                  <div className="bs-shelf-card">
+                    <div className="bs-shelf-header">
+                      <h2 className="bs-font-display text-base font-semibold text-[#9B2656]">
+                        {visibleShelfPanel === 'upload' ? 'Upload Photos' : 'Search & Filter'}
+                      </h2>
+                      <button
+                        type="button"
+                        aria-label="Close panel"
+                        onClick={() => closeShelfPanel()}
+                        className="bs-press bs-focus inline-flex min-h-11 min-w-11 items-center justify-center rounded-[16px] border-[2.5px] border-[#C43670] bg-[#FBF4EB] text-[#9B2656] hover:bg-[#FBD9E5]"
+                      >
+                        <X className="h-4 w-4 text-[#C43670]" aria-hidden="true" />
+                      </button>
+                    </div>
+
+                    <div
+                      key={visibleShelfPanel}
+                      className="gallery-popover-content p-4 sm:p-5 [&_[role=search]]:rounded-none [&_[role=search]]:border-0 [&_[role=search]]:bg-transparent [&_[role=search]]:p-0"
                     >
-                      {albumsList.map((album) => (
-                        <option key={album.id} value={album.id}>
-                          {album.title}
-                        </option>
-                      ))}
-                    </select>
+                      {visibleShelfPanel === 'upload' ? (
+                        <UploadDropzone
+                          pendingFilesBatch={pendingDropBatch}
+                          onPendingFilesHandled={() => setPendingDropBatch(null)}
+                          targetAlbum={uploadTargetAlbum}
+                        />
+                      ) : (
+                        <PhotoFilterBar
+                          filters={filters}
+                          onChange={updateScopedFilters}
+                          onClear={() => updateScopedFilters(DEFAULT_PHOTO_FILTERS)}
+                        />
+                      )}
+                    </div>
+                  </div>
+                </div>
+              ) : null}
+            </div>
+          ) : null}
+
+          {!isBoothView && !isAlbumsView && activeFilterChips.length > 0 ? (
+            <div
+              role="region"
+              aria-label="Active filters"
+              className="flex flex-wrap items-center gap-2 text-xs"
+            >
+              {activeFilterChips.map((chip) => (
+                <button
+                  key={chip.key}
+                  type="button"
+                  aria-label={`Remove ${chip.label} filter`}
+                  onClick={() =>
+                    updateScopedFilters((prev) => ({
+                      ...prev,
+                      ...chip.removePatch,
+                    }))
+                  }
+                  className="bs-press bs-focus inline-flex min-h-11 items-center gap-1.5 rounded-full border-[2.5px] border-[#C43670] bg-[#F9C6D8] px-3.5 py-2 font-bold text-[#9B2656] hover:bg-[#F283AF]"
+                >
+                  <span>{chip.label}</span>
+                  <X className="h-3.5 w-3.5 text-[#C43670]" aria-hidden="true" />
+                </button>
+              ))}
+              <button
+                type="button"
+                onClick={() => updateScopedFilters(DEFAULT_PHOTO_FILTERS)}
+                className="bs-press bs-focus min-h-11 rounded-full border-[2.5px] border-[#C43670] bg-[#FBF4EB] px-3.5 py-2 font-bold text-[#9B2656] hover:bg-[#F3CC97]"
+              >
+                Clear all
+              </button>
+            </div>
+          ) : null}
+
+          {isTrashView ? (
+            <p
+              role="note"
+              className="rounded-[16px] border-[2.5px] border-[#C43670] bg-[#F3CC97] px-4 py-2.5 text-xs font-bold text-[#9B2656]"
+            >
+              Trash keeps photos for {TRASH_RETENTION_DAYS} days and counts toward your 5 GB quota.
+            </p>
+          ) : null}
+
+          {isSelectionBarOpen ? (
+            <div
+              role="region"
+              aria-label="Batch selection actions"
+              className="fixed inset-x-0 bottom-0 z-30 space-y-2.5 border-t-[2.5px] border-[#C43670] bg-[#FBD9E5] px-4 pt-3 pb-[max(0.75rem,env(safe-area-inset-bottom))] text-xs text-[#9B2656] md:static md:rounded-[22px] md:border-[2.5px] md:border-[#C43670] md:px-4 md:py-3"
+            >
+              <div className="mx-auto flex max-w-7xl flex-col gap-2.5 md:flex-row md:flex-wrap md:items-center md:justify-between">
+                <div className="flex flex-wrap items-center justify-between gap-2 md:justify-start">
+                  <span className="rounded-full border-2 border-[#C43670] bg-[#FBF4EB] px-3 py-1 font-bold tabular-nums text-[#9B2656]">
+                    {selectedPhotoIds.length} / {MAX_BATCH_FILES} selected
+                  </span>
+
+                  <div className="flex flex-wrap items-center gap-2">
                     <button
                       type="button"
-                      disabled={
-                        selectedPhotoIds.length === 0 || !effectiveBatchAlbumId || isBatchBusy
-                      }
-                      onClick={() =>
-                        batchAddToAlbumMutation.mutate({
-                          albumId: effectiveBatchAlbumId,
-                          photoIds: selectedPhotoIds,
-                        })
-                      }
-                      className={`inline-flex min-h-11 items-center gap-1.5 rounded-[16px] border-2 border-[#C43670] bg-[#FBC2D6] px-3 py-2 font-semibold text-[#6B1B3D] shadow-[0_2px_0_#C43670] hover:bg-[#F283AF] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#C43670] disabled:opacity-50 ${TACTILE_PRESS}`}
+                      disabled={isBatchBusy}
+                      onClick={handleSelectAllVisible}
+                      className="bs-press bs-focus inline-flex min-h-11 items-center gap-1.5 rounded-[16px] border-[2.5px] border-[#C43670] bg-[#FBF4EB] px-3 py-2 font-bold text-[#9B2656] hover:bg-[#F9C6D8] disabled:opacity-45"
                     >
-                      <FolderPlus className="h-3.5 w-3.5" aria-hidden="true" />
-                      <span>
-                        {batchAddToAlbumMutation.isPending ? 'Adding…' : 'Add to Album'}
-                      </span>
+                      <CheckSquare className="h-3.5 w-3.5 text-[#C43670]" aria-hidden="true" />
+                      <span>Select All (up to {MAX_BATCH_FILES})</span>
                     </button>
+
+                    {selectedPhotoIds.length > 0 ? (
+                      <button
+                        type="button"
+                        disabled={isBatchBusy}
+                        onClick={() => {
+                          setSelectedPhotoIds([]);
+                          setSelectionLimitNotice(null);
+                          setBatchActionStatus(null);
+                        }}
+                        className="bs-press bs-focus min-h-11 rounded-[16px] border-[2.5px] border-[#C43670] bg-[#FBF4EB] px-3 py-2 font-bold text-[#9B2656] hover:bg-[#F9C6D8] disabled:opacity-45"
+                      >
+                        Clear
+                      </button>
+                    ) : null}
                   </div>
-                ) : (
+                </div>
+
+                <div className="flex flex-wrap items-center gap-2">
+                  {albumsList.length > 0 ? (
+                    <div className="flex flex-wrap items-center gap-2">
+                      <select
+                        aria-label="Target album for batch add"
+                        value={effectiveBatchAlbumId}
+                        disabled={isBatchBusy}
+                        onChange={(event) => setBatchAlbumId(event.target.value)}
+                        className="bs-input px-3 py-2 text-base sm:text-xs"
+                      >
+                        {albumsList.map((album) => (
+                          <option key={album.id} value={album.id}>
+                            {album.title}
+                          </option>
+                        ))}
+                      </select>
+                      <button
+                        type="button"
+                        disabled={
+                          selectedPhotoIds.length === 0 || !effectiveBatchAlbumId || isBatchBusy
+                        }
+                        onClick={() =>
+                          batchAddToAlbumMutation.mutate({
+                            albumId: effectiveBatchAlbumId,
+                            photoIds: selectedPhotoIds,
+                          })
+                        }
+                        className="bs-press bs-focus inline-flex min-h-11 items-center gap-1.5 rounded-[16px] border-[2.5px] border-[#C43670] bg-[#F9C6D8] px-3.5 py-2 font-bold text-[#9B2656] hover:bg-[#F283AF] disabled:opacity-45"
+                      >
+                        <FolderPlus className="h-3.5 w-3.5 text-[#C43670]" aria-hidden="true" />
+                        <span>
+                          {batchAddToAlbumMutation.isPending ? 'Adding…' : 'Add to Album'}
+                        </span>
+                      </button>
+                    </div>
+                  ) : (
+                    <button
+                      type="button"
+                      onClick={() => handleSelectView('albums')}
+                      className="bs-press bs-focus inline-flex min-h-11 items-center gap-1.5 rounded-[16px] border-[2.5px] border-[#C43670] bg-[#F9C6D8] px-3.5 py-2 font-bold text-[#9B2656] hover:bg-[#F283AF]"
+                    >
+                      <FolderPlus className="h-3.5 w-3.5 text-[#C43670]" aria-hidden="true" />
+                      <span>Add to Album</span>
+                    </button>
+                  )}
+
+                  <label className="inline-flex min-h-11 cursor-pointer items-center gap-2 rounded-[16px] border-[2.5px] border-[#C43670] bg-[#FBF4EB] px-3 py-2 font-bold text-[#9B2656]">
+                    <input
+                      type="checkbox"
+                      aria-label="Remove location (GPS) & camera info"
+                      checked={batchStripExif}
+                      onChange={(event) => setBatchStripExif(event.target.checked)}
+                      disabled={isBatchBusy}
+                      className="peer sr-only"
+                    />
+                    <span
+                      aria-hidden="true"
+                      className={`flex h-5 w-5 shrink-0 items-center justify-center rounded-[6px] border-[2.5px] border-[#C43670] peer-focus-visible:outline-[3px] peer-focus-visible:outline-offset-[2px] peer-focus-visible:outline-[#9B2656] ${batchStripExif ? 'bg-[#F3CC97]' : 'bg-[#FBF4EB]'
+                        }`}
+                    >
+                      {batchStripExif ? (
+                        <CheckmarkSvg className="bs-sticker-svg bs-check-wiggle h-3.5 w-3.5" />
+                      ) : null}
+                    </span>
+                    <span>Remove location (GPS) &amp; camera info</span>
+                  </label>
+
                   <button
                     type="button"
-                    onClick={() => handleSelectView('albums')}
-                    className={`inline-flex min-h-11 items-center gap-1.5 rounded-[16px] border-2 border-[#C43670] bg-[#FBC2D6] px-3 py-2 font-semibold text-[#6B1B3D] shadow-[0_2px_0_#C43670] hover:bg-[#F283AF] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#C43670] ${TACTILE_PRESS}`}
+                    disabled={selectedPhotoIds.length === 0 || isBatchBusy}
+                    onClick={() =>
+                      batchDownloadZipMutation.mutate({
+                        photoIds: selectedPhotoIds,
+                        stripExif: batchStripExif,
+                      })
+                    }
+                    className="bs-press-pill bs-focus inline-flex min-h-11 items-center gap-1.5 rounded-full border-[2.5px] border-[#C43670] bg-[#F3CC97] px-4 py-2 font-bold text-[#9B2656] hover:bg-[#E5B678] disabled:opacity-45"
                   >
-                    <FolderPlus className="h-3.5 w-3.5" aria-hidden="true" />
-                    <span>Add to Album</span>
+                    <Download className="h-3.5 w-3.5 text-[#C43670]" aria-hidden="true" />
+                    <span>{batchDownloadZipMutation.isPending ? 'Zipping…' : 'Download ZIP'}</span>
                   </button>
-                )}
 
-                <label className="inline-flex min-h-11 cursor-pointer items-center gap-2 rounded-[16px] border-2 border-[#C43670] bg-[#FBF4EB] px-3 py-2 font-semibold text-[#6B1B3D]">
-                  <input
-                    type="checkbox"
-                    aria-label="Remove location (GPS) & camera info"
-                    checked={batchStripExif}
-                    onChange={(event) => setBatchStripExif(event.target.checked)}
-                    disabled={isBatchBusy}
-                    className="h-5 w-5 rounded accent-[#C43670] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#C43670]"
-                  />
-                  <span>Remove location (GPS) &amp; camera info</span>
-                </label>
+                  <button
+                    type="button"
+                    disabled={selectedPhotoIds.length === 0 || isBatchBusy}
+                    onClick={() => batchTrashMutation.mutate(selectedPhotoIds)}
+                    className="bs-press-pill bs-focus inline-flex min-h-11 items-center gap-1.5 rounded-full border-[2.5px] border-[#C43670] bg-[#C43670] px-4 py-2 font-bold text-[#FBF4EB] hover:bg-[#9B2656] disabled:opacity-45"
+                  >
+                    <Trash2 className="h-3.5 w-3.5" aria-hidden="true" />
+                    <span>{batchTrashMutation.isPending ? 'Moving…' : 'Move to Trash'}</span>
+                  </button>
+                </div>
+              </div>
 
-                <button
-                  type="button"
-                  disabled={selectedPhotoIds.length === 0 || isBatchBusy}
-                  onClick={() =>
-                    batchDownloadZipMutation.mutate({
-                      photoIds: selectedPhotoIds,
-                      stripExif: batchStripExif,
-                    })
-                  }
-                  className={`inline-flex min-h-11 items-center gap-1.5 rounded-[16px] border-2 border-[#C43670] bg-[#F3CC97] px-3.5 py-2 font-semibold text-[#6B1B3D] shadow-[0_2px_0_#C43670] hover:bg-[#F283AF] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#C43670] disabled:opacity-50 ${TACTILE_PRESS}`}
+              {selectionLimitNotice ? (
+                <p
+                  role="status"
+                  aria-live="polite"
+                  className="mx-auto max-w-7xl rounded-[16px] border-[2.5px] border-[#C43670] bg-[#F3CC97] px-3 py-2 text-xs font-bold text-[#9B2656]"
                 >
-                  <Download className="h-3.5 w-3.5" aria-hidden="true" />
-                  <span>{batchDownloadZipMutation.isPending ? 'Zipping…' : 'Download ZIP'}</span>
+                  {selectionLimitNotice}
+                </p>
+              ) : null}
+
+              {batchActionStatus ? (
+                <p
+                  role="status"
+                  aria-live="polite"
+                  className="mx-auto max-w-7xl rounded-[16px] border-[2.5px] border-[#C43670] bg-[#FBF4EB] px-3 py-2 text-xs font-bold text-[#9B2656]"
+                >
+                  {batchActionStatus}
+                </p>
+              ) : null}
+            </div>
+          ) : null}
+
+          {batchError ? (
+            <div
+              role="alert"
+              className="rounded-[16px] border-[2.5px] border-[#C43670] bg-[#F9C6D8] px-3.5 py-2.5 text-xs font-bold text-[#9B2656]"
+            >
+              {batchError.message || 'Unable to complete batch action'}
+            </div>
+          ) : null}
+
+          {activePendingViewSwitch ? (
+            <div
+              ref={pendingViewSwitchRef}
+              role="alert"
+              className="flex flex-wrap items-center justify-between gap-3 rounded-[22px] border-[2.5px] border-[#C43670] bg-[#F3CC97] px-4 py-3 text-xs font-bold text-[#9B2656]"
+            >
+              <div className="flex min-w-0 items-center gap-2">
+                <AlertCircle className="h-4 w-4 shrink-0 text-[#C43670]" aria-hidden="true" />
+                <span>
+                  You have an unsaved Photo Booth capture. Leave Photo Booth and discard it?
+                </span>
+              </div>
+              <div className="flex flex-wrap items-center gap-2">
+                <button
+                  ref={stayInBoothBtnRef}
+                  type="button"
+                  onClick={() => {
+                    pendingUploadAfterSwitchRef.current = false;
+                    setPendingViewSwitch(null);
+                    tabRefs.current.booth?.focus?.();
+                  }}
+                  className="bs-press-pill bs-focus inline-flex min-h-11 items-center rounded-full border-[2.5px] border-[#C43670] bg-[#FBF4EB] px-4 py-2 text-sm font-bold text-[#9B2656] hover:bg-[#FBD9E5]"
+                >
+                  Stay in Photo Booth
                 </button>
-
                 <button
                   type="button"
-                  disabled={selectedPhotoIds.length === 0 || isBatchBusy}
-                  onClick={() => batchTrashMutation.mutate(selectedPhotoIds)}
-                  className={`inline-flex min-h-11 items-center gap-1.5 rounded-[16px] border-2 border-[#C43670] bg-[#C43670] px-3.5 py-2 font-bold text-[#FBF4EB] shadow-[0_2px_0_#6B1B3D] hover:bg-[#F283AF] hover:text-[#6B1B3D] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#C43670] disabled:opacity-50 ${TACTILE_PRESS}`}
+                  onClick={() => {
+                    const shouldOpenUpload = pendingUploadAfterSwitchRef.current;
+                    pendingUploadAfterSwitchRef.current = false;
+                    handleSelectView(activePendingViewSwitch, { force: true });
+                    if (shouldOpenUpload) {
+                      openShelfPanel('upload');
+                    }
+                  }}
+                  className="bs-press-pill bs-focus inline-flex min-h-11 items-center rounded-full border-[2.5px] border-[#C43670] bg-[#C43670] px-4 py-2 text-sm font-bold text-[#FBF4EB] hover:bg-[#9B2656]"
                 >
-                  <Trash2 className="h-3.5 w-3.5" aria-hidden="true" />
-                  <span>{batchTrashMutation.isPending ? 'Moving…' : 'Move to Trash'}</span>
+                  Discard &amp; Leave
                 </button>
               </div>
             </div>
+          ) : null}
 
-            {selectionLimitNotice ? (
-              <p
-                role="status"
-                aria-live="polite"
-                className="mx-auto max-w-7xl rounded-[16px] border-2 border-[#C43670] bg-[#F3CC97] px-3 py-2 text-xs font-semibold text-[#6B1B3D]"
-              >
-                {selectionLimitNotice}
-              </p>
-            ) : null}
-
-            {batchActionStatus ? (
-              <p
-                role="status"
-                aria-live="polite"
-                className="mx-auto max-w-7xl rounded-[16px] border-2 border-[#C43670] bg-[#FBF4EB] px-3 py-2 text-xs font-semibold text-[#6B1B3D]"
-              >
-                {batchActionStatus}
-              </p>
-            ) : null}
-          </div>
-        ) : null}
-
-        {batchError ? (
-          <div
-            role="alert"
-            className="rounded-[16px] border-2 border-[#C43670] bg-[#FBC2D6] px-3 py-2 text-xs font-semibold text-[#6B1B3D]"
+          <section
+            id={`panel-${activeView}`}
+            role="tabpanel"
+            aria-labelledby={`tab-${activeView}`}
+            className="rounded-[22px]"
           >
-            {batchError.message || 'Unable to complete batch action'}
-          </div>
-        ) : null}
-
-        {activePendingViewSwitch ? (
-          <div
-            ref={pendingViewSwitchRef}
-            role="alert"
-            className="flex flex-wrap items-center justify-between gap-3 rounded-[24px] border-2 border-[#C43670] bg-[#F3CC97] px-4 py-3 text-xs font-semibold text-[#6B1B3D]"
-          >
-            <div className="flex min-w-0 items-center gap-2">
-              <AlertCircle className="h-4 w-4 shrink-0 text-[#6B1B3D]" aria-hidden="true" />
-              <span>
-                You have an unsaved Photo Booth capture. Leave Photo Booth and discard it?
-              </span>
-            </div>
-            <div className="flex flex-wrap items-center gap-2">
-              <button
-                ref={stayInBoothBtnRef}
-                type="button"
-                onClick={() => {
-                  pendingUploadAfterSwitchRef.current = false;
-                  setPendingViewSwitch(null);
-                  tabRefs.current.booth?.focus?.();
-                }}
-                className={`inline-flex min-h-11 items-center rounded-[16px] border-2 border-[#C43670] bg-[#FBF4EB] px-3.5 py-2 text-sm font-bold text-[#6B1B3D] shadow-[0_2px_0_#C43670] hover:bg-[#FBC2D6] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#C43670] ${TACTILE_PRESS}`}
-              >
-                Stay in Photo Booth
-              </button>
-              <button
-                type="button"
-                onClick={() => {
-                  const shouldOpenUpload = pendingUploadAfterSwitchRef.current;
-                  pendingUploadAfterSwitchRef.current = false;
-                  handleSelectView(activePendingViewSwitch, { force: true });
-                  if (shouldOpenUpload) {
-                    openShelfPanel('upload');
+            {isBoothView ? (
+              <PhotoBoothView
+                albums={albumsQuery.data?.albums ?? []}
+                initialMode={
+                  new URLSearchParams(location.search).get('mode') === 'meme' ? 'meme' : 'classic'
+                }
+                onModeChange={(nextMode) => {
+                  const targetUrl = nextMode === 'meme' ? '/booth?mode=meme' : '/booth';
+                  if (`${location.pathname}${location.search}` !== targetUrl) {
+                    navigate(targetUrl, { replace: true });
                   }
                 }}
-                className={`inline-flex min-h-11 items-center rounded-[16px] border-2 border-[#C43670] bg-[#C43670] px-3.5 py-2 text-sm font-bold text-[#FBF4EB] shadow-[0_2px_0_#6B1B3D] hover:bg-[#F283AF] hover:text-[#6B1B3D] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#C43670] ${TACTILE_PRESS}`}
-              >
-                Discard &amp; Leave
-              </button>
+                onSavedToLibrary={() => {
+                  setPendingViewSwitch(null);
+                }}
+                onOpenInEditor={(photo) => {
+                  setPendingViewSwitch(null);
+                  setEditingPhoto(photo);
+                }}
+                onViewInLibrary={() => {
+                  handleSelectView('library');
+                }}
+                onExitBooth={() => {
+                  handleSelectView('library');
+                }}
+                onUploadInstead={() => {
+                  const switched = handleSelectView('library');
+                  if (switched) {
+                    openShelfPanel('upload');
+                  } else {
+                    pendingUploadAfterSwitchRef.current = true;
+                  }
+                }}
+                onUnsavedCaptureChange={handleBoothUnsavedCaptureChange}
+              />
+            ) : isAlbumsView ? (
+              <AlbumsView
+                selectedAlbumId={activeAlbumId}
+                onSelectAlbum={(nextAlbumId) =>
+                  navigate(nextAlbumId ? `/albums/${nextAlbumId}` : '/albums')
+                }
+                onSelectPhoto={setSelectedPhoto}
+                onUploadToAlbum={() => openShelfPanel('upload')}
+                onViewTrash={() => handleSelectView('trash')}
+                onActiveAlbumChange={setActiveAlbumMeta}
+                onIndexSummaryChange={setAlbumIndexSummary}
+              />
+            ) : (
+              <PhotoGrid
+                photos={photosQuery.data?.photos ?? []}
+                isLoading={photosQuery.isLoading}
+                error={photosQuery.error}
+                onRetry={() => photosQuery.refetch()}
+                isRetrying={photosQuery.isFetching}
+                onSelectPhoto={setSelectedPhoto}
+                onUploadClick={() => openShelfPanel('upload')}
+                onOpenBooth={() => handleSelectView('booth')}
+                mode={activeView}
+                hasActiveFilters={isFiltered}
+                onClearFilters={() => updateScopedFilters(DEFAULT_PHOTO_FILTERS)}
+                selectionMode={!isTrashView && isSelecting}
+                selectedPhotoIds={selectedPhotoIds}
+                onToggleSelectPhoto={togglePhotoSelection}
+              />
+            )}
+          </section>
+        </main>
+
+        {!isBoothView && !isAlbumsView ? (
+          <div className={`bs-footer ${isSelectionBarOpen ? 'hidden md:block' : ''}`} aria-hidden="true">
+            <div className="bs-footer-scene">
+              <FooterTreesLeft className="bs-sticker-svg bs-footer-trees" />
+              <PuffyCloud className="bs-sticker-svg bs-footer-cloud" />
+              <TwinBudsSticker className="bs-sticker-svg bs-footer-buds" />
+              <ReadingBunnyScene className="bs-sticker-svg bs-footer-bunny" />
             </div>
+            <div className="bs-footer-ground" />
           </div>
         ) : null}
-
-        <section
-          id={`panel-${activeView}`}
-          role="tabpanel"
-          aria-labelledby={`tab-${activeView}`}
-          className="rounded-[24px]"
-        >
-          {isBoothView ? (
-            <PhotoBoothView
-              albums={albumsQuery.data?.albums ?? []}
-              initialMode={
-                new URLSearchParams(location.search).get('mode') === 'meme' ? 'meme' : 'classic'
-              }
-              onModeChange={(nextMode) => {
-                const targetUrl = nextMode === 'meme' ? '/booth?mode=meme' : '/booth';
-                if (`${location.pathname}${location.search}` !== targetUrl) {
-                  navigate(targetUrl, { replace: true });
-                }
-              }}
-              onSavedToLibrary={() => {
-                setPendingViewSwitch(null);
-              }}
-              onOpenInEditor={(photo) => {
-                setPendingViewSwitch(null);
-                setEditingPhoto(photo);
-              }}
-              onViewInLibrary={() => {
-                handleSelectView('library');
-              }}
-              onExitBooth={() => {
-                handleSelectView('library');
-              }}
-              onUploadInstead={() => {
-                const switched = handleSelectView('library');
-                if (switched) {
-                  openShelfPanel('upload');
-                } else {
-                  pendingUploadAfterSwitchRef.current = true;
-                }
-              }}
-              onUnsavedCaptureChange={handleBoothUnsavedCaptureChange}
-            />
-          ) : isAlbumsView ? (
-            <AlbumsView
-              selectedAlbumId={activeAlbumId}
-              onSelectAlbum={(nextAlbumId) =>
-                navigate(nextAlbumId ? `/albums/${nextAlbumId}` : '/albums')
-              }
-              onSelectPhoto={setSelectedPhoto}
-              onUploadToAlbum={() => openShelfPanel('upload')}
-              onViewTrash={() => handleSelectView('trash')}
-              onActiveAlbumChange={setActiveAlbumMeta}
-              onIndexSummaryChange={setAlbumIndexSummary}
-            />
-          ) : (
-            <PhotoGrid
-              photos={photosQuery.data?.photos ?? []}
-              isLoading={photosQuery.isLoading}
-              error={photosQuery.error}
-              onRetry={() => photosQuery.refetch()}
-              isRetrying={photosQuery.isFetching}
-              onSelectPhoto={setSelectedPhoto}
-              onUploadClick={() => openShelfPanel('upload')}
-              onOpenBooth={() => handleSelectView('booth')}
-              mode={activeView}
-              hasActiveFilters={isFiltered}
-              onClearFilters={() => updateScopedFilters(DEFAULT_PHOTO_FILTERS)}
-              selectionMode={!isTrashView && isSelecting}
-              selectedPhotoIds={selectedPhotoIds}
-              onToggleSelectPhoto={togglePhotoSelection}
-            />
-          )}
-        </section>
-      </main>
+      </div>
 
       {isPageDragging && canAcceptPageDrop ? (
         <div
@@ -1397,16 +1397,16 @@ export function HomePage({ view = null, user = null, isMeLoading = false, isMeEr
           }}
           className="fixed inset-0 z-40 flex items-center justify-center bg-[#FBF4EB]/95 p-6"
         >
-          <div className="flex max-w-md flex-col items-center gap-3 rounded-[24px] border-2 border-dashed border-[#C43670] bg-[#FBD9E5] px-8 py-10 text-center">
-            <span className="inline-flex h-16 w-16 items-center justify-center rounded-[16px] border-2 border-[#C43670] bg-[#F3CC97]">
+          <div className="flex max-w-md flex-col items-center gap-3 rounded-[22px] border-[2.5px] border-dashed border-[#C43670] bg-[#FBD9E5] px-8 py-10 text-center">
+            <span className="inline-flex h-16 w-16 items-center justify-center rounded-[16px] border-[2.5px] border-[#C43670] bg-[#F3CC97]">
               <Upload className="h-8 w-8 text-[#C43670]" aria-hidden="true" />
             </span>
-            <p className="text-base font-extrabold text-[#6B1B3D]">
+            <p className="bs-font-display text-base font-semibold text-[#C43670]">
               {uploadTargetAlbum
                 ? `Drop photos to upload into "${uploadTargetAlbum.title}"`
                 : 'Drop photos anywhere to upload'}
             </p>
-            <p className="text-xs font-semibold text-[#6B1B3D]">
+            <p className="text-xs font-semibold text-[#9B2656]">
               JPEG, PNG, WebP, or HEIC · up to {MAX_BATCH_FILES} files, 20 MB each
             </p>
           </div>
