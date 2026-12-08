@@ -24,7 +24,7 @@ export function PhotoFilterBar({ filters, onChange, onClear }) {
     <div
       role="search"
       aria-label="Filter gallery photos"
-      className="space-y-3 rounded-[22px] border-[2.5px] border-[#C43670] bg-[#FBD9E5] p-3.5 text-[#9B2656]"
+      className="space-y-3 rounded-[22px] border-[2.5px] border-[#C43670] bg-[#FBD9E5] p-3.5 text-[#6B1B3D]"
     >
       <div className="grid grid-cols-1 gap-2.5 sm:grid-cols-2 lg:grid-cols-4">
         <div className="relative sm:col-span-2 lg:col-span-1">
@@ -32,7 +32,7 @@ export function PhotoFilterBar({ filters, onChange, onClear }) {
             Search photos
           </label>
           <Search
-            className="pointer-events-none absolute top-1/2 left-3.5 h-4 w-4 -translate-y-1/2 text-[#C43670]"
+            className="pointer-events-none absolute top-1/2 left-3.5 h-4 w-4 -translate-y-1/2 text-[#6B1B3D]"
             aria-hidden="true"
           />
           <input
@@ -104,7 +104,7 @@ export function PhotoFilterBar({ filters, onChange, onClear }) {
 
       <div className="flex flex-wrap items-center gap-2.5">
         <div className="flex items-center gap-2">
-          <label htmlFor={dateModeId} className="text-xs font-bold text-[#9B2656]">
+          <label htmlFor={dateModeId} className="text-xs font-bold text-[#6B1B3D]">
             Date by
           </label>
           <select
@@ -120,7 +120,7 @@ export function PhotoFilterBar({ filters, onChange, onClear }) {
         </div>
 
         <div className="flex items-center gap-1.5">
-          <label htmlFor={fromId} className="text-xs font-bold text-[#9B2656]">
+          <label htmlFor={fromId} className="text-xs font-bold text-[#6B1B3D]">
             From
           </label>
           <input
@@ -134,7 +134,7 @@ export function PhotoFilterBar({ filters, onChange, onClear }) {
         </div>
 
         <div className="flex items-center gap-1.5">
-          <label htmlFor={toId} className="text-xs font-bold text-[#9B2656]">
+          <label htmlFor={toId} className="text-xs font-bold text-[#6B1B3D]">
             To
           </label>
           <input
@@ -151,9 +151,9 @@ export function PhotoFilterBar({ filters, onChange, onClear }) {
           <button
             type="button"
             onClick={onClear}
-            className="bs-press bs-focus ml-auto inline-flex min-h-11 items-center gap-1.5 rounded-full border-[2.5px] border-[#C43670] bg-[#F3CC97] px-4 py-2 text-xs font-bold text-[#9B2656] hover:bg-[#E5B678]"
+            className="bs-press bs-focus ml-auto inline-flex min-h-11 items-center gap-1.5 rounded-full border-[2.5px] border-[#C43670] bg-[#F3CC97] px-4 py-2 text-xs font-bold text-[#6B1B3D] hover:bg-[#E5B678]"
           >
-            <X className="h-3.5 w-3.5 text-[#C43670]" aria-hidden="true" />
+            <X className="h-3.5 w-3.5" aria-hidden="true" />
             <span>Clear Filters</span>
           </button>
         ) : null}

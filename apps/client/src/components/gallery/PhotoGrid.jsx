@@ -51,7 +51,7 @@ export function PhotoGrid({
     return (
       <div
         role="alert"
-        className="flex flex-wrap items-center justify-between gap-3 rounded-[22px] border-[2.5px] border-[#C43670] bg-[#F9C6D8] p-5 text-sm font-bold text-[#9B2656]"
+        className="flex flex-wrap items-center justify-between gap-3 rounded-[22px] border-[2.5px] border-[#C43670] bg-[#F9C6D8] p-5 text-sm font-bold text-[#6B1B3D]"
       >
         <p className="min-w-0 flex-1">
           {error.message || 'Unable to load photos right now.'}
@@ -61,13 +61,13 @@ export function PhotoGrid({
             type="button"
             disabled={isRetrying}
             onClick={onRetry}
-            className="bs-press bs-focus inline-flex min-h-11 shrink-0 items-center gap-1.5 rounded-full border-[2.5px] border-[#C43670] bg-[#FBF4EB] px-4 py-2 text-xs font-bold text-[#9B2656] hover:bg-[#F3CC97] disabled:opacity-50"
+            className="bs-press bs-focus inline-flex min-h-11 shrink-0 items-center gap-1.5 rounded-full border-[2.5px] border-[#C43670] bg-[#FBF4EB] px-4 py-2 text-xs font-bold text-[#6B1B3D] hover:bg-[#F3CC97] disabled:opacity-50"
           >
             <RotateCw
-              className={`h-3.5 w-3.5 text-[#C43670] ${isRetrying ? 'animate-spin motion-reduce:animate-none' : ''}`}
+              className={`h-3.5 w-3.5 ${isRetrying ? 'animate-spin motion-reduce:animate-none' : ''}`}
               aria-hidden="true"
             />
-            <span>{isRetrying ? 'Retrying...' : 'Retry'}</span>
+            <span>{isRetrying ? 'Retrying…' : 'Retry'}</span>
           </button>
         ) : null}
       </div>
@@ -95,14 +95,14 @@ export function PhotoGrid({
             <ReadingBunnyScene className="bs-sticker-svg h-28 w-auto" />
           )}
         </div>
-        <h2 className="bs-font-display text-balance text-lg font-semibold text-[#C43670]">
+        <h3 className="bs-font-display text-balance text-lg font-bold text-[#6B1B3D]">
           {hasActiveFilters
             ? 'No photos match your filters'
             : isTrash
               ? 'Trash is empty'
               : 'Your gallery is empty'}
-        </h2>
-        <p className="mt-1.5 max-w-sm text-sm font-medium leading-relaxed text-[#9B2656]">
+        </h3>
+        <p className="mt-1.5 max-w-sm text-sm font-medium leading-relaxed text-[#6B1B3D]">
           {hasActiveFilters
             ? 'Try adjusting or clearing your search and filter criteria.'
             : isTrash
@@ -113,7 +113,7 @@ export function PhotoGrid({
           <button
             type="button"
             onClick={onClearFilters}
-            className="bs-press-pill bs-focus mt-5 min-h-11 rounded-full border-[2.5px] border-[#C43670] bg-[#FBF4EB] px-5 py-2.5 text-sm font-bold text-[#9B2656] hover:bg-[#F3CC97]"
+            className="bs-press-pill bs-focus mt-5 min-h-11 rounded-full border-[2.5px] border-[#C43670] bg-[#FBF4EB] px-5 py-2.5 text-sm font-bold text-[#6B1B3D] hover:bg-[#F3CC97]"
           >
             Clear Filters
           </button>
@@ -133,9 +133,9 @@ export function PhotoGrid({
               <button
                 type="button"
                 onClick={onOpenBooth}
-                className="bs-press-pill bs-focus inline-flex min-h-11 items-center gap-2 rounded-full border-[2.5px] border-[#C43670] bg-[#FBF4EB] px-5 py-2.5 text-sm font-bold text-[#9B2656] hover:bg-[#F3CC97]"
+                className="bs-press-pill bs-focus inline-flex min-h-11 items-center gap-2 rounded-full border-[2.5px] border-[#C43670] bg-[#FBF4EB] px-5 py-2.5 text-sm font-bold text-[#6B1B3D] hover:bg-[#F3CC97]"
               >
-                <Camera className="h-4 w-4 text-[#C43670]" aria-hidden="true" />
+                <Camera className="h-4 w-4" aria-hidden="true" />
                 <span>Open Photo Booth</span>
               </button>
             ) : null}
@@ -164,7 +164,7 @@ export function PhotoGrid({
             }
             className="bs-photo-card bs-focus group relative flex min-w-0 flex-col overflow-hidden text-left"
           >
-            <div className="relative aspect-square w-full overflow-hidden border-b-[2.5px] border-[#C43670] bg-[#3B1F2D]">
+            <div className="relative aspect-square w-full overflow-hidden border-b-[2.5px] border-[#C43670] bg-[#1E1E20]">
               {previewSrc ? (
                 <img
                   src={previewSrc}
@@ -195,12 +195,12 @@ export function PhotoGrid({
               {photo.isTrashed || isEdited ? (
                 <div className="pointer-events-none absolute top-2.5 left-2.5 flex max-w-[calc(100%-3rem)] flex-wrap items-center gap-1.5">
                   {photo.isTrashed ? (
-                    <span className="rounded-full border-2 border-[#C43670] bg-[#F3CC97] px-2.5 py-0.5 text-xs font-bold tabular-nums text-[#9B2656]">
+                    <span className="rounded-full border-2 border-[#C43670] bg-[#F3CC97] px-2.5 py-0.5 text-xs font-bold tabular-nums text-[#6B1B3D]">
                       {formatTrashDaysRemaining(photo.trashedAt)}
                     </span>
                   ) : null}
                   {isEdited ? (
-                    <span className="rounded-full border-2 border-[#C43670] bg-[#FBF4EB] px-2.5 py-0.5 text-xs font-bold text-[#9B2656]">
+                    <span className="rounded-full border-2 border-[#C43670] bg-[#FBF4EB] px-2.5 py-0.5 text-xs font-bold text-[#6B1B3D]">
                       Edited
                     </span>
                   ) : null}
@@ -209,10 +209,10 @@ export function PhotoGrid({
             </div>
 
             <div className="flex w-full min-w-0 items-center justify-between gap-2 px-3 py-2.5 text-xs">
-              <span title={photo.filename} className="min-w-0 truncate font-bold text-[#9B2656]">
+              <span title={photo.filename} className="min-w-0 truncate font-bold text-[#6B1B3D]">
                 {photo.filename}
               </span>
-              <span className="shrink-0 font-semibold tabular-nums text-[#9B2656]">
+              <span className="shrink-0 font-semibold tabular-nums text-[#6B1B3D]">
                 {formatBytes(photo.sizeBytes)}
               </span>
             </div>

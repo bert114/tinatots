@@ -107,7 +107,7 @@ function UploadDropzoneView({
           <p className="text-sm font-extrabold text-[#6B1B3D]">
             Upload JPEG, PNG, WebP, or HEIC photos
           </p>
-          <p className="text-xs font-semibold text-[#9B2656]">
+          <p className="text-xs font-semibold text-[#6B1B3D]">
             Up to {MAX_UPLOAD_MB} MB per photo and {MAX_BATCH_FILES} files per batch inside your 5 GB vault.
           </p>
         </div>

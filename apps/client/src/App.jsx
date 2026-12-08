@@ -48,6 +48,7 @@ function ProtectedHome({ view = 'library', publicFallback = null }) {
       user={meQuery.data ?? null}
       isMeLoading={meQuery.isLoading}
       isMeError={meQuery.isError}
+      onRetryMe={() => meQuery.refetch()}
     />
   );
 }

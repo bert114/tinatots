@@ -85,7 +85,13 @@ function formatCompactCountBadge(label) {
   return '—';
 }
 
-export function HomePage({ view = null, user = null, isMeLoading = false, isMeError = false }) {
+export function HomePage({
+  view = null,
+  user = null,
+  isMeLoading = false,
+  isMeError = false,
+  onRetryMe = null,
+}) {
   const { userId } = useAuth();
   const api = useApiClient();
   const queryClient = useQueryClient();
@@ -852,7 +858,7 @@ export function HomePage({ view = null, user = null, isMeLoading = false, isMeEr
   return (
     <div
       ref={shellRootRef}
-      className="blossom-shell selection:bg-[#F283AF]/40 selection:text-[#9B2656]"
+      className="blossom-shell selection:bg-[#F283AF]/40 selection:text-[#6B1B3D]"
     >
       <nav ref={railRef} className="bs-rail" aria-label="Workspace navigation">
         <span className="bs-rail-brand" aria-hidden="true">
@@ -904,13 +910,20 @@ export function HomePage({ view = null, user = null, isMeLoading = false, isMeEr
       <div className="bs-canvas">
         <header ref={headerRef} className="bs-header">
           <div className="mx-auto flex max-w-7xl flex-nowrap items-center justify-between gap-2 px-3 py-2.5 sm:gap-4 sm:px-6 sm:py-3">
-            <h1 className="bs-font-display min-w-0 truncate text-lg font-bold tracking-tight text-[#C43670] sm:text-2xl">
+            <h1 className="bs-font-display min-w-0 shrink truncate text-base font-bold tracking-tight text-[#C43670] sm:text-2xl">
               PhotoStudio
             </h1>
 
-            <div className="flex shrink-0 items-center gap-2 sm:gap-3">
-              <QuotaBadge user={user} isLoading={isMeLoading} isError={isMeError} />
-              <UserButton />
+            <div className="flex min-w-0 items-center gap-1.5 sm:gap-3">
+              <QuotaBadge
+                user={user}
+                isLoading={isMeLoading}
+                isError={isMeError}
+                onRetry={onRetryMe}
+              />
+              <div className="shrink-0">
+                <UserButton />
+              </div>
             </div>
           </div>
         </header>
@@ -936,16 +949,16 @@ export function HomePage({ view = null, user = null, isMeLoading = false, isMeEr
 
                 <div className="flex min-w-0 items-center gap-2.5">
                   {isAlbumsView ? (
-                    <span className="bs-font-display truncate text-lg font-semibold text-[#C43670] sm:text-xl">
+                    <span className="bs-font-display truncate text-lg font-bold text-[#6B1B3D] sm:text-xl">
                       {ribbonTitle}
                     </span>
                   ) : (
-                    <h2 className="bs-font-display truncate text-lg font-semibold text-[#C43670] sm:text-xl">
+                    <h2 className="bs-font-display truncate text-lg font-bold text-[#6B1B3D] sm:text-xl">
                       {ribbonTitle}
                     </h2>
                   )}
                   <span
-                    className="inline-flex h-7 min-w-7 shrink-0 items-center justify-center rounded-full border-2 border-[#C43670] bg-[#FBF4EB] px-2.5 text-xs font-bold tabular-nums text-[#9B2656]"
+                    className="inline-flex h-7 min-w-7 shrink-0 items-center justify-center rounded-full border-2 border-[#C43670] bg-[#FBF4EB] px-2.5 text-xs font-bold tabular-nums text-[#6B1B3D]"
                     aria-live="polite"
                     title={toolbarCountLabel}
                   >
@@ -958,7 +971,7 @@ export function HomePage({ view = null, user = null, isMeLoading = false, isMeEr
                     <span
                       role="status"
                       aria-live="polite"
-                      className="hidden items-center rounded-full border-2 border-[#C43670] bg-[#F3CC97] px-2.5 py-0.5 text-xs font-bold text-[#9B2656] sm:inline-flex"
+                      className="inline-flex items-center rounded-full border-2 border-[#C43670] bg-[#F3CC97] px-2 py-0.5 text-xs font-bold text-[#6B1B3D]"
                     >
                       Updating…
                     </span>
@@ -983,7 +996,7 @@ export function HomePage({ view = null, user = null, isMeLoading = false, isMeEr
                       }}
                       className="bs-action-btn bs-press bs-focus"
                     >
-                      <CheckSquare className="h-4 w-4 text-[#C43670]" aria-hidden="true" />
+                      <CheckSquare className="h-4 w-4" aria-hidden="true" />
                       <span aria-hidden="true" className="hidden sm:inline">
                         {isSelecting ? 'Done' : 'Select'}
                       </span>
@@ -1014,14 +1027,14 @@ export function HomePage({ view = null, user = null, isMeLoading = false, isMeEr
                       onClick={() => handleTogglePanel('filters')}
                       className="bs-action-btn bs-press bs-focus"
                     >
-                      <SlidersHorizontal className="h-4 w-4 text-[#C43670]" aria-hidden="true" />
-                      <span aria-hidden="true" className="hidden md:inline">
+                      <SlidersHorizontal className="h-4 w-4" aria-hidden="true" />
+                      <span aria-hidden="true" className="hidden sm:inline">
                         Filter
                       </span>
                       {activeFilterChips.length > 0 ? (
                         <span
                           aria-hidden="true"
-                          className="absolute -top-1.5 -right-1.5 inline-flex h-5 min-w-5 items-center justify-center rounded-full border-2 border-[#C43670] bg-[#F3CC97] px-1 text-[10px] font-extrabold tabular-nums text-[#9B2656]"
+                          className="absolute -top-2 -right-2 inline-flex h-5 min-w-5 items-center justify-center rounded-full border-2 border-[#C43670] bg-[#F3CC97] px-1 text-xs font-extrabold leading-none tabular-nums text-[#6B1B3D]"
                         >
                           {activeFilterChips.length}
                         </span>
@@ -1049,7 +1062,7 @@ export function HomePage({ view = null, user = null, isMeLoading = false, isMeEr
                       {uploadQueue.isUploading && activeShelfPanel !== 'upload' ? (
                         <span
                           aria-hidden="true"
-                          className="absolute -top-1.5 -right-1.5 inline-flex h-5 min-w-5 items-center justify-center rounded-full border-2 border-[#C43670] bg-[#F3CC97] px-1 text-[11px] font-extrabold tabular-nums text-[#6B1B3D]"
+                          className="absolute -top-2 -right-2 inline-flex h-5 min-w-5 items-center justify-center rounded-full border-2 border-[#C43670] bg-[#F3CC97] px-1.5 text-xs font-extrabold leading-none tabular-nums text-[#6B1B3D]"
                         >
                           {uploadQueue.completedCount}/{uploadQueue.items.length}
                         </span>
@@ -1081,16 +1094,16 @@ export function HomePage({ view = null, user = null, isMeLoading = false, isMeEr
                   <div className="gallery-popover-notch top-[0px]" aria-hidden="true" />
                   <div className="bs-shelf-card">
                     <div className="bs-shelf-header">
-                      <h2 className="bs-font-display text-base font-semibold text-[#9B2656]">
+                      <h2 className="bs-font-display text-base font-bold text-[#6B1B3D]">
                         {visibleShelfPanel === 'upload' ? 'Upload Photos' : 'Search & Filter'}
                       </h2>
                       <button
                         type="button"
                         aria-label="Close panel"
                         onClick={() => closeShelfPanel({ restoreFocus: true })}
-                        className="bs-press bs-focus inline-flex min-h-11 min-w-11 items-center justify-center rounded-[16px] border-[2.5px] border-[#C43670] bg-[#FBF4EB] text-[#9B2656] hover:bg-[#FBD9E5]"
+                        className="bs-press bs-focus inline-flex min-h-11 min-w-11 items-center justify-center rounded-[16px] border-[2.5px] border-[#C43670] bg-[#FBF4EB] text-[#6B1B3D] hover:bg-[#FBD9E5]"
                       >
-                        <X className="h-4 w-4 text-[#C43670]" aria-hidden="true" />
+                        <X className="h-4 w-4" aria-hidden="true" />
                       </button>
                     </div>
 
@@ -1166,16 +1179,16 @@ export function HomePage({ view = null, user = null, isMeLoading = false, isMeEr
                       ...chip.removePatch,
                     }))
                   }
-                  className="bs-press bs-focus inline-flex min-h-11 items-center gap-1.5 rounded-full border-[2.5px] border-[#C43670] bg-[#F9C6D8] px-3.5 py-2 font-bold text-[#9B2656] hover:bg-[#F283AF]"
+                  className="bs-press bs-focus inline-flex min-h-11 items-center gap-1.5 rounded-full border-[2.5px] border-[#C43670] bg-[#F9C6D8] px-3.5 py-2 font-bold text-[#6B1B3D] hover:bg-[#F283AF]"
                 >
                   <span>{chip.label}</span>
-                  <X className="h-3.5 w-3.5 text-[#C43670]" aria-hidden="true" />
+                  <X className="h-3.5 w-3.5" aria-hidden="true" />
                 </button>
               ))}
               <button
                 type="button"
                 onClick={() => updateScopedFilters(DEFAULT_PHOTO_FILTERS)}
-                className="bs-press bs-focus min-h-11 rounded-full border-[2.5px] border-[#C43670] bg-[#FBF4EB] px-3.5 py-2 font-bold text-[#9B2656] hover:bg-[#F3CC97]"
+                className="bs-press bs-focus min-h-11 rounded-full border-[2.5px] border-[#C43670] bg-[#FBF4EB] px-3.5 py-2 font-bold text-[#6B1B3D] hover:bg-[#F3CC97]"
               >
                 Clear all
               </button>
@@ -1185,7 +1198,7 @@ export function HomePage({ view = null, user = null, isMeLoading = false, isMeEr
           {isTrashView ? (
             <p
               role="note"
-              className="rounded-[16px] border-[2.5px] border-[#C43670] bg-[#F3CC97] px-4 py-2.5 text-xs font-bold text-[#9B2656]"
+              className="rounded-[16px] border-[2.5px] border-[#C43670] bg-[#F3CC97] px-4 py-2.5 text-xs font-bold text-[#6B1B3D]"
             >
               Trash keeps photos for {TRASH_RETENTION_DAYS} days and counts toward your 5 GB quota.
             </p>
@@ -1195,11 +1208,11 @@ export function HomePage({ view = null, user = null, isMeLoading = false, isMeEr
             <div
               role="region"
               aria-label="Batch selection actions"
-              className="fixed inset-x-0 bottom-0 z-30 space-y-2.5 border-t-[2.5px] border-[#C43670] bg-[#FBD9E5] px-4 pt-3 pb-[max(0.75rem,env(safe-area-inset-bottom))] text-xs text-[#9B2656] md:static md:rounded-[22px] md:border-[2.5px] md:border-[#C43670] md:px-4 md:py-3"
+              className="fixed inset-x-0 bottom-0 z-30 space-y-2.5 border-t-[2.5px] border-[#C43670] bg-[#FBD9E5] px-4 pt-3 pb-[max(0.75rem,env(safe-area-inset-bottom))] text-xs text-[#6B1B3D] md:static md:rounded-[22px] md:border-[2.5px] md:border-[#C43670] md:px-4 md:py-3"
             >
               <div className="mx-auto flex max-w-7xl flex-col gap-2.5 md:flex-row md:flex-wrap md:items-center md:justify-between">
                 <div className="flex flex-wrap items-center justify-between gap-2 md:justify-start">
-                  <span className="rounded-full border-2 border-[#C43670] bg-[#FBF4EB] px-3 py-1 font-bold tabular-nums text-[#9B2656]">
+                  <span className="rounded-full border-2 border-[#C43670] bg-[#FBF4EB] px-3 py-1 font-bold tabular-nums text-[#6B1B3D]">
                     {selectedPhotoIds.length} / {MAX_BATCH_FILES} selected
                   </span>
 
@@ -1208,9 +1221,9 @@ export function HomePage({ view = null, user = null, isMeLoading = false, isMeEr
                       type="button"
                       disabled={isBatchBusy}
                       onClick={handleSelectAllVisible}
-                      className="bs-press bs-focus inline-flex min-h-11 items-center gap-1.5 rounded-[16px] border-[2.5px] border-[#C43670] bg-[#FBF4EB] px-3 py-2 font-bold text-[#9B2656] hover:bg-[#F9C6D8] disabled:opacity-45"
+                      className="bs-press bs-focus inline-flex min-h-11 items-center gap-1.5 rounded-[16px] border-[2.5px] border-[#C43670] bg-[#FBF4EB] px-3 py-2 font-bold text-[#6B1B3D] hover:bg-[#F9C6D8] disabled:opacity-45"
                     >
-                      <CheckSquare className="h-3.5 w-3.5 text-[#C43670]" aria-hidden="true" />
+                      <CheckSquare className="h-3.5 w-3.5" aria-hidden="true" />
                       <span>Select All (up to {MAX_BATCH_FILES})</span>
                     </button>
 
@@ -1223,7 +1236,7 @@ export function HomePage({ view = null, user = null, isMeLoading = false, isMeEr
                           setSelectionLimitNotice(null);
                           setBatchActionStatus(null);
                         }}
-                        className="bs-press bs-focus min-h-11 rounded-[16px] border-[2.5px] border-[#C43670] bg-[#FBF4EB] px-3 py-2 font-bold text-[#9B2656] hover:bg-[#F9C6D8] disabled:opacity-45"
+                        className="bs-press bs-focus min-h-11 rounded-[16px] border-[2.5px] border-[#C43670] bg-[#FBF4EB] px-3 py-2 font-bold text-[#6B1B3D] hover:bg-[#F9C6D8] disabled:opacity-45"
                       >
                         Clear
                       </button>
@@ -1258,9 +1271,9 @@ export function HomePage({ view = null, user = null, isMeLoading = false, isMeEr
                             photoIds: selectedPhotoIds,
                           })
                         }
-                        className="bs-press bs-focus inline-flex min-h-11 items-center gap-1.5 rounded-[16px] border-[2.5px] border-[#C43670] bg-[#F9C6D8] px-3.5 py-2 font-bold text-[#9B2656] hover:bg-[#F283AF] disabled:opacity-45"
+                        className="bs-press bs-focus inline-flex min-h-11 items-center gap-1.5 rounded-[16px] border-[2.5px] border-[#C43670] bg-[#F9C6D8] px-3.5 py-2 font-bold text-[#6B1B3D] hover:bg-[#F283AF] disabled:opacity-45"
                       >
-                        <FolderPlus className="h-3.5 w-3.5 text-[#C43670]" aria-hidden="true" />
+                        <FolderPlus className="h-3.5 w-3.5" aria-hidden="true" />
                         <span>
                           {batchAddToAlbumMutation.isPending ? 'Adding…' : 'Add to Album'}
                         </span>
@@ -1270,14 +1283,14 @@ export function HomePage({ view = null, user = null, isMeLoading = false, isMeEr
                     <button
                       type="button"
                       onClick={() => handleSelectView('albums')}
-                      className="bs-press bs-focus inline-flex min-h-11 items-center gap-1.5 rounded-[16px] border-[2.5px] border-[#C43670] bg-[#F9C6D8] px-3.5 py-2 font-bold text-[#9B2656] hover:bg-[#F283AF]"
+                      className="bs-press bs-focus inline-flex min-h-11 items-center gap-1.5 rounded-[16px] border-[2.5px] border-[#C43670] bg-[#F9C6D8] px-3.5 py-2 font-bold text-[#6B1B3D] hover:bg-[#F283AF]"
                     >
-                      <FolderPlus className="h-3.5 w-3.5 text-[#C43670]" aria-hidden="true" />
+                      <FolderPlus className="h-3.5 w-3.5" aria-hidden="true" />
                       <span>Add to Album</span>
                     </button>
                   )}
 
-                  <label className="inline-flex min-h-11 cursor-pointer items-center gap-2 rounded-[16px] border-[2.5px] border-[#C43670] bg-[#FBF4EB] px-3 py-2 font-bold text-[#9B2656]">
+                  <label className="inline-flex min-h-11 cursor-pointer items-center gap-2 rounded-[16px] border-[2.5px] border-[#C43670] bg-[#FBF4EB] px-3 py-2 font-bold text-[#6B1B3D]">
                     <input
                       type="checkbox"
                       aria-label="Remove location (GPS) & camera info"
@@ -1307,9 +1320,9 @@ export function HomePage({ view = null, user = null, isMeLoading = false, isMeEr
                         stripExif: batchStripExif,
                       })
                     }
-                    className="bs-press-pill bs-focus inline-flex min-h-11 items-center gap-1.5 rounded-full border-[2.5px] border-[#C43670] bg-[#F3CC97] px-4 py-2 font-bold text-[#9B2656] hover:bg-[#E5B678] disabled:opacity-45"
+                    className="bs-press-pill bs-focus inline-flex min-h-11 items-center gap-1.5 rounded-full border-[2.5px] border-[#C43670] bg-[#F3CC97] px-4 py-2 font-bold text-[#6B1B3D] hover:bg-[#E5B678] disabled:opacity-45"
                   >
-                    <Download className="h-3.5 w-3.5 text-[#C43670]" aria-hidden="true" />
+                    <Download className="h-3.5 w-3.5" aria-hidden="true" />
                     <span>{batchDownloadZipMutation.isPending ? 'Zipping…' : 'Download ZIP'}</span>
                   </button>
 
@@ -1329,7 +1342,7 @@ export function HomePage({ view = null, user = null, isMeLoading = false, isMeEr
                 <p
                   role="status"
                   aria-live="polite"
-                  className="mx-auto max-w-7xl rounded-[16px] border-[2.5px] border-[#C43670] bg-[#F3CC97] px-3 py-2 text-xs font-bold text-[#9B2656]"
+                  className="mx-auto max-w-7xl rounded-[16px] border-[2.5px] border-[#C43670] bg-[#F3CC97] px-3 py-2 text-xs font-bold text-[#6B1B3D]"
                 >
                   {selectionLimitNotice}
                 </p>
@@ -1339,7 +1352,7 @@ export function HomePage({ view = null, user = null, isMeLoading = false, isMeEr
                 <p
                   role="status"
                   aria-live="polite"
-                  className="mx-auto max-w-7xl rounded-[16px] border-[2.5px] border-[#C43670] bg-[#FBF4EB] px-3 py-2 text-xs font-bold text-[#9B2656]"
+                  className="mx-auto max-w-7xl rounded-[16px] border-[2.5px] border-[#C43670] bg-[#FBF4EB] px-3 py-2 text-xs font-bold text-[#6B1B3D]"
                 >
                   {batchActionStatus}
                 </p>
@@ -1350,7 +1363,7 @@ export function HomePage({ view = null, user = null, isMeLoading = false, isMeEr
           {batchError ? (
             <div
               role="alert"
-              className="rounded-[16px] border-[2.5px] border-[#C43670] bg-[#F9C6D8] px-3.5 py-2.5 text-xs font-bold text-[#9B2656]"
+              className="rounded-[16px] border-[2.5px] border-[#C43670] bg-[#F9C6D8] px-3.5 py-2.5 text-xs font-bold text-[#6B1B3D]"
             >
               {batchError.message || 'Unable to complete batch action'}
             </div>
@@ -1360,10 +1373,10 @@ export function HomePage({ view = null, user = null, isMeLoading = false, isMeEr
             <div
               ref={pendingViewSwitchRef}
               role="alert"
-              className="flex flex-wrap items-center justify-between gap-3 rounded-[22px] border-[2.5px] border-[#C43670] bg-[#F3CC97] px-4 py-3 text-xs font-bold text-[#9B2656]"
+              className="flex flex-wrap items-center justify-between gap-3 rounded-[22px] border-[2.5px] border-[#C43670] bg-[#F3CC97] px-4 py-3 text-xs font-bold text-[#6B1B3D]"
             >
               <div className="flex min-w-0 items-center gap-2">
-                <AlertCircle className="h-4 w-4 shrink-0 text-[#C43670]" aria-hidden="true" />
+                <AlertCircle className="h-4 w-4 shrink-0" aria-hidden="true" />
                 <span>
                   You have an unsaved Photo Booth capture. Leave Photo Booth and discard it?
                 </span>
@@ -1377,7 +1390,7 @@ export function HomePage({ view = null, user = null, isMeLoading = false, isMeEr
                     setPendingViewSwitch(null);
                     tabRefs.current.booth?.focus?.();
                   }}
-                  className="bs-press-pill bs-focus inline-flex min-h-11 items-center rounded-full border-[2.5px] border-[#C43670] bg-[#FBF4EB] px-4 py-2 text-sm font-bold text-[#9B2656] hover:bg-[#FBD9E5]"
+                  className="bs-press-pill bs-focus inline-flex min-h-11 items-center rounded-full border-[2.5px] border-[#C43670] bg-[#FBF4EB] px-4 py-2 text-sm font-bold text-[#6B1B3D] hover:bg-[#FBD9E5]"
                 >
                   Stay in Photo Booth
                 </button>
@@ -1474,13 +1487,13 @@ export function HomePage({ view = null, user = null, isMeLoading = false, isMeEr
                 {visiblePhotos.length > 0 &&
                 (photosQuery.hasNextPage || photosQuery.isFetchNextPageError) ? (
                   <div className="flex flex-col items-center justify-center gap-2.5 rounded-[22px] border-[2.5px] border-[#C43670] bg-[#FBD9E5] px-4 py-4 text-center sm:flex-row sm:justify-between">
-                    <p className="text-xs font-bold tabular-nums text-[#9B2656]">
+                    <p className="text-xs font-bold tabular-nums text-[#6B1B3D]">
                       Showing {visiblePhotos.length} of {totalPhotos}{' '}
                       {totalPhotos === 1 ? 'photo' : 'photos'}
                     </p>
                     <div className="flex flex-wrap items-center justify-center gap-2">
                       {photosQuery.isFetchNextPageError ? (
-                        <span role="alert" className="text-xs font-bold text-[#9B2656]">
+                        <span role="alert" className="text-xs font-bold text-[#6B1B3D]">
                           {photosQuery.error?.message || 'Could not load more photos.'}
                         </span>
                       ) : null}
@@ -1488,7 +1501,7 @@ export function HomePage({ view = null, user = null, isMeLoading = false, isMeEr
                         type="button"
                         disabled={photosQuery.isFetchingNextPage}
                         onClick={() => photosQuery.fetchNextPage()}
-                        className="bs-press-pill bs-focus inline-flex min-h-11 items-center justify-center rounded-full border-[2.5px] border-[#C43670] bg-[#FBF4EB] px-5 py-2 text-xs font-bold text-[#9B2656] hover:bg-[#F3CC97] disabled:opacity-50"
+                        className="bs-press-pill bs-focus inline-flex min-h-11 items-center justify-center rounded-full border-[2.5px] border-[#C43670] bg-[#FBF4EB] px-5 py-2 text-xs font-bold text-[#6B1B3D] hover:bg-[#F3CC97] disabled:opacity-50"
                       >
                         {photosQuery.isFetchingNextPage
                           ? 'Loading more…'
@@ -1538,12 +1551,12 @@ export function HomePage({ view = null, user = null, isMeLoading = false, isMeEr
             <span className="inline-flex h-16 w-16 items-center justify-center rounded-[16px] border-[2.5px] border-[#C43670] bg-[#F3CC97]">
               <Upload className="h-8 w-8 text-[#C43670]" aria-hidden="true" />
             </span>
-            <p className="bs-font-display text-base font-semibold text-[#C43670]">
+            <p className="bs-font-display text-base font-bold text-[#6B1B3D]">
               {uploadTargetAlbum
                 ? `Drop photos to upload into "${uploadTargetAlbum.title}"`
                 : 'Drop photos anywhere to upload'}
             </p>
-            <p className="text-xs font-semibold text-[#9B2656]">
+            <p className="text-xs font-semibold text-[#6B1B3D]">
               JPEG, PNG, WebP, or HEIC · up to {MAX_BATCH_FILES} files, 20 MB each
             </p>
           </div>
