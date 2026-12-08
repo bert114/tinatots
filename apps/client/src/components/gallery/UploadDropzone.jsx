@@ -24,14 +24,19 @@ function UploadDropzoneView({
   const {
     items,
     isUploading,
+    isRetryingAlbumAttach = false,
     batchError,
     albumAttachStatus,
+    unattachedAlbumCount = 0,
+    unattachedAlbumTitle = null,
     completedCount,
+    cancelledCount = 0,
     failedCount,
     retryableCount,
     handleFiles,
     handleCancelUpload,
     handleRetryFailed,
+    handleRetryAlbumAttach,
     clearQueue,
     dismissAlbumStatus,
     dismissBatchError,
@@ -53,12 +58,18 @@ function UploadDropzoneView({
 
   function handleDragEnter(event) {
     event.preventDefault();
+    if (isUploading) {
+      return;
+    }
     dragDepthRef.current += 1;
     setIsDragging(true);
   }
 
   function handleDragOver(event) {
     event.preventDefault();
+    if (event.dataTransfer) {
+      event.dataTransfer.dropEffect = isUploading ? 'none' : 'copy';
+    }
   }
 
   function handleDragLeave(event) {
@@ -71,9 +82,21 @@ function UploadDropzoneView({
 
   function handleDrop(event) {
     event.preventDefault();
+    event.stopPropagation();
     dragDepthRef.current = 0;
     setIsDragging(false);
     handleFiles(event.dataTransfer?.files);
+  }
+
+  const idleSummaryParts = [];
+  if (completedCount > 0) {
+    idleSummaryParts.push(`${completedCount} ready`);
+  }
+  if (failedCount > 0) {
+    idleSummaryParts.push(`${failedCount} failed`);
+  }
+  if (cancelledCount > 0) {
+    idleSummaryParts.push(`${cancelledCount} cancelled`);
   }
 
   const queueAnnouncement =
@@ -81,9 +104,13 @@ function UploadDropzoneView({
       ? ''
       : isUploading
         ? `Uploading photos: ${completedCount} of ${items.length} ready.`
-        : failedCount > 0
-          ? `Upload finished: ${completedCount} of ${items.length} ready, ${failedCount} failed.`
-          : `Upload finished: ${completedCount} of ${items.length} ready.`;
+        : cancelledCount > 0 && failedCount > 0
+          ? `Upload stopped: ${completedCount} of ${items.length} ready, ${failedCount} failed, ${cancelledCount} cancelled.`
+          : cancelledCount > 0
+            ? `Upload cancelled: ${completedCount} of ${items.length} ready, ${cancelledCount} cancelled.`
+            : failedCount > 0
+              ? `Upload finished: ${completedCount} of ${items.length} ready, ${failedCount} failed.`
+              : `Upload finished: ${completedCount} of ${items.length} ready.`;
 
   return (
     <section aria-label="Photo uploader" className="space-y-3">
@@ -103,9 +130,11 @@ function UploadDropzoneView({
         onDragLeave={handleDragLeave}
         onDrop={handleDrop}
         className={`upload-dropzone-well flex flex-col items-center justify-between gap-4 rounded-[22px] border-[2.5px] border-[#C43670] p-5 transition-colors sm:flex-row ${
-          isDragging
+          isDragging && !isUploading
             ? 'border-solid bg-[#F3CC97]'
-            : 'border-dashed bg-[#FBF4EB] hover:bg-[#FBD9E5]/60'
+            : isUploading
+              ? 'border-dashed bg-[#FBF4EB] opacity-80'
+              : 'border-dashed bg-[#FBF4EB] hover:bg-[#FBD9E5]/60'
         }`}
       >
         <div className="space-y-1 text-center sm:text-left">
@@ -157,7 +186,7 @@ function UploadDropzoneView({
             type="button"
             aria-label="Dismiss album upload notice"
             onClick={dismissAlbumStatus}
-            className="bs-press bs-focus inline-flex min-h-11 min-w-11 items-center justify-center rounded-full text-[#6B1B3D] hover:bg-[#FBD9E5]"
+            className="bs-press bs-focus inline-flex min-h-11 min-w-11 shrink-0 items-center justify-center rounded-full border-[2.5px] border-[#C43670] bg-[#FBF4EB] text-[#6B1B3D] hover:bg-[#FBD9E5]"
           >
             <X className="h-3.5 w-3.5" aria-hidden="true" />
           </button>
@@ -173,7 +202,24 @@ function UploadDropzoneView({
             <AlertCircle className="h-4 w-4 shrink-0" aria-hidden="true" />
             <span className="min-w-0 break-words">{batchError}</span>
           </div>
-          <div className="flex shrink-0 items-center gap-1.5">
+          <div className="flex flex-wrap shrink-0 items-center gap-1.5">
+            {unattachedAlbumCount > 0 && handleRetryAlbumAttach && !isUploading ? (
+              <button
+                type="button"
+                disabled={isRetryingAlbumAttach}
+                onClick={handleRetryAlbumAttach}
+                className="bs-press bs-focus inline-flex min-h-11 items-center gap-1.5 rounded-full border-[2.5px] border-[#C43670] bg-[#F3CC97] px-3.5 py-1.5 text-xs font-bold text-[#6B1B3D] hover:bg-[#E5B678] disabled:opacity-50"
+              >
+                <FolderPlus className="h-3.5 w-3.5" aria-hidden="true" />
+                <span>
+                  {isRetryingAlbumAttach
+                    ? 'Adding…'
+                    : unattachedAlbumTitle
+                      ? `Retry Add to "${unattachedAlbumTitle}" (${unattachedAlbumCount})`
+                      : `Retry Album Add (${unattachedAlbumCount})`}
+                </span>
+              </button>
+            ) : null}
             {onViewTrash && QUOTA_ERROR_PATTERN.test(batchError) ? (
               <button
                 type="button"
@@ -188,7 +234,7 @@ function UploadDropzoneView({
                 type="button"
                 aria-label="Dismiss upload error"
                 onClick={dismissBatchError}
-                className="bs-press bs-focus inline-flex min-h-11 min-w-11 items-center justify-center rounded-full text-[#6B1B3D] hover:bg-[#FBD9E5]"
+                className="bs-press bs-focus inline-flex min-h-11 min-w-11 items-center justify-center rounded-full border-[2.5px] border-[#C43670] bg-[#FBF4EB] text-[#6B1B3D] hover:bg-[#FBD9E5]"
               >
                 <X className="h-3.5 w-3.5" aria-hidden="true" />
               </button>
@@ -208,7 +254,11 @@ function UploadDropzoneView({
           <div className="flex flex-wrap items-center justify-between gap-2 border-b-[2.5px] border-[#C43670] bg-[#F3CC97] px-3.5 py-2">
             <span className="bs-font-display tabular-nums text-sm font-semibold text-[#6B1B3D]">
               Upload queue ({items.length})
-              {isUploading ? ` · ${completedCount}/${items.length} ready` : ''}
+              {isUploading
+                ? ` · ${completedCount}/${items.length} ready`
+                : idleSummaryParts.length > 0
+                  ? ` · ${idleSummaryParts.join(' · ')}`
+                  : ''}
             </span>
             <div className="flex flex-wrap items-center gap-1.5">
               {isUploading ? (
@@ -256,7 +306,10 @@ function UploadDropzoneView({
                   className="space-y-1.5 px-3.5 py-2 text-xs odd:bg-[#FBD9E5] even:bg-[#FBF4EB]"
                 >
                   <div className="flex min-h-8 min-w-0 flex-wrap items-center justify-between gap-x-3 gap-y-1.5">
-                    <span className="min-w-0 max-w-full flex-1 truncate font-bold text-[#6B1B3D]">
+                    <span
+                      title={entry.filename}
+                      className="min-w-0 max-w-full flex-1 truncate font-bold text-[#6B1B3D]"
+                    >
                       {entry.filename}
                     </span>
                     <span
@@ -264,7 +317,7 @@ function UploadDropzoneView({
                         entry.status === 'done'
                           ? 'shrink-0 text-[#6B1B3D]'
                           : entry.status === 'error'
-                            ? 'rounded-[12px] border-[2.5px] border-[#C43670] bg-[#F9C6D8] px-2.5 py-0.5 text-[#6B1B3D]'
+                            ? 'rounded-[12px] border-[2.5px] border-[#C43670] bg-[#9B2656] px-2.5 py-0.5 text-[#FBF4EB]'
                             : entry.status === 'cancelled'
                               ? 'rounded-[12px] border-[2.5px] border-[#C43670] bg-[#F3CC97] px-2.5 py-0.5 text-[#6B1B3D]'
                               : 'shrink-0 text-[#6B1B3D]'
@@ -272,7 +325,9 @@ function UploadDropzoneView({
                     >
                       {entry.status === 'done' ? (
                         <CheckCircle2 className="h-3.5 w-3.5 shrink-0 text-[#6B1B3D]" aria-hidden="true" />
-                      ) : entry.status === 'error' || entry.status === 'cancelled' ? (
+                      ) : entry.status === 'error' ? (
+                        <AlertCircle className="h-3.5 w-3.5 shrink-0 text-[#FBF4EB]" aria-hidden="true" />
+                      ) : entry.status === 'cancelled' ? (
                         <AlertCircle className="h-3.5 w-3.5 shrink-0 text-[#6B1B3D]" aria-hidden="true" />
                       ) : (
                         <Loader2 className="h-3.5 w-3.5 shrink-0 animate-spin text-[#C43670] motion-reduce:animate-none" aria-hidden="true" />
@@ -283,7 +338,7 @@ function UploadDropzoneView({
                   {showProgressBar ? (
                     <div
                       aria-hidden="true"
-                      className="h-2.5 w-full overflow-hidden rounded-full border-[2.5px] border-[#C43670] bg-[#FBF4EB]"
+                      className="h-3.5 w-full overflow-hidden rounded-full border-[2.5px] border-[#C43670] bg-[#FBF4EB]"
                     >
                       <span
                         className="block h-full bg-[#C43670] transition-[width] duration-150 motion-reduce:transition-none"
