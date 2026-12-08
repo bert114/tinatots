@@ -1551,7 +1551,7 @@ export function HomePage({ view = null, user = null, isMeLoading = false, isMeEr
       ) : null}
 
       <PhotoLightbox
-        key={selectedPhoto?.id ?? 'closed'}
+        key={selectedPhoto ? 'lightbox-open' : 'lightbox-closed'}
         photo={selectedPhoto}
         photos={!isAlbumsView && !isBoothView ? visiblePhotos : []}
         activeIndex={

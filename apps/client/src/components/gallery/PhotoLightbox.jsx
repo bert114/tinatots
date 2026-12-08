@@ -180,9 +180,14 @@ function MetadataEditForm({
       </div>
 
       <div className="space-y-1">
-        <label htmlFor={tagsId} className="block text-xs font-bold text-[#6B1B3D]">
-          Tags (comma-separated)
-        </label>
+        <div className="flex items-center justify-between gap-2">
+          <label htmlFor={tagsId} className="block text-xs font-bold text-[#6B1B3D]">
+            Tags (comma-separated)
+          </label>
+          <span className="text-xs font-semibold tabular-nums text-[#9B2656]">
+            {parseTagsInput(tagsInput).length}/20
+          </span>
+        </div>
         <input
           id={tagsId}
           type="text"
@@ -223,6 +228,7 @@ const DISCARD_PROMPTS = {
   editor: 'You have unsaved detail changes. Discard them and open Studio Editor?',
   delete: 'You have unsaved detail changes. Discard them and move this photo to Trash?',
   navigate: 'You have unsaved detail changes. Discard them and switch photos?',
+  albums: 'You have unsaved detail changes. Discard them and open Albums?',
 };
 
 export function PhotoLightbox({
@@ -262,8 +268,10 @@ export function PhotoLightbox({
   const albumSelectId = useId();
   const dialogRef = useRef(null);
   const closeBtnRef = useRef(null);
+  const [trackedPhotoId, setTrackedPhotoId] = useState(photo?.id ?? null);
   const [fallbackToThumb, setFallbackToThumb] = useState(false);
   const [imageLoadFailed, setImageLoadFailed] = useState(false);
+  const [imageRetryKey, setImageRetryKey] = useState(0);
   const [confirmPermanentDelete, setConfirmPermanentDelete] = useState(false);
   const [pendingAction, setPendingAction] = useState(null);
   const [dirtyVersionKey, setDirtyVersionKey] = useState(null);
@@ -274,6 +282,19 @@ export function PhotoLightbox({
   const [downloadVersion, setDownloadVersion] = useState(() =>
     photo?.editedBytes > 0 ? 'edited' : 'original'
   );
+
+  // Preserve Info drawer, selected album, stripExif, and button focus across Prev/Next
+  // while resetting per-photo preview/confirm state whenever photo.id changes.
+  if (photo && photo.id !== trackedPhotoId) {
+    setTrackedPhotoId(photo.id);
+    setFallbackToThumb(false);
+    setImageLoadFailed(false);
+    setImageRetryKey(0);
+    setConfirmPermanentDelete(false);
+    setPendingAction(null);
+    setDirtyVersionKey(null);
+    setDownloadVersion(photo.editedBytes > 0 ? 'edited' : 'original');
+  }
 
   const photoVersionKey = photo ? `${photo.id}-${photo.updatedAt ?? ''}` : null;
   const hasUnsavedMetadata = Boolean(photoVersionKey && dirtyVersionKey === photoVersionKey);
@@ -294,8 +315,12 @@ export function PhotoLightbox({
   );
 
   const handleRequestClose = useCallback(() => {
+    if (confirmPermanentDelete) {
+      setConfirmPermanentDelete(false);
+      return;
+    }
     runOrGuard('close', () => onClose?.());
-  }, [runOrGuard, onClose]);
+  }, [confirmPermanentDelete, runOrGuard, onClose]);
 
   const handleConfirmDiscard = useCallback(() => {
     const action = pendingAction;
@@ -313,10 +338,14 @@ export function PhotoLightbox({
       onDelete?.(photo);
       return;
     }
+    if (action.type === 'albums') {
+      onOpenAlbums?.();
+      return;
+    }
     if (action.type === 'navigate' && action.payload) {
       onNavigate?.(action.payload);
     }
-  }, [pendingAction, onClose, onOpenEditor, onDelete, onNavigate, photo]);
+  }, [pendingAction, onClose, onOpenEditor, onDelete, onOpenAlbums, onNavigate, photo]);
 
   useDialogFocusTrap({
     isOpen: Boolean(photo),
@@ -446,20 +475,20 @@ export function PhotoLightbox({
                   <div className="flex items-center gap-1.5">
                     <button
                       type="button"
-                      disabled={isPermanentDeleting || isRestoring}
-                      onClick={() => onPermanentDelete?.(photo)}
-                      className="bs-press-pill bs-focus inline-flex min-h-11 items-center gap-1.5 rounded-full border-[2.5px] border-[#C43670] bg-[#9B2656] px-3.5 py-2 text-xs font-bold text-[#FBF4EB] hover:bg-[#C43670] disabled:opacity-45"
-                    >
-                      <Trash2 className="h-3.5 w-3.5" aria-hidden="true" />
-                      <span>{isPermanentDeleting ? 'Deleting...' : 'Delete Forever'}</span>
-                    </button>
-                    <button
-                      type="button"
                       disabled={isPermanentDeleting}
                       onClick={() => setConfirmPermanentDelete(false)}
                       className="bs-press bs-focus min-h-11 rounded-[16px] border-[2.5px] border-[#C43670] bg-[#FBF4EB] px-3 py-2 text-xs font-bold text-[#6B1B3D] hover:bg-[#FBD9E5] disabled:opacity-45"
                     >
                       Cancel
+                    </button>
+                    <button
+                      type="button"
+                      disabled={isPermanentDeleting || isRestoring}
+                      onClick={() => onPermanentDelete?.(photo)}
+                      className="bs-press-pill bs-focus inline-flex min-h-11 items-center gap-1.5 rounded-full border-[2.5px] border-[#C43670] bg-[#9B2656] px-3.5 py-2 text-xs font-bold text-[#FBF4EB] hover:bg-[#C43670] disabled:opacity-45"
+                    >
+                      <Trash2 className="h-3.5 w-3.5" aria-hidden="true" />
+                      <span>{isPermanentDeleting ? 'Deleting…' : 'Delete Forever'}</span>
                     </button>
                   </div>
                 ) : (
@@ -546,9 +575,11 @@ export function PhotoLightbox({
           </div>
         ) : null}
 
-        {/* Photo stage (strict neutral matte #1E1E20 per DESIGN.md) + striped Info drawer */}
-        <div className="flex min-h-0 flex-1 flex-col overflow-hidden lg:flex-row">
-          <div className="relative flex min-h-[220px] flex-1 items-center justify-center overflow-auto bg-[#1E1E20] p-4 sm:p-6">
+        {/* Photo stage (strict neutral matte #1E1E20 per DESIGN.md) + striped Info drawer.
+            Below lg (<1024px), the middle container scrolls vertically so image + full Info form
+            (including Save Details) remain reachable without clipping. */}
+        <div className="flex min-h-0 flex-1 flex-col overflow-y-auto lg:flex-row lg:overflow-hidden">
+          <div className="relative flex min-h-[200px] shrink-0 items-center justify-center overflow-auto bg-[#1E1E20] p-4 sm:p-6 lg:min-h-[240px] lg:flex-1 lg:shrink">
             {canTraverse ? (
               <button
                 type="button"
@@ -565,6 +596,7 @@ export function PhotoLightbox({
 
             {imageSrc && !imageLoadFailed ? (
               <img
+                key={`${photo.id}-${fallbackToThumb ? 'thumb' : 'full'}-${imageRetryKey}`}
                 src={imageSrc}
                 alt={photo.caption || photo.filename}
                 crossOrigin="anonymous"
@@ -575,12 +607,25 @@ export function PhotoLightbox({
                     setImageLoadFailed(true);
                   }
                 }}
-                className="max-h-[62vh] w-auto rounded-[16px] object-contain"
+                className="max-h-[54vh] w-auto rounded-[16px] object-contain lg:max-h-[62vh]"
               />
             ) : (
-              <div className="flex flex-col items-center gap-2 rounded-[16px] border-[2.5px] border-[#C43670] bg-[#FBF4EB] px-6 py-5 text-center text-[#6B1B3D]">
+              <div className="flex flex-col items-center gap-2.5 rounded-[16px] border-[2.5px] border-[#C43670] bg-[#FBF4EB] px-6 py-5 text-center text-[#6B1B3D]">
                 <ImageOff className="h-6 w-6 text-[#C43670]" aria-hidden="true" />
                 <p className="text-sm font-bold">Preview unavailable</p>
+                {photo.viewUrl || photo.thumbnailUrl ? (
+                  <button
+                    type="button"
+                    onClick={() => {
+                      setFallbackToThumb(false);
+                      setImageLoadFailed(false);
+                      setImageRetryKey((prev) => prev + 1);
+                    }}
+                    className="bs-press bs-focus min-h-11 rounded-full border-[2.5px] border-[#C43670] bg-[#F3CC97] px-4 py-1.5 text-xs font-bold text-[#6B1B3D] hover:bg-[#E5B678]"
+                  >
+                    Retry preview
+                  </button>
+                ) : null}
               </div>
             )}
 
@@ -602,7 +647,7 @@ export function PhotoLightbox({
           {showInfo ? (
             <aside
               aria-label="Photo info and details"
-              className="w-full shrink-0 space-y-4 overflow-y-auto border-t-[2.5px] border-[#C43670] bg-[#FBF4EB] p-4 lg:w-80 lg:border-t-0 lg:border-l-[2.5px]"
+              className="w-full space-y-4 border-t-[2.5px] border-[#C43670] bg-[#FBF4EB] p-4 lg:w-80 lg:shrink-0 lg:overflow-y-auto lg:border-t-0 lg:border-l-[2.5px]"
             >
               <div className="overflow-hidden rounded-[16px] border-[2.5px] border-[#C43670] bg-[#FBF4EB]">
                 <h3 className="bs-font-display border-b-[2.5px] border-[#C43670] bg-[#F3CC97] px-3 py-1.5 text-sm font-semibold text-[#6B1B3D]">
@@ -688,7 +733,7 @@ export function PhotoLightbox({
                       {onOpenAlbums ? (
                         <button
                           type="button"
-                          onClick={() => runOrGuard('close', () => onOpenAlbums())}
+                          onClick={() => runOrGuard('albums', () => onOpenAlbums())}
                           className="bs-press bs-focus min-h-11 shrink-0 rounded-full border-2 border-[#C43670] bg-[#FBF4EB] px-3 py-1.5 text-xs font-bold text-[#6B1B3D] hover:bg-[#F3CC97]"
                         >
                           Create album
@@ -731,7 +776,7 @@ export function PhotoLightbox({
                   value={downloadVersion}
                   onChange={(event) => setDownloadVersion(event.target.value)}
                   disabled={isDownloading || isSharing}
-                  className="bs-input min-h-11 rounded-[16px] border-[2.5px] border-[#C43670] bg-[#FBF4EB] px-3 py-2 text-xs font-bold text-[#6B1B3D] focus-visible:outline-[3px] focus-visible:outline-offset-2 focus-visible:outline-[#6B1B3D]"
+                  className="bs-input min-h-11 rounded-[16px] border-[2.5px] border-[#C43670] bg-[#FBF4EB] px-3 py-2 text-base font-bold text-[#6B1B3D] focus-visible:outline-[3px] focus-visible:outline-offset-2 focus-visible:outline-[#6B1B3D] sm:text-xs"
                 >
                   <option value="edited">Edited</option>
                   <option value="original">Original</option>
