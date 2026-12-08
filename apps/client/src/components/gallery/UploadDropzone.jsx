@@ -5,11 +5,14 @@ import { usePhotoUploadQueue } from './use-photo-upload-queue';
 
 const MAX_UPLOAD_MB = Math.round(MAX_UPLOAD_BYTES / (1024 * 1024));
 
+const QUOTA_ERROR_PATTERN = /quota|5\s*gb|storage\s*full|storage\s*limit/i;
+
 function UploadDropzoneView({
   queue,
   pendingFilesBatch = null,
   onPendingFilesHandled,
   targetAlbum = null,
+  onViewTrash = null,
 }) {
   const inputId = useId();
   const inputRef = useRef(null);
@@ -30,6 +33,7 @@ function UploadDropzoneView({
     handleRetryFailed,
     clearQueue,
     dismissAlbumStatus,
+    dismissBatchError,
   } = queue;
 
   useEffect(() => {
@@ -162,10 +166,33 @@ function UploadDropzoneView({
       {batchError ? (
         <div
           role="alert"
-          className="flex items-center gap-2 rounded-[16px] border-[2.5px] border-[#C43670] bg-[#F9C6D8] px-3.5 py-2.5 text-xs font-bold text-[#6B1B3D]"
+          className="flex flex-wrap items-center justify-between gap-2 rounded-[16px] border-[2.5px] border-[#C43670] bg-[#F9C6D8] px-3.5 py-2.5 text-xs font-bold text-[#6B1B3D]"
         >
-          <AlertCircle className="h-4 w-4 shrink-0 text-[#C43670]" aria-hidden="true" />
-          <span>{batchError}</span>
+          <div className="flex min-w-0 flex-1 items-center gap-2">
+            <AlertCircle className="h-4 w-4 shrink-0" aria-hidden="true" />
+            <span className="min-w-0 break-words">{batchError}</span>
+          </div>
+          <div className="flex shrink-0 items-center gap-1.5">
+            {onViewTrash && QUOTA_ERROR_PATTERN.test(batchError) ? (
+              <button
+                type="button"
+                onClick={onViewTrash}
+                className="bs-press bs-focus min-h-11 rounded-full border-2 border-[#C43670] bg-[#FBF4EB] px-3.5 py-1.5 text-xs font-bold text-[#6B1B3D] hover:bg-[#F3CC97]"
+              >
+                View Trash
+              </button>
+            ) : null}
+            {dismissBatchError ? (
+              <button
+                type="button"
+                aria-label="Dismiss upload error"
+                onClick={dismissBatchError}
+                className="bs-press bs-focus inline-flex min-h-11 min-w-11 items-center justify-center rounded-full text-[#6B1B3D] hover:bg-[#FBD9E5]"
+              >
+                <X className="h-3.5 w-3.5" aria-hidden="true" />
+              </button>
+            ) : null}
+          </div>
         </div>
       ) : null}
 
@@ -177,7 +204,7 @@ function UploadDropzoneView({
 
       {items.length > 0 ? (
         <div className="overflow-hidden rounded-[22px] border-[2.5px] border-[#C43670] bg-[#FBF4EB]">
-          <div className="flex flex-wrap items-center justify-between gap-2 border-b-[2.5px] border-[#C43670] bg-[#F3CC97] px-3.5 py-2">
+          <div className="flex flex-wrap items-center justify-between gap-2 border-b-[2.5px] border-[#C43670] bg-[#F9C6D8] px-3.5 py-2">
             <span className="bs-font-display tabular-nums text-sm font-semibold text-[#6B1B3D]">
               Upload queue ({items.length})
               {isUploading ? ` · ${completedCount}/${items.length} ready` : ''}
@@ -217,36 +244,55 @@ function UploadDropzoneView({
             </div>
           </div>
           <ul className="max-h-[42vh] overflow-y-auto">
-            {items.map((entry) => (
-              <li
-                key={entry.id}
-                className="flex min-h-11 min-w-0 flex-wrap items-center justify-between gap-x-3 gap-y-1.5 px-3.5 py-2 text-xs odd:bg-[#FBD9E5] even:bg-[#FBF4EB]"
-              >
-                <span className="min-w-0 max-w-full flex-1 truncate font-bold text-[#6B1B3D]">
-                  {entry.filename}
-                </span>
-                <span
-                  className={`inline-flex max-w-full items-center gap-1.5 font-bold tabular-nums break-words ${
-                    entry.status === 'done'
-                      ? 'shrink-0 text-[#6B1B3D]'
-                      : entry.status === 'error'
-                        ? 'rounded-[12px] border-2 border-[#C43670] bg-[#F9C6D8] px-2.5 py-0.5 text-[#6B1B3D]'
-                        : entry.status === 'cancelled'
-                          ? 'rounded-[12px] border-2 border-[#C43670] bg-[#F3CC97] px-2.5 py-0.5 text-[#6B1B3D]'
-                          : 'shrink-0 text-[#6B1B3D]'
-                  }`}
+            {items.map((entry) => {
+              const showProgressBar =
+                entry.status === 'uploading' || entry.status === 'processing';
+              const pct =
+                entry.status === 'processing' ? 100 : Math.max(0, Math.min(100, entry.progress ?? 0));
+              return (
+                <li
+                  key={entry.id}
+                  className="space-y-1.5 px-3.5 py-2 text-xs odd:bg-[#FBD9E5] even:bg-[#FBF4EB]"
                 >
-                  {entry.status === 'done' ? (
-                    <CheckCircle2 className="h-3.5 w-3.5 shrink-0 text-[#6B1B3D]" aria-hidden="true" />
-                  ) : entry.status === 'error' || entry.status === 'cancelled' ? (
-                    <AlertCircle className="h-3.5 w-3.5 shrink-0 text-[#6B1B3D]" aria-hidden="true" />
-                  ) : (
-                    <Loader2 className="h-3.5 w-3.5 shrink-0 animate-spin text-[#C43670] motion-reduce:animate-none" aria-hidden="true" />
-                  )}
-                  <span className="min-w-0 break-words">{entry.message}</span>
-                </span>
-              </li>
-            ))}
+                  <div className="flex min-h-8 min-w-0 flex-wrap items-center justify-between gap-x-3 gap-y-1.5">
+                    <span className="min-w-0 max-w-full flex-1 truncate font-bold text-[#6B1B3D]">
+                      {entry.filename}
+                    </span>
+                    <span
+                      className={`inline-flex max-w-full items-center gap-1.5 font-bold tabular-nums break-words ${
+                        entry.status === 'done'
+                          ? 'shrink-0 text-[#6B1B3D]'
+                          : entry.status === 'error'
+                            ? 'rounded-[12px] border-2 border-[#C43670] bg-[#F9C6D8] px-2.5 py-0.5 text-[#6B1B3D]'
+                            : entry.status === 'cancelled'
+                              ? 'rounded-[12px] border-2 border-[#C43670] bg-[#F3CC97] px-2.5 py-0.5 text-[#6B1B3D]'
+                              : 'shrink-0 text-[#6B1B3D]'
+                      }`}
+                    >
+                      {entry.status === 'done' ? (
+                        <CheckCircle2 className="h-3.5 w-3.5 shrink-0 text-[#6B1B3D]" aria-hidden="true" />
+                      ) : entry.status === 'error' || entry.status === 'cancelled' ? (
+                        <AlertCircle className="h-3.5 w-3.5 shrink-0 text-[#6B1B3D]" aria-hidden="true" />
+                      ) : (
+                        <Loader2 className="h-3.5 w-3.5 shrink-0 animate-spin text-[#C43670] motion-reduce:animate-none" aria-hidden="true" />
+                      )}
+                      <span className="min-w-0 break-words">{entry.message}</span>
+                    </span>
+                  </div>
+                  {showProgressBar ? (
+                    <div
+                      aria-hidden="true"
+                      className="h-2 w-full overflow-hidden rounded-full border-2 border-[#C43670] bg-[#FBF4EB]"
+                    >
+                      <span
+                        className="block h-full bg-[#C43670] transition-[width] duration-150 motion-reduce:transition-none"
+                        style={{ width: `${pct}%` }}
+                      />
+                    </div>
+                  ) : null}
+                </li>
+              );
+            })}
           </ul>
         </div>
       ) : null}

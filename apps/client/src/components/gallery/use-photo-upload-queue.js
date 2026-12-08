@@ -1,6 +1,6 @@
 import { MAX_BATCH_FILES } from '@photostudio/shared';
 import { useQueryClient } from '@tanstack/react-query';
-import { useCallback, useRef, useState } from 'react';
+import { useCallback, useEffect, useRef, useState } from 'react';
 import { useApiClient } from '../../lib/api';
 import { validateClientPhotoFile } from '../../lib/format';
 
@@ -27,9 +27,22 @@ export function usePhotoUploadQueue({ targetAlbum = null } = {}) {
   targetAlbumRef.current = targetAlbum;
 
   const [isUploading, setIsUploading] = useState(false);
+  const [batchRunId, setBatchRunId] = useState(0);
   const [batchError, setBatchError] = useState(null);
   const [albumAttachStatus, setAlbumAttachStatus] = useState(null);
   const [items, setItems] = useState([]);
+
+  useEffect(() => {
+    if (!isUploading) {
+      return undefined;
+    }
+    function handleBeforeUnload(event) {
+      event.preventDefault();
+      event.returnValue = '';
+    }
+    window.addEventListener('beforeunload', handleBeforeUnload);
+    return () => window.removeEventListener('beforeunload', handleBeforeUnload);
+  }, [isUploading]);
 
   const updateItem = useCallback((id, patch) => {
     setItems((prev) => prev.map((entry) => (entry.id === id ? { ...entry, ...patch } : entry)));
@@ -49,6 +62,7 @@ export function usePhotoUploadQueue({ targetAlbum = null } = {}) {
 
       setBatchError(null);
       setAlbumAttachStatus(null);
+      setBatchRunId((prev) => prev + 1);
       setIsUploading(true);
       try {
         const { items: presigned } = await api.photos.presignBatch(
@@ -208,7 +222,10 @@ export function usePhotoUploadQueue({ targetAlbum = null } = {}) {
 
       setBatchError(null);
       if (selected.length > MAX_BATCH_FILES) {
-        setBatchError(`Select at most ${MAX_BATCH_FILES} photos per upload batch.`);
+        setBatchRunId((prev) => prev + 1);
+        setBatchError(
+          `Select at most ${MAX_BATCH_FILES} photos per upload batch (you selected ${selected.length}).`
+        );
         return;
       }
 
@@ -237,6 +254,7 @@ export function usePhotoUploadQueue({ targetAlbum = null } = {}) {
 
       setItems(nextItems);
       if (validEntries.length === 0) {
+        setBatchRunId((prev) => prev + 1);
         return;
       }
 
@@ -292,7 +310,12 @@ export function usePhotoUploadQueue({ targetAlbum = null } = {}) {
     setAlbumAttachStatus(null);
   }, []);
 
+  const dismissBatchError = useCallback(() => {
+    setBatchError(null);
+  }, []);
+
   const completedCount = items.filter((entry) => entry.status === 'done').length;
+  const cancelledCount = items.filter((entry) => entry.status === 'cancelled').length;
   const retryableCount = items.filter(
     (entry) => (entry.status === 'error' || entry.status === 'cancelled') && entry.file
   ).length;
@@ -301,9 +324,11 @@ export function usePhotoUploadQueue({ targetAlbum = null } = {}) {
   return {
     items,
     isUploading,
+    batchRunId,
     batchError,
     albumAttachStatus,
     completedCount,
+    cancelledCount,
     failedCount,
     retryableCount,
     handleFiles,
@@ -311,5 +336,6 @@ export function usePhotoUploadQueue({ targetAlbum = null } = {}) {
     handleRetryFailed,
     clearQueue,
     dismissAlbumStatus,
+    dismissBatchError,
   };
 }

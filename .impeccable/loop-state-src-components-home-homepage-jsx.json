@@ -1,0 +1,33 @@
+{
+  "target": "apps/client/src/components/home/HomePage.jsx",
+  "slug": "src-components-home-homepage-jsx",
+  "round": 4,
+  "round_start_commit": "0e5f450",
+  "best_score": 24,
+  "best_p0": 0,
+  "best_p1": 4,
+  "best_p2": 1,
+  "stagnant_rounds": 1,
+  "completed_issues": [
+    "Paginate library beyond 60 photos with useInfiniteQuery and fix loading/error count badge + refetch pill (6f8e484)",
+    "Migrate PhotoLightbox to Blossom Storybook with #1E1E20 stage, useDialogFocusTrap, bottom export strip, and Prev/Next traversal (9afdd45)",
+    "Persist active upload queue across Upload popover close with drop guard, % progress, scroll cap, and a11y fixes (7f3e85d)",
+    "Fix <1024px Lightbox Info vertical scroll clipping, iOS text-base select, Create album discard guard, and Prev/Next state persistence (da7b639)",
+    "Enforce WCAG 2.1 AA contrast with Deep Berry #6B1B3D, wrap library.css in @layer components, and reverse QuotaBadge polarity + Retry (8726d47)",
+    "Fix narrow-mobile (320-390px) overflow/clipping, dynamic batch-bar clearance, unclipped batchError, date min/max, and thumbnail fallback (0e5f450)"
+  ],
+  "failed_attempts": [
+    {
+      "round": 3,
+      "rolled_back_to": "0e5f450",
+      "rolled_back_commits": ["97f257f", "44539b9", "de1ebde"],
+      "result": { "score": 24, "p0": 0, "p1": 4 },
+      "issues_attempted": [
+        "Bulk Trash actions, Undo/status toast, and destructive CTA separation (97f257f)",
+        "Persistent collapsed upload outcomes, beforeunload guard, and refetch error banner (44539b9)",
+        "A11y contrast/targets/labels, Lightbox focus/UTC/swipe, and vault tips (de1ebde)"
+      ],
+      "reason": "Stalled at 24/40 (P0: 0, P1: 4). Real gains in H3 (+1) and H10 (+1) were cancelled by H4 (-1) and H5 (-1) from 4 defects in the implementation: (1) confirmBatchPermanentDelete stayed armed across Clear/toggle; (2) actionToast/Undo and #vault-help-card rendered inline at top of <main> (off-screen when scrolled) and Download toast fired behind inert Lightbox + ribbonHeadingRef.focus ran while <main> was inert; (3) active-hover #6B1B3D on #E06B9A (3.64:1) and PhotoGrid filesize #9B2656 on #E5B678 (4.03:1) failed SC 1.4.3; (4) Add to Album shared #F9C6D8 fill with destructive Move to Trash."
+    }
+  ]
+}

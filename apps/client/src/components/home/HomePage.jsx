@@ -132,6 +132,7 @@ export function HomePage({
   const ribbonHeadingRef = useRef(null);
   const postCloseFocusRef = useRef(null);
   const [actionToast, setActionToast] = useState(null);
+  const [dismissedUploadRunId, setDismissedUploadRunId] = useState(0);
   const [confirmBatchPermanentDelete, setConfirmBatchPermanentDelete] = useState(false);
   const [confirmLeaveForAlbum, setConfirmLeaveForAlbum] = useState(false);
   const [lastDownloadStatus, setLastDownloadStatus] = useState(null);
@@ -1038,6 +1039,19 @@ export function HomePage({
       : null;
 
   const uploadQueue = usePhotoUploadQueue({ targetAlbum: uploadTargetAlbum });
+  const hasUploadProblem = Boolean(uploadQueue.batchError || uploadQueue.failedCount > 0);
+  const hasUnreadUploadOutcome = Boolean(
+    !uploadQueue.isUploading &&
+      uploadQueue.batchRunId > 0 &&
+      uploadQueue.batchRunId !== dismissedUploadRunId &&
+      (hasUploadProblem ||
+        uploadQueue.cancelledCount > 0 ||
+        uploadQueue.albumAttachStatus ||
+        uploadQueue.completedCount > 0)
+  );
+  const isQuotaUploadError = Boolean(
+    uploadQueue.batchError && /quota|5\s*gb|storage\s*full|storage\s*limit/i.test(uploadQueue.batchError)
+  );
 
   let toolbarCountLabel;
   if (isAlbumsView) {
@@ -1289,12 +1303,19 @@ export function HomePage({
                       <span aria-hidden="true" className="hidden sm:inline">
                         Upload
                       </span>
-                      {uploadQueue.isUploading && activeShelfPanel !== 'upload' ? (
+                      {activeShelfPanel !== 'upload' && uploadQueue.isUploading ? (
                         <span
                           aria-hidden="true"
                           className="absolute -top-2 -right-2 inline-flex h-5 min-w-5 items-center justify-center rounded-full border-2 border-[#C43670] bg-[#F3CC97] px-1.5 text-xs font-extrabold leading-none tabular-nums text-[#6B1B3D]"
                         >
                           {uploadQueue.completedCount}/{uploadQueue.items.length}
+                        </span>
+                      ) : activeShelfPanel !== 'upload' && hasUnreadUploadOutcome && hasUploadProblem ? (
+                        <span
+                          aria-hidden="true"
+                          className="absolute -top-2 -right-2 inline-flex h-5 min-w-5 items-center justify-center rounded-full border-2 border-[#C43670] bg-[#F9C6D8] px-1 text-xs font-extrabold leading-none tabular-nums text-[#6B1B3D]"
+                        >
+                          {uploadQueue.failedCount > 0 ? uploadQueue.failedCount : '!'}
                         </span>
                       ) : null}
                     </button>
@@ -1347,6 +1368,7 @@ export function HomePage({
                           pendingFilesBatch={pendingDropBatch}
                           onPendingFilesHandled={() => setPendingDropBatch(null)}
                           targetAlbum={uploadTargetAlbum}
+                          onViewTrash={() => handleSelectView('trash')}
                         />
                       ) : (
                         <PhotoFilterBar
@@ -1362,7 +1384,7 @@ export function HomePage({
             </div>
           ) : null}
 
-          {!isBoothView && uploadQueue.isUploading && activeShelfPanel !== 'upload' ? (
+          {!isBoothView && activeShelfPanel !== 'upload' && uploadQueue.isUploading ? (
             <div
               role="status"
               aria-live="polite"
@@ -1371,7 +1393,7 @@ export function HomePage({
               <span className="tabular-nums">
                 Uploading {uploadQueue.completedCount} of {uploadQueue.items.length} photos…
               </span>
-              <div className="flex items-center gap-2">
+              <div className="flex flex-wrap items-center gap-2">
                 {!isTrashView ? (
                   <button
                     type="button"
@@ -1387,6 +1409,69 @@ export function HomePage({
                   className="bs-press bs-focus min-h-11 rounded-full border-2 border-[#C43670] bg-[#9B2656] px-3.5 py-1.5 text-xs font-bold text-[#FBF4EB] hover:bg-[#C43670]"
                 >
                   Cancel upload
+                </button>
+              </div>
+            </div>
+          ) : !isBoothView && activeShelfPanel !== 'upload' && hasUnreadUploadOutcome ? (
+            <div
+              role={hasUploadProblem ? 'alert' : 'status'}
+              aria-live={hasUploadProblem ? 'assertive' : 'polite'}
+              className={`flex flex-wrap items-center justify-between gap-2 rounded-[16px] border-[2.5px] border-[#C43670] px-4 py-2 text-xs font-bold text-[#6B1B3D] ${
+                hasUploadProblem ? 'bg-[#F9C6D8]' : 'bg-[#F3CC97]'
+              }`}
+            >
+              <span className="min-w-0 flex-1 break-words tabular-nums">
+                {uploadQueue.batchError
+                  ? uploadQueue.batchError
+                  : uploadQueue.failedCount > 0
+                    ? `Upload finished: ${uploadQueue.completedCount} of ${uploadQueue.items.length} ready, ${uploadQueue.failedCount} failed.`
+                    : uploadQueue.cancelledCount > 0
+                      ? uploadQueue.completedCount > 0
+                        ? `Upload cancelled: ${uploadQueue.completedCount} of ${uploadQueue.items.length} ready, ${uploadQueue.cancelledCount} cancelled.`
+                        : `Upload cancelled (${uploadQueue.cancelledCount} ${
+                            uploadQueue.cancelledCount === 1 ? 'file' : 'files'
+                          }).`
+                      : uploadQueue.albumAttachStatus
+                        ? uploadQueue.albumAttachStatus
+                        : `Uploaded ${uploadQueue.completedCount} ${
+                            uploadQueue.completedCount === 1 ? 'photo' : 'photos'
+                          } to your vault.`}
+              </span>
+              <div className="flex flex-wrap items-center gap-2">
+                {uploadQueue.retryableCount > 0 ? (
+                  <button
+                    type="button"
+                    onClick={uploadQueue.handleRetryFailed}
+                    className="bs-press bs-focus min-h-11 rounded-full border-2 border-[#C43670] bg-[#FBF4EB] px-3.5 py-1.5 text-xs font-bold text-[#6B1B3D] hover:bg-[#F3CC97]"
+                  >
+                    Retry Failed ({uploadQueue.retryableCount})
+                  </button>
+                ) : null}
+                {isQuotaUploadError && !isTrashView ? (
+                  <button
+                    type="button"
+                    onClick={() => handleSelectView('trash')}
+                    className="bs-press bs-focus min-h-11 rounded-full border-2 border-[#C43670] bg-[#FBF4EB] px-3.5 py-1.5 text-xs font-bold text-[#6B1B3D] hover:bg-[#F3CC97]"
+                  >
+                    View Trash
+                  </button>
+                ) : null}
+                {!isTrashView ? (
+                  <button
+                    type="button"
+                    onClick={() => openShelfPanel('upload')}
+                    className="bs-press bs-focus min-h-11 rounded-full border-2 border-[#C43670] bg-[#FBF4EB] px-3.5 py-1.5 text-xs font-bold text-[#6B1B3D] hover:bg-[#FBD9E5]"
+                  >
+                    View queue
+                  </button>
+                ) : null}
+                <button
+                  type="button"
+                  aria-label="Dismiss upload summary"
+                  onClick={() => setDismissedUploadRunId(uploadQueue.batchRunId)}
+                  className="bs-press bs-focus inline-flex min-h-11 min-w-11 items-center justify-center rounded-full border-2 border-[#C43670] bg-[#FBF4EB] text-[#6B1B3D] hover:bg-[#FBD9E5]"
+                >
+                  <X className="h-3.5 w-3.5" aria-hidden="true" />
                 </button>
               </div>
             </div>
@@ -1834,6 +1919,24 @@ export function HomePage({
               />
             ) : (
               <div className="space-y-4">
+                {visiblePhotos.length > 0 && photosQuery.error && !photosQuery.isFetchNextPageError ? (
+                  <div
+                    role="alert"
+                    className="flex flex-wrap items-center justify-between gap-2 rounded-[16px] border-[2.5px] border-[#C43670] bg-[#F9C6D8] px-4 py-2.5 text-xs font-bold text-[#6B1B3D]"
+                  >
+                    <span>
+                      {photosQuery.error?.message || 'Unable to refresh photos. Showing previous results.'}
+                    </span>
+                    <button
+                      type="button"
+                      disabled={photosQuery.isFetching}
+                      onClick={() => photosQuery.refetch()}
+                      className="bs-press bs-focus min-h-11 shrink-0 rounded-full border-2 border-[#C43670] bg-[#FBF4EB] px-3.5 py-1.5 text-xs font-bold text-[#6B1B3D] hover:bg-[#F3CC97] disabled:opacity-45"
+                    >
+                      Retry
+                    </button>
+                  </div>
+                ) : null}
                 <PhotoGrid
                   photos={visiblePhotos}
                   isLoading={photosQuery.isLoading}
