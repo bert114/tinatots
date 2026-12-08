@@ -470,7 +470,7 @@ export function HomePage({ view = null, user = null, isMeLoading = false, isMeEr
     batchTrashMutation.reset();
   }
 
-  function resetLightboxState() {
+  function resetLightboxMutations() {
     deleteMutation.reset();
     restoreMutation.reset();
     permanentDeleteMutation.reset();
@@ -478,6 +478,10 @@ export function HomePage({ view = null, user = null, isMeLoading = false, isMeEr
     addToAlbumMutation.reset();
     downloadMutation.reset();
     shareMutation.reset();
+  }
+
+  function resetLightboxState() {
+    resetLightboxMutations();
     setSelectedPhoto(null);
   }
 
@@ -1501,6 +1505,17 @@ export function HomePage({ view = null, user = null, isMeLoading = false, isMeEr
       <PhotoLightbox
         key={selectedPhoto?.id ?? 'closed'}
         photo={selectedPhoto}
+        photos={!isAlbumsView && !isBoothView ? visiblePhotos : []}
+        activeIndex={
+          !isAlbumsView && !isBoothView && selectedPhoto
+            ? visiblePhotos.findIndex((item) => item.id === selectedPhoto.id)
+            : -1
+        }
+        onNavigate={(nextPhoto) => {
+          resetLightboxMutations();
+          setSelectedPhoto(nextPhoto);
+        }}
+        onOpenAlbums={() => handleSelectView('albums')}
         isDeleting={deleteMutation.isPending}
         deleteError={deleteMutation.error}
         onClose={resetLightboxState}

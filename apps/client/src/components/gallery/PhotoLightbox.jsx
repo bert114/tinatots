@@ -1,5 +1,18 @@
-import { Check, Download, Info, RotateCcw, Save, Share2, Sliders, Trash2, X } from 'lucide-react';
-import { useEffect, useId, useState } from 'react';
+import {
+  Check,
+  ChevronLeft,
+  ChevronRight,
+  Download,
+  ImageOff,
+  Info,
+  RotateCcw,
+  Save,
+  Share2,
+  Sliders,
+  Trash2,
+  X,
+} from 'lucide-react';
+import { useCallback, useEffect, useId, useRef, useState } from 'react';
 import {
   formatAspectRatio,
   formatBytes,
@@ -7,6 +20,8 @@ import {
   formatShortDate,
   formatTrashDaysRemaining,
 } from '../../lib/format';
+import { useDialogFocusTrap } from '../../lib/use-dialog-focus-trap';
+import { CheckmarkSvg } from '../landing/StorybookIllustrations';
 
 function parseTagsInput(rawValue) {
   const seen = new Set();
@@ -28,6 +43,17 @@ function toDateInputValue(isoValue) {
   const match = String(isoValue).match(/^(\d{4}-\d{2}-\d{2})/);
   return match ? match[1] : '';
 }
+
+function isEditableElement(target) {
+  if (!(target instanceof HTMLElement)) {
+    return false;
+  }
+  const tag = target.tagName;
+  return tag === 'INPUT' || tag === 'TEXTAREA' || tag === 'SELECT' || target.isContentEditable;
+}
+
+const INPUT_CLASS =
+  'bs-input min-h-11 w-full rounded-[16px] border-[2.5px] border-[#C43670] bg-[#FBF4EB] px-3 py-2 text-base font-semibold text-[#6B1B3D] placeholder:text-[#9B2656] focus-visible:outline-[3px] focus-visible:outline-offset-2 focus-visible:outline-[#6B1B3D] sm:text-xs';
 
 function MetadataEditForm({
   photo,
@@ -93,33 +119,38 @@ function MetadataEditForm({
   }
 
   return (
-    <form onSubmit={handleSubmit} className="space-y-3 border-t border-zinc-800 pt-3">
+    <form
+      onSubmit={handleSubmit}
+      className="space-y-3 border-t-[2.5px] border-[#C43670] pt-3.5"
+    >
       <div className="flex items-center justify-between gap-2">
-        <h3 className="text-xs font-semibold tracking-wide text-zinc-300 uppercase">Edit Details</h3>
+        <h3 className="bs-font-display text-sm font-semibold text-[#6B1B3D]">Edit details</h3>
         {updateSuccess && !isDirty && !isUpdating && !updateError ? (
           <span
             role="status"
-            className="inline-flex items-center gap-1 text-xs font-medium text-emerald-400"
+            className="inline-flex items-center gap-1 rounded-full border-2 border-[#C43670] bg-[#F3CC97] px-2.5 py-0.5 text-xs font-bold text-[#6B1B3D]"
           >
-            <Check className="h-3.5 w-3.5" aria-hidden="true" />
+            <Check className="h-3.5 w-3.5 text-[#6B1B3D]" aria-hidden="true" />
             <span>Saved</span>
           </span>
         ) : isDirty ? (
-          <span className="text-xs text-amber-300">Unsaved changes</span>
+          <span className="rounded-full border-2 border-[#C43670] bg-[#FBD9E5] px-2.5 py-0.5 text-xs font-bold text-[#6B1B3D]">
+            Unsaved changes
+          </span>
         ) : null}
       </div>
 
       {updateError ? (
         <div
           role="alert"
-          className="rounded-lg border border-rose-900/60 bg-rose-950/50 px-2.5 py-1.5 text-xs text-rose-200"
+          className="rounded-[16px] border-[2.5px] border-[#C43670] bg-[#F9C6D8] px-3 py-2 text-xs font-bold text-[#6B1B3D]"
         >
           {updateError.message || 'Unable to save details'}
         </div>
       ) : null}
 
       <div className="space-y-1">
-        <label htmlFor={filenameId} className="block text-xs font-medium text-zinc-400">
+        <label htmlFor={filenameId} className="block text-xs font-bold text-[#6B1B3D]">
           Filename
         </label>
         <input
@@ -129,12 +160,12 @@ function MetadataEditForm({
           maxLength={255}
           required
           onChange={(event) => handleFieldUpdate({ filename: event.target.value })}
-          className="min-h-11 w-full rounded-lg border border-zinc-800 bg-zinc-900 px-3 py-2 text-base text-zinc-100 focus:border-sky-500 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-sky-400 sm:text-xs"
+          className={INPUT_CLASS}
         />
       </div>
 
       <div className="space-y-1">
-        <label htmlFor={captionId} className="block text-xs font-medium text-zinc-400">
+        <label htmlFor={captionId} className="block text-xs font-bold text-[#6B1B3D]">
           Caption
         </label>
         <textarea
@@ -144,12 +175,12 @@ function MetadataEditForm({
           value={caption}
           placeholder="Add a note or story..."
           onChange={(event) => handleFieldUpdate({ caption: event.target.value })}
-          className="w-full resize-none rounded-lg border border-zinc-800 bg-zinc-900 px-3 py-2 text-base text-zinc-100 placeholder:text-zinc-400 focus:border-sky-500 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-sky-400 sm:text-xs"
+          className={`${INPUT_CLASS} resize-none`}
         />
       </div>
 
       <div className="space-y-1">
-        <label htmlFor={tagsId} className="block text-xs font-medium text-zinc-400">
+        <label htmlFor={tagsId} className="block text-xs font-bold text-[#6B1B3D]">
           Tags (comma-separated)
         </label>
         <input
@@ -158,27 +189,27 @@ function MetadataEditForm({
           value={tagsInput}
           placeholder="e.g. travel, beach, sunset"
           onChange={(event) => handleFieldUpdate({ tagsInput: event.target.value })}
-          className="min-h-11 w-full rounded-lg border border-zinc-800 bg-zinc-900 px-3 py-2 text-base text-zinc-100 placeholder:text-zinc-400 focus:border-sky-500 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-sky-400 sm:text-xs"
+          className={INPUT_CLASS}
         />
       </div>
 
       <div className="space-y-1">
-        <label htmlFor={capturedDateId} className="block text-xs font-medium text-zinc-400">
-          Capture Date
+        <label htmlFor={capturedDateId} className="block text-xs font-bold text-[#6B1B3D]">
+          Capture date
         </label>
         <input
           id={capturedDateId}
           type="date"
           value={capturedDate}
           onChange={(event) => handleFieldUpdate({ capturedDate: event.target.value })}
-          className="min-h-11 w-full rounded-lg border border-zinc-800 bg-zinc-900 px-3 py-2 text-base text-zinc-100 focus:border-sky-500 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-sky-400 sm:text-xs"
+          className={`${INPUT_CLASS} tabular-nums`}
         />
       </div>
 
       <button
         type="submit"
         disabled={isUpdating || !filename.trim() || !isDirty}
-        className="inline-flex min-h-11 w-full items-center justify-center gap-1.5 rounded-lg bg-sky-500 px-3 py-2.5 text-xs font-semibold text-zinc-950 transition hover:bg-sky-400 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-sky-400 disabled:cursor-not-allowed disabled:opacity-60"
+        className="bs-press-pill bs-focus inline-flex min-h-11 w-full items-center justify-center gap-1.5 rounded-full border-[2.5px] border-[#C43670] bg-[#C43670] px-4 py-2.5 text-xs font-bold text-[#FBF4EB] hover:bg-[#9B2656] disabled:cursor-not-allowed disabled:opacity-45"
       >
         <Save className="h-3.5 w-3.5" aria-hidden="true" />
         <span>{isUpdating ? 'Saving...' : 'Save Details'}</span>
@@ -187,8 +218,19 @@ function MetadataEditForm({
   );
 }
 
+const DISCARD_PROMPTS = {
+  close: 'You have unsaved detail changes. Discard them and close?',
+  editor: 'You have unsaved detail changes. Discard them and open Studio Editor?',
+  delete: 'You have unsaved detail changes. Discard them and move this photo to Trash?',
+  navigate: 'You have unsaved detail changes. Discard them and switch photos?',
+};
+
 export function PhotoLightbox({
   photo,
+  photos = [],
+  activeIndex = -1,
+  onNavigate,
+  onOpenAlbums,
   isDeleting = false,
   deleteError = null,
   onClose,
@@ -218,9 +260,12 @@ export function PhotoLightbox({
   onShare,
 }) {
   const albumSelectId = useId();
+  const dialogRef = useRef(null);
+  const closeBtnRef = useRef(null);
   const [fallbackToThumb, setFallbackToThumb] = useState(false);
+  const [imageLoadFailed, setImageLoadFailed] = useState(false);
   const [confirmPermanentDelete, setConfirmPermanentDelete] = useState(false);
-  const [confirmDiscardEdits, setConfirmDiscardEdits] = useState(false);
+  const [pendingAction, setPendingAction] = useState(null);
   const [dirtyVersionKey, setDirtyVersionKey] = useState(null);
   const [showInfo, setShowInfo] = useState(false);
   const [selectedAlbumId, setSelectedAlbumId] = useState('');
@@ -233,32 +278,83 @@ export function PhotoLightbox({
   const photoVersionKey = photo ? `${photo.id}-${photo.updatedAt ?? ''}` : null;
   const hasUnsavedMetadata = Boolean(photoVersionKey && dirtyVersionKey === photoVersionKey);
 
-  function handleRequestClose() {
-    if (hasUnsavedMetadata) {
-      setConfirmDiscardEdits(true);
+  const canTraverse = Boolean(onNavigate && photos.length > 1 && activeIndex >= 0);
+  const prevPhoto = canTraverse && activeIndex > 0 ? photos[activeIndex - 1] : null;
+  const nextPhoto = canTraverse && activeIndex < photos.length - 1 ? photos[activeIndex + 1] : null;
+
+  const runOrGuard = useCallback(
+    (actionType, execute, payload = null) => {
+      if (hasUnsavedMetadata) {
+        setPendingAction({ type: actionType, payload });
+        return;
+      }
+      execute();
+    },
+    [hasUnsavedMetadata]
+  );
+
+  const handleRequestClose = useCallback(() => {
+    runOrGuard('close', () => onClose?.());
+  }, [runOrGuard, onClose]);
+
+  const handleConfirmDiscard = useCallback(() => {
+    const action = pendingAction;
+    setPendingAction(null);
+    setDirtyVersionKey(null);
+    if (!action || action.type === 'close') {
+      onClose?.();
       return;
     }
-    onClose();
-  }
+    if (action.type === 'editor' && photo) {
+      onOpenEditor?.(photo);
+      return;
+    }
+    if (action.type === 'delete' && photo) {
+      onDelete?.(photo);
+      return;
+    }
+    if (action.type === 'navigate' && action.payload) {
+      onNavigate?.(action.payload);
+    }
+  }, [pendingAction, onClose, onOpenEditor, onDelete, onNavigate, photo]);
+
+  useDialogFocusTrap({
+    isOpen: Boolean(photo),
+    dialogRef,
+    initialFocusRef: closeBtnRef,
+    onClose: handleRequestClose,
+  });
 
   useEffect(() => {
     if (!photo) {
       return undefined;
     }
+    const previousOverflow = document.body.style.overflow;
+    document.body.style.overflow = 'hidden';
+    return () => {
+      document.body.style.overflow = previousOverflow;
+    };
+  }, [photo]);
 
-    function handleKeyDown(event) {
-      if (event.key === 'Escape') {
-        if (hasUnsavedMetadata) {
-          setConfirmDiscardEdits(true);
-        } else {
-          onClose();
-        }
+  useEffect(() => {
+    if (!photo || !canTraverse) {
+      return undefined;
+    }
+    function handleArrowKey(event) {
+      if (event.altKey || event.ctrlKey || event.metaKey || isEditableElement(event.target)) {
+        return;
+      }
+      if (event.key === 'ArrowLeft' && prevPhoto) {
+        event.preventDefault();
+        runOrGuard('navigate', () => onNavigate?.(prevPhoto), prevPhoto);
+      } else if (event.key === 'ArrowRight' && nextPhoto) {
+        event.preventDefault();
+        runOrGuard('navigate', () => onNavigate?.(nextPhoto), nextPhoto);
       }
     }
-
-    window.addEventListener('keydown', handleKeyDown);
-    return () => window.removeEventListener('keydown', handleKeyDown);
-  }, [photo, onClose, hasUnsavedMetadata]);
+    window.addEventListener('keydown', handleArrowKey);
+    return () => window.removeEventListener('keydown', handleArrowKey);
+  }, [photo, canTraverse, prevPhoto, nextPhoto, onNavigate, runOrGuard]);
 
   if (!photo) {
     return null;
@@ -267,96 +363,54 @@ export function PhotoLightbox({
   const imageSrc =
     fallbackToThumb || !photo.viewUrl ? photo.thumbnailUrl : photo.viewUrl;
   const formatLabel = formatMimeLabel(photo.mimeType);
+  const metadataRows = [
+    { label: 'Dimensions', value: `${photo.width} × ${photo.height} px`, tabular: true },
+    { label: 'Aspect ratio', value: formatAspectRatio(photo.width, photo.height), tabular: true },
+    { label: 'File size', value: formatBytes(photo.sizeBytes), tabular: true },
+    { label: 'Format', value: formatLabel, tabular: false },
+    { label: 'Captured', value: formatShortDate(photo.capturedAt), tabular: true },
+    { label: 'Uploaded', value: formatShortDate(photo.createdAt), tabular: true },
+  ];
 
   return (
     <div
+      ref={dialogRef}
       role="dialog"
       aria-modal="true"
       aria-label={photo.filename}
+      tabIndex={-1}
       onClick={handleRequestClose}
-      className="fixed inset-0 z-50 flex items-center justify-center bg-black/85 p-4 backdrop-blur-xs"
+      className="fixed inset-0 z-50 flex items-center justify-center bg-[#2A1620]/85 p-2.5 sm:p-4"
     >
       <div
         onClick={(event) => event.stopPropagation()}
-        className="flex max-h-[90vh] w-full max-w-4xl flex-col overflow-hidden rounded-2xl border border-zinc-800 bg-zinc-950 shadow-2xl"
+        className="flex max-h-[92vh] w-full max-w-5xl flex-col overflow-hidden rounded-[22px] border-[2.5px] border-[#C43670] bg-[#FBF4EB] text-[#6B1B3D]"
       >
-        <div className="flex flex-wrap items-center justify-between gap-4 border-b border-zinc-800 px-4 py-3">
-          <div className="min-w-0">
-            <h2 className="truncate text-sm font-semibold text-zinc-100">{photo.filename}</h2>
-            <p className="tabular-nums text-xs text-zinc-400">
+        {/* Top bar: title/meta + <=4 primary actions */}
+        <div className="flex flex-wrap items-center justify-between gap-2.5 border-b-[2.5px] border-[#C43670] bg-[#F3CC97] px-3.5 py-2.5 sm:px-4 sm:py-3">
+          <div className="min-w-0 flex-1">
+            <div className="flex min-w-0 items-center gap-2">
+              <h2 className="bs-font-display min-w-0 truncate text-sm font-bold text-[#6B1B3D] sm:text-base">
+                {photo.filename}
+              </h2>
+              {canTraverse ? (
+                <span className="shrink-0 rounded-full border-2 border-[#C43670] bg-[#FBF4EB] px-2 py-0.5 text-xs font-bold tabular-nums text-[#6B1B3D]">
+                  {activeIndex + 1} / {photos.length}
+                </span>
+              ) : null}
+            </div>
+            <p className="truncate text-xs font-semibold tabular-nums text-[#6B1B3D]">
               {photo.width} × {photo.height} px · {formatBytes(photo.sizeBytes)} · {formatLabel}
               {photo.isTrashed ? ` · ${formatTrashDaysRemaining(photo.trashedAt)}` : ''}
             </p>
           </div>
-          <div className="flex shrink-0 flex-wrap items-center gap-2">
-            {!photo.isTrashed && (onDownload || onShare) ? (
-              <div className="flex flex-wrap items-center gap-2 rounded-lg border border-zinc-800 bg-zinc-900/70 px-2.5 py-1">
-                {hasEditedVersion ? (
-                  <select
-                    aria-label="Download version"
-                    value={downloadVersion}
-                    onChange={(event) => setDownloadVersion(event.target.value)}
-                    disabled={isDownloading || isSharing}
-                    className="min-h-11 rounded border border-zinc-700 bg-zinc-950 px-2.5 py-2 text-xs text-zinc-200 focus:border-sky-500 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-sky-400"
-                  >
-                    <option value="edited">Edited</option>
-                    <option value="original">Original</option>
-                  </select>
-                ) : null}
 
-                <label className="inline-flex min-h-11 cursor-pointer items-center gap-2 px-1 text-xs text-zinc-300">
-                  <input
-                    type="checkbox"
-                    aria-label="Remove location (GPS) & camera info"
-                    checked={stripExif}
-                    onChange={(event) => setStripExif(event.target.checked)}
-                    disabled={isDownloading || isSharing}
-                    className="h-5 w-5 rounded border-zinc-700 bg-zinc-950 text-sky-500 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-sky-400"
-                  />
-                  <span>Remove location (GPS) &amp; camera info</span>
-                </label>
-
-                {onDownload ? (
-                  <button
-                    type="button"
-                    disabled={isDownloading || isSharing}
-                    onClick={() =>
-                      onDownload(photo, {
-                        version: hasEditedVersion ? downloadVersion : 'original',
-                        stripExif,
-                      })
-                    }
-                    className="inline-flex min-h-11 items-center gap-1.5 rounded-md border border-emerald-700/70 bg-emerald-950/60 px-3 py-2 text-xs font-medium text-emerald-200 transition hover:bg-emerald-900/70 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-sky-400 disabled:opacity-50"
-                  >
-                    <Download className="h-3.5 w-3.5" aria-hidden="true" />
-                    <span>{isDownloading ? 'Downloading…' : 'Download'}</span>
-                  </button>
-                ) : null}
-
-                {onShare ? (
-                  <button
-                    type="button"
-                    disabled={isDownloading || isSharing}
-                    onClick={() =>
-                      onShare(photo, {
-                        version: hasEditedVersion ? downloadVersion : 'original',
-                        stripExif,
-                      })
-                    }
-                    className="inline-flex min-h-11 items-center gap-1.5 rounded-md border border-indigo-700/70 bg-indigo-950/60 px-3 py-2 text-xs font-medium text-indigo-200 transition hover:bg-indigo-900/70 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-sky-400 disabled:opacity-50"
-                  >
-                    <Share2 className="h-3.5 w-3.5" aria-hidden="true" />
-                    <span>{isSharing ? 'Sharing…' : 'Share'}</span>
-                  </button>
-                ) : null}
-              </div>
-            ) : null}
-
+          <div className="flex shrink-0 flex-wrap items-center gap-1.5 sm:gap-2">
             {!photo.isTrashed && onOpenEditor ? (
               <button
                 type="button"
-                onClick={() => onOpenEditor(photo)}
-                className="inline-flex min-h-11 items-center gap-1.5 rounded-lg border border-sky-700/70 bg-sky-950/60 px-3.5 py-2 text-xs font-medium text-sky-200 transition hover:bg-sky-900/70 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-sky-400"
+                onClick={() => runOrGuard('editor', () => onOpenEditor(photo))}
+                className="bs-press-pill bs-focus inline-flex min-h-11 items-center gap-1.5 rounded-full border-[2.5px] border-[#C43670] bg-[#C43670] px-3.5 py-2 text-xs font-bold text-[#FBF4EB] hover:bg-[#9B2656]"
               >
                 <Sliders className="h-3.5 w-3.5" aria-hidden="true" />
                 <span>Open in Studio</span>
@@ -367,13 +421,13 @@ export function PhotoLightbox({
               type="button"
               aria-expanded={showInfo}
               onClick={() => setShowInfo((prev) => !prev)}
-              className={`inline-flex min-h-11 items-center gap-1.5 rounded-lg border px-3.5 py-2 text-xs font-medium transition focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-sky-400 ${
+              className={`bs-press bs-focus inline-flex min-h-11 items-center gap-1.5 rounded-[16px] border-[2.5px] border-[#C43670] px-3 py-2 text-xs font-bold text-[#6B1B3D] ${
                 showInfo
-                  ? 'border-sky-500/70 bg-sky-950/60 text-sky-200'
-                  : 'border-zinc-700 bg-zinc-900 text-zinc-200 hover:bg-zinc-800'
+                  ? 'bg-[#F283AF] shadow-[inset_0_0_0_2px_#FBF4EB]'
+                  : 'bg-[#FBF4EB] hover:bg-[#FBD9E5]'
               }`}
             >
-              <Info className="h-3.5 w-3.5" aria-hidden="true" />
+              <Info className="h-3.5 w-3.5 text-[#6B1B3D]" aria-hidden="true" />
               <span>Info</span>
             </button>
 
@@ -383,9 +437,9 @@ export function PhotoLightbox({
                   type="button"
                   disabled={isRestoring || isPermanentDeleting}
                   onClick={() => onRestore?.(photo)}
-                  className="inline-flex min-h-11 items-center gap-1.5 rounded-lg border border-sky-800/70 bg-sky-950/60 px-3.5 py-2 text-xs font-medium text-sky-200 transition hover:bg-sky-900/70 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-sky-400 disabled:opacity-60"
+                  className="bs-press-pill bs-focus inline-flex min-h-11 items-center gap-1.5 rounded-full border-[2.5px] border-[#C43670] bg-[#FBF4EB] px-3.5 py-2 text-xs font-bold text-[#6B1B3D] hover:bg-[#FBD9E5] disabled:opacity-45"
                 >
-                  <RotateCcw className="h-3.5 w-3.5" aria-hidden="true" />
+                  <RotateCcw className="h-3.5 w-3.5 text-[#6B1B3D]" aria-hidden="true" />
                   <span>{isRestoring ? 'Restoring...' : 'Restore'}</span>
                 </button>
                 {confirmPermanentDelete ? (
@@ -394,7 +448,7 @@ export function PhotoLightbox({
                       type="button"
                       disabled={isPermanentDeleting || isRestoring}
                       onClick={() => onPermanentDelete?.(photo)}
-                      className="inline-flex min-h-11 items-center gap-1.5 rounded-lg bg-rose-600 px-3.5 py-2 text-xs font-semibold text-white transition hover:bg-rose-500 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-sky-400 disabled:opacity-60"
+                      className="bs-press-pill bs-focus inline-flex min-h-11 items-center gap-1.5 rounded-full border-[2.5px] border-[#C43670] bg-[#9B2656] px-3.5 py-2 text-xs font-bold text-[#FBF4EB] hover:bg-[#C43670] disabled:opacity-45"
                     >
                       <Trash2 className="h-3.5 w-3.5" aria-hidden="true" />
                       <span>{isPermanentDeleting ? 'Deleting...' : 'Delete Forever'}</span>
@@ -403,7 +457,7 @@ export function PhotoLightbox({
                       type="button"
                       disabled={isPermanentDeleting}
                       onClick={() => setConfirmPermanentDelete(false)}
-                      className="min-h-11 rounded-lg border border-zinc-700 px-3 py-2 text-xs font-medium text-zinc-300 transition hover:bg-zinc-800 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-sky-400 disabled:opacity-60"
+                      className="bs-press bs-focus min-h-11 rounded-[16px] border-[2.5px] border-[#C43670] bg-[#FBF4EB] px-3 py-2 text-xs font-bold text-[#6B1B3D] hover:bg-[#FBD9E5] disabled:opacity-45"
                     >
                       Cancel
                     </button>
@@ -413,9 +467,9 @@ export function PhotoLightbox({
                     type="button"
                     disabled={isRestoring || isPermanentDeleting}
                     onClick={() => setConfirmPermanentDelete(true)}
-                    className="inline-flex min-h-11 items-center gap-1.5 rounded-lg border border-rose-800/70 bg-rose-950/60 px-3.5 py-2 text-xs font-medium text-rose-200 transition hover:bg-rose-900/70 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-sky-400 disabled:opacity-60"
+                    className="bs-press-pill bs-focus inline-flex min-h-11 items-center gap-1.5 rounded-full border-[2.5px] border-[#C43670] bg-[#F9C6D8] px-3.5 py-2 text-xs font-bold text-[#6B1B3D] hover:bg-[#F283AF] disabled:opacity-45"
                   >
-                    <Trash2 className="h-3.5 w-3.5" aria-hidden="true" />
+                    <Trash2 className="h-3.5 w-3.5 text-[#6B1B3D]" aria-hidden="true" />
                     <span>Delete Permanently</span>
                   </button>
                 )}
@@ -424,42 +478,44 @@ export function PhotoLightbox({
               <button
                 type="button"
                 disabled={isDeleting}
-                onClick={() => onDelete(photo)}
-                className="inline-flex min-h-11 items-center gap-1.5 rounded-lg border border-rose-800/70 bg-rose-950/60 px-3.5 py-2 text-xs font-medium text-rose-200 transition hover:bg-rose-900/70 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-sky-400 disabled:opacity-60"
+                onClick={() => runOrGuard('delete', () => onDelete?.(photo))}
+                className="bs-press bs-focus inline-flex min-h-11 items-center gap-1.5 rounded-[16px] border-[2.5px] border-[#C43670] bg-[#F9C6D8] px-3 py-2 text-xs font-bold text-[#6B1B3D] hover:bg-[#F283AF] disabled:opacity-45"
               >
-                <Trash2 className="h-3.5 w-3.5" aria-hidden="true" />
+                <Trash2 className="h-3.5 w-3.5 text-[#6B1B3D]" aria-hidden="true" />
                 <span>{isDeleting ? 'Moving...' : 'Move to Trash'}</span>
               </button>
             )}
+
             <button
+              ref={closeBtnRef}
               type="button"
               aria-label="Close preview"
               onClick={handleRequestClose}
-              className="inline-flex min-h-11 min-w-11 items-center justify-center rounded-lg text-zinc-400 hover:bg-zinc-800 hover:text-zinc-100 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-sky-400"
+              className="bs-press bs-focus inline-flex min-h-11 min-w-11 items-center justify-center rounded-[16px] border-[2.5px] border-[#C43670] bg-[#FBF4EB] text-[#6B1B3D] hover:bg-[#FBD9E5]"
             >
-              <X className="h-4 w-4" aria-hidden="true" />
+              <X className="h-4 w-4 text-[#6B1B3D]" aria-hidden="true" />
             </button>
           </div>
         </div>
 
-        {confirmDiscardEdits && hasUnsavedMetadata ? (
+        {pendingAction && hasUnsavedMetadata ? (
           <div
             role="alert"
-            className="flex flex-wrap items-center justify-between gap-3 border-b border-amber-800/70 bg-amber-950/50 px-4 py-2.5 text-xs text-amber-100"
+            className="flex flex-wrap items-center justify-between gap-3 border-b-[2.5px] border-[#C43670] bg-[#FBD9E5] px-4 py-2.5 text-xs font-bold text-[#6B1B3D]"
           >
-            <span>You have unsaved detail changes. Discard them and close?</span>
+            <span>{DISCARD_PROMPTS[pendingAction.type] ?? DISCARD_PROMPTS.close}</span>
             <div className="flex flex-wrap items-center gap-2">
               <button
                 type="button"
-                onClick={() => setConfirmDiscardEdits(false)}
-                className="min-h-11 rounded-lg border border-zinc-700 bg-zinc-900 px-3 py-2 font-medium text-zinc-100 transition hover:bg-zinc-800 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-sky-400"
+                onClick={() => setPendingAction(null)}
+                className="bs-press-pill bs-focus min-h-11 rounded-full border-[2.5px] border-[#C43670] bg-[#FBF4EB] px-3.5 py-2 text-xs font-bold text-[#6B1B3D] hover:bg-[#F3CC97]"
               >
                 Keep Editing
               </button>
               <button
                 type="button"
-                onClick={onClose}
-                className="min-h-11 rounded-lg border border-rose-800/80 bg-rose-950/70 px-3 py-2 font-medium text-rose-100 transition hover:bg-rose-900/70 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-sky-400"
+                onClick={handleConfirmDiscard}
+                className="bs-press-pill bs-focus min-h-11 rounded-full border-[2.5px] border-[#C43670] bg-[#9B2656] px-3.5 py-2 text-xs font-bold text-[#FBF4EB] hover:bg-[#C43670]"
               >
                 Discard Changes
               </button>
@@ -470,7 +526,7 @@ export function PhotoLightbox({
         {deleteError || restoreError || permanentDeleteError || downloadError || shareError ? (
           <div
             role="alert"
-            className="border-b border-rose-900/60 bg-rose-950/50 px-4 py-2 text-xs text-rose-200"
+            className="border-b-[2.5px] border-[#C43670] bg-[#F9C6D8] px-4 py-2 text-xs font-bold text-[#6B1B3D]"
           >
             {permanentDeleteError?.message ||
               restoreError?.message ||
@@ -484,75 +540,102 @@ export function PhotoLightbox({
         {shareStatus ? (
           <div
             role="status"
-            className="border-b border-emerald-900/60 bg-emerald-950/40 px-4 py-2 text-xs text-emerald-200"
+            className="border-b-[2.5px] border-[#C43670] bg-[#F3CC97] px-4 py-2 text-xs font-bold text-[#6B1B3D]"
           >
             {shareStatus}
           </div>
         ) : null}
 
+        {/* Photo stage (strict neutral matte #1E1E20 per DESIGN.md) + striped Info drawer */}
         <div className="flex min-h-0 flex-1 flex-col overflow-hidden lg:flex-row">
-          <div className="flex min-h-[240px] flex-1 items-center justify-center overflow-auto bg-zinc-950 p-4">
-            {imageSrc ? (
+          <div className="relative flex min-h-[220px] flex-1 items-center justify-center overflow-auto bg-[#1E1E20] p-4 sm:p-6">
+            {canTraverse ? (
+              <button
+                type="button"
+                aria-label="Previous photo"
+                disabled={!prevPhoto}
+                onClick={() =>
+                  prevPhoto && runOrGuard('navigate', () => onNavigate?.(prevPhoto), prevPhoto)
+                }
+                className="bs-press bs-focus absolute top-1/2 left-2.5 z-10 inline-flex min-h-11 min-w-11 -translate-y-1/2 items-center justify-center rounded-full border-[2.5px] border-[#C43670] bg-[#FBF4EB] text-[#6B1B3D] hover:bg-[#F3CC97] disabled:cursor-not-allowed disabled:opacity-35"
+              >
+                <ChevronLeft className="h-5 w-5" aria-hidden="true" />
+              </button>
+            ) : null}
+
+            {imageSrc && !imageLoadFailed ? (
               <img
                 src={imageSrc}
-                alt={photo.filename}
+                alt={photo.caption || photo.filename}
                 crossOrigin="anonymous"
                 onError={() => {
-                  if (!fallbackToThumb && photo.thumbnailUrl) {
+                  if (!fallbackToThumb && photo.thumbnailUrl && photo.thumbnailUrl !== imageSrc) {
                     setFallbackToThumb(true);
+                  } else {
+                    setImageLoadFailed(true);
                   }
                 }}
-                className="max-h-[70vh] w-auto rounded-lg object-contain"
+                className="max-h-[62vh] w-auto rounded-[16px] object-contain"
               />
             ) : (
-              <p className="text-sm text-zinc-400">Preview unavailable</p>
+              <div className="flex flex-col items-center gap-2 rounded-[16px] border-[2.5px] border-[#C43670] bg-[#FBF4EB] px-6 py-5 text-center text-[#6B1B3D]">
+                <ImageOff className="h-6 w-6 text-[#C43670]" aria-hidden="true" />
+                <p className="text-sm font-bold">Preview unavailable</p>
+              </div>
             )}
+
+            {canTraverse ? (
+              <button
+                type="button"
+                aria-label="Next photo"
+                disabled={!nextPhoto}
+                onClick={() =>
+                  nextPhoto && runOrGuard('navigate', () => onNavigate?.(nextPhoto), nextPhoto)
+                }
+                className="bs-press bs-focus absolute top-1/2 right-2.5 z-10 inline-flex min-h-11 min-w-11 -translate-y-1/2 items-center justify-center rounded-full border-[2.5px] border-[#C43670] bg-[#FBF4EB] text-[#6B1B3D] hover:bg-[#F3CC97] disabled:cursor-not-allowed disabled:opacity-35"
+              >
+                <ChevronRight className="h-5 w-5" aria-hidden="true" />
+              </button>
+            ) : null}
           </div>
 
           {showInfo ? (
             <aside
               aria-label="Photo info and details"
-              className="w-full shrink-0 space-y-4 overflow-y-auto border-t border-zinc-800 bg-zinc-950/95 p-4 lg:w-80 lg:border-t-0 lg:border-l"
+              className="w-full shrink-0 space-y-4 overflow-y-auto border-t-[2.5px] border-[#C43670] bg-[#FBF4EB] p-4 lg:w-80 lg:border-t-0 lg:border-l-[2.5px]"
             >
-              <div className="space-y-2">
-                <h3 className="text-xs font-semibold tracking-wide text-zinc-300 uppercase">
-                  File Info
+              <div className="overflow-hidden rounded-[16px] border-[2.5px] border-[#C43670] bg-[#FBF4EB]">
+                <h3 className="bs-font-display border-b-[2.5px] border-[#C43670] bg-[#F3CC97] px-3 py-1.5 text-sm font-semibold text-[#6B1B3D]">
+                  File info
                 </h3>
-                <dl className="grid grid-cols-2 gap-x-3 gap-y-1.5 text-xs">
-                  <dt className="text-zinc-400">Dimensions</dt>
-                  <dd className="text-right font-medium tabular-nums text-zinc-200">
-                    {photo.width} × {photo.height} px
-                  </dd>
-                  <dt className="text-zinc-400">Aspect Ratio</dt>
-                  <dd className="text-right font-medium tabular-nums text-zinc-200">
-                    {formatAspectRatio(photo.width, photo.height)}
-                  </dd>
-                  <dt className="text-zinc-400">File Size</dt>
-                  <dd className="text-right font-medium tabular-nums text-zinc-200">
-                    {formatBytes(photo.sizeBytes)}
-                  </dd>
-                  <dt className="text-zinc-400">Format</dt>
-                  <dd className="text-right font-medium text-zinc-200">{formatLabel}</dd>
-                  <dt className="text-zinc-400">Captured</dt>
-                  <dd className="text-right font-medium tabular-nums text-zinc-200">
-                    {formatShortDate(photo.capturedAt)}
-                  </dd>
-                  <dt className="text-zinc-400">Uploaded</dt>
-                  <dd className="text-right font-medium tabular-nums text-zinc-200">
-                    {formatShortDate(photo.createdAt)}
-                  </dd>
+                <dl className="text-xs">
+                  {metadataRows.map((row) => (
+                    <div
+                      key={row.label}
+                      className="flex items-center justify-between gap-3 px-3 py-2 odd:bg-[#FBD9E5] even:bg-[#FBF4EB]"
+                    >
+                      <dt className="font-semibold text-[#6B1B3D]">{row.label}</dt>
+                      <dd
+                        className={`text-right font-bold text-[#6B1B3D] ${
+                          row.tabular ? 'tabular-nums' : ''
+                        }`}
+                      >
+                        {row.value}
+                      </dd>
+                    </div>
+                  ))}
                 </dl>
               </div>
 
               {!photo.isTrashed ? (
                 <>
                   {albums.length > 0 ? (
-                    <div className="space-y-2 border-t border-zinc-800 pt-3">
+                    <div className="space-y-2 border-t-[2.5px] border-[#C43670] pt-3.5">
                       <label
                         htmlFor={albumSelectId}
-                        className="block text-xs font-semibold tracking-wide text-zinc-300 uppercase"
+                        className="bs-font-display block text-sm font-semibold text-[#6B1B3D]"
                       >
-                        Add to Album
+                        Add to album
                       </label>
                       <div className="flex gap-2">
                         <select
@@ -560,7 +643,7 @@ export function PhotoLightbox({
                           aria-label="Select album"
                           value={selectedAlbumId || albums[0]?.id || ''}
                           onChange={(event) => setSelectedAlbumId(event.target.value)}
-                          className="min-h-11 min-w-0 flex-1 rounded-lg border border-zinc-800 bg-zinc-900 px-3 py-2 text-base text-zinc-100 focus:border-sky-500 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-sky-400 sm:text-xs"
+                          className={`${INPUT_CLASS} min-w-0 flex-1`}
                         >
                           {albums.map((album) => (
                             <option key={album.id} value={album.id}>
@@ -577,7 +660,7 @@ export function PhotoLightbox({
                               onAddToAlbum?.(targetId, photo.id);
                             }
                           }}
-                          className="min-h-11 shrink-0 rounded-lg border border-sky-700/70 bg-sky-950/60 px-3.5 py-2 text-xs font-medium text-sky-200 transition hover:bg-sky-900/70 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-sky-400 disabled:opacity-60"
+                          className="bs-press bs-focus min-h-11 shrink-0 rounded-[16px] border-[2.5px] border-[#C43670] bg-[#F3CC97] px-4 py-2 text-xs font-bold text-[#6B1B3D] hover:bg-[#E5B678] disabled:opacity-45"
                         >
                           {isAddingToAlbum ? 'Adding...' : 'Add'}
                         </button>
@@ -585,18 +668,34 @@ export function PhotoLightbox({
                       {addToAlbumError ? (
                         <div
                           role="alert"
-                          className="rounded-lg border border-rose-900/60 bg-rose-950/50 px-2.5 py-1.5 text-xs text-rose-200"
+                          className="rounded-[16px] border-[2.5px] border-[#C43670] bg-[#F9C6D8] px-3 py-2 text-xs font-bold text-[#6B1B3D]"
                         >
                           {addToAlbumError.message || 'Unable to add photo to album'}
                         </div>
                       ) : null}
                       {addToAlbumStatus ? (
-                        <p role="status" className="text-xs text-emerald-400">
+                        <p
+                          role="status"
+                          className="rounded-[16px] border-2 border-[#C43670] bg-[#F3CC97] px-3 py-1.5 text-xs font-bold text-[#6B1B3D]"
+                        >
                           {addToAlbumStatus}
                         </p>
                       ) : null}
                     </div>
-                  ) : null}
+                  ) : (
+                    <div className="flex items-center justify-between gap-2 rounded-[16px] border-[2.5px] border-[#C43670] bg-[#FBD9E5] px-3 py-2.5 text-xs font-semibold text-[#6B1B3D]">
+                      <span>No albums yet.</span>
+                      {onOpenAlbums ? (
+                        <button
+                          type="button"
+                          onClick={() => runOrGuard('close', () => onOpenAlbums())}
+                          className="bs-press bs-focus min-h-11 shrink-0 rounded-full border-2 border-[#C43670] bg-[#FBF4EB] px-3 py-1.5 text-xs font-bold text-[#6B1B3D] hover:bg-[#F3CC97]"
+                        >
+                          Create album
+                        </button>
+                      ) : null}
+                    </div>
+                  )}
 
                   <MetadataEditForm
                     key={photoVersionKey}
@@ -607,20 +706,98 @@ export function PhotoLightbox({
                     onDirtyChange={(dirty) => {
                       setDirtyVersionKey(dirty ? photoVersionKey : null);
                       if (!dirty) {
-                        setConfirmDiscardEdits(false);
+                        setPendingAction(null);
                       }
                     }}
                     onUpdateMetadata={onUpdateMetadata}
                   />
                 </>
               ) : (
-                <p className="border-t border-zinc-800 pt-3 text-xs text-zinc-400">
+                <p className="rounded-[16px] border-[2.5px] border-[#C43670] bg-[#F3CC97] px-3 py-2.5 text-xs font-semibold text-[#6B1B3D]">
                   Restore this photo from Trash to edit its filename, caption, or tags.
                 </p>
               )}
             </aside>
           ) : null}
         </div>
+
+        {/* Dedicated bottom export bar: separates Download/Share/EXIF from top chrome */}
+        {!photo.isTrashed && (onDownload || onShare) ? (
+          <div className="flex flex-wrap items-center justify-between gap-2 border-t-[2.5px] border-[#C43670] bg-[#FBD9E5] px-3.5 py-2.5 sm:px-4">
+            <div className="flex flex-wrap items-center gap-2">
+              {hasEditedVersion ? (
+                <select
+                  aria-label="Download version"
+                  value={downloadVersion}
+                  onChange={(event) => setDownloadVersion(event.target.value)}
+                  disabled={isDownloading || isSharing}
+                  className="bs-input min-h-11 rounded-[16px] border-[2.5px] border-[#C43670] bg-[#FBF4EB] px-3 py-2 text-xs font-bold text-[#6B1B3D] focus-visible:outline-[3px] focus-visible:outline-offset-2 focus-visible:outline-[#6B1B3D]"
+                >
+                  <option value="edited">Edited</option>
+                  <option value="original">Original</option>
+                </select>
+              ) : null}
+
+              <label className="inline-flex min-h-11 cursor-pointer items-center gap-2 rounded-[16px] border-[2.5px] border-[#C43670] bg-[#FBF4EB] px-3 py-1.5 text-xs font-bold text-[#6B1B3D]">
+                <input
+                  type="checkbox"
+                  aria-label="Remove location (GPS) & camera info"
+                  checked={stripExif}
+                  onChange={(event) => setStripExif(event.target.checked)}
+                  disabled={isDownloading || isSharing}
+                  className="peer sr-only"
+                />
+                <span
+                  aria-hidden="true"
+                  className={`flex h-5 w-5 shrink-0 items-center justify-center rounded-[6px] border-[2.5px] border-[#C43670] peer-focus-visible:outline-[3px] peer-focus-visible:outline-offset-2 peer-focus-visible:outline-[#6B1B3D] ${
+                    stripExif ? 'bg-[#F3CC97]' : 'bg-[#FBF4EB]'
+                  }`}
+                >
+                  {stripExif ? (
+                    <CheckmarkSvg className="bs-sticker-svg bs-check-wiggle h-3.5 w-3.5" />
+                  ) : null}
+                </span>
+                <span>Remove location (GPS) &amp; camera info</span>
+              </label>
+            </div>
+
+            <div className="flex shrink-0 flex-wrap items-center gap-2">
+              {onDownload ? (
+                <button
+                  type="button"
+                  disabled={isDownloading || isSharing}
+                  onClick={() =>
+                    onDownload(photo, {
+                      version: hasEditedVersion ? downloadVersion : 'original',
+                      stripExif,
+                    })
+                  }
+                  className="bs-press-pill bs-focus inline-flex min-h-11 items-center gap-1.5 rounded-full border-[2.5px] border-[#C43670] bg-[#F3CC97] px-4 py-2 text-xs font-bold text-[#6B1B3D] hover:bg-[#E5B678] disabled:opacity-45"
+                >
+                  <Download className="h-3.5 w-3.5 text-[#6B1B3D]" aria-hidden="true" />
+                  <span>{isDownloading ? 'Downloading…' : 'Download'}</span>
+                </button>
+              ) : null}
+
+              {onShare ? (
+                <button
+                  type="button"
+                  disabled={isDownloading || isSharing}
+                  onClick={() =>
+                    onShare(photo, {
+                      version: hasEditedVersion ? downloadVersion : 'original',
+                      stripExif,
+                    })
+                  }
+                  className="bs-press-pill bs-focus inline-flex min-h-11 items-center gap-1.5 rounded-full border-[2.5px] border-[#C43670] bg-[#FBF4EB] px-4 py-2 text-xs font-bold text-[#6B1B3D] hover:bg-[#F3CC97] disabled:opacity-45"
+                >
+                  <Share2 className="h-3.5 w-3.5 text-[#6B1B3D]" aria-hidden="true" />
+                  <span>{isSharing ? 'Sharing…' : 'Share'}</span>
+                </button>
+              ) : null}
+            </div>
+          </div>
+        ) : null}
       </div>
     </div>
   );
