@@ -1,5 +1,5 @@
 import { UserButton, useAuth } from '@clerk/react';
-import { MAX_BATCH_FILES, TRASH_RETENTION_DAYS } from '@photostudio/shared';
+import { MAX_BATCH_FILES, MAX_UPLOAD_BYTES, TRASH_RETENTION_DAYS } from '@photostudio/shared';
 import { useInfiniteQuery, useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import {
   AlertCircle,
@@ -37,9 +37,11 @@ import {
   AlbumFolderIcon,
   BoothCameraIcon,
   CheckmarkSvg,
+  FloatingPetalsTop,
   FooterTreesLeft,
   PuffyCloud,
   ReadingBunnyScene,
+  SpiralSun,
   SquirrelMascot,
   TrashBinIcon,
   TwinBudsSticker,
@@ -48,12 +50,13 @@ import {
 
 const SEARCH_DEBOUNCE_MS = 250;
 const PHOTO_PAGE_SIZE = 60;
+const MAX_UPLOAD_MB = Math.round(MAX_UPLOAD_BYTES / (1024 * 1024));
 
 const VIEW_TABS = [
-  { id: 'library', label: 'Library', railLabel: 'library', tone: 'blush', path: '/library', icon: VaultFrameIcon },
-  { id: 'albums', label: 'Albums', railLabel: 'albums', tone: 'canvas', path: '/albums', icon: AlbumFolderIcon },
-  { id: 'booth', label: 'Photo Booth', railLabel: 'booth', tone: 'blossom', path: '/booth', icon: BoothCameraIcon },
-  { id: 'trash', label: 'Trash', railLabel: 'trash', tone: 'blush', path: '/trash', icon: TrashBinIcon },
+  { id: 'library', label: 'Library', railLabel: 'library', tone: 'sunset', path: '/library', icon: VaultFrameIcon },
+  { id: 'albums', label: 'Albums', railLabel: 'albums', tone: 'blush', path: '/albums', icon: AlbumFolderIcon },
+  { id: 'booth', label: 'Photo Booth', railLabel: 'booth', tone: 'pink', path: '/booth', icon: BoothCameraIcon },
+  { id: 'trash', label: 'Trash', railLabel: 'trash', tone: 'canvas', path: '/trash', icon: TrashBinIcon },
 ];
 
 const VIEW_PATHS = Object.fromEntries(VIEW_TABS.map((tab) => [tab.id, tab.path]));
@@ -129,6 +132,7 @@ export function HomePage({
   const headerRef = useRef(null);
   const batchBarRef = useRef(null);
   const batchCancelDeleteRef = useRef(null);
+  const batchPermanentDeleteBtnRef = useRef(null);
   const ribbonHeadingRef = useRef(null);
   const postCloseFocusRef = useRef(null);
   const [actionToast, setActionToast] = useState(null);
@@ -1092,8 +1096,14 @@ export function HomePage({
   const effectiveBatchAlbumId = batchAlbumId || albumsList[0]?.id || '';
 
   const ribbonTitle = isTrashView ? 'Trash' : isAlbumsView ? 'Albums' : 'Library';
-  const ribbonWave = isTrashView ? 'sunset' : isAlbumsView ? 'blossom' : 'blush';
-  const showLibraryMascot = !isTrashView && !isAlbumsView && !isBoothView;
+  const ribbonWave = isTrashView ? 'blush' : isAlbumsView ? 'blossom' : 'sunset';
+  const isPlannerDeckView = !isBoothView && !isAlbumsView;
+  const showLibraryMascot = isPlannerDeckView && !isTrashView;
+  const containerWidthClass = isBoothView ? 'mx-auto max-w-7xl' : 'bs-planner-inner';
+  const totalPages = Math.max(1, Math.ceil(totalPhotos / PHOTO_PAGE_SIZE));
+  const loadedPages = Math.min(totalPages, Math.max(1, Math.ceil(visiblePhotos.length / PHOTO_PAGE_SIZE)));
+  const visibleDotCount = Math.min(totalPages, 8);
+  const activeDotCount = Math.min(visibleDotCount, Math.max(1, Math.round((loadedPages / totalPages) * visibleDotCount)));
 
   return (
     <div
@@ -1149,19 +1159,22 @@ export function HomePage({
 
       <div className="bs-canvas">
         <header ref={headerRef} className="bs-header">
-          <div className="mx-auto flex max-w-7xl flex-nowrap items-center justify-between gap-2 px-3 py-2.5 sm:gap-4 sm:px-6 sm:py-3">
-            <h1 className="bs-font-display min-w-0 shrink truncate text-base font-bold tracking-tight text-[#C43670] sm:text-2xl">
+          <div className={`${containerWidthClass} flex flex-nowrap items-center justify-between gap-2 px-3 py-2 sm:gap-4 sm:px-6 sm:py-2.5`}>
+            <h1 className="bs-font-display min-w-0 shrink truncate text-xl font-bold tracking-tight text-[#C43670] sm:text-2xl">
               PhotoStudio
             </h1>
 
-            <div className="flex min-w-0 items-center gap-1.5 sm:gap-3">
-              <QuotaBadge
-                user={user}
-                isLoading={isMeLoading}
-                isError={isMeError}
-                onRetry={onRetryMe}
-              />
-              <div className="shrink-0">
+            <div className="flex min-w-0 items-center gap-2 sm:gap-3">
+              {!isPlannerDeckView ? (
+                <QuotaBadge
+                  user={user}
+                  isLoading={isMeLoading}
+                  isError={isMeError}
+                  onRetry={onRetryMe}
+                  variant="inline"
+                />
+              ) : null}
+              <div className="inline-flex min-h-11 min-w-11 shrink-0 items-center justify-center">
                 <UserButton />
               </div>
             </div>
@@ -1169,7 +1182,7 @@ export function HomePage({
         </header>
 
         <main
-          className={`mx-auto w-full max-w-7xl flex-1 px-3 sm:px-6 ${isBoothView
+          className={`${containerWidthClass} w-full flex-1 px-3 sm:px-6 ${isBoothView
             ? 'space-y-3 py-3 sm:space-y-4 sm:py-4'
             : 'space-y-4 py-4 sm:space-y-5 sm:py-6'
             } ${isSelectionBarOpen ? 'bs-main-with-batch' : ''}`}
@@ -1177,150 +1190,169 @@ export function HomePage({
           {!isBoothView ? (
             <div
               ref={toolbarShellRef}
-              className={`relative z-[25] ${showLibraryMascot ? 'sm:mt-6' : ''}`}
+              className={`relative ${visibleShelfPanel ? 'z-[35]' : 'z-10'} ${
+                isPlannerDeckView ? 'mt-5 sm:mt-11 md:mt-14' : ''
+              }`}
             >
-              <div className="bs-ribbon" data-wave={ribbonWave}>
-                <span className="bs-ribbon-wave" aria-hidden="true" />
-                {showLibraryMascot ? (
-                  <SquirrelMascot
-                    className="bs-sticker-svg bs-ribbon-mascot hidden sm:block"
+              <div className={isPlannerDeckView ? 'bs-planner-deck' : ''}>
+                <div
+                  className="bs-ribbon"
+                  data-wave={ribbonWave}
+                  data-compact={isAlbumsView ? 'true' : undefined}
+                >
+                  <span className="bs-ribbon-wave" aria-hidden="true" />
+                  {showLibraryMascot ? (
+                    <>
+                      <SquirrelMascot className="bs-ribbon-mascot" />
+                      <TwinBudsSticker className="bs-sticker-svg bs-ribbon-buds hidden sm:block" />
+                      <FloatingPetalsTop className="bs-sticker-svg bs-ribbon-petals hidden sm:block" />
+                      <SpiralSun className="bs-sticker-svg bs-ribbon-sun hidden lg:block" />
+                    </>
+                  ) : isTrashView ? (
+                    <TwinBudsSticker className="bs-sticker-svg bs-ribbon-buds hidden sm:block" />
+                  ) : null}
+
+                  <div className="flex min-w-0 flex-wrap items-center gap-2">
+                    {isAlbumsView ? (
+                      <span className="bs-font-display truncate text-lg font-semibold text-[#6B1B3D] sm:text-xl">
+                        {ribbonTitle}
+                      </span>
+                    ) : (
+                      <h2
+                        ref={ribbonHeadingRef}
+                        tabIndex={-1}
+                        className="bs-font-display truncate text-lg font-bold text-[#6B1B3D] focus:outline-none sm:text-[1.375rem]"
+                      >
+                        {ribbonTitle}
+                      </h2>
+                    )}
+                    <span
+                      className="inline-flex h-7 min-w-7 shrink-0 items-center justify-center rounded-full border-[2.5px] border-[#C43670] bg-[#FBF4EB] px-2.5 text-xs font-bold tabular-nums text-[#6B1B3D]"
+                      aria-live="polite"
+                      title={toolbarCountLabel}
+                    >
+                      <span aria-hidden="true" className="sm:hidden">
+                        {formatCompactCountBadge(toolbarCountLabel)}
+                      </span>
+                      <span className="sr-only sm:not-sr-only">{toolbarCountLabel}</span>
+                    </span>
+                    {isPhotosUpdating ? (
+                      <span
+                        role="status"
+                        aria-live="polite"
+                        className="inline-flex items-center rounded-full border-[2.5px] border-[#C43670] bg-[#F3CC97] px-2.5 py-0.5 text-xs font-bold text-[#6B1B3D]"
+                      >
+                        Updating…
+                      </span>
+                    ) : null}
+                  </div>
+
+                  <div className="bs-ribbon-actions flex flex-wrap items-center gap-2">
+                    {!isAlbumsView && visiblePhotos.length > 0 ? (
+                      <button
+                        type="button"
+                        aria-label={isSelecting ? 'Done' : 'Select'}
+                        title={isSelecting ? 'Done' : 'Select'}
+                        aria-pressed={isSelecting}
+                        data-kind="select"
+                        data-active={isSelecting ? 'true' : 'false'}
+                        onClick={() => {
+                          if (isSelecting) {
+                            resetSelectionMode();
+                          } else {
+                            setIsSelecting(true);
+                          }
+                        }}
+                        className="bs-action-btn bs-press bs-focus"
+                      >
+                        <CheckSquare className="h-4 w-4 shrink-0" aria-hidden="true" />
+                        <span aria-hidden="true">
+                          {isSelecting ? 'done' : 'select'}
+                        </span>
+                      </button>
+                    ) : null}
+
+                    {!isAlbumsView ? (
+                      <button
+                        ref={filterTriggerRef}
+                        type="button"
+                        aria-label={
+                          activeFilterChips.length > 0
+                            ? `Search & Filter (${activeFilterChips.length})`
+                            : 'Search & Filter'
+                        }
+                        title={
+                          activeFilterChips.length > 0
+                            ? `Search & Filter (${activeFilterChips.length})`
+                            : 'Search & Filter'
+                        }
+                        aria-expanded={activeShelfPanel === 'filters'}
+                        aria-controls="gallery-shelf-panel"
+                        data-active={
+                          activeShelfPanel === 'filters' || activeFilterChips.length > 0
+                            ? 'true'
+                            : 'false'
+                        }
+                        onClick={() => handleTogglePanel('filters')}
+                        className="bs-action-btn bs-press bs-focus"
+                      >
+                        <SlidersHorizontal className="h-4 w-4 shrink-0" aria-hidden="true" />
+                        <span aria-hidden="true">filter</span>
+                        {activeFilterChips.length > 0 ? (
+                          <span
+                            aria-hidden="true"
+                            className="absolute -top-2 -right-2 inline-flex h-5 min-w-5 items-center justify-center rounded-full border-[2.5px] border-[#C43670] bg-[#F3CC97] px-1 text-xs font-extrabold leading-none tabular-nums text-[#6B1B3D]"
+                          >
+                            {activeFilterChips.length}
+                          </span>
+                        ) : null}
+                      </button>
+                    ) : null}
+
+                    {!isTrashView ? (
+                      <button
+                        ref={uploadTriggerRef}
+                        type="button"
+                        aria-label="Upload"
+                        title="Upload"
+                        aria-expanded={activeShelfPanel === 'upload'}
+                        aria-controls="gallery-shelf-panel"
+                        data-kind="upload"
+                        data-active={activeShelfPanel === 'upload' ? 'true' : 'false'}
+                        onClick={() => handleTogglePanel('upload')}
+                        className="bs-action-btn bs-press-pill bs-focus"
+                      >
+                        <Upload className="h-4 w-4 shrink-0" aria-hidden="true" />
+                        <span aria-hidden="true">upload</span>
+                        {activeShelfPanel !== 'upload' && uploadQueue.isUploading ? (
+                          <span
+                            aria-hidden="true"
+                            className="absolute -top-2 -right-2 inline-flex h-5 min-w-5 items-center justify-center rounded-full border-[2.5px] border-[#C43670] bg-[#F3CC97] px-1.5 text-xs font-extrabold leading-none tabular-nums text-[#6B1B3D]"
+                          >
+                            {uploadQueue.completedCount}/{uploadQueue.items.length}
+                          </span>
+                        ) : activeShelfPanel !== 'upload' && hasUnreadUploadOutcome && hasUploadProblem ? (
+                          <span
+                            aria-hidden="true"
+                            className="absolute -top-2 -right-2 inline-flex h-5 min-w-5 items-center justify-center rounded-full border-[2.5px] border-[#C43670] bg-[#F9C6D8] px-1 text-xs font-extrabold leading-none tabular-nums text-[#6B1B3D]"
+                          >
+                            {uploadQueue.failedCount > 0 ? uploadQueue.failedCount : '!'}
+                          </span>
+                        ) : null}
+                      </button>
+                    ) : null}
+                  </div>
+                </div>
+
+                {isPlannerDeckView ? (
+                  <QuotaBadge
+                    user={user}
+                    isLoading={isMeLoading}
+                    isError={isMeError}
+                    onRetry={onRetryMe}
+                    variant="deck"
                   />
                 ) : null}
-
-                <div className="flex min-w-0 items-center gap-2.5">
-                  {isAlbumsView ? (
-                    <span className="bs-font-display truncate text-lg font-bold text-[#6B1B3D] sm:text-xl">
-                      {ribbonTitle}
-                    </span>
-                  ) : (
-                    <h2
-                      ref={ribbonHeadingRef}
-                      tabIndex={-1}
-                      className="bs-font-display truncate text-lg font-bold text-[#6B1B3D] focus:outline-none sm:text-xl"
-                    >
-                      {ribbonTitle}
-                    </h2>
-                  )}
-                  <span
-                    className="inline-flex h-7 min-w-7 shrink-0 items-center justify-center rounded-full border-2 border-[#C43670] bg-[#FBF4EB] px-2.5 text-xs font-bold tabular-nums text-[#6B1B3D]"
-                    aria-live="polite"
-                    title={toolbarCountLabel}
-                  >
-                    <span aria-hidden="true" className="sm:hidden">
-                      {formatCompactCountBadge(toolbarCountLabel)}
-                    </span>
-                    <span className="sr-only sm:not-sr-only">{toolbarCountLabel}</span>
-                  </span>
-                  {isPhotosUpdating ? (
-                    <span
-                      role="status"
-                      aria-live="polite"
-                      className="inline-flex items-center rounded-full border-2 border-[#C43670] bg-[#F3CC97] px-2 py-0.5 text-xs font-bold text-[#6B1B3D]"
-                    >
-                      Updating…
-                    </span>
-                  ) : null}
-                </div>
-
-                <div className="flex shrink-0 items-center gap-2">
-                  {!isAlbumsView && visiblePhotos.length > 0 ? (
-                    <button
-                      type="button"
-                      aria-label={isSelecting ? 'Done' : 'Select'}
-                      title={isSelecting ? 'Done' : 'Select'}
-                      aria-pressed={isSelecting}
-                      data-kind="select"
-                      data-active={isSelecting ? 'true' : 'false'}
-                      onClick={() => {
-                        if (isSelecting) {
-                          resetSelectionMode();
-                        } else {
-                          setIsSelecting(true);
-                        }
-                      }}
-                      className="bs-action-btn bs-press bs-focus"
-                    >
-                      <CheckSquare className="h-4 w-4" aria-hidden="true" />
-                      <span aria-hidden="true" className="hidden sm:inline">
-                        {isSelecting ? 'Done' : 'Select'}
-                      </span>
-                    </button>
-                  ) : null}
-
-                  {!isAlbumsView ? (
-                    <button
-                      ref={filterTriggerRef}
-                      type="button"
-                      aria-label={
-                        activeFilterChips.length > 0
-                          ? `Search & Filter (${activeFilterChips.length})`
-                          : 'Search & Filter'
-                      }
-                      title={
-                        activeFilterChips.length > 0
-                          ? `Search & Filter (${activeFilterChips.length})`
-                          : 'Search & Filter'
-                      }
-                      aria-expanded={activeShelfPanel === 'filters'}
-                      aria-controls="gallery-shelf-panel"
-                      data-active={
-                        activeShelfPanel === 'filters' || activeFilterChips.length > 0
-                          ? 'true'
-                          : 'false'
-                      }
-                      onClick={() => handleTogglePanel('filters')}
-                      className="bs-action-btn bs-press bs-focus"
-                    >
-                      <SlidersHorizontal className="h-4 w-4" aria-hidden="true" />
-                      <span aria-hidden="true" className="hidden sm:inline">
-                        Filter
-                      </span>
-                      {activeFilterChips.length > 0 ? (
-                        <span
-                          aria-hidden="true"
-                          className="absolute -top-2 -right-2 inline-flex h-5 min-w-5 items-center justify-center rounded-full border-2 border-[#C43670] bg-[#F3CC97] px-1 text-xs font-extrabold leading-none tabular-nums text-[#6B1B3D]"
-                        >
-                          {activeFilterChips.length}
-                        </span>
-                      ) : null}
-                    </button>
-                  ) : null}
-
-                  {!isTrashView ? (
-                    <button
-                      ref={uploadTriggerRef}
-                      type="button"
-                      aria-label="Upload"
-                      title="Upload"
-                      aria-expanded={activeShelfPanel === 'upload'}
-                      aria-controls="gallery-shelf-panel"
-                      data-kind="upload"
-                      data-active={activeShelfPanel === 'upload' ? 'true' : 'false'}
-                      onClick={() => handleTogglePanel('upload')}
-                      className="bs-action-btn bs-press-pill bs-focus"
-                    >
-                      <Upload className="h-4 w-4" aria-hidden="true" />
-                      <span aria-hidden="true" className="hidden sm:inline">
-                        Upload
-                      </span>
-                      {activeShelfPanel !== 'upload' && uploadQueue.isUploading ? (
-                        <span
-                          aria-hidden="true"
-                          className="absolute -top-2 -right-2 inline-flex h-5 min-w-5 items-center justify-center rounded-full border-2 border-[#C43670] bg-[#F3CC97] px-1.5 text-xs font-extrabold leading-none tabular-nums text-[#6B1B3D]"
-                        >
-                          {uploadQueue.completedCount}/{uploadQueue.items.length}
-                        </span>
-                      ) : activeShelfPanel !== 'upload' && hasUnreadUploadOutcome && hasUploadProblem ? (
-                        <span
-                          aria-hidden="true"
-                          className="absolute -top-2 -right-2 inline-flex h-5 min-w-5 items-center justify-center rounded-full border-2 border-[#C43670] bg-[#F9C6D8] px-1 text-xs font-extrabold leading-none tabular-nums text-[#6B1B3D]"
-                        >
-                          {uploadQueue.failedCount > 0 ? uploadQueue.failedCount : '!'}
-                        </span>
-                      ) : null}
-                    </button>
-                  ) : null}
-                </div>
               </div>
 
               {visibleShelfPanel ? (
@@ -1398,7 +1430,7 @@ export function HomePage({
                   <button
                     type="button"
                     onClick={() => openShelfPanel('upload')}
-                    className="bs-press bs-focus min-h-11 rounded-full border-2 border-[#C43670] bg-[#FBF4EB] px-3.5 py-1.5 text-xs font-bold text-[#6B1B3D] hover:bg-[#FBD9E5]"
+                    className="bs-press bs-focus min-h-11 rounded-full border-[2.5px] border-[#C43670] bg-[#FBF4EB] px-3.5 py-1.5 text-xs font-bold text-[#6B1B3D] hover:bg-[#FBD9E5]"
                   >
                     View queue
                   </button>
@@ -1406,7 +1438,7 @@ export function HomePage({
                 <button
                   type="button"
                   onClick={uploadQueue.handleCancelUpload}
-                  className="bs-press bs-focus min-h-11 rounded-full border-2 border-[#C43670] bg-[#9B2656] px-3.5 py-1.5 text-xs font-bold text-[#FBF4EB] hover:bg-[#C43670]"
+                  className="bs-press bs-focus min-h-11 rounded-full border-[2.5px] border-[#C43670] bg-[#9B2656] px-3.5 py-1.5 text-xs font-bold text-[#FBF4EB] hover:bg-[#C43670]"
                 >
                   Cancel upload
                 </button>
@@ -1442,7 +1474,7 @@ export function HomePage({
                   <button
                     type="button"
                     onClick={uploadQueue.handleRetryFailed}
-                    className="bs-press bs-focus min-h-11 rounded-full border-2 border-[#C43670] bg-[#FBF4EB] px-3.5 py-1.5 text-xs font-bold text-[#6B1B3D] hover:bg-[#F3CC97]"
+                    className="bs-press bs-focus min-h-11 rounded-full border-[2.5px] border-[#C43670] bg-[#FBF4EB] px-3.5 py-1.5 text-xs font-bold text-[#6B1B3D] hover:bg-[#F3CC97]"
                   >
                     Retry Failed ({uploadQueue.retryableCount})
                   </button>
@@ -1451,7 +1483,7 @@ export function HomePage({
                   <button
                     type="button"
                     onClick={() => handleSelectView('trash')}
-                    className="bs-press bs-focus min-h-11 rounded-full border-2 border-[#C43670] bg-[#FBF4EB] px-3.5 py-1.5 text-xs font-bold text-[#6B1B3D] hover:bg-[#F3CC97]"
+                    className="bs-press bs-focus min-h-11 rounded-full border-[2.5px] border-[#C43670] bg-[#FBF4EB] px-3.5 py-1.5 text-xs font-bold text-[#6B1B3D] hover:bg-[#F3CC97]"
                   >
                     View Trash
                   </button>
@@ -1460,7 +1492,7 @@ export function HomePage({
                   <button
                     type="button"
                     onClick={() => openShelfPanel('upload')}
-                    className="bs-press bs-focus min-h-11 rounded-full border-2 border-[#C43670] bg-[#FBF4EB] px-3.5 py-1.5 text-xs font-bold text-[#6B1B3D] hover:bg-[#FBD9E5]"
+                    className="bs-press bs-focus min-h-11 rounded-full border-[2.5px] border-[#C43670] bg-[#FBF4EB] px-3.5 py-1.5 text-xs font-bold text-[#6B1B3D] hover:bg-[#FBD9E5]"
                   >
                     View queue
                   </button>
@@ -1469,7 +1501,7 @@ export function HomePage({
                   type="button"
                   aria-label="Dismiss upload summary"
                   onClick={() => setDismissedUploadRunId(uploadQueue.batchRunId)}
-                  className="bs-press bs-focus inline-flex min-h-11 min-w-11 items-center justify-center rounded-full border-2 border-[#C43670] bg-[#FBF4EB] text-[#6B1B3D] hover:bg-[#FBD9E5]"
+                  className="bs-press bs-focus inline-flex min-h-11 min-w-11 items-center justify-center rounded-full border-[2.5px] border-[#C43670] bg-[#FBF4EB] text-[#6B1B3D] hover:bg-[#FBD9E5]"
                 >
                   <X className="h-3.5 w-3.5" aria-hidden="true" />
                 </button>
@@ -1525,7 +1557,7 @@ export function HomePage({
                     type="button"
                     disabled={undoTrashMutation.isPending}
                     onClick={() => undoTrashMutation.mutate(actionToast.undoPhotoIds)}
-                    className="bs-press bs-focus inline-flex min-h-11 items-center gap-1.5 rounded-full border-2 border-[#C43670] bg-[#F3CC97] px-3.5 py-1.5 text-xs font-bold text-[#6B1B3D] hover:bg-[#E5B678] disabled:opacity-45"
+                    className="bs-press bs-focus inline-flex min-h-11 items-center gap-1.5 rounded-full border-[2.5px] border-[#C43670] bg-[#F3CC97] px-3.5 py-1.5 text-xs font-bold text-[#6B1B3D] hover:bg-[#E5B678] disabled:opacity-45"
                   >
                     <RotateCcw className="h-3.5 w-3.5" aria-hidden="true" />
                     <span>{undoTrashMutation.isPending ? 'Restoring…' : 'Undo'}</span>
@@ -1535,7 +1567,7 @@ export function HomePage({
                   type="button"
                   aria-label="Dismiss notice"
                   onClick={() => setActionToast(null)}
-                  className="bs-press bs-focus inline-flex min-h-11 min-w-11 items-center justify-center rounded-full border-2 border-[#C43670] bg-[#FBF4EB] text-[#6B1B3D] hover:bg-[#F3CC97]"
+                  className="bs-press bs-focus inline-flex min-h-11 min-w-11 items-center justify-center rounded-full border-[2.5px] border-[#C43670] bg-[#FBF4EB] text-[#6B1B3D] hover:bg-[#F3CC97]"
                 >
                   <X className="h-3.5 w-3.5" aria-hidden="true" />
                 </button>
@@ -1557,15 +1589,15 @@ export function HomePage({
               ref={batchBarRef}
               role="region"
               aria-label="Batch selection actions"
-              className="fixed right-0 bottom-0 left-[var(--rail-width)] z-30 max-h-[48dvh] space-y-2 overflow-y-auto border-t-[2.5px] border-[#C43670] bg-[#FBD9E5] px-3 pt-2.5 pb-[max(0.75rem,env(safe-area-inset-bottom))] text-xs text-[#6B1B3D] md:static md:max-h-none md:overflow-visible md:rounded-[22px] md:border-[2.5px] md:border-[#C43670] md:px-4 md:py-3"
+              className="fixed right-0 bottom-0 left-[var(--rail-width)] z-30 max-h-[56dvh] space-y-2.5 overflow-y-auto border-t-[2.5px] border-[#C43670] bg-[#FBD9E5] px-3 pb-[max(0.75rem,env(safe-area-inset-bottom))] text-xs text-[#6B1B3D] md:static md:max-h-none md:overflow-visible md:rounded-[22px] md:border-[2.5px] md:border-[#C43670] md:px-4 md:py-3"
             >
-              <div className="mx-auto flex max-w-7xl flex-col gap-2.5 md:flex-row md:flex-wrap md:items-center md:justify-between">
-                <div className="flex flex-wrap items-center justify-between gap-2 md:justify-start">
-                  <span className="rounded-full border-2 border-[#C43670] bg-[#FBF4EB] px-3 py-1 font-bold tabular-nums text-[#6B1B3D]">
+              <div className="flex flex-col gap-2.5">
+                <div className="sticky top-0 z-10 -mx-3 flex flex-wrap items-center justify-between gap-2 border-b-[2.5px] border-[#C43670] bg-[#F3CC97] px-3 py-2 md:static md:mx-0 md:border-b-0 md:bg-transparent md:p-0">
+                  <span className="rounded-full border-[2.5px] border-[#C43670] bg-[#FBF4EB] px-3 py-1 font-bold tabular-nums text-[#6B1B3D]">
                     {selectedPhotoIds.length} / {MAX_BATCH_FILES} selected
                   </span>
 
-                  <div className="flex flex-wrap items-center gap-2">
+                  <div className="bs-ribbon-actions flex flex-wrap items-center gap-2">
                     <button
                       type="button"
                       disabled={isBatchBusy}
@@ -1595,7 +1627,7 @@ export function HomePage({
                   </div>
                 </div>
 
-                <div className="flex flex-wrap items-center gap-2">
+                <div className="flex flex-wrap items-center gap-2 md:border-t-[2.5px] md:border-dashed md:border-[#C43670]/60 md:pt-2.5">
                   {isTrashView ? (
                     <>
                       <button
@@ -1611,7 +1643,7 @@ export function HomePage({
                       </button>
 
                       {confirmBatchPermanentDelete && selectedPhotoIds.length > 0 ? (
-                        <div className="flex flex-wrap items-center gap-2">
+                        <div className="bs-ribbon-actions flex flex-wrap items-center gap-2">
                           <span className="text-xs font-bold tabular-nums text-[#6B1B3D]">
                             Cannot be undone — delete {selectedPhotoIds.length} forever
                             {selectedTotalBytes > 0 ? ` (frees ${formatBytes(selectedTotalBytes)})` : ''}?
@@ -1620,7 +1652,12 @@ export function HomePage({
                             ref={batchCancelDeleteRef}
                             type="button"
                             disabled={isBatchBusy}
-                            onClick={() => setConfirmBatchPermanentDelete(false)}
+                            onClick={() => {
+                              setConfirmBatchPermanentDelete(false);
+                              window.requestAnimationFrame(() => {
+                                batchPermanentDeleteBtnRef.current?.focus?.();
+                              });
+                            }}
                             className="bs-press bs-focus min-h-11 rounded-[16px] border-[2.5px] border-[#C43670] bg-[#FBF4EB] px-3 py-2 font-bold text-[#6B1B3D] hover:bg-[#F9C6D8] disabled:opacity-45"
                           >
                             Cancel
@@ -1641,6 +1678,7 @@ export function HomePage({
                         </div>
                       ) : (
                         <button
+                          ref={batchPermanentDeleteBtnRef}
                           type="button"
                           disabled={selectedPhotoIds.length === 0 || isBatchBusy}
                           onClick={() => setConfirmBatchPermanentDelete(true)}
@@ -1688,21 +1726,21 @@ export function HomePage({
                           </button>
                         </div>
                       ) : confirmLeaveForAlbum ? (
-                        <div className="flex flex-wrap items-center gap-1.5 rounded-[16px] border-2 border-[#C43670] bg-[#F3CC97] px-2.5 py-1">
+                        <div className="flex flex-wrap items-center gap-1.5 rounded-[16px] border-[2.5px] border-[#C43670] bg-[#F3CC97] px-2.5 py-1">
                           <span className="font-bold text-[#6B1B3D]">
                             Leave and clear {selectedPhotoIds.length} selected?
                           </span>
                           <button
                             type="button"
                             onClick={() => setConfirmLeaveForAlbum(false)}
-                            className="bs-press bs-focus min-h-11 rounded-full border-2 border-[#C43670] bg-[#FBF4EB] px-3 py-1 font-bold text-[#6B1B3D]"
+                            className="bs-press bs-focus min-h-11 rounded-full border-[2.5px] border-[#C43670] bg-[#FBF4EB] px-3 py-1 font-bold text-[#6B1B3D]"
                           >
                             Cancel
                           </button>
                           <button
                             type="button"
                             onClick={() => handleSelectView('albums')}
-                            className="bs-press bs-focus min-h-11 rounded-full border-2 border-[#C43670] bg-[#C43670] px-3 py-1 font-bold text-[#FBF4EB]"
+                            className="bs-press bs-focus min-h-11 rounded-full border-[2.5px] border-[#C43670] bg-[#C43670] px-3 py-1 font-bold text-[#FBF4EB]"
                           >
                             Open Albums
                           </button>
@@ -1724,10 +1762,10 @@ export function HomePage({
                         </button>
                       )}
 
-                      <div className="flex flex-wrap items-center gap-2 rounded-[16px] border-2 border-[#C43670] bg-[#FBF4EB] p-1">
+                      <div className="flex flex-wrap items-center gap-2 rounded-[16px] border-[2.5px] border-[#C43670] bg-[#FBF4EB] p-1.5">
                         <label
                           title="Strips GPS and camera info from exported ZIP copies only; vault originals stay unchanged."
-                          className="inline-flex min-h-11 cursor-pointer items-center gap-2 rounded-[12px] px-2.5 py-1.5 font-bold text-[#6B1B3D]"
+                          className="inline-flex min-h-11 cursor-pointer items-center gap-2 rounded-[12px] px-2 py-1 font-bold text-[#6B1B3D]"
                         >
                           <input
                             type="checkbox"
@@ -1746,7 +1784,10 @@ export function HomePage({
                               <CheckmarkSvg className="bs-sticker-svg bs-check-wiggle h-3.5 w-3.5" />
                             ) : null}
                           </span>
-                          <span>Remove location (GPS) &amp; camera info</span>
+                          <span className="leading-tight">
+                            Remove location (GPS) &amp; camera info{' '}
+                            <span className="font-semibold text-[#9B2656]">(ZIP only)</span>
+                          </span>
                         </label>
 
                         <button
@@ -1931,7 +1972,7 @@ export function HomePage({
                       type="button"
                       disabled={photosQuery.isFetching}
                       onClick={() => photosQuery.refetch()}
-                      className="bs-press bs-focus min-h-11 shrink-0 rounded-full border-2 border-[#C43670] bg-[#FBF4EB] px-3.5 py-1.5 text-xs font-bold text-[#6B1B3D] hover:bg-[#F3CC97] disabled:opacity-45"
+                      className="bs-press bs-focus min-h-11 shrink-0 rounded-full border-[2.5px] border-[#C43670] bg-[#FBF4EB] px-3.5 py-1.5 text-xs font-bold text-[#6B1B3D] hover:bg-[#F3CC97] disabled:opacity-45"
                     >
                       Retry
                     </button>
@@ -1956,11 +1997,22 @@ export function HomePage({
 
                 {visiblePhotos.length > 0 &&
                 (photosQuery.hasNextPage || photosQuery.isFetchNextPageError) ? (
-                  <div className="flex flex-col items-center justify-center gap-2.5 rounded-[22px] border-[2.5px] border-[#C43670] bg-[#FBD9E5] px-4 py-4 text-center sm:flex-row sm:justify-between">
-                    <p className="text-xs font-bold tabular-nums text-[#6B1B3D]">
-                      Showing {visiblePhotos.length} of {totalPhotos}{' '}
-                      {totalPhotos === 1 ? 'photo' : 'photos'}
-                    </p>
+                  <div className="flex flex-col items-center justify-center gap-3 rounded-[22px] border-[2.5px] border-[#C43670] bg-[#FBD9E5] px-4 py-4 text-center sm:flex-row sm:justify-between">
+                    <div className="flex flex-col items-center gap-1.5 sm:flex-row sm:gap-3">
+                      <div className="flex items-center gap-1.5" aria-hidden="true">
+                        {Array.from({ length: visibleDotCount }, (_, index) => (
+                          <span
+                            key={index}
+                            className="bs-page-dot"
+                            data-active={index < activeDotCount ? 'true' : 'false'}
+                          />
+                        ))}
+                      </div>
+                      <p className="text-xs font-bold tabular-nums text-[#6B1B3D]">
+                        Showing {visiblePhotos.length} of {totalPhotos}{' '}
+                        {totalPhotos === 1 ? 'photo' : 'photos'}
+                      </p>
+                    </div>
                     <div className="flex flex-wrap items-center justify-center gap-2">
                       {photosQuery.isFetchNextPageError ? (
                         <span role="alert" className="text-xs font-bold text-[#6B1B3D]">
@@ -1988,15 +2040,23 @@ export function HomePage({
         </main>
 
         {!isBoothView && !isAlbumsView ? (
-          <div className={`bs-footer ${isSelectionBarOpen ? 'hidden md:block' : ''}`} aria-hidden="true">
-            <div className="bs-footer-scene">
+          <footer className={`bs-footer ${isSelectionBarOpen ? 'hidden md:block' : ''}`}>
+            <div className="bs-footer-scene" aria-hidden="true">
               <FooterTreesLeft className="bs-sticker-svg bs-footer-trees" />
-              <PuffyCloud className="bs-sticker-svg bs-footer-cloud" />
+              <PuffyCloud className="bs-sticker-svg bs-footer-cloud bs-footer-cloud-a" />
+              <PuffyCloud className="bs-sticker-svg bs-footer-cloud bs-footer-cloud-b" />
               <TwinBudsSticker className="bs-sticker-svg bs-footer-buds" />
-              <ReadingBunnyScene className="bs-sticker-svg bs-footer-bunny" />
+              {!(visiblePhotos.length === 0 && !isFiltered && !isTrashView && !photosQuery.isLoading && !photosQuery.error) ? (
+                <ReadingBunnyScene className="bs-sticker-svg bs-footer-bunny" />
+              ) : null}
             </div>
-            <div className="bs-footer-ground" />
-          </div>
+            <div className="bs-footer-ground">
+              <div className="bs-planner-inner flex flex-wrap items-center justify-between gap-2 px-2 text-xs font-semibold text-[#6B1B3D] sm:px-5">
+                <span>PhotoStudio · private 5 GB vault</span>
+                <span>GPS stripped on export · 30-day trash</span>
+              </div>
+            </div>
+          </footer>
         ) : null}
       </div>
 
@@ -2027,7 +2087,7 @@ export function HomePage({
                 : 'Drop photos anywhere to upload'}
             </p>
             <p className="text-xs font-semibold text-[#6B1B3D]">
-              JPEG, PNG, WebP, or HEIC · up to {MAX_BATCH_FILES} files, 20 MB each
+              JPEG, PNG, WebP, or HEIC · up to {MAX_BATCH_FILES} files, {MAX_UPLOAD_MB} MB each
             </p>
           </div>
         </div>

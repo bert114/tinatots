@@ -1,6 +1,7 @@
 import { MAX_BATCH_FILES, MAX_UPLOAD_BYTES } from '@photostudio/shared';
 import { AlertCircle, CheckCircle2, FolderPlus, Loader2, RotateCw, Upload, X } from 'lucide-react';
 import { useEffect, useId, useRef, useState } from 'react';
+import { PeekingChecklistCritters } from '../landing/StorybookIllustrations';
 import { usePhotoUploadQueue } from './use-photo-upload-queue';
 
 const MAX_UPLOAD_MB = Math.round(MAX_UPLOAD_BYTES / (1024 * 1024));
@@ -177,7 +178,7 @@ function UploadDropzoneView({
               <button
                 type="button"
                 onClick={onViewTrash}
-                className="bs-press bs-focus min-h-11 rounded-full border-2 border-[#C43670] bg-[#FBF4EB] px-3.5 py-1.5 text-xs font-bold text-[#6B1B3D] hover:bg-[#F3CC97]"
+                className="bs-press bs-focus min-h-11 rounded-full border-[2.5px] border-[#C43670] bg-[#FBF4EB] px-3.5 py-1.5 text-xs font-bold text-[#6B1B3D] hover:bg-[#F3CC97]"
               >
                 View Trash
               </button>
@@ -204,7 +205,7 @@ function UploadDropzoneView({
 
       {items.length > 0 ? (
         <div className="overflow-hidden rounded-[22px] border-[2.5px] border-[#C43670] bg-[#FBF4EB]">
-          <div className="flex flex-wrap items-center justify-between gap-2 border-b-[2.5px] border-[#C43670] bg-[#F9C6D8] px-3.5 py-2">
+          <div className="flex flex-wrap items-center justify-between gap-2 border-b-[2.5px] border-[#C43670] bg-[#F3CC97] px-3.5 py-2">
             <span className="bs-font-display tabular-nums text-sm font-semibold text-[#6B1B3D]">
               Upload queue ({items.length})
               {isUploading ? ` · ${completedCount}/${items.length} ready` : ''}
@@ -263,9 +264,9 @@ function UploadDropzoneView({
                         entry.status === 'done'
                           ? 'shrink-0 text-[#6B1B3D]'
                           : entry.status === 'error'
-                            ? 'rounded-[12px] border-2 border-[#C43670] bg-[#F9C6D8] px-2.5 py-0.5 text-[#6B1B3D]'
+                            ? 'rounded-[12px] border-[2.5px] border-[#C43670] bg-[#F9C6D8] px-2.5 py-0.5 text-[#6B1B3D]'
                             : entry.status === 'cancelled'
-                              ? 'rounded-[12px] border-2 border-[#C43670] bg-[#F3CC97] px-2.5 py-0.5 text-[#6B1B3D]'
+                              ? 'rounded-[12px] border-[2.5px] border-[#C43670] bg-[#F3CC97] px-2.5 py-0.5 text-[#6B1B3D]'
                               : 'shrink-0 text-[#6B1B3D]'
                       }`}
                     >
@@ -282,7 +283,7 @@ function UploadDropzoneView({
                   {showProgressBar ? (
                     <div
                       aria-hidden="true"
-                      className="h-2 w-full overflow-hidden rounded-full border-2 border-[#C43670] bg-[#FBF4EB]"
+                      className="h-2.5 w-full overflow-hidden rounded-full border-[2.5px] border-[#C43670] bg-[#FBF4EB]"
                     >
                       <span
                         className="block h-full bg-[#C43670] transition-[width] duration-150 motion-reduce:transition-none"
@@ -294,6 +295,9 @@ function UploadDropzoneView({
               );
             })}
           </ul>
+          <div className="bs-striped-footer" aria-hidden="true">
+            <PeekingChecklistCritters className="bs-sticker-svg" />
+          </div>
         </div>
       ) : null}
     </section>

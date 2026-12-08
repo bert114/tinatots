@@ -1,14 +1,16 @@
 /* =====================================================================
-   Blossom Storybook workspace shell & Library surface
-   Unifies the authenticated Library page with LandingPage.jsx using
-   design_direction.md tokens, Deep Berry Ink (#6B1B3D) for WCAG 2.1 AA
-   small-text/icon contrast on pastel & pink fills, and @layer components
-   so Tailwind v4 @layer utilities always override cleanly.
+   Blossom Storybook workspace shell & Library desk-planner surface
+   Aligns the authenticated Library with LandingPage.jsx, design_direction.md,
+   and design_direction_visual_guidelines.md:
+   - Universal 2.5px solid Raspberry Rose (#C43670) ink outlines
+   - Deep Berry (#6B1B3D) small text/icons for WCAG 2.1 AA on pastel fills
+   - Never pairs #6B1B3D text with #E06B9A hover fill (kept strictly to icon tile bezels)
+   - Scoped in @layer components so Tailwind v4 @layer utilities win cleanly
    ===================================================================== */
 
 @layer components {
   .blossom-shell {
-    /* 1. Primitive tokens (design_direction.md + DESIGN.md body ink) */
+    /* 1. Primitive tokens (design_direction.md + DESIGN.md accessible body ink) */
     --primitive-champagne: #FBF4EB;
     --primitive-sunset: #F3CC97;
     --primitive-sunset-deep: #E5B678;
@@ -19,6 +21,7 @@
     --primitive-raspberry-rose: #C43670;
     --primitive-raspberry-dark: #9B2656;
     --primitive-berry-ink: #6B1B3D;
+    --primitive-mauve-muted: #9B5672;
 
     --primitive-font-display: 'Fredoka', 'Nunito', 'Quicksand', system-ui, sans-serif;
     --primitive-font-sans: 'Nunito', 'Quicksand', system-ui, sans-serif;
@@ -47,16 +50,19 @@
     --color-ink-primary: var(--primitive-raspberry-rose);
     --color-ink-strong: var(--primitive-raspberry-dark);
     --color-ink-body: var(--primitive-berry-ink);
+    --color-ink-muted: var(--primitive-mauve-muted);
     --color-ink-inverse: var(--primitive-champagne);
     --color-border-ink: var(--primitive-raspberry-rose);
 
     /* 3. Component tokens */
     --card-border: var(--primitive-stroke-ink) solid var(--color-border-ink);
     --card-radius: var(--primitive-radius-lg);
-    --icon-tile-size: 48px;
+    --icon-tile-size: 52px;
     --icon-tile-radius: var(--primitive-radius-md);
-    --rail-width: 72px;
+    --rail-width: 80px;
+    --planner-max-width: 1080px;
     --bs-wave-mask: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 240 44' preserveAspectRatio='none'%3E%3Cpath d='M0 12 C42 2 80 2 120 12 S198 22 240 10 V44 H0 Z'/%3E%3C/svg%3E");
+    --bs-top-wave-mask: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 240 44' preserveAspectRatio='none'%3E%3Cpath d='M0 0 H240 V32 C198 42 160 22 120 32 S42 42 0 30 Z'/%3E%3C/svg%3E");
 
     display: flex;
     min-height: 100vh;
@@ -64,6 +70,7 @@
     background: var(--color-bg-canvas);
     color: var(--color-ink-body);
     font-family: var(--primitive-font-sans);
+    caret-color: var(--color-ink-primary);
   }
 
   .blossom-shell .bs-sticker-svg * {
@@ -79,7 +86,7 @@
     outline-offset: 3px;
   }
 
-  /* Tactile flat sticker spring press (no harsh drop shadows) */
+  /* Tactile flat sticker spring press (zero blurry drop shadows) */
   .bs-press {
     transition:
       transform var(--primitive-duration-fast) var(--primitive-ease-spring),
@@ -106,6 +113,7 @@
 
   /* ---------------------------------------------------------------------
      Persistent asymmetric left navigation rail (Sunset #F3CC97)
+     Matches LandingPage.jsx dimensions (80px mobile / 104px tablet)
      --------------------------------------------------------------------- */
 
   .bs-rail {
@@ -119,10 +127,10 @@
     height: 100dvh;
     flex-direction: column;
     align-items: center;
-    gap: 1.25rem;
+    gap: 1.5rem;
     overflow-y: auto;
     scrollbar-width: none;
-    padding: 0.75rem 0.25rem max(1rem, env(safe-area-inset-bottom));
+    padding: 0.875rem 0.25rem max(1.25rem, env(safe-area-inset-bottom));
     border-right: var(--card-border);
     background: var(--color-bg-rail);
   }
@@ -134,8 +142,8 @@
   .bs-rail-brand {
     display: grid;
     place-items: center;
-    width: 44px;
-    height: 44px;
+    width: 46px;
+    height: 46px;
     flex-shrink: 0;
     border: var(--card-border);
     border-radius: var(--primitive-radius-md);
@@ -154,14 +162,14 @@
     width: 100%;
     flex-direction: column;
     align-items: center;
-    gap: 0.875rem;
+    gap: 1rem;
   }
 
   .bs-rail-tab {
     display: inline-flex;
     flex-direction: column;
     align-items: center;
-    gap: 5px;
+    gap: 6px;
     min-width: 44px;
     min-height: 44px;
     padding: 2px;
@@ -173,8 +181,8 @@
   }
 
   .bs-rail-tile {
-    --tile-fill: var(--color-surface-blush);
-    --tile-fill-hover: var(--color-surface-blossom);
+    --tile-fill: var(--color-surface-warm);
+    --tile-fill-hover: var(--color-accent-warm-hover);
     --tile-inner: var(--color-bg-canvas);
     display: grid;
     place-items: center;
@@ -204,6 +212,12 @@
     --tile-fill-hover: var(--color-accent-primary);
   }
 
+  .bs-rail-tile[data-tone='pink'] {
+    --tile-fill: var(--color-accent-primary);
+    --tile-fill-hover: var(--color-accent-primary-hover);
+    --tile-inner: var(--color-surface-blush);
+  }
+
   .bs-rail-tile[data-tone='canvas'] {
     --tile-fill: var(--color-bg-canvas);
     --tile-fill-hover: var(--color-surface-blush);
@@ -219,21 +233,21 @@
   .bs-rail-tile-inner {
     display: grid;
     place-items: center;
-    width: calc(100% - 10px);
-    height: calc(100% - 10px);
+    width: calc(100% - 12px);
+    height: calc(100% - 12px);
     border-radius: 10px;
     background: var(--tile-inner);
   }
 
   .bs-rail-tile-icon {
-    width: 24px;
-    height: 24px;
+    width: 26px;
+    height: 26px;
   }
 
   .bs-rail-label {
     font-size: 0.75rem;
     font-weight: 700;
-    line-height: 1.15;
+    line-height: 1.2;
     text-align: center;
     color: var(--color-ink-body);
   }
@@ -249,7 +263,7 @@
   }
 
   /* ---------------------------------------------------------------------
-     Right canvas + top header
+     Right canvas + framed desk-planner container (1080px max on desktop)
      --------------------------------------------------------------------- */
 
   .bs-canvas {
@@ -258,6 +272,12 @@
     flex-direction: column;
     min-width: 0;
     background: var(--color-bg-canvas);
+  }
+
+  .bs-planner-inner {
+    width: 100%;
+    max-width: var(--planner-max-width);
+    margin-inline: auto;
   }
 
   .bs-header {
@@ -270,7 +290,7 @@
 
   /* Dynamic clearance on <md so fixed batch bar never hides the last row of photos */
   .bs-main-with-batch {
-    padding-bottom: calc(var(--batch-bar-height, 19rem) + 1.5rem);
+    padding-bottom: calc(var(--batch-bar-height, 20rem) + 1.5rem);
   }
 
   @media (min-width: 768px) {
@@ -303,26 +323,53 @@
   }
 
   /* ---------------------------------------------------------------------
-     Wavy two-tone toolbar card (Library / Trash / Albums header ribbon)
+     Desk-planner two-widget top deck (Library & Trash)
+     Left: Wavy storybook Library card with perched squirrel & buds
+     Right: 4-vertical-bar SegmentedMeter storage card with peeking fox
      --------------------------------------------------------------------- */
 
+  .bs-planner-deck {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr);
+    gap: 0.75rem;
+    align-items: stretch;
+  }
+
+  @media (min-width: 768px) {
+    .bs-planner-deck {
+      grid-template-columns: minmax(0, 1fr) 292px;
+      gap: 1rem;
+    }
+  }
+
   .bs-ribbon {
-    --ribbon-wave: var(--color-surface-blush);
+    --ribbon-wave: var(--color-surface-warm);
     position: relative;
     isolation: isolate;
     display: flex;
-    flex-wrap: wrap;
-    align-items: center;
+    flex-direction: column;
     justify-content: space-between;
     gap: 0.75rem;
+    min-width: 0;
     border: var(--card-border);
     border-radius: var(--card-radius);
     background: var(--color-surface-card);
+    padding: 0.875rem 1rem;
+  }
+
+  .bs-ribbon[data-compact='true'] {
+    flex-direction: row;
+    flex-wrap: wrap;
+    align-items: center;
     padding: 0.75rem 1rem;
   }
 
   .bs-ribbon[data-wave='sunset'] {
     --ribbon-wave: var(--color-surface-warm);
+  }
+
+  .bs-ribbon[data-wave='blush'] {
+    --ribbon-wave: var(--color-surface-blush);
   }
 
   .bs-ribbon[data-wave='blossom'] {
@@ -331,26 +378,219 @@
 
   .bs-ribbon-wave {
     position: absolute;
+    inset: 0 0 auto 0;
+    z-index: -1;
+    height: 48%;
+    overflow: hidden;
+    border-top-left-radius: calc(var(--card-radius) - 2.5px);
+    border-top-right-radius: calc(var(--card-radius) - 2.5px);
+    background: var(--ribbon-wave);
+    -webkit-mask: var(--bs-top-wave-mask) center bottom / 100% 100% no-repeat;
+    mask: var(--bs-top-wave-mask) center bottom / 100% 100% no-repeat;
+    pointer-events: none;
+  }
+
+  .bs-ribbon[data-compact='true'] .bs-ribbon-wave {
+    inset: auto 0 0 0;
+    height: 40%;
+    border-top-left-radius: 0;
+    border-top-right-radius: 0;
+    border-bottom-left-radius: calc(var(--card-radius) - 2.5px);
+    border-bottom-right-radius: calc(var(--card-radius) - 2.5px);
+    -webkit-mask: var(--bs-wave-mask) center top / 100% 100% no-repeat;
+    mask: var(--bs-wave-mask) center top / 100% 100% no-repeat;
+  }
+
+  /* Soft bottom-right sun seal on desktop deck card (400px+ clear of left action buttons) */
+  .bs-ribbon-sun {
+    position: absolute;
+    right: 16px;
+    bottom: 8px;
+    z-index: -1;
+    width: 46px;
+    height: 46px;
+    pointer-events: none;
+  }
+
+  /* Mascots perched optically along top border of Library card (proportional stroke avoids crushing inner paws) */
+  .bs-ribbon-mascot {
+    position: absolute;
+    top: -31px;
+    left: 16px;
+    z-index: 2;
+    width: 64px;
+    pointer-events: none;
+  }
+
+  .bs-ribbon-buds {
+    position: absolute;
+    top: -22px;
+    right: 18px;
+    z-index: 2;
+    width: 42px;
+    pointer-events: none;
+  }
+
+  .bs-ribbon-petals {
+    position: absolute;
+    top: -48px;
+    right: 18px;
+    z-index: 1;
+    width: 48px;
+    pointer-events: none;
+    animation: bs-drift 6.5s ease-in-out infinite alternate;
+  }
+
+  @media (min-width: 640px) {
+    .bs-ribbon {
+      padding: 1rem 1.25rem;
+    }
+
+    .bs-ribbon-mascot {
+      top: -39px;
+      left: 22px;
+      width: 78px;
+    }
+
+    .bs-ribbon-buds {
+      top: -26px;
+      right: 22px;
+      width: 50px;
+    }
+  }
+
+  /* Dedicated storage SegmentedMeter deck card + peeking FoxMascot */
+  .bs-meter-card {
+    --meter-wave: var(--color-surface-blush);
+    position: relative;
+    isolation: isolate;
+    display: flex;
+    flex-direction: column;
+    justify-content: space-between;
+    gap: 0.5rem;
+    min-width: 0;
+    border: var(--card-border);
+    border-radius: var(--card-radius);
+    background: var(--color-surface-card);
+    padding: 0.75rem 1rem;
+  }
+
+  .bs-meter-card[data-tone='warning'] {
+    --meter-wave: var(--color-surface-warm);
+  }
+
+  .bs-meter-card[data-tone='critical'] {
+    --meter-wave: var(--color-surface-blossom);
+  }
+
+  .bs-meter-card-wave {
+    position: absolute;
     inset: auto 0 0 0;
     z-index: -1;
-    height: 36%;
+    height: 44%;
     overflow: hidden;
     border-bottom-left-radius: calc(var(--card-radius) - 2.5px);
     border-bottom-right-radius: calc(var(--card-radius) - 2.5px);
-    background: var(--ribbon-wave);
+    background: var(--meter-wave);
     -webkit-mask: var(--bs-wave-mask) center top / 100% 100% no-repeat;
     mask: var(--bs-wave-mask) center top / 100% 100% no-repeat;
     pointer-events: none;
   }
 
-  /* Mascot perched optically on top-left corner of the Library ribbon */
-  .bs-ribbon-mascot {
+  .bs-meter-fox {
     position: absolute;
-    top: -33px;
-    left: 20px;
+    top: -54px;
+    right: 16px;
     z-index: 2;
-    width: 68px;
+    width: 66px;
     pointer-events: none;
+  }
+
+  /* Vertical 4-capsule SegmentedMeter bars (WCAG 1.4.11 >=3:1 empty vs filled) */
+  .bs-vmeter-track {
+    display: grid;
+    grid-template-columns: repeat(4, minmax(0, 1fr));
+    gap: 6px;
+    height: 48px;
+    padding: 5px;
+    border: var(--card-border);
+    border-radius: 18px;
+    background: var(--color-bg-canvas);
+  }
+
+  .bs-vbar-slot {
+    position: relative;
+    display: flex;
+    align-items: flex-end;
+    height: 100%;
+    overflow: hidden;
+    border-radius: var(--primitive-radius-pill);
+    background: var(--color-bg-canvas);
+    border: 2px dashed var(--color-ink-muted);
+  }
+
+  .bs-vbar-slot[data-filled='true'] {
+    border: var(--card-border);
+  }
+
+  .bs-vbar-fill {
+    position: relative;
+    display: block;
+    width: 100%;
+    transition: height var(--primitive-duration-base) var(--primitive-ease-spring);
+  }
+
+  .bs-vbar-fill[data-partial='true'] {
+    border-top: 2px solid var(--color-border-ink);
+  }
+
+  .bs-vbar-fill::after {
+    content: '';
+    position: absolute;
+    top: 3px;
+    bottom: 4px;
+    left: 24%;
+    width: 22%;
+    border-radius: var(--primitive-radius-pill);
+    background: var(--color-bg-canvas);
+    opacity: 0.55;
+  }
+
+  /* Compact inline horizontal SegmentedMeter (Albums & Booth header) */
+  .bs-quota-bar {
+    position: relative;
+    overflow: hidden;
+    border: 1.5px dashed var(--color-ink-muted);
+    border-radius: var(--primitive-radius-pill);
+    background: var(--color-bg-canvas);
+  }
+
+  .bs-quota-bar[data-filled='true'] {
+    border: 2px solid var(--color-border-ink);
+  }
+
+  .bs-quota-fill {
+    position: relative;
+    display: block;
+    height: 100%;
+    border-radius: var(--primitive-radius-pill);
+    transition: width var(--primitive-duration-base) var(--primitive-ease-spring);
+  }
+
+  .bs-quota-fill[data-partial='true'] {
+    box-shadow: 0 0 0 1.5px var(--color-border-ink);
+  }
+
+  .bs-quota-fill::after {
+    content: '';
+    position: absolute;
+    top: 1px;
+    left: 2px;
+    right: 2px;
+    height: 30%;
+    border-radius: var(--primitive-radius-pill);
+    background: var(--color-bg-canvas);
+    opacity: 0.55;
   }
 
   /* Wavy two-tone empty state card */
@@ -373,7 +613,7 @@
     position: absolute;
     inset: auto 0 0 0;
     z-index: -1;
-    height: 40%;
+    height: 38%;
     background: var(--empty-wave);
     -webkit-mask: var(--bs-wave-mask) center top / 100% 100% no-repeat;
     mask: var(--bs-wave-mask) center top / 100% 100% no-repeat;
@@ -409,8 +649,24 @@
     padding: 0.625rem 1rem;
   }
 
+  /* Striped card peeking footer strip (matches LandingPage StripedChecklist) */
+  .bs-striped-footer {
+    display: flex;
+    align-items: flex-end;
+    justify-content: center;
+    height: 30px;
+    background: var(--color-surface-blush);
+    padding-inline: 0.5rem;
+    pointer-events: none;
+  }
+
+  .bs-striped-footer svg {
+    width: auto;
+    height: 26px;
+  }
+
   /* ---------------------------------------------------------------------
-     Sticker action buttons (Deep Berry #6B1B3D = >=4.67:1 on #F283AF)
+     Sticker action buttons (always WCAG AA >=4.67:1 in default & hover)
      --------------------------------------------------------------------- */
 
   .bs-action-btn {
@@ -418,7 +674,7 @@
     display: inline-flex;
     align-items: center;
     justify-content: center;
-    gap: 0.4rem;
+    gap: 0.375rem;
     min-width: 44px;
     min-height: 44px;
     padding: 0 0.75rem;
@@ -428,6 +684,8 @@
     color: var(--color-ink-body);
     font-size: 0.8125rem;
     font-weight: 700;
+    line-height: 1.1;
+    white-space: nowrap;
     cursor: pointer;
   }
 
@@ -462,6 +720,16 @@
       color: var(--color-ink-body);
     }
 
+    .bs-action-btn[data-active='true']:hover:not(:disabled) {
+      background: var(--color-accent-primary);
+      color: var(--color-ink-body);
+    }
+
+    .bs-action-btn[data-kind='select'][data-active='true']:hover:not(:disabled) {
+      background: var(--color-accent-warm-hover);
+      color: var(--color-ink-body);
+    }
+
     .bs-action-btn[data-kind='upload']:hover:not(:disabled) {
       background: var(--color-ink-strong);
       color: var(--color-ink-inverse);
@@ -469,7 +737,7 @@
   }
 
   /* ---------------------------------------------------------------------
-     Sticker form controls (placeholder #9B2656 @ 1 = 6.86:1 on #FBF4EB)
+     Sticker form controls (placeholder #9B2656 = 6.86:1 on #FBF4EB)
      --------------------------------------------------------------------- */
 
   .bs-input {
@@ -495,39 +763,7 @@
   }
 
   /* ---------------------------------------------------------------------
-     Segmented quota gauge (4 pill bars with flat inner shine)
-     --------------------------------------------------------------------- */
-
-  .bs-quota-bar {
-    position: relative;
-    overflow: hidden;
-    border: 1.5px solid var(--color-border-ink);
-    border-radius: var(--primitive-radius-pill);
-    background: var(--color-bg-canvas);
-  }
-
-  .bs-quota-fill {
-    position: relative;
-    display: block;
-    height: 100%;
-    border-radius: var(--primitive-radius-pill);
-    transition: width var(--primitive-duration-base) var(--primitive-ease-spring);
-  }
-
-  .bs-quota-fill::after {
-    content: '';
-    position: absolute;
-    top: 2px;
-    left: 2px;
-    right: 2px;
-    height: 30%;
-    border-radius: var(--primitive-radius-pill);
-    background: var(--color-bg-canvas);
-    opacity: 0.55;
-  }
-
-  /* ---------------------------------------------------------------------
-     Sticker Photo Card + checkbox wiggle
+     Sticker Photo Card + checkbox wiggle + pagination dots
      --------------------------------------------------------------------- */
 
   .bs-photo-card {
@@ -567,18 +803,31 @@
     animation: bs-check-pop 320ms var(--primitive-ease-spring) both;
   }
 
+  .bs-page-dot {
+    display: inline-block;
+    width: 10px;
+    height: 10px;
+    border: var(--card-border);
+    border-radius: var(--primitive-radius-pill);
+    background: var(--color-surface-warm);
+  }
+
+  .bs-page-dot[data-active='true'] {
+    background: var(--color-ink-primary);
+  }
+
   /* ---------------------------------------------------------------------
-     Compact scenic ground footer (Library / Trash visual anchor)
+     Grounded scenic footer (matches LandingPage.jsx storybook world)
      --------------------------------------------------------------------- */
 
   .bs-footer {
     margin-top: auto;
-    padding-top: 2rem;
+    padding-top: 2.25rem;
   }
 
   .bs-footer-scene {
     position: relative;
-    height: 86px;
+    height: 112px;
     overflow: hidden;
     pointer-events: none;
   }
@@ -586,108 +835,127 @@
   .bs-footer-trees {
     position: absolute;
     bottom: 0;
-    left: -18px;
-    height: 82px;
+    left: -20px;
+    height: 106px;
   }
 
   .bs-footer-cloud {
     position: absolute;
-    top: 14px;
+    width: 54px;
+    animation: bs-drift 7s ease-in-out infinite alternate;
+  }
+
+  .bs-footer-cloud-a {
+    top: 20px;
     left: 44%;
-    width: 52px;
+  }
+
+  .bs-footer-cloud-b {
+    top: 6px;
+    right: 16%;
+    width: 44px;
+    animation-delay: -3.2s;
   }
 
   .bs-footer-buds {
     position: absolute;
     bottom: 0;
-    right: 18%;
-    width: 48px;
+    left: 52%;
+    width: 50px;
   }
 
   .bs-footer-bunny {
     position: absolute;
-    right: 4%;
+    right: 5%;
     bottom: 0;
-    height: 78px;
+    height: 98px;
   }
 
   .bs-footer-ground {
-    height: 18px;
     border-top: var(--card-border);
     background: var(--color-bg-rail);
+    padding: 0.625rem 1rem max(0.75rem, env(safe-area-inset-bottom));
+    color: var(--color-ink-body);
   }
 
   /* ---------------------------------------------------------------------
      Responsive rail & scale
      --------------------------------------------------------------------- */
 
-  @media (max-width: 359.98px) {
-    .blossom-shell {
-      --rail-width: 64px;
-      --icon-tile-size: 44px;
-    }
-
-    .bs-rail-tile-icon {
-      width: 21px;
-      height: 21px;
-    }
-
-    .bs-rail-label {
-      font-size: 0.75rem;
-    }
-
+  @media (max-width: 479.98px) {
     .bs-footer-buds {
       display: none;
     }
   }
 
-  @media (min-width: 640px) {
+  @media (max-width: 399.98px) {
+    .bs-ribbon-actions {
+      gap: 0.375rem;
+    }
+
+    .bs-action-btn {
+      padding: 0 0.5rem;
+      font-size: 0.75rem;
+      gap: 0.25rem;
+    }
+
+    .bs-action-btn[data-kind='upload'] {
+      padding: 0 0.65rem;
+    }
+  }
+
+  @media (max-width: 359.98px) {
     .blossom-shell {
-      --rail-width: 84px;
-      --icon-tile-size: 52px;
+      --rail-width: 68px;
+      --icon-tile-size: 46px;
     }
 
     .bs-rail-tile-icon {
-      width: 26px;
-      height: 26px;
+      width: 22px;
+      height: 22px;
     }
 
-    .bs-ribbon {
-      padding: 0.875rem 1.25rem;
+    .bs-footer-cloud-b {
+      display: none;
     }
   }
 
   @media (min-width: 768px) {
     .blossom-shell {
       --rail-width: 104px;
-      --icon-tile-size: 60px;
+      --icon-tile-size: 64px;
     }
 
     .bs-rail {
-      gap: 1.5rem;
-      padding-top: 1rem;
+      gap: 1.75rem;
+      padding-top: 1.125rem;
     }
 
     .bs-rail-brand {
-      width: 52px;
-      height: 52px;
+      width: 54px;
+      height: 54px;
     }
 
     .bs-rail-tile-icon {
-      width: 30px;
-      height: 30px;
+      width: 32px;
+      height: 32px;
     }
 
     .bs-footer-scene {
-      height: 106px;
+      height: 146px;
     }
 
     .bs-footer-trees {
-      height: 100px;
+      height: 138px;
     }
 
     .bs-footer-bunny {
-      height: 96px;
+      right: 8%;
+      height: 128px;
+    }
+
+    .bs-footer-cloud {
+      width: 64px;
     }
   }
 }
@@ -699,13 +967,21 @@
   100% { transform: scale(1) rotate(0deg); }
 }
 
+@keyframes bs-drift {
+  from { transform: translateY(0) rotate(0deg); }
+  to { transform: translateY(5px) rotate(3deg); }
+}
+
 @media (prefers-reduced-motion: reduce) {
   .blossom-shell .bs-press,
   .blossom-shell .bs-press-pill,
   .blossom-shell .bs-rail-tile,
   .blossom-shell .bs-photo-card,
   .blossom-shell .bs-quota-fill,
-  .blossom-shell .bs-check-wiggle {
+  .blossom-shell .bs-vbar-fill,
+  .blossom-shell .bs-check-wiggle,
+  .blossom-shell .bs-ribbon-petals,
+  .blossom-shell .bs-footer-cloud {
     animation: none !important;
     transition: none !important;
     transform: none !important;

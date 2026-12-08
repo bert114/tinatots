@@ -86,7 +86,10 @@ export function PhotoGrid({
       >
         <div className="mb-3 flex items-end justify-center" aria-hidden="true">
           {hasActiveFilters ? (
-            <SquirrelMascot className="bs-sticker-svg h-16 w-auto" />
+            <div className="flex items-end gap-2">
+              <SquirrelMascot className="bs-sticker-svg h-16 w-auto" />
+              <TwinBudsSticker className="bs-sticker-svg h-9 w-auto" />
+            </div>
           ) : isTrash ? (
             <div className="flex items-end gap-2">
               <span className="inline-flex h-16 w-16 items-center justify-center rounded-[16px] border-[2.5px] border-[#C43670] bg-[#F3CC97]">
@@ -98,7 +101,7 @@ export function PhotoGrid({
             <ReadingBunnyScene className="bs-sticker-svg h-28 w-auto" />
           )}
         </div>
-        <h3 className="bs-font-display text-balance text-lg font-bold text-[#6B1B3D]">
+        <h3 className="bs-font-display text-balance text-base font-semibold text-[#6B1B3D] sm:text-lg">
           {hasActiveFilters
             ? 'No photos match your filters'
             : isTrash
@@ -213,12 +216,12 @@ export function PhotoGrid({
                   }`}
                 >
                   {photo.isTrashed ? (
-                    <span className="rounded-full border-2 border-[#C43670] bg-[#F3CC97] px-2 py-0.5 text-xs font-bold leading-tight tabular-nums text-[#6B1B3D]">
+                    <span className="rounded-full border-[2.5px] border-[#C43670] bg-[#F3CC97] px-2 py-0.5 text-xs font-bold leading-tight tabular-nums text-[#6B1B3D]">
                       {formatTrashDaysRemaining(photo.trashedAt)}
                     </span>
                   ) : null}
                   {isEdited ? (
-                    <span className="rounded-full border-2 border-[#C43670] bg-[#FBF4EB] px-2 py-0.5 text-xs font-bold leading-tight text-[#6B1B3D]">
+                    <span className="rounded-full border-[2.5px] border-[#C43670] bg-[#FBF4EB] px-2 py-0.5 text-xs font-bold leading-tight text-[#6B1B3D]">
                       Edited
                     </span>
                   ) : null}
