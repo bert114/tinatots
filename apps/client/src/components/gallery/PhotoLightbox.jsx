@@ -257,8 +257,10 @@ export function PhotoLightbox({
   addToAlbumStatus = null,
   onAddToAlbum,
   onOpenEditor,
+  returnFocusRef = null,
   isDownloading = false,
   downloadError = null,
+  downloadStatus = null,
   onDownload,
   isSharing = false,
   shareError = null,
@@ -351,6 +353,7 @@ export function PhotoLightbox({
     isOpen: Boolean(photo),
     dialogRef,
     initialFocusRef: closeBtnRef,
+    returnFocusRef,
     onClose: handleRequestClose,
   });
 
@@ -566,12 +569,13 @@ export function PhotoLightbox({
           </div>
         ) : null}
 
-        {shareStatus ? (
+        {shareStatus || downloadStatus ? (
           <div
             role="status"
+            aria-live="polite"
             className="border-b-[2.5px] border-[#C43670] bg-[#F3CC97] px-4 py-2 text-xs font-bold text-[#6B1B3D]"
           >
-            {shareStatus}
+            {shareStatus || downloadStatus}
           </div>
         ) : null}
 

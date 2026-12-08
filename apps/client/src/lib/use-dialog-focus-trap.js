@@ -155,7 +155,9 @@ export function useDialogFocusTrap({
         }
       }
 
+      const dynamicReturnNode = returnFocusRef?.current ?? null;
       const restoreTarget =
+        (dynamicReturnNode?.isConnected ? dynamicReturnNode : null) ??
         (returnFocusNode?.isConnected ? returnFocusNode : null) ??
         (previouslyFocusedNode?.isConnected ? previouslyFocusedNode : null);
       restoreTarget?.focus?.();

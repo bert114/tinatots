@@ -6,6 +6,7 @@ import {
   CheckSquare,
   Download,
   FolderPlus,
+  RotateCcw,
   SlidersHorizontal,
   Trash2,
   Upload,
@@ -17,6 +18,7 @@ import { useApiClient } from '../../lib/api';
 import { triggerBlobDownload } from '../../lib/download';
 import {
   DEFAULT_PHOTO_FILTERS,
+  formatBytes,
   getActivePhotoFilterChips,
   hasActivePhotoFilters,
 } from '../../lib/format';
@@ -126,6 +128,19 @@ export function HomePage({
   const shellRootRef = useRef(null);
   const headerRef = useRef(null);
   const batchBarRef = useRef(null);
+  const batchCancelDeleteRef = useRef(null);
+  const ribbonHeadingRef = useRef(null);
+  const postCloseFocusRef = useRef(null);
+  const [actionToast, setActionToast] = useState(null);
+  const [confirmBatchPermanentDelete, setConfirmBatchPermanentDelete] = useState(false);
+  const [confirmLeaveForAlbum, setConfirmLeaveForAlbum] = useState(false);
+  const [lastDownloadStatus, setLastDownloadStatus] = useState(null);
+
+  useEffect(() => {
+    if (confirmBatchPermanentDelete) {
+      batchCancelDeleteRef.current?.focus?.();
+    }
+  }, [confirmBatchPermanentDelete]);
 
   useEffect(() => {
     const headerEl = headerRef.current;
@@ -290,8 +305,15 @@ export function HomePage({
 
   const deleteMutation = useMutation({
     mutationFn: (photoId) => api.photos.softDelete(photoId),
-    onSuccess: async () => {
+    onSuccess: async (_data, photoId) => {
+      const photoName = selectedPhoto?.id === photoId ? selectedPhoto.filename : null;
+      postCloseFocusRef.current = ribbonHeadingRef.current;
       setSelectedPhoto(null);
+      setActionToast({
+        id: Date.now(),
+        message: photoName ? `Moved "${photoName}" to Trash.` : 'Moved photo to Trash.',
+        undoPhotoIds: [photoId],
+      });
       await Promise.all([
         queryClient.invalidateQueries({ queryKey: ['photos'] }),
         queryClient.invalidateQueries({ queryKey: ['albums'] }),
@@ -302,8 +324,14 @@ export function HomePage({
 
   const restoreMutation = useMutation({
     mutationFn: (photoId) => api.photos.restore(photoId),
-    onSuccess: async () => {
+    onSuccess: async (_data, photoId) => {
+      const photoName = selectedPhoto?.id === photoId ? selectedPhoto.filename : null;
+      postCloseFocusRef.current = ribbonHeadingRef.current;
       setSelectedPhoto(null);
+      setActionToast({
+        id: Date.now(),
+        message: photoName ? `Restored "${photoName}" to Library.` : 'Restored photo to Library.',
+      });
       await Promise.all([
         queryClient.invalidateQueries({ queryKey: ['photos'] }),
         queryClient.invalidateQueries({ queryKey: ['albums'] }),
@@ -315,7 +343,16 @@ export function HomePage({
   const permanentDeleteMutation = useMutation({
     mutationFn: (photoId) => api.photos.permanentDelete(photoId),
     onSuccess: async (data) => {
+      postCloseFocusRef.current = ribbonHeadingRef.current;
       setSelectedPhoto(null);
+      const freed = Number(data?.reclaimedBytes ?? 0);
+      setActionToast({
+        id: Date.now(),
+        message:
+          freed > 0
+            ? `Deleted permanently — freed ${formatBytes(freed)}.`
+            : 'Deleted permanently.',
+      });
       if (data?.user) {
         queryClient.setQueryData(['auth', 'me', userId], data.user);
       }
@@ -324,6 +361,34 @@ export function HomePage({
         queryClient.invalidateQueries({ queryKey: ['albums'] }),
         queryClient.invalidateQueries({ queryKey: ['album'] }),
         queryClient.invalidateQueries({ queryKey: ['auth', 'me'] }),
+      ]);
+    },
+  });
+
+  const undoTrashMutation = useMutation({
+    mutationFn: async (photoIds) => {
+      const results = await Promise.allSettled(
+        photoIds.map((photoId) => api.photos.restore(photoId))
+      );
+      const restoredCount = results.filter((r) => r.status === 'fulfilled').length;
+      if (restoredCount === 0) {
+        const firstErr = results.find((r) => r.status === 'rejected')?.reason;
+        throw firstErr ?? new Error('Unable to undo Trash move');
+      }
+      return { restoredCount, failedCount: photoIds.length - restoredCount };
+    },
+    onSuccess: async ({ restoredCount, failedCount }) => {
+      setActionToast({
+        id: Date.now(),
+        message:
+          failedCount > 0
+            ? `Restored ${restoredCount} ${restoredCount === 1 ? 'photo' : 'photos'} (${failedCount} failed).`
+            : `Restored ${restoredCount} ${restoredCount === 1 ? 'photo' : 'photos'} to Library.`,
+      });
+      await Promise.all([
+        queryClient.invalidateQueries({ queryKey: ['photos'] }),
+        queryClient.invalidateQueries({ queryKey: ['albums'] }),
+        queryClient.invalidateQueries({ queryKey: ['album'] }),
       ]);
     },
   });
@@ -354,7 +419,9 @@ export function HomePage({
   const downloadMutation = useMutation({
     mutationFn: ({ photo, options }) => api.photos.downloadBlob(photo.id, options),
     onSuccess: (blob, { photo, options }) => {
-      triggerBlobDownload(blob, resolvePhotoExportFilename(photo, blob, options));
+      const filename = resolvePhotoExportFilename(photo, blob, options);
+      triggerBlobDownload(blob, filename);
+      setLastDownloadStatus(`Downloaded "${filename}".`);
     },
   });
 
@@ -376,8 +443,12 @@ export function HomePage({
   const batchDownloadZipMutation = useMutation({
     mutationFn: ({ photoIds, stripExif }) =>
       api.exports.downloadZip({ photoIds, stripExif }),
-    onSuccess: (blob) => {
+    onSuccess: (blob, variables) => {
       triggerBlobDownload(blob, 'photostudio-export.zip');
+      const count = variables.photoIds.length;
+      setBatchActionStatus(
+        `Downloaded ZIP (${count} ${count === 1 ? 'photo' : 'photos'}).`
+      );
     },
   });
 
@@ -420,11 +491,16 @@ export function HomePage({
       const succeededSet = new Set(succeededIds);
       setSelectedPhotoIds((prev) => prev.filter((id) => !succeededSet.has(id)));
       setSelectionLimitNotice(null);
-      setBatchActionStatus(
+      const statusMessage =
         failedCount > 0
           ? `Moved ${succeededIds.length} to Trash (${failedCount} failed).`
-          : `Moved ${succeededIds.length} ${succeededIds.length === 1 ? 'photo' : 'photos'} to Trash.`
-      );
+          : `Moved ${succeededIds.length} ${succeededIds.length === 1 ? 'photo' : 'photos'} to Trash.`;
+      setBatchActionStatus(null);
+      setActionToast({
+        id: Date.now(),
+        message: statusMessage,
+        undoPhotoIds: succeededIds.length > 0 ? succeededIds : undefined,
+      });
       await Promise.all([
         queryClient.invalidateQueries({ queryKey: ['photos'] }),
         queryClient.invalidateQueries({ queryKey: ['albums'] }),
@@ -433,13 +509,107 @@ export function HomePage({
     },
   });
 
+  const batchRestoreMutation = useMutation({
+    mutationFn: async (photoIds) => {
+      const results = await Promise.allSettled(
+        photoIds.map((photoId) => api.photos.restore(photoId))
+      );
+      const succeededIds = [];
+      let firstError = null;
+      results.forEach((result, index) => {
+        if (result.status === 'fulfilled') {
+          succeededIds.push(photoIds[index]);
+        } else if (!firstError) {
+          firstError = result.reason;
+        }
+      });
+      if (succeededIds.length === 0 && firstError) {
+        throw firstError;
+      }
+      return { succeededIds, failedCount: photoIds.length - succeededIds.length };
+    },
+    onSuccess: async ({ succeededIds, failedCount }) => {
+      const succeededSet = new Set(succeededIds);
+      setSelectedPhotoIds((prev) => prev.filter((id) => !succeededSet.has(id)));
+      setConfirmBatchPermanentDelete(false);
+      const msg =
+        failedCount > 0
+          ? `Restored ${succeededIds.length} to Library (${failedCount} failed).`
+          : `Restored ${succeededIds.length} ${succeededIds.length === 1 ? 'photo' : 'photos'} to Library.`;
+      setBatchActionStatus(null);
+      setActionToast({ id: Date.now(), message: msg });
+      await Promise.all([
+        queryClient.invalidateQueries({ queryKey: ['photos'] }),
+        queryClient.invalidateQueries({ queryKey: ['albums'] }),
+        queryClient.invalidateQueries({ queryKey: ['album'] }),
+      ]);
+    },
+  });
+
+  const batchPermanentDeleteMutation = useMutation({
+    mutationFn: async (photoIds) => {
+      const results = await Promise.allSettled(
+        photoIds.map((photoId) => api.photos.permanentDelete(photoId))
+      );
+      const succeededIds = [];
+      let reclaimedBytes = 0;
+      let latestUser = null;
+      let firstError = null;
+      results.forEach((result, index) => {
+        if (result.status === 'fulfilled') {
+          succeededIds.push(photoIds[index]);
+          reclaimedBytes += Number(result.value?.reclaimedBytes ?? 0);
+          if (result.value?.user) {
+            latestUser = result.value.user;
+          }
+        } else if (!firstError) {
+          firstError = result.reason;
+        }
+      });
+      if (succeededIds.length === 0 && firstError) {
+        throw firstError;
+      }
+      return {
+        succeededIds,
+        failedCount: photoIds.length - succeededIds.length,
+        reclaimedBytes,
+        latestUser,
+      };
+    },
+    onSuccess: async ({ succeededIds, failedCount, reclaimedBytes, latestUser }) => {
+      const succeededSet = new Set(succeededIds);
+      setSelectedPhotoIds((prev) => prev.filter((id) => !succeededSet.has(id)));
+      setConfirmBatchPermanentDelete(false);
+      if (latestUser) {
+        queryClient.setQueryData(['auth', 'me', userId], latestUser);
+      }
+      const freedText = reclaimedBytes > 0 ? ` — freed ${formatBytes(reclaimedBytes)}` : '';
+      const msg =
+        failedCount > 0
+          ? `Deleted ${succeededIds.length} permanently${freedText} (${failedCount} failed).`
+          : `Deleted ${succeededIds.length} ${succeededIds.length === 1 ? 'photo' : 'photos'} permanently${freedText}.`;
+      setBatchActionStatus(null);
+      setActionToast({ id: Date.now(), message: msg });
+      await Promise.all([
+        queryClient.invalidateQueries({ queryKey: ['photos'] }),
+        queryClient.invalidateQueries({ queryKey: ['albums'] }),
+        queryClient.invalidateQueries({ queryKey: ['album'] }),
+        queryClient.invalidateQueries({ queryKey: ['auth', 'me'] }),
+      ]);
+    },
+  });
+
   const isBatchBusy =
     batchDownloadZipMutation.isPending ||
     batchAddToAlbumMutation.isPending ||
-    batchTrashMutation.isPending;
+    batchTrashMutation.isPending ||
+    batchRestoreMutation.isPending ||
+    batchPermanentDeleteMutation.isPending;
 
   function togglePhotoSelection(photoId) {
     setBatchActionStatus(null);
+    setConfirmBatchPermanentDelete(false);
+    setConfirmLeaveForAlbum(false);
     if (selectedPhotoIds.includes(photoId)) {
       setSelectionLimitNotice(null);
       setSelectedPhotoIds((prev) => prev.filter((id) => id !== photoId));
@@ -447,7 +617,9 @@ export function HomePage({
     }
     if (selectedPhotoIds.length >= MAX_BATCH_FILES) {
       setSelectionLimitNotice(
-        `Selection limit reached (${MAX_BATCH_FILES} photos per ZIP export). Deselect a photo to pick another.`
+        isTrashView
+          ? `Selection limit reached (${MAX_BATCH_FILES} photos per batch). Deselect a photo to pick another.`
+          : `Selection limit reached (${MAX_BATCH_FILES} photos per ZIP export). Deselect a photo to pick another.`
       );
       return;
     }
@@ -456,6 +628,8 @@ export function HomePage({
   }
 
   function handleSelectAllVisible() {
+    setConfirmBatchPermanentDelete(false);
+    setConfirmLeaveForAlbum(false);
     const nextIds = visiblePhotos.slice(0, MAX_BATCH_FILES).map((photo) => photo.id);
     setSelectedPhotoIds(nextIds);
     setBatchActionStatus(null);
@@ -473,9 +647,13 @@ export function HomePage({
     setSelectedPhotoIds([]);
     setSelectionLimitNotice(null);
     setBatchActionStatus(null);
+    setConfirmBatchPermanentDelete(false);
+    setConfirmLeaveForAlbum(false);
     batchDownloadZipMutation.reset();
     batchAddToAlbumMutation.reset();
     batchTrashMutation.reset();
+    batchRestoreMutation.reset();
+    batchPermanentDeleteMutation.reset();
   }
 
   function resetLightboxMutations() {
@@ -486,9 +664,11 @@ export function HomePage({
     addToAlbumMutation.reset();
     downloadMutation.reset();
     shareMutation.reset();
+    setLastDownloadStatus(null);
   }
 
   function resetLightboxState() {
+    postCloseFocusRef.current = null;
     resetLightboxMutations();
     setSelectedPhoto(null);
   }
@@ -791,11 +971,27 @@ export function HomePage({
         ? 'upload'
         : null;
 
-  const isSelectionBarOpen = Boolean(!isBoothView && !isAlbumsView && !isTrashView && isSelecting);
+  const isSelectionBarOpen = Boolean(!isBoothView && !isAlbumsView && isSelecting);
   const batchError =
     batchDownloadZipMutation.error ||
     batchAddToAlbumMutation.error ||
-    batchTrashMutation.error;
+    batchTrashMutation.error ||
+    batchRestoreMutation.error ||
+    batchPermanentDeleteMutation.error ||
+    undoTrashMutation.error;
+  const selectedTotalBytes = useMemo(() => {
+    if (!isSelectionBarOpen || selectedPhotoIds.length === 0) {
+      return 0;
+    }
+    const idSet = new Set(selectedPhotoIds);
+    return visiblePhotos.reduce(
+      (sum, item) =>
+        idSet.has(item.id)
+          ? sum + Number(item.sizeBytes ?? 0) + Number(item.editedBytes ?? 0)
+          : sum,
+      0
+    );
+  }, [isSelectionBarOpen, selectedPhotoIds, visiblePhotos]);
 
   useEffect(() => {
     const rootEl = shellRootRef.current;
@@ -983,7 +1179,11 @@ export function HomePage({
                       {ribbonTitle}
                     </span>
                   ) : (
-                    <h2 className="bs-font-display truncate text-lg font-bold text-[#6B1B3D] sm:text-xl">
+                    <h2
+                      ref={ribbonHeadingRef}
+                      tabIndex={-1}
+                      className="bs-font-display truncate text-lg font-bold text-[#6B1B3D] focus:outline-none sm:text-xl"
+                    >
                       {ribbonTitle}
                     </h2>
                   )}
@@ -1009,7 +1209,7 @@ export function HomePage({
                 </div>
 
                 <div className="flex shrink-0 items-center gap-2">
-                  {!isAlbumsView && !isTrashView && visiblePhotos.length > 0 ? (
+                  {!isAlbumsView && visiblePhotos.length > 0 ? (
                     <button
                       type="button"
                       aria-label={isSelecting ? 'Done' : 'Select'}
@@ -1225,6 +1425,39 @@ export function HomePage({
             </div>
           ) : null}
 
+          {actionToast ? (
+            <div
+              key={actionToast.id}
+              role="status"
+              aria-live="polite"
+              data-above-batch={isSelectionBarOpen ? 'true' : 'false'}
+              className="bs-toast-fixed flex flex-wrap items-center justify-between gap-2 rounded-[16px] border-[2.5px] border-[#C43670] bg-[#FBD9E5] px-4 py-2.5 text-xs font-bold text-[#6B1B3D]"
+            >
+              <span className="min-w-0 flex-1">{actionToast.message}</span>
+              <div className="flex shrink-0 items-center gap-2">
+                {actionToast.undoPhotoIds?.length > 0 ? (
+                  <button
+                    type="button"
+                    disabled={undoTrashMutation.isPending}
+                    onClick={() => undoTrashMutation.mutate(actionToast.undoPhotoIds)}
+                    className="bs-press bs-focus inline-flex min-h-11 items-center gap-1.5 rounded-full border-2 border-[#C43670] bg-[#F3CC97] px-3.5 py-1.5 text-xs font-bold text-[#6B1B3D] hover:bg-[#E5B678] disabled:opacity-45"
+                  >
+                    <RotateCcw className="h-3.5 w-3.5" aria-hidden="true" />
+                    <span>{undoTrashMutation.isPending ? 'Restoring…' : 'Undo'}</span>
+                  </button>
+                ) : null}
+                <button
+                  type="button"
+                  aria-label="Dismiss notice"
+                  onClick={() => setActionToast(null)}
+                  className="bs-press bs-focus inline-flex min-h-11 min-w-11 items-center justify-center rounded-full border-2 border-[#C43670] bg-[#FBF4EB] text-[#6B1B3D] hover:bg-[#F3CC97]"
+                >
+                  <X className="h-3.5 w-3.5" aria-hidden="true" />
+                </button>
+              </div>
+            </div>
+          ) : null}
+
           {isTrashView ? (
             <p
               role="note"
@@ -1266,6 +1499,8 @@ export function HomePage({
                           setSelectedPhotoIds([]);
                           setSelectionLimitNotice(null);
                           setBatchActionStatus(null);
+                          setConfirmBatchPermanentDelete(false);
+                          setConfirmLeaveForAlbum(false);
                         }}
                         className="bs-press bs-focus min-h-11 rounded-[16px] border-[2.5px] border-[#C43670] bg-[#FBF4EB] px-3 py-2 font-bold text-[#6B1B3D] hover:bg-[#F9C6D8] disabled:opacity-45"
                       >
@@ -1276,96 +1511,188 @@ export function HomePage({
                 </div>
 
                 <div className="flex flex-wrap items-center gap-2">
-                  {albumsList.length > 0 ? (
-                    <div className="flex min-w-0 max-w-full flex-wrap items-center gap-2">
-                      <select
-                        aria-label="Target album for batch add"
-                        value={effectiveBatchAlbumId}
-                        disabled={isBatchBusy}
-                        onChange={(event) => setBatchAlbumId(event.target.value)}
-                        className="bs-input min-w-0 max-w-full flex-1 px-3 py-2 text-base sm:flex-none sm:text-xs"
-                      >
-                        {albumsList.map((album) => (
-                          <option key={album.id} value={album.id}>
-                            {album.title}
-                          </option>
-                        ))}
-                      </select>
+                  {isTrashView ? (
+                    <>
                       <button
                         type="button"
-                        disabled={
-                          selectedPhotoIds.length === 0 || !effectiveBatchAlbumId || isBatchBusy
-                        }
-                        onClick={() =>
-                          batchAddToAlbumMutation.mutate({
-                            albumId: effectiveBatchAlbumId,
-                            photoIds: selectedPhotoIds,
-                          })
-                        }
-                        className="bs-press bs-focus inline-flex min-h-11 items-center gap-1.5 rounded-[16px] border-[2.5px] border-[#C43670] bg-[#F9C6D8] px-3.5 py-2 font-bold text-[#6B1B3D] hover:bg-[#F283AF] disabled:opacity-45"
+                        disabled={selectedPhotoIds.length === 0 || isBatchBusy}
+                        onClick={() => batchRestoreMutation.mutate(selectedPhotoIds)}
+                        className="bs-press-pill bs-focus inline-flex min-h-11 items-center gap-1.5 rounded-full border-[2.5px] border-[#C43670] bg-[#C43670] px-4 py-2 font-bold text-[#FBF4EB] hover:bg-[#9B2656] disabled:opacity-45"
                       >
-                        <FolderPlus className="h-3.5 w-3.5" aria-hidden="true" />
+                        <RotateCcw className="h-3.5 w-3.5" aria-hidden="true" />
                         <span>
-                          {batchAddToAlbumMutation.isPending ? 'Adding…' : 'Add to Album'}
+                          {batchRestoreMutation.isPending ? 'Restoring…' : 'Restore Selected'}
                         </span>
                       </button>
-                    </div>
+
+                      {confirmBatchPermanentDelete && selectedPhotoIds.length > 0 ? (
+                        <div className="flex flex-wrap items-center gap-2">
+                          <span className="text-xs font-bold tabular-nums text-[#6B1B3D]">
+                            Cannot be undone — delete {selectedPhotoIds.length} forever
+                            {selectedTotalBytes > 0 ? ` (frees ${formatBytes(selectedTotalBytes)})` : ''}?
+                          </span>
+                          <button
+                            ref={batchCancelDeleteRef}
+                            type="button"
+                            disabled={isBatchBusy}
+                            onClick={() => setConfirmBatchPermanentDelete(false)}
+                            className="bs-press bs-focus min-h-11 rounded-[16px] border-[2.5px] border-[#C43670] bg-[#FBF4EB] px-3 py-2 font-bold text-[#6B1B3D] hover:bg-[#F9C6D8] disabled:opacity-45"
+                          >
+                            Cancel
+                          </button>
+                          <button
+                            type="button"
+                            disabled={isBatchBusy}
+                            onClick={() => batchPermanentDeleteMutation.mutate(selectedPhotoIds)}
+                            className="bs-press-pill bs-focus inline-flex min-h-11 items-center gap-1.5 rounded-full border-[2.5px] border-[#C43670] bg-[#9B2656] px-4 py-2 font-bold text-[#FBF4EB] hover:bg-[#C43670] disabled:opacity-45"
+                          >
+                            <Trash2 className="h-3.5 w-3.5" aria-hidden="true" />
+                            <span>
+                              {batchPermanentDeleteMutation.isPending
+                                ? 'Deleting…'
+                                : 'Delete Forever'}
+                            </span>
+                          </button>
+                        </div>
+                      ) : (
+                        <button
+                          type="button"
+                          disabled={selectedPhotoIds.length === 0 || isBatchBusy}
+                          onClick={() => setConfirmBatchPermanentDelete(true)}
+                          className="bs-press-pill bs-focus inline-flex min-h-11 items-center gap-1.5 rounded-full border-[2.5px] border-[#C43670] bg-[#F9C6D8] px-4 py-2 font-bold text-[#6B1B3D] hover:bg-[#F283AF] disabled:opacity-45"
+                        >
+                          <Trash2 className="h-3.5 w-3.5" aria-hidden="true" />
+                          <span>Delete Permanently</span>
+                        </button>
+                      )}
+                    </>
                   ) : (
-                    <button
-                      type="button"
-                      onClick={() => handleSelectView('albums')}
-                      className="bs-press bs-focus inline-flex min-h-11 items-center gap-1.5 rounded-[16px] border-[2.5px] border-[#C43670] bg-[#F9C6D8] px-3.5 py-2 font-bold text-[#6B1B3D] hover:bg-[#F283AF]"
-                    >
-                      <FolderPlus className="h-3.5 w-3.5" aria-hidden="true" />
-                      <span>Add to Album</span>
-                    </button>
+                    <>
+                      {albumsList.length > 0 ? (
+                        <div className="flex min-w-0 max-w-full flex-wrap items-center gap-2">
+                          <select
+                            aria-label="Target album for batch add"
+                            value={effectiveBatchAlbumId}
+                            disabled={isBatchBusy}
+                            onChange={(event) => setBatchAlbumId(event.target.value)}
+                            className="bs-input min-w-0 max-w-full flex-1 px-3 py-2 text-base sm:flex-none sm:text-xs"
+                          >
+                            {albumsList.map((album) => (
+                              <option key={album.id} value={album.id}>
+                                {album.title}
+                              </option>
+                            ))}
+                          </select>
+                          <button
+                            type="button"
+                            disabled={
+                              selectedPhotoIds.length === 0 || !effectiveBatchAlbumId || isBatchBusy
+                            }
+                            onClick={() =>
+                              batchAddToAlbumMutation.mutate({
+                                albumId: effectiveBatchAlbumId,
+                                photoIds: selectedPhotoIds,
+                              })
+                            }
+                            className="bs-press bs-focus inline-flex min-h-11 items-center gap-1.5 rounded-[16px] border-[2.5px] border-[#C43670] bg-[#F3CC97] px-3.5 py-2 font-bold text-[#6B1B3D] hover:bg-[#E5B678] disabled:opacity-45"
+                          >
+                            <FolderPlus className="h-3.5 w-3.5" aria-hidden="true" />
+                            <span>
+                              {batchAddToAlbumMutation.isPending ? 'Adding…' : 'Add to Album'}
+                            </span>
+                          </button>
+                        </div>
+                      ) : confirmLeaveForAlbum ? (
+                        <div className="flex flex-wrap items-center gap-1.5 rounded-[16px] border-2 border-[#C43670] bg-[#F3CC97] px-2.5 py-1">
+                          <span className="font-bold text-[#6B1B3D]">
+                            Leave and clear {selectedPhotoIds.length} selected?
+                          </span>
+                          <button
+                            type="button"
+                            onClick={() => setConfirmLeaveForAlbum(false)}
+                            className="bs-press bs-focus min-h-11 rounded-full border-2 border-[#C43670] bg-[#FBF4EB] px-3 py-1 font-bold text-[#6B1B3D]"
+                          >
+                            Cancel
+                          </button>
+                          <button
+                            type="button"
+                            onClick={() => handleSelectView('albums')}
+                            className="bs-press bs-focus min-h-11 rounded-full border-2 border-[#C43670] bg-[#C43670] px-3 py-1 font-bold text-[#FBF4EB]"
+                          >
+                            Open Albums
+                          </button>
+                        </div>
+                      ) : (
+                        <button
+                          type="button"
+                          onClick={() => {
+                            if (selectedPhotoIds.length > 0) {
+                              setConfirmLeaveForAlbum(true);
+                            } else {
+                              handleSelectView('albums');
+                            }
+                          }}
+                          className="bs-press bs-focus inline-flex min-h-11 items-center gap-1.5 rounded-[16px] border-[2.5px] border-[#C43670] bg-[#FBF4EB] px-3.5 py-2 font-bold text-[#6B1B3D] hover:bg-[#F3CC97]"
+                        >
+                          <FolderPlus className="h-3.5 w-3.5" aria-hidden="true" />
+                          <span>Create Album</span>
+                        </button>
+                      )}
+
+                      <div className="flex flex-wrap items-center gap-2 rounded-[16px] border-2 border-[#C43670] bg-[#FBF4EB] p-1">
+                        <label
+                          title="Strips GPS and camera info from exported ZIP copies only; vault originals stay unchanged."
+                          className="inline-flex min-h-11 cursor-pointer items-center gap-2 rounded-[12px] px-2.5 py-1.5 font-bold text-[#6B1B3D]"
+                        >
+                          <input
+                            type="checkbox"
+                            aria-label="Remove location (GPS) & camera info"
+                            checked={batchStripExif}
+                            onChange={(event) => setBatchStripExif(event.target.checked)}
+                            disabled={isBatchBusy}
+                            className="peer sr-only"
+                          />
+                          <span
+                            aria-hidden="true"
+                            className={`flex h-5 w-5 shrink-0 items-center justify-center rounded-[6px] border-[2.5px] border-[#C43670] peer-focus-visible:outline-[3px] peer-focus-visible:outline-offset-[2px] peer-focus-visible:outline-[#6B1B3D] ${batchStripExif ? 'bg-[#F3CC97]' : 'bg-[#FBF4EB]'
+                              }`}
+                          >
+                            {batchStripExif ? (
+                              <CheckmarkSvg className="bs-sticker-svg bs-check-wiggle h-3.5 w-3.5" />
+                            ) : null}
+                          </span>
+                          <span>Remove location (GPS) &amp; camera info</span>
+                        </label>
+
+                        <button
+                          type="button"
+                          disabled={selectedPhotoIds.length === 0 || isBatchBusy}
+                          onClick={() =>
+                            batchDownloadZipMutation.mutate({
+                              photoIds: selectedPhotoIds,
+                              stripExif: batchStripExif,
+                            })
+                          }
+                          className="bs-press-pill bs-focus inline-flex min-h-11 items-center gap-1.5 rounded-full border-[2.5px] border-[#C43670] bg-[#C43670] px-4 py-2 font-bold text-[#FBF4EB] hover:bg-[#9B2656] disabled:opacity-45"
+                        >
+                          <Download className="h-3.5 w-3.5" aria-hidden="true" />
+                          <span>
+                            {batchDownloadZipMutation.isPending ? 'Zipping…' : 'Download ZIP'}
+                          </span>
+                        </button>
+                      </div>
+
+                      <button
+                        type="button"
+                        disabled={selectedPhotoIds.length === 0 || isBatchBusy}
+                        onClick={() => batchTrashMutation.mutate(selectedPhotoIds)}
+                        className="bs-press-pill bs-focus inline-flex min-h-11 items-center gap-1.5 rounded-full border-[2.5px] border-[#C43670] bg-[#F9C6D8] px-4 py-2 font-bold text-[#6B1B3D] hover:bg-[#F283AF] disabled:opacity-45 sm:ml-1"
+                      >
+                        <Trash2 className="h-3.5 w-3.5" aria-hidden="true" />
+                        <span>{batchTrashMutation.isPending ? 'Moving…' : 'Move to Trash'}</span>
+                      </button>
+                    </>
                   )}
-
-                  <label className="inline-flex min-h-11 cursor-pointer items-center gap-2 rounded-[16px] border-[2.5px] border-[#C43670] bg-[#FBF4EB] px-3 py-2 font-bold text-[#6B1B3D]">
-                    <input
-                      type="checkbox"
-                      aria-label="Remove location (GPS) & camera info"
-                      checked={batchStripExif}
-                      onChange={(event) => setBatchStripExif(event.target.checked)}
-                      disabled={isBatchBusy}
-                      className="peer sr-only"
-                    />
-                    <span
-                      aria-hidden="true"
-                      className={`flex h-5 w-5 shrink-0 items-center justify-center rounded-[6px] border-[2.5px] border-[#C43670] peer-focus-visible:outline-[3px] peer-focus-visible:outline-offset-[2px] peer-focus-visible:outline-[#9B2656] ${batchStripExif ? 'bg-[#F3CC97]' : 'bg-[#FBF4EB]'
-                        }`}
-                    >
-                      {batchStripExif ? (
-                        <CheckmarkSvg className="bs-sticker-svg bs-check-wiggle h-3.5 w-3.5" />
-                      ) : null}
-                    </span>
-                    <span>Remove location (GPS) &amp; camera info</span>
-                  </label>
-
-                  <button
-                    type="button"
-                    disabled={selectedPhotoIds.length === 0 || isBatchBusy}
-                    onClick={() =>
-                      batchDownloadZipMutation.mutate({
-                        photoIds: selectedPhotoIds,
-                        stripExif: batchStripExif,
-                      })
-                    }
-                    className="bs-press-pill bs-focus inline-flex min-h-11 items-center gap-1.5 rounded-full border-[2.5px] border-[#C43670] bg-[#F3CC97] px-4 py-2 font-bold text-[#6B1B3D] hover:bg-[#E5B678] disabled:opacity-45"
-                  >
-                    <Download className="h-3.5 w-3.5" aria-hidden="true" />
-                    <span>{batchDownloadZipMutation.isPending ? 'Zipping…' : 'Download ZIP'}</span>
-                  </button>
-
-                  <button
-                    type="button"
-                    disabled={selectedPhotoIds.length === 0 || isBatchBusy}
-                    onClick={() => batchTrashMutation.mutate(selectedPhotoIds)}
-                    className="bs-press-pill bs-focus inline-flex min-h-11 items-center gap-1.5 rounded-full border-[2.5px] border-[#C43670] bg-[#C43670] px-4 py-2 font-bold text-[#FBF4EB] hover:bg-[#9B2656] disabled:opacity-45"
-                  >
-                    <Trash2 className="h-3.5 w-3.5" aria-hidden="true" />
-                    <span>{batchTrashMutation.isPending ? 'Moving…' : 'Move to Trash'}</span>
-                  </button>
                 </div>
               </div>
 
@@ -1519,7 +1846,7 @@ export function HomePage({
                   mode={activeView}
                   hasActiveFilters={isFiltered}
                   onClearFilters={() => updateScopedFilters(DEFAULT_PHOTO_FILTERS)}
-                  selectionMode={!isTrashView && isSelecting}
+                  selectionMode={isSelecting}
                   selectedPhotoIds={selectedPhotoIds}
                   onToggleSelectPhoto={togglePhotoSelection}
                 />
@@ -1640,9 +1967,14 @@ export function HomePage({
             : null
         }
         onAddToAlbum={(albumId, photoId) => addToAlbumMutation.mutate({ albumId, photoId })}
+        returnFocusRef={postCloseFocusRef}
         isDownloading={downloadMutation.isPending}
         downloadError={downloadMutation.error}
-        onDownload={(photo, options) => downloadMutation.mutate({ photo, options })}
+        downloadStatus={lastDownloadStatus}
+        onDownload={(photo, options) => {
+          setLastDownloadStatus(null);
+          downloadMutation.mutate({ photo, options });
+        }}
         isSharing={shareMutation.isPending}
         shareError={shareMutation.error}
         shareStatus={shareMutation.data?.message ?? null}
