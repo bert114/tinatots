@@ -793,7 +793,7 @@ describe('AlbumsView (Colorize, Distill, Shape, Harden, Adapt)', () => {
     await waitFor(() => {
       expect(attachedCalls).toEqual([{ photoIds: ['p_up_1'] }]);
       expect(screen.getByText('Added 1 photo to "Palawan Trip".')).toBeInTheDocument();
-      expect(screen.getByText('fresh.jpg')).toBeInTheDocument();
+      expect(screen.getAllByText('fresh.jpg').length).toBeGreaterThanOrEqual(1);
     });
 
     // Clicking active Albums tab returns to /albums index root and switches toolbar pill back to album count

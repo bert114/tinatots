@@ -1,21 +1,12 @@
-import { MAX_BATCH_FILES } from '@photostudio/shared';
-import { useQueryClient } from '@tanstack/react-query';
+import { MAX_BATCH_FILES, MAX_UPLOAD_BYTES } from '@photostudio/shared';
 import { AlertCircle, CheckCircle2, FolderPlus, Loader2, RotateCw, Upload, X } from 'lucide-react';
 import { useEffect, useId, useRef, useState } from 'react';
-import { useApiClient } from '../../lib/api';
-import { validateClientPhotoFile } from '../../lib/format';
+import { usePhotoUploadQueue } from './use-photo-upload-queue';
 
-const UPLOAD_CONCURRENCY = 3;
+const MAX_UPLOAD_MB = Math.round(MAX_UPLOAD_BYTES / (1024 * 1024));
 
-function isAbortError(err) {
-  return (
-    err?.name === 'AbortError' ||
-    err?.name === 'CanceledError' ||
-    err?.code === 'ERR_CANCELED'
-  );
-}
-
-export function UploadDropzone({
+function UploadDropzoneView({
+  queue,
   pendingFilesBatch = null,
   onPendingFilesHandled,
   targetAlbum = null,
@@ -24,236 +15,22 @@ export function UploadDropzone({
   const inputRef = useRef(null);
   const dragDepthRef = useRef(0);
   const lastBatchIdRef = useRef(null);
-  const handleFilesRef = useRef(null);
-  const abortControllerRef = useRef(null);
-  const targetAlbumRef = useRef(targetAlbum);
-  targetAlbumRef.current = targetAlbum;
-  const api = useApiClient();
-  const queryClient = useQueryClient();
-
   const [isDragging, setIsDragging] = useState(false);
-  const [isUploading, setIsUploading] = useState(false);
-  const [batchError, setBatchError] = useState(null);
-  const [albumAttachStatus, setAlbumAttachStatus] = useState(null);
-  const [items, setItems] = useState([]);
 
-  function updateItem(id, patch) {
-    setItems((prev) => prev.map((entry) => (entry.id === id ? { ...entry, ...patch } : entry)));
-  }
-
-  async function runUploadBatch(entriesToUpload) {
-    if (entriesToUpload.length === 0) {
-      return;
-    }
-
-    const controller = new AbortController();
-    abortControllerRef.current = controller;
-    const activeTargetAlbum = targetAlbumRef.current;
-    const uploadIds = new Set(entriesToUpload.map((entry) => entry.id));
-
-    setBatchError(null);
-    setAlbumAttachStatus(null);
-    setIsUploading(true);
-    try {
-      const { items: presigned } = await api.photos.presignBatch(
-        entriesToUpload.map((entry) => ({
-          filename: entry.file.name,
-          mimeType: entry.mimeType,
-          sizeBytes: entry.file.size,
-        })),
-        { signal: controller.signal }
-      );
-
-      let cursor = 0;
-      let anySucceeded = false;
-      const completedPhotoIds = [];
-
-      async function runWorker() {
-        while (cursor < entriesToUpload.length) {
-          if (controller.signal.aborted) {
-            return;
-          }
-          const index = cursor;
-          cursor += 1;
-          const entry = entriesToUpload[index];
-          const signed = presigned[index];
-
-          try {
-            updateItem(entry.id, { status: 'uploading', message: 'Uploading to storage...' });
-            await api.photos.uploadBinary(signed, entry.file, { signal: controller.signal });
-
-            if (controller.signal.aborted) {
-              updateItem(entry.id, { status: 'cancelled', message: 'Cancelled' });
-              return;
-            }
-
-            updateItem(entry.id, { status: 'processing', message: 'Creating thumbnail...' });
-            await api.photos.complete(signed.photoId, { signal: controller.signal });
-
-            anySucceeded = true;
-            completedPhotoIds.push(signed.photoId);
-            updateItem(entry.id, { status: 'done', message: 'Ready' });
-          } catch (err) {
-            if (controller.signal.aborted || isAbortError(err)) {
-              updateItem(entry.id, { status: 'cancelled', message: 'Cancelled' });
-            } else {
-              updateItem(entry.id, {
-                status: 'error',
-                message: err?.message ?? 'Upload failed',
-              });
-            }
-          }
-        }
-      }
-
-      const workers = Array.from(
-        { length: Math.min(UPLOAD_CONCURRENCY, entriesToUpload.length) },
-        () => runWorker()
-      );
-      await Promise.all(workers);
-
-      if (activeTargetAlbum?.id && completedPhotoIds.length > 0 && !controller.signal.aborted) {
-        try {
-          await api.albums.addPhotos(activeTargetAlbum.id, completedPhotoIds, {
-            signal: controller.signal,
-          });
-          setAlbumAttachStatus(
-            `Added ${completedPhotoIds.length} ${
-              completedPhotoIds.length === 1 ? 'photo' : 'photos'
-            } to "${activeTargetAlbum.title}".`
-          );
-        } catch (attachErr) {
-          if (!controller.signal.aborted && !isAbortError(attachErr)) {
-            setBatchError(
-              attachErr?.message ??
-                `Photos uploaded to Library, but could not be added to "${activeTargetAlbum.title}".`
-            );
-          }
-        }
-      }
-
-      if (anySucceeded) {
-        await Promise.all([
-          queryClient.invalidateQueries({ queryKey: ['photos'] }),
-          queryClient.invalidateQueries({ queryKey: ['auth', 'me'] }),
-          ...(activeTargetAlbum?.id
-            ? [
-                queryClient.invalidateQueries({ queryKey: ['albums'] }),
-                queryClient.invalidateQueries({ queryKey: ['album'] }),
-              ]
-            : []),
-        ]);
-      }
-    } catch (err) {
-      if (controller.signal.aborted || isAbortError(err)) {
-        setItems((prev) =>
-          prev.map((entry) =>
-            uploadIds.has(entry.id) &&
-            (entry.status === 'queued' ||
-              entry.status === 'uploading' ||
-              entry.status === 'processing')
-              ? { ...entry, status: 'cancelled', message: 'Cancelled' }
-              : entry
-          )
-        );
-      } else {
-        const message = err?.message ?? 'Unable to start upload';
-        setBatchError(message);
-        setItems((prev) =>
-          prev.map((entry) =>
-            uploadIds.has(entry.id) && entry.status === 'queued'
-              ? { ...entry, status: 'error', message }
-              : entry
-          )
-        );
-      }
-    } finally {
-      if (abortControllerRef.current === controller) {
-        abortControllerRef.current = null;
-      }
-      setIsUploading(false);
-    }
-  }
-
-  async function handleFiles(fileList) {
-    const selected = Array.from(fileList ?? []);
-    if (selected.length === 0) {
-      return;
-    }
-
-    setBatchError(null);
-    if (selected.length > MAX_BATCH_FILES) {
-      setBatchError(`Select at most ${MAX_BATCH_FILES} photos per upload batch.`);
-      return;
-    }
-
-    const nextItems = [];
-    const validEntries = [];
-
-    selected.forEach((file, index) => {
-      const check = validateClientPhotoFile(file);
-      const id = `${Date.now()}-${index}-${file.name}`;
-      if (!check.valid) {
-        nextItems.push({ id, filename: file.name, status: 'error', message: check.reason });
-      } else {
-        const entry = {
-          id,
-          filename: file.name,
-          file,
-          mimeType: check.mimeType,
-          status: 'queued',
-          message: 'Queued',
-        };
-        nextItems.push(entry);
-        validEntries.push(entry);
-      }
-    });
-
-    setItems(nextItems);
-    if (validEntries.length === 0) {
-      return;
-    }
-
-    await runUploadBatch(validEntries);
-  }
-
-  function handleCancelUpload() {
-    abortControllerRef.current?.abort();
-    setItems((prev) =>
-      prev.map((entry) =>
-        entry.status === 'queued' ||
-        entry.status === 'uploading' ||
-        entry.status === 'processing'
-          ? { ...entry, status: 'cancelled', message: 'Cancelled' }
-          : entry
-      )
-    );
-  }
-
-  async function handleRetryFailed() {
-    if (isUploading) {
-      return;
-    }
-    const retryable = items.filter(
-      (entry) => (entry.status === 'error' || entry.status === 'cancelled') && entry.file
-    );
-    if (retryable.length === 0) {
-      return;
-    }
-    const retryIds = new Set(retryable.map((entry) => entry.id));
-    setItems((prev) =>
-      prev.map((entry) =>
-        retryIds.has(entry.id) ? { ...entry, status: 'queued', message: 'Queued' } : entry
-      )
-    );
-    await runUploadBatch(retryable);
-  }
-
-  const retryableCount = items.filter(
-    (entry) => (entry.status === 'error' || entry.status === 'cancelled') && entry.file
-  ).length;
-
-  handleFilesRef.current = handleFiles;
+  const {
+    items,
+    isUploading,
+    batchError,
+    albumAttachStatus,
+    completedCount,
+    failedCount,
+    retryableCount,
+    handleFiles,
+    handleCancelUpload,
+    handleRetryFailed,
+    clearQueue,
+    dismissAlbumStatus,
+  } = queue;
 
   useEffect(() => {
     if (!pendingFilesBatch?.files?.length || pendingFilesBatch.id === lastBatchIdRef.current) {
@@ -261,8 +38,8 @@ export function UploadDropzone({
     }
     lastBatchIdRef.current = pendingFilesBatch.id;
     onPendingFilesHandled?.();
-    handleFilesRef.current?.(pendingFilesBatch.files);
-  }, [pendingFilesBatch, onPendingFilesHandled]);
+    handleFiles(pendingFilesBatch.files);
+  }, [pendingFilesBatch, onPendingFilesHandled, handleFiles]);
 
   function handleInputChange(event) {
     handleFiles(event.target.files);
@@ -291,17 +68,24 @@ export function UploadDropzone({
     event.preventDefault();
     dragDepthRef.current = 0;
     setIsDragging(false);
-    if (!isUploading) {
-      handleFiles(event.dataTransfer?.files);
-    }
+    handleFiles(event.dataTransfer?.files);
   }
+
+  const queueAnnouncement =
+    items.length === 0
+      ? ''
+      : isUploading
+        ? `Uploading photos: ${completedCount} of ${items.length} ready.`
+        : failedCount > 0
+          ? `Upload finished: ${completedCount} of ${items.length} ready, ${failedCount} failed.`
+          : `Upload finished: ${completedCount} of ${items.length} ready.`;
 
   return (
     <section aria-label="Photo uploader" className="space-y-3">
       {targetAlbum ? (
         <div
           role="note"
-          className="flex items-center gap-2 rounded-[16px] border-[2.5px] border-[#C43670] bg-[#F3CC97] px-3.5 py-2 text-xs font-bold text-[#9B2656]"
+          className="flex items-center gap-2 rounded-[16px] border-[2.5px] border-[#C43670] bg-[#F3CC97] px-3.5 py-2 text-xs font-bold text-[#6B1B3D]"
         >
           <FolderPlus className="h-4 w-4 shrink-0 text-[#C43670]" aria-hidden="true" />
           <span>{`Uploading into "${targetAlbum.title}"`}</span>
@@ -320,11 +104,11 @@ export function UploadDropzone({
         }`}
       >
         <div className="space-y-1 text-center sm:text-left">
-          <p className="text-sm font-extrabold text-[#9B2656]">
+          <p className="text-sm font-extrabold text-[#6B1B3D]">
             Upload JPEG, PNG, WebP, or HEIC photos
           </p>
           <p className="text-xs font-semibold text-[#9B2656]">
-            Up to 20 MB per photo and 25 files per batch inside your 5 GB vault.
+            Up to {MAX_UPLOAD_MB} MB per photo and {MAX_BATCH_FILES} files per batch inside your 5 GB vault.
           </p>
         </div>
 
@@ -334,6 +118,7 @@ export function UploadDropzone({
             id={inputId}
             type="file"
             multiple
+            tabIndex={-1}
             accept="image/jpeg,image/png,image/webp,image/heic,image/heif,.jpg,.jpeg,.png,.webp,.heic,.heif"
             aria-label="Upload photos"
             disabled={isUploading}
@@ -360,14 +145,14 @@ export function UploadDropzone({
         <div
           role="status"
           aria-live="polite"
-          className="flex items-center justify-between gap-2 rounded-[16px] border-[2.5px] border-[#C43670] bg-[#FBF4EB] px-3.5 py-2 text-xs font-semibold text-[#9B2656]"
+          className="flex items-center justify-between gap-2 rounded-[16px] border-[2.5px] border-[#C43670] bg-[#FBF4EB] px-3.5 py-2 text-xs font-semibold text-[#6B1B3D]"
         >
           <span>{albumAttachStatus}</span>
           <button
             type="button"
             aria-label="Dismiss album upload notice"
-            onClick={() => setAlbumAttachStatus(null)}
-            className="bs-press bs-focus inline-flex min-h-11 min-w-11 items-center justify-center rounded-full text-[#9B2656] hover:bg-[#FBD9E5]"
+            onClick={dismissAlbumStatus}
+            className="bs-press bs-focus inline-flex min-h-11 min-w-11 items-center justify-center rounded-full text-[#6B1B3D] hover:bg-[#FBD9E5]"
           >
             <X className="h-3.5 w-3.5" aria-hidden="true" />
           </button>
@@ -377,21 +162,25 @@ export function UploadDropzone({
       {batchError ? (
         <div
           role="alert"
-          className="flex items-center gap-2 rounded-[16px] border-[2.5px] border-[#C43670] bg-[#F9C6D8] px-3.5 py-2.5 text-xs font-bold text-[#9B2656]"
+          className="flex items-center gap-2 rounded-[16px] border-[2.5px] border-[#C43670] bg-[#F9C6D8] px-3.5 py-2.5 text-xs font-bold text-[#6B1B3D]"
         >
           <AlertCircle className="h-4 w-4 shrink-0 text-[#C43670]" aria-hidden="true" />
           <span>{batchError}</span>
         </div>
       ) : null}
 
+      {queueAnnouncement ? (
+        <p role="status" aria-live="polite" className="sr-only">
+          {queueAnnouncement}
+        </p>
+      ) : null}
+
       {items.length > 0 ? (
-        <div
-          aria-live="polite"
-          className="overflow-hidden rounded-[22px] border-[2.5px] border-[#C43670] bg-[#FBF4EB]"
-        >
+        <div className="overflow-hidden rounded-[22px] border-[2.5px] border-[#C43670] bg-[#FBF4EB]">
           <div className="flex flex-wrap items-center justify-between gap-2 border-b-[2.5px] border-[#C43670] bg-[#F3CC97] px-3.5 py-2">
-            <span className="bs-font-display tabular-nums text-sm font-semibold text-[#9B2656]">
+            <span className="bs-font-display tabular-nums text-sm font-semibold text-[#6B1B3D]">
               Upload queue ({items.length})
+              {isUploading ? ` · ${completedCount}/${items.length} ready` : ''}
             </span>
             <div className="flex flex-wrap items-center gap-1.5">
               {isUploading ? (
@@ -409,7 +198,7 @@ export function UploadDropzone({
                     <button
                       type="button"
                       onClick={handleRetryFailed}
-                      className="bs-press bs-focus inline-flex min-h-11 items-center gap-1.5 rounded-full border-[2.5px] border-[#C43670] bg-[#FBF4EB] px-3.5 py-2 text-xs font-bold text-[#9B2656] hover:bg-[#FBD9E5]"
+                      className="bs-press bs-focus inline-flex min-h-11 items-center gap-1.5 rounded-full border-[2.5px] border-[#C43670] bg-[#FBF4EB] px-3.5 py-2 text-xs font-bold text-[#6B1B3D] hover:bg-[#FBD9E5]"
                     >
                       <RotateCw className="h-3.5 w-3.5 text-[#C43670]" aria-hidden="true" />
                       <span>Retry Failed ({retryableCount})</span>
@@ -417,12 +206,8 @@ export function UploadDropzone({
                   ) : null}
                   <button
                     type="button"
-                    onClick={() => {
-                      setItems([]);
-                      setBatchError(null);
-                      setAlbumAttachStatus(null);
-                    }}
-                    className="bs-press bs-focus inline-flex min-h-11 items-center gap-1 rounded-full border-[2.5px] border-[#C43670] bg-[#FBF4EB] px-3.5 py-2 text-xs font-bold text-[#9B2656] hover:bg-[#FBD9E5]"
+                    onClick={clearQueue}
+                    className="bs-press bs-focus inline-flex min-h-11 items-center gap-1 rounded-full border-[2.5px] border-[#C43670] bg-[#FBF4EB] px-3.5 py-2 text-xs font-bold text-[#6B1B3D] hover:bg-[#FBD9E5]"
                   >
                     <X className="h-3.5 w-3.5 text-[#C43670]" aria-hidden="true" />
                     <span>Clear</span>
@@ -431,22 +216,22 @@ export function UploadDropzone({
               )}
             </div>
           </div>
-          <ul>
+          <ul className="max-h-[42vh] overflow-y-auto">
             {items.map((entry) => (
               <li
                 key={entry.id}
                 className="flex min-h-11 min-w-0 items-center justify-between gap-3 px-3.5 py-2 text-xs odd:bg-[#FBD9E5] even:bg-[#FBF4EB]"
               >
-                <span className="min-w-0 truncate font-bold text-[#9B2656]">{entry.filename}</span>
+                <span className="min-w-0 truncate font-bold text-[#6B1B3D]">{entry.filename}</span>
                 <span
-                  className={`inline-flex shrink-0 items-center gap-1.5 font-bold ${
+                  className={`inline-flex shrink-0 items-center gap-1.5 font-bold tabular-nums ${
                     entry.status === 'done'
-                      ? 'text-[#9B2656]'
+                      ? 'text-[#6B1B3D]'
                       : entry.status === 'error'
-                        ? 'rounded-full border-2 border-[#C43670] bg-[#F9C6D8] px-2.5 py-0.5 text-[#9B2656]'
+                        ? 'rounded-full border-2 border-[#C43670] bg-[#F9C6D8] px-2.5 py-0.5 text-[#6B1B3D]'
                         : entry.status === 'cancelled'
-                          ? 'rounded-full border-2 border-[#C43670] bg-[#F3CC97] px-2.5 py-0.5 text-[#9B2656]'
-                          : 'text-[#9B2656]'
+                          ? 'rounded-full border-2 border-[#C43670] bg-[#F3CC97] px-2.5 py-0.5 text-[#6B1B3D]'
+                          : 'text-[#6B1B3D]'
                   }`}
                 >
                   {entry.status === 'done' ? (
@@ -465,4 +250,16 @@ export function UploadDropzone({
       ) : null}
     </section>
   );
+}
+
+function StandaloneUploadDropzone(props) {
+  const internalQueue = usePhotoUploadQueue({ targetAlbum: props.targetAlbum });
+  return <UploadDropzoneView {...props} queue={internalQueue} />;
+}
+
+export function UploadDropzone({ uploadQueue = null, ...props }) {
+  if (uploadQueue) {
+    return <UploadDropzoneView {...props} queue={uploadQueue} />;
+  }
+  return <StandaloneUploadDropzone {...props} />;
 }

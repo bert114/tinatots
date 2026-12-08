@@ -29,6 +29,7 @@ import { PhotoGrid } from '../gallery/PhotoGrid';
 import { PhotoLightbox } from '../gallery/PhotoLightbox';
 import { QuotaBadge } from '../gallery/QuotaBadge';
 import { UploadDropzone } from '../gallery/UploadDropzone';
+import { usePhotoUploadQueue } from '../gallery/use-photo-upload-queue';
 import '../gallery/library.css';
 import {
   AlbumFolderIcon,
@@ -525,12 +526,18 @@ export function HomePage({ view = null, user = null, isMeLoading = false, isMeEr
   );
 
   const closeShelfPanel = useCallback(
-    ({ immediate = false } = {}) => {
+    ({ immediate = false, restoreFocus = false } = {}) => {
+      const closingPanel = openPanel;
       if (panelCloseTimerRef.current) {
         window.clearTimeout(panelCloseTimerRef.current);
         panelCloseTimerRef.current = null;
       }
       setOpenPanel(null);
+      if (restoreFocus && closingPanel) {
+        const targetTrigger =
+          closingPanel === 'upload' ? uploadTriggerRef.current : filterTriggerRef.current;
+        targetTrigger?.focus?.();
+      }
       if (immediate || !renderedPanel) {
         setIsPanelClosing(false);
         setRenderedPanel(null);
@@ -543,7 +550,7 @@ export function HomePage({ view = null, user = null, isMeLoading = false, isMeEr
         setRenderedPanel(null);
       }, 150);
     },
-    [renderedPanel]
+    [openPanel, renderedPanel]
   );
 
   useEffect(() => {
@@ -566,7 +573,7 @@ export function HomePage({ view = null, user = null, isMeLoading = false, isMeEr
 
     function handleKeyDown(event) {
       if (event.key === 'Escape') {
-        closeShelfPanel();
+        closeShelfPanel({ restoreFocus: true });
       }
     }
 
@@ -793,6 +800,8 @@ export function HomePage({ view = null, user = null, isMeLoading = false, isMeEr
     isAlbumsView && activeAlbumSummary?.id && activeAlbumSummary?.title
       ? { id: activeAlbumSummary.id, title: activeAlbumSummary.title }
       : null;
+
+  const uploadQueue = usePhotoUploadQueue({ targetAlbum: uploadTargetAlbum });
 
   let toolbarCountLabel;
   if (isAlbumsView) {
@@ -1037,6 +1046,14 @@ export function HomePage({ view = null, user = null, isMeLoading = false, isMeEr
                       <span aria-hidden="true" className="hidden sm:inline">
                         Upload
                       </span>
+                      {uploadQueue.isUploading && activeShelfPanel !== 'upload' ? (
+                        <span
+                          aria-hidden="true"
+                          className="absolute -top-1.5 -right-1.5 inline-flex h-5 min-w-5 items-center justify-center rounded-full border-2 border-[#C43670] bg-[#F3CC97] px-1 text-[11px] font-extrabold tabular-nums text-[#6B1B3D]"
+                        >
+                          {uploadQueue.completedCount}/{uploadQueue.items.length}
+                        </span>
+                      ) : null}
                     </button>
                   ) : null}
                 </div>
@@ -1070,7 +1087,7 @@ export function HomePage({ view = null, user = null, isMeLoading = false, isMeEr
                       <button
                         type="button"
                         aria-label="Close panel"
-                        onClick={() => closeShelfPanel()}
+                        onClick={() => closeShelfPanel({ restoreFocus: true })}
                         className="bs-press bs-focus inline-flex min-h-11 min-w-11 items-center justify-center rounded-[16px] border-[2.5px] border-[#C43670] bg-[#FBF4EB] text-[#9B2656] hover:bg-[#FBD9E5]"
                       >
                         <X className="h-4 w-4 text-[#C43670]" aria-hidden="true" />
@@ -1083,6 +1100,7 @@ export function HomePage({ view = null, user = null, isMeLoading = false, isMeEr
                     >
                       {visibleShelfPanel === 'upload' ? (
                         <UploadDropzone
+                          uploadQueue={uploadQueue}
                           pendingFilesBatch={pendingDropBatch}
                           onPendingFilesHandled={() => setPendingDropBatch(null)}
                           targetAlbum={uploadTargetAlbum}
@@ -1098,6 +1116,36 @@ export function HomePage({ view = null, user = null, isMeLoading = false, isMeEr
                   </div>
                 </div>
               ) : null}
+            </div>
+          ) : null}
+
+          {!isBoothView && uploadQueue.isUploading && activeShelfPanel !== 'upload' ? (
+            <div
+              role="status"
+              aria-live="polite"
+              className="flex flex-wrap items-center justify-between gap-2 rounded-[16px] border-[2.5px] border-[#C43670] bg-[#F3CC97] px-4 py-2 text-xs font-bold text-[#6B1B3D]"
+            >
+              <span className="tabular-nums">
+                Uploading {uploadQueue.completedCount} of {uploadQueue.items.length} photos…
+              </span>
+              <div className="flex items-center gap-2">
+                {!isTrashView ? (
+                  <button
+                    type="button"
+                    onClick={() => openShelfPanel('upload')}
+                    className="bs-press bs-focus min-h-11 rounded-full border-2 border-[#C43670] bg-[#FBF4EB] px-3.5 py-1.5 text-xs font-bold text-[#6B1B3D] hover:bg-[#FBD9E5]"
+                  >
+                    View queue
+                  </button>
+                ) : null}
+                <button
+                  type="button"
+                  onClick={uploadQueue.handleCancelUpload}
+                  className="bs-press bs-focus min-h-11 rounded-full border-2 border-[#C43670] bg-[#9B2656] px-3.5 py-1.5 text-xs font-bold text-[#FBF4EB] hover:bg-[#C43670]"
+                >
+                  Cancel upload
+                </button>
+              </div>
             </div>
           ) : null}
 
