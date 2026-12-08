@@ -354,7 +354,14 @@ export function PhotoLightbox({
   const closeBtnRef = useRef(null);
   const cancelPermanentDeleteRef = useRef(null);
   const permanentDeleteBtnRef = useRef(null);
+  const keepEditingBtnRef = useRef(null);
+  const pendingActionReturnFocusRef = useRef(null);
+  const prevBtnRef = useRef(null);
+  const nextBtnRef = useRef(null);
+  const lastNavDirectionRef = useRef(null);
+  const infoAsideRef = useRef(null);
   const previewImgRef = useRef(null);
+  const touchStartRef = useRef(null);
   const [trackedPhotoId, setTrackedPhotoId] = useState(photo?.id ?? null);
   const [fallbackToThumb, setFallbackToThumb] = useState(false);
   const [imageLoadFailed, setImageLoadFailed] = useState(false);
@@ -385,11 +392,46 @@ export function PhotoLightbox({
     setDownloadVersion(photo.editedBytes > 0 ? 'edited' : 'original');
   }
 
+  const photoVersionKey = photo ? `${photo.id}-${photo.updatedAt ?? ''}` : null;
+  const hasUnsavedMetadata = Boolean(photoVersionKey && dirtyVersionKey === photoVersionKey);
+  const isMutationPending = Boolean(
+    isDeleting || isRestoring || isPermanentDeleting || isUpdating || isAddingToAlbum
+  );
+
+  const canTraverse = Boolean(onNavigate && photos.length > 1 && activeIndex >= 0);
+  const prevPhoto = canTraverse && activeIndex > 0 ? photos[activeIndex - 1] : null;
+  const nextPhoto = canTraverse && activeIndex < photos.length - 1 ? photos[activeIndex + 1] : null;
+
   useEffect(() => {
     if (confirmPermanentDelete) {
       cancelPermanentDeleteRef.current?.focus?.();
     }
   }, [confirmPermanentDelete]);
+
+  useEffect(() => {
+    if (pendingAction && hasUnsavedMetadata) {
+      keepEditingBtnRef.current?.focus?.();
+    }
+  }, [pendingAction, hasUnsavedMetadata]);
+
+  useEffect(() => {
+    const dir = lastNavDirectionRef.current;
+    if (!dir || !canTraverse) {
+      return;
+    }
+    lastNavDirectionRef.current = null;
+    if (dir === 'prev' && !prevPhoto) {
+      (nextBtnRef.current && !nextBtnRef.current.disabled
+        ? nextBtnRef.current
+        : closeBtnRef.current
+      )?.focus?.();
+    } else if (dir === 'next' && !nextPhoto) {
+      (prevBtnRef.current && !prevBtnRef.current.disabled
+        ? prevBtnRef.current
+        : closeBtnRef.current
+      )?.focus?.();
+    }
+  }, [activeIndex, canTraverse, prevPhoto, nextPhoto]);
 
   useEffect(() => {
     const imgEl = previewImgRef.current;
@@ -398,16 +440,11 @@ export function PhotoLightbox({
     }
   }, [photo?.id, fallbackToThumb, imageRetryKey]);
 
-  const photoVersionKey = photo ? `${photo.id}-${photo.updatedAt ?? ''}` : null;
-  const hasUnsavedMetadata = Boolean(photoVersionKey && dirtyVersionKey === photoVersionKey);
-
-  const canTraverse = Boolean(onNavigate && photos.length > 1 && activeIndex >= 0);
-  const prevPhoto = canTraverse && activeIndex > 0 ? photos[activeIndex - 1] : null;
-  const nextPhoto = canTraverse && activeIndex < photos.length - 1 ? photos[activeIndex + 1] : null;
-
   const runOrGuard = useCallback(
     (actionType, execute, payload = null) => {
       if (hasUnsavedMetadata) {
+        pendingActionReturnFocusRef.current =
+          document.activeElement instanceof HTMLElement ? document.activeElement : null;
         setPendingAction({ type: actionType, payload });
         return;
       }
@@ -415,6 +452,41 @@ export function PhotoLightbox({
     },
     [hasUnsavedMetadata]
   );
+
+  const navigateWithDirection = useCallback(
+    (direction, targetPhoto) => {
+      if (!targetPhoto) {
+        return;
+      }
+      runOrGuard(
+        'navigate',
+        () => {
+          lastNavDirectionRef.current = direction;
+          onNavigate?.(targetPhoto);
+        },
+        { photo: targetPhoto, direction }
+      );
+    },
+    [onNavigate, runOrGuard]
+  );
+
+  const dismissPendingActionWithFocus = useCallback(() => {
+    const priorNode = pendingActionReturnFocusRef.current;
+    pendingActionReturnFocusRef.current = null;
+    setPendingAction(null);
+    window.requestAnimationFrame(() => {
+      if (
+        priorNode &&
+        priorNode.isConnected &&
+        dialogRef.current?.contains(priorNode) &&
+        !priorNode.hasAttribute('disabled')
+      ) {
+        priorNode.focus?.();
+      } else {
+        closeBtnRef.current?.focus?.();
+      }
+    });
+  }, []);
 
   const cancelPermanentDeleteWithFocus = useCallback(() => {
     setConfirmPermanentDelete(false);
@@ -424,15 +496,32 @@ export function PhotoLightbox({
   }, []);
 
   const handleRequestClose = useCallback(() => {
+    if (isMutationPending) {
+      return;
+    }
+    if (pendingAction && hasUnsavedMetadata) {
+      dismissPendingActionWithFocus();
+      return;
+    }
     if (confirmPermanentDelete) {
       cancelPermanentDeleteWithFocus();
       return;
     }
     runOrGuard('close', () => onClose?.());
-  }, [confirmPermanentDelete, cancelPermanentDeleteWithFocus, runOrGuard, onClose]);
+  }, [
+    isMutationPending,
+    pendingAction,
+    hasUnsavedMetadata,
+    dismissPendingActionWithFocus,
+    confirmPermanentDelete,
+    cancelPermanentDeleteWithFocus,
+    runOrGuard,
+    onClose,
+  ]);
 
   const handleConfirmDiscard = useCallback(() => {
     const action = pendingAction;
+    pendingActionReturnFocusRef.current = null;
     setPendingAction(null);
     setDirtyVersionKey(null);
     if (!action || action.type === 'close') {
@@ -452,7 +541,9 @@ export function PhotoLightbox({
       return;
     }
     if (action.type === 'navigate' && action.payload) {
-      onNavigate?.(action.payload);
+      const targetPhoto = action.payload.photo ?? action.payload;
+      lastNavDirectionRef.current = action.payload.direction ?? null;
+      onNavigate?.(targetPhoto);
     }
   }, [pendingAction, onClose, onOpenEditor, onDelete, onOpenAlbums, onNavigate, photo]);
 
@@ -462,6 +553,7 @@ export function PhotoLightbox({
     initialFocusRef: closeBtnRef,
     returnFocusRef,
     onClose: handleRequestClose,
+    isDisabled: isMutationPending,
   });
 
   useEffect(() => {
@@ -476,24 +568,39 @@ export function PhotoLightbox({
   }, [photo]);
 
   useEffect(() => {
-    if (!photo || !canTraverse) {
+    if (!photo) {
       return undefined;
     }
-    function handleArrowKey(event) {
+    function handleShortcutKey(event) {
       if (event.altKey || event.ctrlKey || event.metaKey || isEditableElement(event.target)) {
         return;
       }
-      if (event.key === 'ArrowLeft' && prevPhoto) {
+      if (canTraverse && event.key === 'ArrowLeft' && prevPhoto) {
         event.preventDefault();
-        runOrGuard('navigate', () => onNavigate?.(prevPhoto), prevPhoto);
-      } else if (event.key === 'ArrowRight' && nextPhoto) {
+        navigateWithDirection('prev', prevPhoto);
+      } else if (canTraverse && event.key === 'ArrowRight' && nextPhoto) {
         event.preventDefault();
-        runOrGuard('navigate', () => onNavigate?.(nextPhoto), nextPhoto);
+        navigateWithDirection('next', nextPhoto);
+      } else if (event.key === 'i' || event.key === 'I') {
+        event.preventDefault();
+        setShowInfo((prev) => !prev);
       }
     }
-    window.addEventListener('keydown', handleArrowKey);
-    return () => window.removeEventListener('keydown', handleArrowKey);
-  }, [photo, canTraverse, prevPhoto, nextPhoto, onNavigate, runOrGuard]);
+    window.addEventListener('keydown', handleShortcutKey);
+    return () => window.removeEventListener('keydown', handleShortcutKey);
+  }, [photo, canTraverse, prevPhoto, nextPhoto, navigateWithDirection]);
+
+  function handleToggleInfo() {
+    setShowInfo((prev) => {
+      const next = !prev;
+      if (next) {
+        window.requestAnimationFrame(() => {
+          infoAsideRef.current?.scrollIntoView?.({ behavior: 'auto', block: 'start' });
+        });
+      }
+      return next;
+    });
+  }
 
   if (!photo) {
     return null;
@@ -534,8 +641,15 @@ export function PhotoLightbox({
         onClick={(event) => event.stopPropagation()}
         className="flex max-h-[92dvh] w-full max-w-5xl flex-col overflow-hidden rounded-[22px] border-[2.5px] border-[#C43670] bg-[#FBF4EB] text-[#6B1B3D]"
       >
+        {/* Screen-reader announcement when traversing between photos */}
+        {canTraverse ? (
+          <p role="status" aria-live="polite" className="sr-only">
+            Photo {activeIndex + 1} of {photos.length}: {photo.filename}
+          </p>
+        ) : null}
+
         {/* Top bar: title/meta + <=4 primary actions */}
-        <div className="flex flex-wrap items-center justify-between gap-2 border-b-[2.5px] border-[#C43670] bg-[#F3CC97] px-3 py-2 sm:gap-2.5 sm:px-4 sm:py-2.5">
+        <div className="flex flex-wrap items-center justify-between gap-1.5 border-b-[2.5px] border-[#C43670] bg-[#F3CC97] px-2.5 py-1.5 sm:gap-2.5 sm:px-4 sm:py-2.5">
           <div className="min-w-0 flex-1">
             <div className="flex min-w-0 items-center gap-2">
               <h2 className="bs-font-display min-w-0 truncate text-sm font-bold text-[#6B1B3D] sm:text-base">
@@ -570,8 +684,9 @@ export function PhotoLightbox({
             <button
               type="button"
               aria-expanded={showInfo}
-              onClick={() => setShowInfo((prev) => !prev)}
-              className={`bs-press bs-focus inline-flex min-h-11 items-center gap-1.5 rounded-[16px] border-[2.5px] border-[#C43670] px-3 py-2 text-xs font-bold text-[#6B1B3D] ${
+              title="Toggle photo info (I)"
+              onClick={handleToggleInfo}
+              className={`bs-press bs-focus inline-flex min-h-11 items-center gap-1.5 rounded-[16px] border-[2.5px] border-[#C43670] px-2.5 py-1.5 text-xs font-bold text-[#6B1B3D] sm:px-3 sm:py-2 ${
                 showInfo
                   ? 'bg-[#F283AF] shadow-[inset_0_0_0_2.5px_#FBF4EB]'
                   : 'bg-[#FBF4EB] hover:bg-[#FBD9E5]'
@@ -582,59 +697,59 @@ export function PhotoLightbox({
             </button>
 
             {photo.isTrashed ? (
-              <>
-                <button
-                  type="button"
-                  disabled={isRestoring || isPermanentDeleting}
-                  onClick={() => onRestore?.(photo)}
-                  className="bs-press-pill bs-focus inline-flex min-h-11 items-center gap-1.5 rounded-full border-[2.5px] border-[#C43670] bg-[#FBF4EB] px-3.5 py-2 text-xs font-bold text-[#6B1B3D] hover:bg-[#FBD9E5] disabled:opacity-45"
-                >
-                  <RotateCcw className="h-3.5 w-3.5 text-[#6B1B3D]" aria-hidden="true" />
-                  <span>{isRestoring ? 'Restoring...' : 'Restore'}</span>
-                </button>
-                {confirmPermanentDelete ? (
-                  <div className="flex flex-wrap items-center gap-1.5">
-                    <button
-                      ref={cancelPermanentDeleteRef}
-                      type="button"
-                      disabled={isPermanentDeleting}
-                      onClick={cancelPermanentDeleteWithFocus}
-                      className="bs-press bs-focus min-h-11 rounded-[16px] border-[2.5px] border-[#C43670] bg-[#FBF4EB] px-3 py-2 text-xs font-bold text-[#6B1B3D] hover:bg-[#FBD9E5] disabled:opacity-45"
-                    >
-                      Cancel
-                    </button>
-                    <button
-                      type="button"
-                      disabled={isPermanentDeleting || isRestoring}
-                      onClick={() => onPermanentDelete?.(photo)}
-                      className="bs-press-pill bs-focus inline-flex min-h-11 items-center gap-1.5 rounded-full border-[2.5px] border-[#C43670] bg-[#9B2656] px-3.5 py-2 text-xs font-bold text-[#FBF4EB] hover:bg-[#C43670] disabled:opacity-45"
-                    >
-                      <Trash2 className="h-3.5 w-3.5" aria-hidden="true" />
-                      <span>{isPermanentDeleting ? 'Deleting…' : 'Delete Forever'}</span>
-                    </button>
-                  </div>
-                ) : (
+              confirmPermanentDelete ? (
+                <div className="flex flex-wrap items-center gap-1.5">
+                  <button
+                    ref={cancelPermanentDeleteRef}
+                    type="button"
+                    disabled={isPermanentDeleting}
+                    onClick={cancelPermanentDeleteWithFocus}
+                    className="bs-press bs-focus min-h-11 rounded-[16px] border-[2.5px] border-[#C43670] bg-[#FBF4EB] px-3 py-1.5 text-xs font-bold text-[#6B1B3D] hover:bg-[#FBD9E5] disabled:opacity-45 sm:py-2"
+                  >
+                    Cancel
+                  </button>
+                  <button
+                    type="button"
+                    disabled={isPermanentDeleting || isRestoring}
+                    onClick={() => onPermanentDelete?.(photo)}
+                    className="bs-press-pill bs-focus inline-flex min-h-11 items-center gap-1.5 rounded-full border-[2.5px] border-[#C43670] bg-[#9B2656] px-3 py-1.5 text-xs font-bold text-[#FBF4EB] hover:bg-[#C43670] disabled:opacity-45 sm:px-3.5 sm:py-2"
+                  >
+                    <Trash2 className="h-3.5 w-3.5" aria-hidden="true" />
+                    <span>{isPermanentDeleting ? 'Deleting…' : 'Delete Forever'}</span>
+                  </button>
+                </div>
+              ) : (
+                <>
+                  <button
+                    type="button"
+                    disabled={isRestoring || isPermanentDeleting}
+                    onClick={() => onRestore?.(photo)}
+                    className="bs-press-pill bs-focus inline-flex min-h-11 items-center gap-1.5 rounded-full border-[2.5px] border-[#C43670] bg-[#FBF4EB] px-3 py-1.5 text-xs font-bold text-[#6B1B3D] hover:bg-[#FBD9E5] disabled:opacity-45 sm:px-3.5 sm:py-2"
+                  >
+                    <RotateCcw className="h-3.5 w-3.5 text-[#6B1B3D]" aria-hidden="true" />
+                    <span>{isRestoring ? 'Restoring…' : 'Restore'}</span>
+                  </button>
                   <button
                     ref={permanentDeleteBtnRef}
                     type="button"
                     disabled={isRestoring || isPermanentDeleting}
                     onClick={() => setConfirmPermanentDelete(true)}
-                    className="bs-press-pill bs-focus inline-flex min-h-11 items-center gap-1.5 rounded-full border-[2.5px] border-[#C43670] bg-[#F9C6D8] px-3.5 py-2 text-xs font-bold text-[#6B1B3D] hover:bg-[#F283AF] disabled:opacity-45"
+                    className="bs-press-pill bs-focus inline-flex min-h-11 items-center gap-1.5 rounded-full border-[2.5px] border-[#C43670] bg-[#F9C6D8] px-3 py-1.5 text-xs font-bold text-[#6B1B3D] hover:bg-[#F283AF] disabled:opacity-45 sm:px-3.5 sm:py-2"
                   >
                     <Trash2 className="h-3.5 w-3.5 text-[#6B1B3D]" aria-hidden="true" />
                     <span>Delete Permanently</span>
                   </button>
-                )}
-              </>
+                </>
+              )
             ) : (
               <button
                 type="button"
                 disabled={isDeleting}
                 onClick={() => runOrGuard('delete', () => onDelete?.(photo))}
-                className="bs-press bs-focus inline-flex min-h-11 items-center gap-1.5 rounded-[16px] border-[2.5px] border-[#C43670] bg-[#F9C6D8] px-3 py-2 text-xs font-bold text-[#6B1B3D] hover:bg-[#F283AF] disabled:opacity-45"
+                className="bs-press bs-focus inline-flex min-h-11 items-center gap-1.5 rounded-[16px] border-[2.5px] border-[#C43670] bg-[#F9C6D8] px-2.5 py-1.5 text-xs font-bold text-[#6B1B3D] hover:bg-[#F283AF] disabled:opacity-45 sm:px-3 sm:py-2"
               >
                 <Trash2 className="h-3.5 w-3.5 text-[#6B1B3D]" aria-hidden="true" />
-                <span>{isDeleting ? 'Moving...' : 'Move to Trash'}</span>
+                <span>{isDeleting ? 'Moving…' : 'Move to Trash'}</span>
               </button>
             )}
 
@@ -642,8 +757,9 @@ export function PhotoLightbox({
               ref={closeBtnRef}
               type="button"
               aria-label="Close preview"
+              disabled={isMutationPending}
               onClick={handleRequestClose}
-              className="bs-press bs-focus inline-flex min-h-11 min-w-11 items-center justify-center rounded-[16px] border-[2.5px] border-[#C43670] bg-[#FBF4EB] text-[#6B1B3D] hover:bg-[#FBD9E5]"
+              className="bs-press bs-focus inline-flex min-h-11 min-w-11 items-center justify-center rounded-[16px] border-[2.5px] border-[#C43670] bg-[#FBF4EB] text-[#6B1B3D] hover:bg-[#FBD9E5] disabled:opacity-45"
             >
               <X className="h-4 w-4 text-[#6B1B3D]" aria-hidden="true" />
             </button>
@@ -668,8 +784,9 @@ export function PhotoLightbox({
             <span>{DISCARD_PROMPTS[pendingAction.type] ?? DISCARD_PROMPTS.close}</span>
             <div className="flex flex-wrap items-center gap-2">
               <button
+                ref={keepEditingBtnRef}
                 type="button"
-                onClick={() => setPendingAction(null)}
+                onClick={dismissPendingActionWithFocus}
                 className="bs-press-pill bs-focus min-h-11 rounded-full border-[2.5px] border-[#C43670] bg-[#FBF4EB] px-3.5 py-2 text-xs font-bold text-[#6B1B3D] hover:bg-[#F3CC97]"
               >
                 Keep Editing
@@ -710,92 +827,136 @@ export function PhotoLightbox({
         ) : null}
 
         {/* Photo stage (strict neutral matte #1E1E20 per DESIGN.md) + striped Info drawer.
-            Below lg (<1024px), the middle container scrolls vertically so image + full Info form
-            (including Save Details) remain reachable without clipping. */}
+            Below lg (<1024px), opening Info clamps the photo preview and scrolls the drawer into view
+            so both preview and form controls stay immediately discoverable. */}
         <div className="flex min-h-0 flex-1 flex-col overflow-y-auto lg:flex-row lg:overflow-hidden">
-          <div className="relative flex min-h-[200px] shrink-0 items-center justify-center overflow-auto bg-[#1E1E20] p-4 sm:p-6 lg:min-h-[240px] lg:flex-1 lg:shrink">
-            {canTraverse ? (
-              <button
-                type="button"
-                aria-label="Previous photo"
-                disabled={!prevPhoto}
-                onClick={() =>
-                  prevPhoto && runOrGuard('navigate', () => onNavigate?.(prevPhoto), prevPhoto)
+          <div
+            onTouchStart={(event) => {
+              if (!canTraverse || event.touches.length !== 1) {
+                touchStartRef.current = null;
+                return;
+              }
+              touchStartRef.current = {
+                x: event.touches[0].clientX,
+                y: event.touches[0].clientY,
+              };
+            }}
+            onTouchEnd={(event) => {
+              const start = touchStartRef.current;
+              touchStartRef.current = null;
+              if (!start || !canTraverse || event.changedTouches.length !== 1) {
+                return;
+              }
+              const dx = event.changedTouches[0].clientX - start.x;
+              const dy = event.changedTouches[0].clientY - start.y;
+              if (Math.abs(dx) >= 56 && Math.abs(dx) > Math.abs(dy) * 1.3) {
+                if (dx > 0 && prevPhoto) {
+                  navigateWithDirection('prev', prevPhoto);
+                } else if (dx < 0 && nextPhoto) {
+                  navigateWithDirection('next', nextPhoto);
                 }
-                className="bs-press bs-focus absolute top-1/2 left-2.5 z-10 inline-flex min-h-11 min-w-11 -translate-y-1/2 items-center justify-center rounded-full border-[2.5px] border-[#C43670] bg-[#FBF4EB] text-[#6B1B3D] hover:bg-[#F3CC97] focus-visible:outline-[#F3CC97] disabled:cursor-not-allowed disabled:opacity-35"
-              >
-                <ChevronLeft className="h-5 w-5" aria-hidden="true" />
-              </button>
+              }
+            }}
+            onTouchCancel={() => {
+              touchStartRef.current = null;
+            }}
+            className={`relative flex shrink-0 flex-col items-center justify-center gap-2 overflow-auto bg-[#1E1E20] p-2.5 sm:py-5 lg:min-h-[240px] lg:flex-1 lg:shrink ${
+              canTraverse ? 'touch-pan-y sm:px-16' : 'sm:px-6'
+            } ${showInfo ? 'min-h-[140px]' : 'min-h-[200px]'}`}
+          >
+            <div className="relative flex w-full flex-1 items-center justify-center">
+              {imageSrc && !imageLoadFailed ? (
+                <>
+                  {isImageLoading ? (
+                    <span
+                      role="status"
+                      aria-live="polite"
+                      className="pointer-events-none absolute bottom-3 left-1/2 z-10 -translate-x-1/2 rounded-full border-[2.5px] border-[#C43670] bg-[#FBF4EB] px-3 py-1 text-xs font-bold text-[#6B1B3D]"
+                    >
+                      Loading photo…
+                    </span>
+                  ) : null}
+                  <img
+                    ref={previewImgRef}
+                    key={`${photo.id}-${fallbackToThumb ? 'thumb' : 'full'}-${imageRetryKey}`}
+                    src={imageSrc}
+                    alt={photo.caption || photo.filename}
+                    crossOrigin="anonymous"
+                    onLoad={() => setIsImageLoading(false)}
+                    onError={() => {
+                      if (!fallbackToThumb && photo.thumbnailUrl && photo.thumbnailUrl !== imageSrc) {
+                        setFallbackToThumb(true);
+                        setIsImageLoading(true);
+                      } else {
+                        setIsImageLoading(false);
+                        setImageLoadFailed(true);
+                      }
+                    }}
+                    className={`w-auto rounded-[16px] object-contain lg:max-h-[62dvh] ${
+                      showInfo ? 'max-h-[28dvh]' : 'max-h-[54dvh]'
+                    }`}
+                  />
+                </>
+              ) : (
+                <div className="flex flex-col items-center gap-2.5 rounded-[16px] border-[2.5px] border-[#C43670] bg-[#FBF4EB] px-6 py-5 text-center text-[#6B1B3D]">
+                  <ImageOff className="h-6 w-6 text-[#C43670]" aria-hidden="true" />
+                  <p className="text-sm font-bold">Preview unavailable</p>
+                  {photo.viewUrl || photo.thumbnailUrl ? (
+                    <button
+                      type="button"
+                      onClick={() => {
+                        setFallbackToThumb(false);
+                        setImageLoadFailed(false);
+                        setIsImageLoading(true);
+                        setImageRetryKey((prev) => prev + 1);
+                      }}
+                      className="bs-press bs-focus min-h-11 rounded-full border-[2.5px] border-[#C43670] bg-[#F3CC97] px-4 py-1.5 text-xs font-bold text-[#6B1B3D] hover:bg-[#E5B678]"
+                    >
+                      Retry preview
+                    </button>
+                  ) : null}
+                </div>
+              )}
+            </div>
+
+            {photo.caption && !showInfo ? (
+              <p className="max-w-xl truncate rounded-full bg-[#2A1620]/90 px-3 py-1 text-center text-xs font-semibold text-[#FBF4EB]">
+                {photo.caption}
+              </p>
             ) : null}
 
-            {imageSrc && !imageLoadFailed ? (
-              <>
-                {isImageLoading ? (
-                  <span
-                    role="status"
-                    aria-live="polite"
-                    className="pointer-events-none absolute bottom-3 left-1/2 z-10 -translate-x-1/2 rounded-full border-[2.5px] border-[#C43670] bg-[#FBF4EB] px-3 py-1 text-xs font-bold text-[#6B1B3D]"
-                  >
-                    Loading photo…
-                  </span>
-                ) : null}
-                <img
-                  ref={previewImgRef}
-                  key={`${photo.id}-${fallbackToThumb ? 'thumb' : 'full'}-${imageRetryKey}`}
-                  src={imageSrc}
-                  alt={photo.caption || photo.filename}
-                  crossOrigin="anonymous"
-                  onLoad={() => setIsImageLoading(false)}
-                  onError={() => {
-                    if (!fallbackToThumb && photo.thumbnailUrl && photo.thumbnailUrl !== imageSrc) {
-                      setFallbackToThumb(true);
-                      setIsImageLoading(true);
-                    } else {
-                      setIsImageLoading(false);
-                      setImageLoadFailed(true);
-                    }
-                  }}
-                  className="max-h-[54dvh] w-auto rounded-[16px] object-contain lg:max-h-[62dvh]"
-                />
-              </>
-            ) : (
-              <div className="flex flex-col items-center gap-2.5 rounded-[16px] border-[2.5px] border-[#C43670] bg-[#FBF4EB] px-6 py-5 text-center text-[#6B1B3D]">
-                <ImageOff className="h-6 w-6 text-[#C43670]" aria-hidden="true" />
-                <p className="text-sm font-bold">Preview unavailable</p>
-                {photo.viewUrl || photo.thumbnailUrl ? (
-                  <button
-                    type="button"
-                    onClick={() => {
-                      setFallbackToThumb(false);
-                      setImageLoadFailed(false);
-                      setIsImageLoading(true);
-                      setImageRetryKey((prev) => prev + 1);
-                    }}
-                    className="bs-press bs-focus min-h-11 rounded-full border-[2.5px] border-[#C43670] bg-[#F3CC97] px-4 py-1.5 text-xs font-bold text-[#6B1B3D] hover:bg-[#E5B678]"
-                  >
-                    Retry preview
-                  </button>
-                ) : null}
-              </div>
-            )}
-
             {canTraverse ? (
-              <button
-                type="button"
-                aria-label="Next photo"
-                disabled={!nextPhoto}
-                onClick={() =>
-                  nextPhoto && runOrGuard('navigate', () => onNavigate?.(nextPhoto), nextPhoto)
-                }
-                className="bs-press bs-focus absolute top-1/2 right-2.5 z-10 inline-flex min-h-11 min-w-11 -translate-y-1/2 items-center justify-center rounded-full border-[2.5px] border-[#C43670] bg-[#FBF4EB] text-[#6B1B3D] hover:bg-[#F3CC97] focus-visible:outline-[#F3CC97] disabled:cursor-not-allowed disabled:opacity-35"
-              >
-                <ChevronRight className="h-5 w-5" aria-hidden="true" />
-              </button>
+              <div className="flex w-full items-center justify-between gap-2 sm:contents">
+                <button
+                  ref={prevBtnRef}
+                  type="button"
+                  aria-label="Previous photo"
+                  disabled={!prevPhoto}
+                  onClick={() => navigateWithDirection('prev', prevPhoto)}
+                  className="bs-press bs-focus z-10 inline-flex min-h-11 min-w-11 items-center justify-center rounded-full border-[2.5px] border-[#C43670] bg-[#FBF4EB] text-[#6B1B3D] hover:bg-[#F3CC97] focus-visible:outline-[#F3CC97] disabled:cursor-not-allowed disabled:opacity-35 sm:absolute sm:top-1/2 sm:left-2.5 sm:-translate-y-1/2"
+                >
+                  <ChevronLeft className="h-5 w-5" aria-hidden="true" />
+                </button>
+                <span className="text-xs font-semibold tabular-nums text-[#FBF4EB] sm:hidden">
+                  Swipe or step · {activeIndex + 1} / {photos.length}
+                </span>
+                <button
+                  ref={nextBtnRef}
+                  type="button"
+                  aria-label="Next photo"
+                  disabled={!nextPhoto}
+                  onClick={() => navigateWithDirection('next', nextPhoto)}
+                  className="bs-press bs-focus z-10 inline-flex min-h-11 min-w-11 items-center justify-center rounded-full border-[2.5px] border-[#C43670] bg-[#FBF4EB] text-[#6B1B3D] hover:bg-[#F3CC97] focus-visible:outline-[#F3CC97] disabled:cursor-not-allowed disabled:opacity-35 sm:absolute sm:top-1/2 sm:right-2.5 sm:-translate-y-1/2"
+                >
+                  <ChevronRight className="h-5 w-5" aria-hidden="true" />
+                </button>
+              </div>
             ) : null}
           </div>
 
           {showInfo ? (
             <aside
+              ref={infoAsideRef}
               aria-label="Photo info and details"
               className="w-full space-y-4 border-t-[2.5px] border-[#C43670] bg-[#FBF4EB] p-4 lg:w-80 lg:shrink-0 lg:overflow-y-auto lg:border-t-0 lg:border-l-[2.5px]"
             >
@@ -920,7 +1081,7 @@ export function PhotoLightbox({
 
         {/* Dedicated bottom export bar: separates Download/Share/EXIF from top chrome */}
         {!photo.isTrashed && (onDownload || onShare) ? (
-          <div className="flex flex-wrap items-center justify-between gap-2 border-t-[2.5px] border-[#C43670] bg-[#FBD9E5] px-3.5 py-2.5 sm:px-4">
+          <div className="flex flex-wrap items-center justify-between gap-1.5 border-t-[2.5px] border-[#C43670] bg-[#FBD9E5] px-2.5 py-1.5 sm:gap-2 sm:px-4 sm:py-2.5">
             <div className="flex flex-wrap items-center gap-2">
               {hasEditedVersion ? (
                 <select
