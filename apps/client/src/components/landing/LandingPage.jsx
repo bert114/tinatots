@@ -26,7 +26,6 @@ import {
   VaultFrameIcon,
   ZipBoxIcon,
 } from './StorybookIllustrations';
-import './landing.css';
 
 // Copy is limited to features marked BUILT in knowledge-base/01-project-overview.md.
 const SLIDES = [
@@ -405,13 +404,12 @@ function HeroNotchCard() {
 
       <div className="bl-hero-body">
         <div>
-          <p className="bl-hero-kicker">vault · booth · editor</p>
           <h1 id="bl-hero-title" className="bl-hero-title">
             PhotoStudio
           </h1>
         </div>
         <div className="bl-hero-lower">
-          <p className="bl-hero-tagline">a private 5 GB photo vault</p>
+          <p className="bl-hero-tagline">Your private 5 GB photo vault</p>
           <Link to="/sign-up" className="bl-btn">
             Create free account
           </Link>

@@ -15,12 +15,12 @@ const publishableKey = import.meta.env.VITE_CLERK_PUBLISHABLE_KEY;
 export function AppProviders({ children }) {
   if (!publishableKey) {
     return (
-      <div className="flex min-h-screen items-center justify-center bg-zinc-950 px-4 text-zinc-100">
-        <div className="max-w-md rounded-2xl border border-zinc-800 bg-zinc-900/70 p-6 text-sm">
-          <h1 className="text-base font-semibold text-white">Clerk Configuration Required</h1>
-          <p className="mt-2 text-zinc-400">
-            Add <code className="text-sky-300">VITE_CLERK_PUBLISHABLE_KEY</code> to your{' '}
-            <code className="text-sky-300">.env</code> file (from your Clerk Dashboard API Keys)
+      <div className="flex min-h-screen items-center justify-center bg-paper px-4 text-berry">
+        <div className="max-w-md rounded-[22px] border-[2.5px] border-ink bg-blush p-6 text-sm">
+          <h1 className="font-display text-xl font-semibold text-berry">Clerk Configuration Required</h1>
+          <p className="mt-2 text-berry">
+            Add <code className="text-berry">VITE_CLERK_PUBLISHABLE_KEY</code> to your{' '}
+            <code className="text-berry">.env</code> file (from your Clerk Dashboard API Keys)
             and restart the dev server.
           </p>
         </div>
@@ -30,6 +30,23 @@ export function AppProviders({ children }) {
 
   return (
     <ClerkProvider
+      appearance={{
+        variables: {
+          colorPrimary: 'var(--primitive-raspberry-rose)',
+          colorPrimaryForeground: 'var(--primitive-champagne)',
+          colorBackground: 'var(--primitive-champagne)',
+          colorInput: 'var(--primitive-champagne)',
+          colorForeground: 'var(--primitive-berry-ink)',
+          colorMutedForeground: 'var(--primitive-raspberry-dark)',
+          fontFamily: 'Nunito, system-ui, sans-serif',
+          borderRadius: '1rem',
+        },
+        elements: {
+          cardBox: 'storybook-clerk-card',
+          formButtonPrimary: 'storybook-clerk-button',
+          formFieldInput: 'storybook-clerk-input',
+        },
+      }}
       publishableKey={publishableKey}
       signInUrl="/sign-in"
       signUpUrl="/sign-up"

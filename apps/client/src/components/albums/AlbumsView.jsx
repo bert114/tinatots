@@ -2405,7 +2405,7 @@ export function AlbumsView({
   return (
     <div className="space-y-5">
       {/* Index header + New Album trigger + Search/Sort controls */}
-      <div className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
+      <div className="album-index-tools flex flex-wrap items-center justify-between gap-3">
         <div className="flex items-center justify-between gap-3">
           <h2 className="text-xl font-extrabold tracking-tight text-[#6B1B3D]">Albums</h2>
           <button
@@ -2427,8 +2427,8 @@ export function AlbumsView({
         </div>
 
         {albums.length > 0 ? (
-          <div className="flex flex-col gap-2 sm:flex-row sm:items-center">
-            <div className="relative flex-1 sm:w-56">
+          <div className="flex min-w-0 flex-auto flex-wrap items-center gap-2 sm:justify-end">
+            <div className="relative min-w-0 flex-auto sm:max-w-56">
               <Search
                 className="pointer-events-none absolute top-1/2 left-3.5 h-4 w-4 -translate-y-1/2 text-[#9B5672]"
                 aria-hidden="true"

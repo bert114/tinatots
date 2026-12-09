@@ -5,12 +5,16 @@
 
 ---
 
+## Reference files
+
+Use [Blossom Storybook](design_direction.md) for colors and tokens and the [woodland guidelines](design_direction_visual_guidelines.md) for layout, illustration placement, and interaction. Shared client tokens live in `apps/client/src/storybook.css`. Clerk forms use a Sunset bookplate and a Champagne form panel. Studio Editor uses a Sunset toolbar, Blush inspector, and neutral matte image stage.
+
 ## 1. Overview & Aesthetic Direction
 
 This design direction blends **structured modular widget geometry** with **warm, tactile pastel-and-berry stationery**. Rather than stark dark-mode chrome or glossy SaaS minimalism, the interface feels like an illustrated desk planner brought to life:
 
 - **Tone & Personality:** Bright, playful, nostalgic, gentle, and approachable.
-- **Visual Metaphor:** Printed Champagne paper (`#FBF4EB`), Blush binder rails (`#FBD9E5`), golden Sunset sticky notes (`#F3CC97`), die-cut vinyl stickers, and crisp Raspberry Rose ink outlines (`#C43670`).
+- **Visual Metaphor:** Printed Champagne paper (`#FBF4EB`), Sunset binder rails (`#F3CC97`), golden Sunset sticky notes (`#F3CC97`), die-cut vinyl stickers, and crisp Raspberry Rose ink outlines (`#C43670`).
 - **Structural Contrast:** Clean, organized bento/widget alignment keeps density scannable, while organic curves, alternating list stripes, and peeking character accents add charm without sacrificing clarity.
 
 ---
@@ -22,7 +26,7 @@ Every surface and ink tone comes directly from the reference swatch card. **Pure
 | Swatch Name | Hex | CSS Variable | Usage |
 | --- | --- | --- | --- |
 | **Champagne** | `#FBF4EB` | `--bg-canvas` | Primary page canvas, highlighted card interiors, light text on Raspberry Rose CTAs |
-| **Blush** | `#FBD9E5` | `--bg-rail` / `--bg-blush` | Left navigation rail, soft card surfaces, light zebra stripes |
+| **Blush** | `#FBD9E5` | `--bg-blush` | Soft card surfaces, light zebra stripes |
 | **Cherry Blossom** | `#FBD9E5` *(optional deeper tint `#FBC2D6` for layered contrast)* | `--bg-cherry-blossom` | Secondary pastel surfaces, zebra-stripe contrast bands, soft tags |
 | **Tickle Me Pink** | `#F283AF` | `--accent-pink` | Playful interactive highlights, active tiles, decorative waves, mid-high gauge segment |
 | **Raspberry Rose** | `#C43670` | `--ink-primary` / `--accent-raspberry` | Signature `2px–2.5px` outlines, headings, display numerals, primary CTA fills, active indicators |
@@ -79,7 +83,7 @@ Surfaces behave like flat, inked paper cutouts rather than floating glass panes.
 ## 5. Layout & Spatial Architecture
 
 - **Two-Zone Shell:**
-  - **Left Navigation Rail:** Fixed-width Blush (`#FBD9E5`) sidebar separated from the main canvas by a solid `2px–2.5px` Raspberry Rose (`#C43670`) vertical rule. Contains vertically stacked squircle icon tiles (`48px–56px`) with centered lowercase labels directly underneath.
+  - **Left Navigation Rail:** Fixed-width Sunset (`#F3CC97`) sidebar separated from the main canvas by a solid `2px–2.5px` Raspberry Rose (`#C43670`) vertical rule. Contains vertically stacked squircle icon tiles (`48px–56px`) with centered lowercase labels directly underneath.
   - **Main Canvas:** Champagne (`#FBF4EB`) workspace arranged as a breathable modular bento/widget board with generous Champagne negative space (`16px–24px` gutters).
 - **Signature Widget Patterns:**
   - **Segmented Capsule Gauge:** Horizontal pill-shaped track enclosing 4 vertical rounded-capsule segments stepping from Sunset (`#F3CC97`) → Blush (`#FBD9E5`) → Tickle Me Pink (`#F283AF`) → Raspberry Rose (`#C43670`).
@@ -113,7 +117,7 @@ Interactions feel like pressing paper tabs or placing stickers on a page:
 
 | Reference Pattern | PhotoStudio Surface / Feature |
 | --- | --- |
-| **Left Blush Rail (`#FBD9E5`)** | Primary navigation (`Library`, `Albums`, `Photo Booth`, `Trash`, `Account`) |
+| **Left Sunset Rail (`#F3CC97`)** | Primary navigation (`Library`, `Albums`, `Photo Booth`, `Trash`, `Account`) |
 | **4-Segment Swatch Gauge** | `5 GB` Storage Quota Bar (`#F3CC97` Sunset → `#FBD9E5` Blush → `#F283AF` Tickle Me Pink → `#C43670` Raspberry Rose as usage climbs) |
 | **Striped List Card** | Lightbox Info Inspector, Upload Batch Queue, Share Link & Export Settings rows |
 | **Two-Tone Pill Chips** | Search filter bar chips (format, orientation, date mode, album sort) & quick actions |
@@ -123,11 +127,11 @@ Interactions feel like pressing paper tabs or placing stickers on a page:
 ### Photo Color-Neutrality Guardrail
 
 > [!IMPORTANT]
-> **Never tint or pink-wash user photographs.** While the surrounding application shell uses Champagne (`#FBF4EB`), Blush (`#FBD9E5`), and Raspberry Rose (`#C43670`), **the Photo Lightbox image stage and Studio Editor Konva canvas backdrop must remain neutral matte charcoal/gray** (e.g., `#1E1E20` / `#2A2A2D`) so users judge exposure, white balance, and filter presets accurately without pink/warm color-cast illusion.
+> **Never tint or pink-wash user photographs.** While the surrounding application shell uses Champagne (`#FBF4EB`), Blush (`#FBD9E5`), and Raspberry Rose (`#C43670`), **the Photo Lightbox image stage and Studio Editor image backdrop must remain neutral matte charcoal/gray** (e.g., `#1E1E20` / `#2A2A2D`) so users judge exposure, white balance, and filter presets accurately without pink/warm color-cast illusion.
 
 ### Do / Don't Checklist
 
-- **Do** use `#C43670` Raspberry Rose borders (`2px`), Champagne `#FBF4EB` backgrounds, and `#FBD9E5` Blush navigation rails.
+- **Do** use `#C43670` Raspberry Rose borders (`2.5px`), Champagne `#FBF4EB` backgrounds, and `#F3CC97` Sunset navigation rails.
 - **Do** pair Deep Berry Ink (`#6B1B3D`) with pastel pink/sunset fills for small text, and keep `#FBF4EB` light text strictly on `#C43670` Raspberry Rose CTAs.
 - **Do** isolate the Lightbox viewer and Studio Editor canvas on a neutral matte backdrop.
 - **Don't** use pure `#000000` black, pure `#FFFFFF` white, blurry drop shadows, glassmorphism, or neon/indigo gradients.

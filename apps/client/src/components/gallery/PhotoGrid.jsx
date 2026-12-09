@@ -152,7 +152,7 @@ export function PhotoGrid({
   }
 
   return (
-    <div className="grid grid-cols-2 gap-3 sm:grid-cols-3 lg:grid-cols-4">
+    <div className="studio-contact-sheet">
       {photos.map((photo) => {
         const previewSrc = photo.thumbnailUrl ?? photo.viewUrl;
         const showImage = Boolean(previewSrc && !failedThumbSrcs.has(previewSrc));

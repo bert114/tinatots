@@ -32,7 +32,6 @@ import { PhotoLightbox } from '../gallery/PhotoLightbox';
 import { QuotaBadge } from '../gallery/QuotaBadge';
 import { UploadDropzone } from '../gallery/UploadDropzone';
 import { usePhotoUploadQueue } from '../gallery/use-photo-upload-queue';
-import '../gallery/library.css';
 import {
   AlbumFolderIcon,
   BoothCameraIcon,
@@ -1182,862 +1181,862 @@ export function HomePage({
         </header>
 
         <main
-          className={`${containerWidthClass} w-full flex-1 px-3 sm:px-6 ${isBoothView
-            ? 'space-y-3 py-3 sm:space-y-4 sm:py-4'
-            : 'space-y-4 py-4 sm:space-y-5 sm:py-6'
-            } ${isSelectionBarOpen ? 'bs-main-with-batch' : ''}`}
-        >
-          {!isBoothView ? (
-            <div
-              ref={toolbarShellRef}
-              className={`relative ${visibleShelfPanel ? 'z-[35]' : 'z-10'} ${
-                isPlannerDeckView ? 'mt-5 sm:mt-11 md:mt-14' : ''
-              }`}
+              className={`${containerWidthClass} w-full flex-1 px-3 sm:px-6 ${isBoothView
+                ? 'space-y-3 py-3 sm:space-y-4 sm:py-4'
+                : 'space-y-4 py-4 sm:space-y-5 sm:py-6'
+                } ${isSelectionBarOpen ? 'bs-main-with-batch' : ''} bs-layout-breathing`}
             >
-              <div className={isPlannerDeckView ? 'bs-planner-deck' : ''}>
+              {!isBoothView ? (
                 <div
-                  className="bs-ribbon"
-                  data-wave={ribbonWave}
-                  data-compact={isAlbumsView ? 'true' : undefined}
+                  ref={toolbarShellRef}
+                  className={`relative ${visibleShelfPanel ? 'z-[35]' : 'z-10'} ${
+                    isPlannerDeckView ? 'mt-5 sm:mt-11 md:mt-14' : ''
+                  }`}
                 >
-                  <span className="bs-ribbon-wave" aria-hidden="true" />
-                  {showLibraryMascot ? (
-                    <>
-                      <SquirrelMascot className="bs-ribbon-mascot" />
-                      <TwinBudsSticker className="bs-sticker-svg bs-ribbon-buds hidden sm:block" />
-                      <FloatingPetalsTop className="bs-sticker-svg bs-ribbon-petals hidden sm:block" />
-                      <SpiralSun className="bs-sticker-svg bs-ribbon-sun hidden lg:block" />
-                    </>
-                  ) : isTrashView ? (
-                    <TwinBudsSticker className="bs-sticker-svg bs-ribbon-buds hidden sm:block" />
-                  ) : null}
-
-                  <div className="flex min-w-0 flex-wrap items-center gap-2">
-                    {isAlbumsView ? (
-                      <span className="bs-font-display truncate text-lg font-semibold text-[#6B1B3D] sm:text-xl">
-                        {ribbonTitle}
-                      </span>
-                    ) : (
-                      <h2
-                        ref={ribbonHeadingRef}
-                        tabIndex={-1}
-                        className="bs-font-display truncate text-lg font-bold text-[#6B1B3D] focus:outline-none sm:text-[1.375rem]"
-                      >
-                        {ribbonTitle}
-                      </h2>
-                    )}
-                    <span
-                      className="inline-flex h-7 min-w-7 shrink-0 items-center justify-center rounded-full border-[2.5px] border-[#C43670] bg-[#FBF4EB] px-2.5 text-xs font-bold tabular-nums text-[#6B1B3D]"
-                      aria-live="polite"
-                      title={toolbarCountLabel}
+                  <div className={isPlannerDeckView ? 'bs-planner-deck' : ''}>
+                    <div
+                      className="bs-ribbon"
+                      data-wave={ribbonWave}
+                      data-compact={isAlbumsView ? 'true' : undefined}
                     >
-                      <span aria-hidden="true" className="sm:hidden">
-                        {formatCompactCountBadge(toolbarCountLabel)}
-                      </span>
-                      <span className="sr-only sm:not-sr-only">{toolbarCountLabel}</span>
-                    </span>
-                    {isPhotosUpdating ? (
-                      <span
-                        role="status"
-                        aria-live="polite"
-                        className="inline-flex items-center rounded-full border-[2.5px] border-[#C43670] bg-[#F3CC97] px-2.5 py-0.5 text-xs font-bold text-[#6B1B3D]"
-                      >
-                        Updating…
-                      </span>
+                      <span className="bs-ribbon-wave" aria-hidden="true" />
+                      {showLibraryMascot ? (
+                        <>
+                          <SquirrelMascot className="bs-ribbon-mascot" />
+                          <TwinBudsSticker className="bs-sticker-svg bs-ribbon-buds hidden sm:block" />
+                          <FloatingPetalsTop className="bs-sticker-svg bs-ribbon-petals hidden sm:block" />
+                          <SpiralSun className="bs-sticker-svg bs-ribbon-sun hidden lg:block" />
+                        </>
+                      ) : isTrashView ? (
+                        <TwinBudsSticker className="bs-sticker-svg bs-ribbon-buds hidden sm:block" />
+                      ) : null}
+
+                      <div className="flex min-w-0 flex-wrap items-center gap-2">
+                        {isAlbumsView ? (
+                          <span className="bs-font-display truncate text-lg font-semibold text-[#6B1B3D] sm:text-xl">
+                            {ribbonTitle}
+                          </span>
+                        ) : (
+                          <h2
+                            ref={ribbonHeadingRef}
+                            tabIndex={-1}
+                            className="bs-font-display truncate text-lg font-bold text-[#6B1B3D] focus:outline-none sm:text-[1.375rem]"
+                          >
+                            {ribbonTitle}
+                          </h2>
+                        )}
+                        <span
+                          className="inline-flex h-7 min-w-7 shrink-0 items-center justify-center rounded-full border-[2.5px] border-[#C43670] bg-[#FBF4EB] px-2.5 text-xs font-bold tabular-nums text-[#6B1B3D]"
+                          aria-live="polite"
+                          title={toolbarCountLabel}
+                        >
+                          <span aria-hidden="true" className="sm:hidden">
+                            {formatCompactCountBadge(toolbarCountLabel)}
+                          </span>
+                          <span className="sr-only sm:not-sr-only">{toolbarCountLabel}</span>
+                        </span>
+                        {isPhotosUpdating ? (
+                          <span
+                            role="status"
+                            aria-live="polite"
+                            className="inline-flex items-center rounded-full border-[2.5px] border-[#C43670] bg-[#F3CC97] px-2.5 py-0.5 text-xs font-bold text-[#6B1B3D]"
+                          >
+                            Updating…
+                          </span>
+                        ) : null}
+                      </div>
+
+                      <div className="bs-ribbon-actions flex flex-wrap items-center gap-2">
+                        {!isAlbumsView && visiblePhotos.length > 0 ? (
+                          <button
+                            type="button"
+                            aria-label={isSelecting ? 'Done' : 'Select'}
+                            title={isSelecting ? 'Done' : 'Select'}
+                            aria-pressed={isSelecting}
+                            data-kind="select"
+                            data-active={isSelecting ? 'true' : 'false'}
+                            onClick={() => {
+                              if (isSelecting) {
+                                resetSelectionMode();
+                              } else {
+                                setIsSelecting(true);
+                              }
+                            }}
+                            className="bs-action-btn bs-press bs-focus"
+                          >
+                            <CheckSquare className="h-4 w-4 shrink-0" aria-hidden="true" />
+                            <span aria-hidden="true">
+                              {isSelecting ? 'done' : 'select'}
+                            </span>
+                          </button>
+                        ) : null}
+
+                        {!isAlbumsView ? (
+                          <button
+                            ref={filterTriggerRef}
+                            type="button"
+                            aria-label={
+                              activeFilterChips.length > 0
+                                ? `Search & Filter (${activeFilterChips.length})`
+                                : 'Search & Filter'
+                            }
+                            title={
+                              activeFilterChips.length > 0
+                                ? `Search & Filter (${activeFilterChips.length})`
+                                : 'Search & Filter'
+                            }
+                            aria-expanded={activeShelfPanel === 'filters'}
+                            aria-controls="gallery-shelf-panel"
+                            data-active={
+                              activeShelfPanel === 'filters' || activeFilterChips.length > 0
+                                ? 'true'
+                                : 'false'
+                            }
+                            onClick={() => handleTogglePanel('filters')}
+                            className="bs-action-btn bs-press bs-focus"
+                          >
+                            <SlidersHorizontal className="h-4 w-4 shrink-0" aria-hidden="true" />
+                            <span aria-hidden="true">filter</span>
+                            {activeFilterChips.length > 0 ? (
+                              <span
+                                aria-hidden="true"
+                                className="absolute -top-2 -right-2 inline-flex h-5 min-w-5 items-center justify-center rounded-full border-[2.5px] border-[#C43670] bg-[#F3CC97] px-1 text-xs font-extrabold leading-none tabular-nums text-[#6B1B3D]"
+                              >
+                                {activeFilterChips.length}
+                              </span>
+                            ) : null}
+                          </button>
+                        ) : null}
+
+                        {!isTrashView ? (
+                          <button
+                            ref={uploadTriggerRef}
+                            type="button"
+                            aria-label="Upload"
+                            title="Upload"
+                            aria-expanded={activeShelfPanel === 'upload'}
+                            aria-controls="gallery-shelf-panel"
+                            data-kind="upload"
+                            data-active={activeShelfPanel === 'upload' ? 'true' : 'false'}
+                            onClick={() => handleTogglePanel('upload')}
+                            className="bs-action-btn bs-press-pill bs-focus"
+                          >
+                            <Upload className="h-4 w-4 shrink-0" aria-hidden="true" />
+                            <span aria-hidden="true">upload</span>
+                            {activeShelfPanel !== 'upload' && uploadQueue.isUploading ? (
+                              <span
+                                aria-hidden="true"
+                                className="absolute -top-2 -right-2 inline-flex h-5 min-w-5 items-center justify-center rounded-full border-[2.5px] border-[#C43670] bg-[#F3CC97] px-1.5 text-xs font-extrabold leading-none tabular-nums text-[#6B1B3D]"
+                              >
+                                {uploadQueue.completedCount}/{uploadQueue.items.length}
+                              </span>
+                            ) : activeShelfPanel !== 'upload' && hasUnreadUploadOutcome && hasUploadProblem ? (
+                              <span
+                                aria-hidden="true"
+                                className="absolute -top-2 -right-2 inline-flex h-5 min-w-5 items-center justify-center rounded-full border-[2.5px] border-[#C43670] bg-[#F9C6D8] px-1 text-xs font-extrabold leading-none tabular-nums text-[#6B1B3D]"
+                              >
+                                {uploadQueue.failedCount > 0 ? uploadQueue.failedCount : '!'}
+                              </span>
+                            ) : null}
+                          </button>
+                        ) : null}
+                      </div>
+                    </div>
+
+                    {isPlannerDeckView ? (
+                      <QuotaBadge
+                        user={user}
+                        isLoading={isMeLoading}
+                        isError={isMeError}
+                        onRetry={onRetryMe}
+                        variant="deck"
+                      />
                     ) : null}
                   </div>
 
-                  <div className="bs-ribbon-actions flex flex-wrap items-center gap-2">
-                    {!isAlbumsView && visiblePhotos.length > 0 ? (
-                      <button
-                        type="button"
-                        aria-label={isSelecting ? 'Done' : 'Select'}
-                        title={isSelecting ? 'Done' : 'Select'}
-                        aria-pressed={isSelecting}
-                        data-kind="select"
-                        data-active={isSelecting ? 'true' : 'false'}
-                        onClick={() => {
-                          if (isSelecting) {
-                            resetSelectionMode();
-                          } else {
-                            setIsSelecting(true);
-                          }
-                        }}
-                        className="bs-action-btn bs-press bs-focus"
-                      >
-                        <CheckSquare className="h-4 w-4 shrink-0" aria-hidden="true" />
-                        <span aria-hidden="true">
-                          {isSelecting ? 'done' : 'select'}
-                        </span>
-                      </button>
-                    ) : null}
-
-                    {!isAlbumsView ? (
-                      <button
-                        ref={filterTriggerRef}
-                        type="button"
-                        aria-label={
-                          activeFilterChips.length > 0
-                            ? `Search & Filter (${activeFilterChips.length})`
-                            : 'Search & Filter'
-                        }
-                        title={
-                          activeFilterChips.length > 0
-                            ? `Search & Filter (${activeFilterChips.length})`
-                            : 'Search & Filter'
-                        }
-                        aria-expanded={activeShelfPanel === 'filters'}
-                        aria-controls="gallery-shelf-panel"
-                        data-active={
-                          activeShelfPanel === 'filters' || activeFilterChips.length > 0
-                            ? 'true'
-                            : 'false'
-                        }
-                        onClick={() => handleTogglePanel('filters')}
-                        className="bs-action-btn bs-press bs-focus"
-                      >
-                        <SlidersHorizontal className="h-4 w-4 shrink-0" aria-hidden="true" />
-                        <span aria-hidden="true">filter</span>
-                        {activeFilterChips.length > 0 ? (
-                          <span
-                            aria-hidden="true"
-                            className="absolute -top-2 -right-2 inline-flex h-5 min-w-5 items-center justify-center rounded-full border-[2.5px] border-[#C43670] bg-[#F3CC97] px-1 text-xs font-extrabold leading-none tabular-nums text-[#6B1B3D]"
+                  {visibleShelfPanel ? (
+                    <div
+                      id="gallery-shelf-panel"
+                      role={isPanelClosing ? undefined : 'region'}
+                      aria-hidden={isPanelClosing || undefined}
+                      aria-label={
+                        isPanelClosing
+                          ? undefined
+                          : visibleShelfPanel === 'upload'
+                            ? 'Upload photos panel'
+                            : 'Search and filter photos panel'
+                      }
+                      data-state={isPanelClosing ? 'closing' : 'open'}
+                      style={{
+                        '--popover-anchor-x': popoverAnchor.x,
+                        '--popover-top': popoverAnchor.top,
+                      }}
+                      className="gallery-popover-layer pt-1.5"
+                    >
+                      <div className="gallery-popover-notch top-[0px]" aria-hidden="true" />
+                      <div className="bs-shelf-card">
+                        <div className="bs-shelf-header">
+                          <h2 className="bs-font-display text-base font-bold text-[#6B1B3D]">
+                            {visibleShelfPanel === 'upload' ? 'Upload Photos' : 'Search & Filter'}
+                          </h2>
+                          <button
+                            type="button"
+                            aria-label="Close panel"
+                            onClick={() => closeShelfPanel({ restoreFocus: true })}
+                            className="bs-press bs-focus inline-flex min-h-11 min-w-11 items-center justify-center rounded-[16px] border-[2.5px] border-[#C43670] bg-[#FBF4EB] text-[#6B1B3D] hover:bg-[#FBD9E5]"
                           >
-                            {activeFilterChips.length}
-                          </span>
-                        ) : null}
-                      </button>
-                    ) : null}
+                            <X className="h-4 w-4" aria-hidden="true" />
+                          </button>
+                        </div>
 
+                        <div
+                          key={visibleShelfPanel}
+                          className="gallery-popover-content p-4 sm:p-5 [&_[role=search]]:rounded-none [&_[role=search]]:border-0 [&_[role=search]]:bg-transparent [&_[role=search]]:p-0"
+                        >
+                          {visibleShelfPanel === 'upload' ? (
+                            <UploadDropzone
+                              uploadQueue={uploadQueue}
+                              pendingFilesBatch={pendingDropBatch}
+                              onPendingFilesHandled={() => setPendingDropBatch(null)}
+                              targetAlbum={uploadTargetAlbum}
+                              onViewTrash={() => handleSelectView('trash')}
+                            />
+                          ) : (
+                            <PhotoFilterBar
+                              filters={filters}
+                              onChange={updateScopedFilters}
+                              onClear={() => updateScopedFilters(DEFAULT_PHOTO_FILTERS)}
+                            />
+                          )}
+                        </div>
+                      </div>
+                    </div>
+                  ) : null}
+                </div>
+              ) : null}
+
+              {!isBoothView && activeShelfPanel !== 'upload' && uploadQueue.isUploading ? (
+                <div
+                  role="status"
+                  aria-live="polite"
+                  className="flex flex-wrap items-center justify-between gap-2 rounded-[16px] border-[2.5px] border-[#C43670] bg-[#F3CC97] px-4 py-2 text-xs font-bold text-[#6B1B3D]"
+                >
+                  <span className="tabular-nums">
+                    Uploading {uploadQueue.completedCount} of {uploadQueue.items.length} photos…
+                  </span>
+                  <div className="flex flex-wrap items-center gap-2">
                     {!isTrashView ? (
                       <button
-                        ref={uploadTriggerRef}
                         type="button"
-                        aria-label="Upload"
-                        title="Upload"
-                        aria-expanded={activeShelfPanel === 'upload'}
-                        aria-controls="gallery-shelf-panel"
-                        data-kind="upload"
-                        data-active={activeShelfPanel === 'upload' ? 'true' : 'false'}
-                        onClick={() => handleTogglePanel('upload')}
-                        className="bs-action-btn bs-press-pill bs-focus"
+                        onClick={() => openShelfPanel('upload')}
+                        className="bs-press bs-focus min-h-11 rounded-full border-[2.5px] border-[#C43670] bg-[#FBF4EB] px-3.5 py-1.5 text-xs font-bold text-[#6B1B3D] hover:bg-[#FBD9E5]"
                       >
-                        <Upload className="h-4 w-4 shrink-0" aria-hidden="true" />
-                        <span aria-hidden="true">upload</span>
-                        {activeShelfPanel !== 'upload' && uploadQueue.isUploading ? (
-                          <span
-                            aria-hidden="true"
-                            className="absolute -top-2 -right-2 inline-flex h-5 min-w-5 items-center justify-center rounded-full border-[2.5px] border-[#C43670] bg-[#F3CC97] px-1.5 text-xs font-extrabold leading-none tabular-nums text-[#6B1B3D]"
-                          >
-                            {uploadQueue.completedCount}/{uploadQueue.items.length}
-                          </span>
-                        ) : activeShelfPanel !== 'upload' && hasUnreadUploadOutcome && hasUploadProblem ? (
-                          <span
-                            aria-hidden="true"
-                            className="absolute -top-2 -right-2 inline-flex h-5 min-w-5 items-center justify-center rounded-full border-[2.5px] border-[#C43670] bg-[#F9C6D8] px-1 text-xs font-extrabold leading-none tabular-nums text-[#6B1B3D]"
-                          >
-                            {uploadQueue.failedCount > 0 ? uploadQueue.failedCount : '!'}
-                          </span>
-                        ) : null}
+                        View queue
                       </button>
                     ) : null}
+                    <button
+                      type="button"
+                      onClick={uploadQueue.handleCancelUpload}
+                      className="bs-press bs-focus min-h-11 rounded-full border-[2.5px] border-[#C43670] bg-[#9B2656] px-3.5 py-1.5 text-xs font-bold text-[#FBF4EB] hover:bg-[#C43670]"
+                    >
+                      Cancel upload
+                    </button>
                   </div>
                 </div>
-
-                {isPlannerDeckView ? (
-                  <QuotaBadge
-                    user={user}
-                    isLoading={isMeLoading}
-                    isError={isMeError}
-                    onRetry={onRetryMe}
-                    variant="deck"
-                  />
-                ) : null}
-              </div>
-
-              {visibleShelfPanel ? (
+              ) : !isBoothView && activeShelfPanel !== 'upload' && hasUnreadUploadOutcome ? (
                 <div
-                  id="gallery-shelf-panel"
-                  role={isPanelClosing ? undefined : 'region'}
-                  aria-hidden={isPanelClosing || undefined}
-                  aria-label={
-                    isPanelClosing
-                      ? undefined
-                      : visibleShelfPanel === 'upload'
-                        ? 'Upload photos panel'
-                        : 'Search and filter photos panel'
-                  }
-                  data-state={isPanelClosing ? 'closing' : 'open'}
-                  style={{
-                    '--popover-anchor-x': popoverAnchor.x,
-                    '--popover-top': popoverAnchor.top,
-                  }}
-                  className="gallery-popover-layer pt-1.5"
+                  role={hasUploadProblem ? 'alert' : 'status'}
+                  aria-live={hasUploadProblem ? 'assertive' : 'polite'}
+                  className={`flex flex-wrap items-center justify-between gap-2 rounded-[16px] border-[2.5px] border-[#C43670] px-4 py-2 text-xs font-bold text-[#6B1B3D] ${
+                    hasUploadProblem ? 'bg-[#F9C6D8]' : 'bg-[#F3CC97]'
+                  }`}
                 >
-                  <div className="gallery-popover-notch top-[0px]" aria-hidden="true" />
-                  <div className="bs-shelf-card">
-                    <div className="bs-shelf-header">
-                      <h2 className="bs-font-display text-base font-bold text-[#6B1B3D]">
-                        {visibleShelfPanel === 'upload' ? 'Upload Photos' : 'Search & Filter'}
-                      </h2>
+                  <span className="min-w-0 flex-1 break-words tabular-nums">
+                    {uploadQueue.batchError
+                      ? uploadQueue.batchError
+                      : uploadQueue.failedCount > 0
+                        ? `Upload finished: ${uploadQueue.completedCount} of ${uploadQueue.items.length} ready, ${uploadQueue.failedCount} failed.`
+                        : uploadQueue.cancelledCount > 0
+                          ? uploadQueue.completedCount > 0
+                            ? `Upload cancelled: ${uploadQueue.completedCount} of ${uploadQueue.items.length} ready, ${uploadQueue.cancelledCount} cancelled.`
+                            : `Upload cancelled (${uploadQueue.cancelledCount} ${
+                                uploadQueue.cancelledCount === 1 ? 'file' : 'files'
+                              }).`
+                          : uploadQueue.albumAttachStatus
+                            ? uploadQueue.albumAttachStatus
+                            : `Uploaded ${uploadQueue.completedCount} ${
+                                uploadQueue.completedCount === 1 ? 'photo' : 'photos'
+                              } to your vault.`}
+                  </span>
+                  <div className="flex flex-wrap items-center gap-2">
+                    {uploadQueue.retryableCount > 0 ? (
                       <button
                         type="button"
-                        aria-label="Close panel"
-                        onClick={() => closeShelfPanel({ restoreFocus: true })}
-                        className="bs-press bs-focus inline-flex min-h-11 min-w-11 items-center justify-center rounded-[16px] border-[2.5px] border-[#C43670] bg-[#FBF4EB] text-[#6B1B3D] hover:bg-[#FBD9E5]"
+                        onClick={uploadQueue.handleRetryFailed}
+                        className="bs-press bs-focus min-h-11 rounded-full border-[2.5px] border-[#C43670] bg-[#FBF4EB] px-3.5 py-1.5 text-xs font-bold text-[#6B1B3D] hover:bg-[#F3CC97]"
                       >
-                        <X className="h-4 w-4" aria-hidden="true" />
+                        Retry Failed ({uploadQueue.retryableCount})
                       </button>
-                    </div>
-
-                    <div
-                      key={visibleShelfPanel}
-                      className="gallery-popover-content p-4 sm:p-5 [&_[role=search]]:rounded-none [&_[role=search]]:border-0 [&_[role=search]]:bg-transparent [&_[role=search]]:p-0"
+                    ) : null}
+                    {isQuotaUploadError && !isTrashView ? (
+                      <button
+                        type="button"
+                        onClick={() => handleSelectView('trash')}
+                        className="bs-press bs-focus min-h-11 rounded-full border-[2.5px] border-[#C43670] bg-[#FBF4EB] px-3.5 py-1.5 text-xs font-bold text-[#6B1B3D] hover:bg-[#F3CC97]"
+                      >
+                        View Trash
+                      </button>
+                    ) : null}
+                    {!isTrashView ? (
+                      <button
+                        type="button"
+                        onClick={() => openShelfPanel('upload')}
+                        className="bs-press bs-focus min-h-11 rounded-full border-[2.5px] border-[#C43670] bg-[#FBF4EB] px-3.5 py-1.5 text-xs font-bold text-[#6B1B3D] hover:bg-[#FBD9E5]"
+                      >
+                        View queue
+                      </button>
+                    ) : null}
+                    <button
+                      type="button"
+                      aria-label="Dismiss upload summary"
+                      onClick={() => setDismissedUploadRunId(uploadQueue.batchRunId)}
+                      className="bs-press bs-focus inline-flex min-h-11 min-w-11 items-center justify-center rounded-full border-[2.5px] border-[#C43670] bg-[#FBF4EB] text-[#6B1B3D] hover:bg-[#FBD9E5]"
                     >
-                      {visibleShelfPanel === 'upload' ? (
-                        <UploadDropzone
-                          uploadQueue={uploadQueue}
-                          pendingFilesBatch={pendingDropBatch}
-                          onPendingFilesHandled={() => setPendingDropBatch(null)}
-                          targetAlbum={uploadTargetAlbum}
-                          onViewTrash={() => handleSelectView('trash')}
-                        />
-                      ) : (
-                        <PhotoFilterBar
-                          filters={filters}
-                          onChange={updateScopedFilters}
-                          onClear={() => updateScopedFilters(DEFAULT_PHOTO_FILTERS)}
-                        />
-                      )}
-                    </div>
+                      <X className="h-3.5 w-3.5" aria-hidden="true" />
+                    </button>
                   </div>
                 </div>
               ) : null}
-            </div>
-          ) : null}
 
-          {!isBoothView && activeShelfPanel !== 'upload' && uploadQueue.isUploading ? (
-            <div
-              role="status"
-              aria-live="polite"
-              className="flex flex-wrap items-center justify-between gap-2 rounded-[16px] border-[2.5px] border-[#C43670] bg-[#F3CC97] px-4 py-2 text-xs font-bold text-[#6B1B3D]"
-            >
-              <span className="tabular-nums">
-                Uploading {uploadQueue.completedCount} of {uploadQueue.items.length} photos…
-              </span>
-              <div className="flex flex-wrap items-center gap-2">
-                {!isTrashView ? (
-                  <button
-                    type="button"
-                    onClick={() => openShelfPanel('upload')}
-                    className="bs-press bs-focus min-h-11 rounded-full border-[2.5px] border-[#C43670] bg-[#FBF4EB] px-3.5 py-1.5 text-xs font-bold text-[#6B1B3D] hover:bg-[#FBD9E5]"
-                  >
-                    View queue
-                  </button>
-                ) : null}
-                <button
-                  type="button"
-                  onClick={uploadQueue.handleCancelUpload}
-                  className="bs-press bs-focus min-h-11 rounded-full border-[2.5px] border-[#C43670] bg-[#9B2656] px-3.5 py-1.5 text-xs font-bold text-[#FBF4EB] hover:bg-[#C43670]"
+              {!isBoothView && !isAlbumsView && activeFilterChips.length > 0 ? (
+                <div
+                  role="region"
+                  aria-label="Active filters"
+                  className="flex flex-wrap items-center gap-2 text-xs"
                 >
-                  Cancel upload
-                </button>
-              </div>
-            </div>
-          ) : !isBoothView && activeShelfPanel !== 'upload' && hasUnreadUploadOutcome ? (
-            <div
-              role={hasUploadProblem ? 'alert' : 'status'}
-              aria-live={hasUploadProblem ? 'assertive' : 'polite'}
-              className={`flex flex-wrap items-center justify-between gap-2 rounded-[16px] border-[2.5px] border-[#C43670] px-4 py-2 text-xs font-bold text-[#6B1B3D] ${
-                hasUploadProblem ? 'bg-[#F9C6D8]' : 'bg-[#F3CC97]'
-              }`}
-            >
-              <span className="min-w-0 flex-1 break-words tabular-nums">
-                {uploadQueue.batchError
-                  ? uploadQueue.batchError
-                  : uploadQueue.failedCount > 0
-                    ? `Upload finished: ${uploadQueue.completedCount} of ${uploadQueue.items.length} ready, ${uploadQueue.failedCount} failed.`
-                    : uploadQueue.cancelledCount > 0
-                      ? uploadQueue.completedCount > 0
-                        ? `Upload cancelled: ${uploadQueue.completedCount} of ${uploadQueue.items.length} ready, ${uploadQueue.cancelledCount} cancelled.`
-                        : `Upload cancelled (${uploadQueue.cancelledCount} ${
-                            uploadQueue.cancelledCount === 1 ? 'file' : 'files'
-                          }).`
-                      : uploadQueue.albumAttachStatus
-                        ? uploadQueue.albumAttachStatus
-                        : `Uploaded ${uploadQueue.completedCount} ${
-                            uploadQueue.completedCount === 1 ? 'photo' : 'photos'
-                          } to your vault.`}
-              </span>
-              <div className="flex flex-wrap items-center gap-2">
-                {uploadQueue.retryableCount > 0 ? (
-                  <button
-                    type="button"
-                    onClick={uploadQueue.handleRetryFailed}
-                    className="bs-press bs-focus min-h-11 rounded-full border-[2.5px] border-[#C43670] bg-[#FBF4EB] px-3.5 py-1.5 text-xs font-bold text-[#6B1B3D] hover:bg-[#F3CC97]"
-                  >
-                    Retry Failed ({uploadQueue.retryableCount})
-                  </button>
-                ) : null}
-                {isQuotaUploadError && !isTrashView ? (
-                  <button
-                    type="button"
-                    onClick={() => handleSelectView('trash')}
-                    className="bs-press bs-focus min-h-11 rounded-full border-[2.5px] border-[#C43670] bg-[#FBF4EB] px-3.5 py-1.5 text-xs font-bold text-[#6B1B3D] hover:bg-[#F3CC97]"
-                  >
-                    View Trash
-                  </button>
-                ) : null}
-                {!isTrashView ? (
-                  <button
-                    type="button"
-                    onClick={() => openShelfPanel('upload')}
-                    className="bs-press bs-focus min-h-11 rounded-full border-[2.5px] border-[#C43670] bg-[#FBF4EB] px-3.5 py-1.5 text-xs font-bold text-[#6B1B3D] hover:bg-[#FBD9E5]"
-                  >
-                    View queue
-                  </button>
-                ) : null}
-                <button
-                  type="button"
-                  aria-label="Dismiss upload summary"
-                  onClick={() => setDismissedUploadRunId(uploadQueue.batchRunId)}
-                  className="bs-press bs-focus inline-flex min-h-11 min-w-11 items-center justify-center rounded-full border-[2.5px] border-[#C43670] bg-[#FBF4EB] text-[#6B1B3D] hover:bg-[#FBD9E5]"
-                >
-                  <X className="h-3.5 w-3.5" aria-hidden="true" />
-                </button>
-              </div>
-            </div>
-          ) : null}
-
-          {!isBoothView && !isAlbumsView && activeFilterChips.length > 0 ? (
-            <div
-              role="region"
-              aria-label="Active filters"
-              className="flex flex-wrap items-center gap-2 text-xs"
-            >
-              {activeFilterChips.map((chip) => (
-                <button
-                  key={chip.key}
-                  type="button"
-                  aria-label={`Remove ${chip.label} filter`}
-                  onClick={() =>
-                    updateScopedFilters((prev) => ({
-                      ...prev,
-                      ...chip.removePatch,
-                    }))
-                  }
-                  className="bs-press bs-focus inline-flex min-h-11 items-center gap-1.5 rounded-full border-[2.5px] border-[#C43670] bg-[#F9C6D8] px-3.5 py-2 font-bold text-[#6B1B3D] hover:bg-[#F283AF]"
-                >
-                  <span>{chip.label}</span>
-                  <X className="h-3.5 w-3.5" aria-hidden="true" />
-                </button>
-              ))}
-              <button
-                type="button"
-                onClick={() => updateScopedFilters(DEFAULT_PHOTO_FILTERS)}
-                className="bs-press bs-focus min-h-11 rounded-full border-[2.5px] border-[#C43670] bg-[#FBF4EB] px-3.5 py-2 font-bold text-[#6B1B3D] hover:bg-[#F3CC97]"
-              >
-                Clear all
-              </button>
-            </div>
-          ) : null}
-
-          {actionToast ? (
-            <div
-              key={actionToast.id}
-              role="status"
-              aria-live="polite"
-              data-above-batch={isSelectionBarOpen ? 'true' : 'false'}
-              className="bs-toast-fixed flex flex-wrap items-center justify-between gap-2 rounded-[16px] border-[2.5px] border-[#C43670] bg-[#FBD9E5] px-4 py-2.5 text-xs font-bold text-[#6B1B3D]"
-            >
-              <span className="min-w-0 flex-1">{actionToast.message}</span>
-              <div className="flex shrink-0 items-center gap-2">
-                {actionToast.undoPhotoIds?.length > 0 ? (
-                  <button
-                    type="button"
-                    disabled={undoTrashMutation.isPending}
-                    onClick={() => undoTrashMutation.mutate(actionToast.undoPhotoIds)}
-                    className="bs-press bs-focus inline-flex min-h-11 items-center gap-1.5 rounded-full border-[2.5px] border-[#C43670] bg-[#F3CC97] px-3.5 py-1.5 text-xs font-bold text-[#6B1B3D] hover:bg-[#E5B678] disabled:opacity-45"
-                  >
-                    <RotateCcw className="h-3.5 w-3.5" aria-hidden="true" />
-                    <span>{undoTrashMutation.isPending ? 'Restoring…' : 'Undo'}</span>
-                  </button>
-                ) : null}
-                <button
-                  type="button"
-                  aria-label="Dismiss notice"
-                  onClick={() => setActionToast(null)}
-                  className="bs-press bs-focus inline-flex min-h-11 min-w-11 items-center justify-center rounded-full border-[2.5px] border-[#C43670] bg-[#FBF4EB] text-[#6B1B3D] hover:bg-[#F3CC97]"
-                >
-                  <X className="h-3.5 w-3.5" aria-hidden="true" />
-                </button>
-              </div>
-            </div>
-          ) : null}
-
-          {isTrashView ? (
-            <p
-              role="note"
-              className="rounded-[16px] border-[2.5px] border-[#C43670] bg-[#F3CC97] px-4 py-2.5 text-xs font-bold text-[#6B1B3D]"
-            >
-              Trash keeps photos for {TRASH_RETENTION_DAYS} days and counts toward your 5 GB quota.
-            </p>
-          ) : null}
-
-          {isSelectionBarOpen ? (
-            <div
-              ref={batchBarRef}
-              role="region"
-              aria-label="Batch selection actions"
-              className="fixed right-0 bottom-0 left-[var(--rail-width)] z-30 max-h-[56dvh] space-y-2.5 overflow-y-auto border-t-[2.5px] border-[#C43670] bg-[#FBD9E5] px-3 pb-[max(0.75rem,env(safe-area-inset-bottom))] text-xs text-[#6B1B3D] md:static md:max-h-none md:overflow-visible md:rounded-[22px] md:border-[2.5px] md:border-[#C43670] md:px-4 md:py-3"
-            >
-              <div className="flex flex-col gap-2.5">
-                <div className="sticky top-0 z-10 -mx-3 flex flex-wrap items-center justify-between gap-2 border-b-[2.5px] border-[#C43670] bg-[#F3CC97] px-3 py-2 md:static md:mx-0 md:border-b-0 md:bg-transparent md:p-0">
-                  <span className="rounded-full border-[2.5px] border-[#C43670] bg-[#FBF4EB] px-3 py-1 font-bold tabular-nums text-[#6B1B3D]">
-                    {selectedPhotoIds.length} / {MAX_BATCH_FILES} selected
-                  </span>
-
-                  <div className="bs-ribbon-actions flex flex-wrap items-center gap-2">
+                  {activeFilterChips.map((chip) => (
                     <button
+                      key={chip.key}
                       type="button"
-                      disabled={isBatchBusy}
-                      onClick={handleSelectAllVisible}
-                      className="bs-press bs-focus inline-flex min-h-11 items-center gap-1.5 rounded-[16px] border-[2.5px] border-[#C43670] bg-[#FBF4EB] px-3 py-2 font-bold text-[#6B1B3D] hover:bg-[#F9C6D8] disabled:opacity-45"
+                      aria-label={`Remove ${chip.label} filter`}
+                      onClick={() =>
+                        updateScopedFilters((prev) => ({
+                          ...prev,
+                          ...chip.removePatch,
+                        }))
+                      }
+                      className="bs-press bs-focus inline-flex min-h-11 items-center gap-1.5 rounded-full border-[2.5px] border-[#C43670] bg-[#F9C6D8] px-3.5 py-2 font-bold text-[#6B1B3D] hover:bg-[#F283AF]"
                     >
-                      <CheckSquare className="h-3.5 w-3.5" aria-hidden="true" />
-                      <span>Select All (up to {MAX_BATCH_FILES})</span>
+                      <span>{chip.label}</span>
+                      <X className="h-3.5 w-3.5" aria-hidden="true" />
                     </button>
-
-                    {selectedPhotoIds.length > 0 ? (
-                      <button
-                        type="button"
-                        disabled={isBatchBusy}
-                        onClick={() => {
-                          setSelectedPhotoIds([]);
-                          setSelectionLimitNotice(null);
-                          setBatchActionStatus(null);
-                          setConfirmBatchPermanentDelete(false);
-                          setConfirmLeaveForAlbum(false);
-                        }}
-                        className="bs-press bs-focus min-h-11 rounded-[16px] border-[2.5px] border-[#C43670] bg-[#FBF4EB] px-3 py-2 font-bold text-[#6B1B3D] hover:bg-[#F9C6D8] disabled:opacity-45"
-                      >
-                        Clear
-                      </button>
-                    ) : null}
-                  </div>
+                  ))}
+                  <button
+                    type="button"
+                    onClick={() => updateScopedFilters(DEFAULT_PHOTO_FILTERS)}
+                    className="bs-press bs-focus min-h-11 rounded-full border-[2.5px] border-[#C43670] bg-[#FBF4EB] px-3.5 py-2 font-bold text-[#6B1B3D] hover:bg-[#F3CC97]"
+                  >
+                    Clear all
+                  </button>
                 </div>
+              ) : null}
 
-                <div className="flex flex-wrap items-center gap-2 md:border-t-[2.5px] md:border-dashed md:border-[#C43670]/60 md:pt-2.5">
-                  {isTrashView ? (
-                    <>
+              {actionToast ? (
+                <div
+                  key={actionToast.id}
+                  role="status"
+                  aria-live="polite"
+                  data-above-batch={isSelectionBarOpen ? 'true' : 'false'}
+                  className="bs-toast-fixed flex flex-wrap items-center justify-between gap-2 rounded-[16px] border-[2.5px] border-[#C43670] bg-[#FBD9E5] px-4 py-2.5 text-xs font-bold text-[#6B1B3D]"
+                >
+                  <span className="min-w-0 flex-1">{actionToast.message}</span>
+                  <div className="flex shrink-0 items-center gap-2">
+                    {actionToast.undoPhotoIds?.length > 0 ? (
                       <button
                         type="button"
-                        disabled={selectedPhotoIds.length === 0 || isBatchBusy}
-                        onClick={() => batchRestoreMutation.mutate(selectedPhotoIds)}
-                        className="bs-press-pill bs-focus inline-flex min-h-11 items-center gap-1.5 rounded-full border-[2.5px] border-[#C43670] bg-[#C43670] px-4 py-2 font-bold text-[#FBF4EB] hover:bg-[#9B2656] disabled:opacity-45"
+                        disabled={undoTrashMutation.isPending}
+                        onClick={() => undoTrashMutation.mutate(actionToast.undoPhotoIds)}
+                        className="bs-press bs-focus inline-flex min-h-11 items-center gap-1.5 rounded-full border-[2.5px] border-[#C43670] bg-[#F3CC97] px-3.5 py-1.5 text-xs font-bold text-[#6B1B3D] hover:bg-[#E5B678] disabled:opacity-45"
                       >
                         <RotateCcw className="h-3.5 w-3.5" aria-hidden="true" />
-                        <span>
-                          {batchRestoreMutation.isPending ? 'Restoring…' : 'Restore Selected'}
-                        </span>
+                        <span>{undoTrashMutation.isPending ? 'Restoring…' : 'Undo'}</span>
                       </button>
+                    ) : null}
+                    <button
+                      type="button"
+                      aria-label="Dismiss notice"
+                      onClick={() => setActionToast(null)}
+                      className="bs-press bs-focus inline-flex min-h-11 min-w-11 items-center justify-center rounded-full border-[2.5px] border-[#C43670] bg-[#FBF4EB] text-[#6B1B3D] hover:bg-[#F3CC97]"
+                    >
+                      <X className="h-3.5 w-3.5" aria-hidden="true" />
+                    </button>
+                  </div>
+                </div>
+              ) : null}
 
-                      {confirmBatchPermanentDelete && selectedPhotoIds.length > 0 ? (
-                        <div className="bs-ribbon-actions flex flex-wrap items-center gap-2">
-                          <span className="text-xs font-bold tabular-nums text-[#6B1B3D]">
-                            Cannot be undone — delete {selectedPhotoIds.length} forever
-                            {selectedTotalBytes > 0 ? ` (frees ${formatBytes(selectedTotalBytes)})` : ''}?
-                          </span>
+              {isTrashView ? (
+                <p
+                  role="note"
+                  className="rounded-[16px] border-[2.5px] border-[#C43670] bg-[#F3CC97] px-4 py-2.5 text-xs font-bold text-[#6B1B3D]"
+                >
+                  Trash keeps photos for {TRASH_RETENTION_DAYS} days and counts toward your 5 GB quota.
+                </p>
+              ) : null}
+
+              {isSelectionBarOpen ? (
+                <div
+                  ref={batchBarRef}
+                  role="region"
+                  aria-label="Batch selection actions"
+                  className="fixed right-0 bottom-0 left-[var(--rail-width)] z-30 max-h-[56dvh] space-y-2.5 overflow-y-auto border-t-[2.5px] border-[#C43670] bg-[#FBD9E5] px-3 pb-[max(0.75rem,env(safe-area-inset-bottom))] text-xs text-[#6B1B3D] md:static md:max-h-none md:overflow-visible md:rounded-[22px] md:border-[2.5px] md:border-[#C43670] md:px-4 md:py-3"
+                >
+                  <div className="flex flex-col gap-2.5">
+                    <div className="sticky top-0 z-10 -mx-3 flex flex-wrap items-center justify-between gap-2 border-b-[2.5px] border-[#C43670] bg-[#F3CC97] px-3 py-2 md:static md:mx-0 md:border-b-0 md:bg-transparent md:p-0">
+                      <span className="rounded-full border-[2.5px] border-[#C43670] bg-[#FBF4EB] px-3 py-1 font-bold tabular-nums text-[#6B1B3D]">
+                        {selectedPhotoIds.length} / {MAX_BATCH_FILES} selected
+                      </span>
+
+                      <div className="bs-ribbon-actions flex flex-wrap items-center gap-2">
+                        <button
+                          type="button"
+                          disabled={isBatchBusy}
+                          onClick={handleSelectAllVisible}
+                          className="bs-press bs-focus inline-flex min-h-11 items-center gap-1.5 rounded-[16px] border-[2.5px] border-[#C43670] bg-[#FBF4EB] px-3 py-2 font-bold text-[#6B1B3D] hover:bg-[#F9C6D8] disabled:opacity-45"
+                        >
+                          <CheckSquare className="h-3.5 w-3.5" aria-hidden="true" />
+                          <span>Select All (up to {MAX_BATCH_FILES})</span>
+                        </button>
+
+                        {selectedPhotoIds.length > 0 ? (
                           <button
-                            ref={batchCancelDeleteRef}
                             type="button"
                             disabled={isBatchBusy}
                             onClick={() => {
+                              setSelectedPhotoIds([]);
+                              setSelectionLimitNotice(null);
+                              setBatchActionStatus(null);
                               setConfirmBatchPermanentDelete(false);
-                              window.requestAnimationFrame(() => {
-                                batchPermanentDeleteBtnRef.current?.focus?.();
-                              });
+                              setConfirmLeaveForAlbum(false);
                             }}
                             className="bs-press bs-focus min-h-11 rounded-[16px] border-[2.5px] border-[#C43670] bg-[#FBF4EB] px-3 py-2 font-bold text-[#6B1B3D] hover:bg-[#F9C6D8] disabled:opacity-45"
                           >
-                            Cancel
+                            Clear
                           </button>
+                        ) : null}
+                      </div>
+                    </div>
+
+                    <div className="flex flex-wrap items-center gap-2 md:border-t-[2.5px] md:border-dashed md:border-[#C43670]/60 md:pt-2.5">
+                      {isTrashView ? (
+                        <>
                           <button
                             type="button"
-                            disabled={isBatchBusy}
-                            onClick={() => batchPermanentDeleteMutation.mutate(selectedPhotoIds)}
-                            className="bs-press-pill bs-focus inline-flex min-h-11 items-center gap-1.5 rounded-full border-[2.5px] border-[#C43670] bg-[#9B2656] px-4 py-2 font-bold text-[#FBF4EB] hover:bg-[#C43670] disabled:opacity-45"
+                            disabled={selectedPhotoIds.length === 0 || isBatchBusy}
+                            onClick={() => batchRestoreMutation.mutate(selectedPhotoIds)}
+                            className="bs-press-pill bs-focus inline-flex min-h-11 items-center gap-1.5 rounded-full border-[2.5px] border-[#C43670] bg-[#C43670] px-4 py-2 font-bold text-[#FBF4EB] hover:bg-[#9B2656] disabled:opacity-45"
+                          >
+                            <RotateCcw className="h-3.5 w-3.5" aria-hidden="true" />
+                            <span>
+                              {batchRestoreMutation.isPending ? 'Restoring…' : 'Restore Selected'}
+                            </span>
+                          </button>
+
+                          {confirmBatchPermanentDelete && selectedPhotoIds.length > 0 ? (
+                            <div className="bs-ribbon-actions flex flex-wrap items-center gap-2">
+                              <span className="text-xs font-bold tabular-nums text-[#6B1B3D]">
+                                Cannot be undone — delete {selectedPhotoIds.length} forever
+                                {selectedTotalBytes > 0 ? ` (frees ${formatBytes(selectedTotalBytes)})` : ''}?
+                              </span>
+                              <button
+                                ref={batchCancelDeleteRef}
+                                type="button"
+                                disabled={isBatchBusy}
+                                onClick={() => {
+                                  setConfirmBatchPermanentDelete(false);
+                                  window.requestAnimationFrame(() => {
+                                    batchPermanentDeleteBtnRef.current?.focus?.();
+                                  });
+                                }}
+                                className="bs-press bs-focus min-h-11 rounded-[16px] border-[2.5px] border-[#C43670] bg-[#FBF4EB] px-3 py-2 font-bold text-[#6B1B3D] hover:bg-[#F9C6D8] disabled:opacity-45"
+                              >
+                                Cancel
+                              </button>
+                              <button
+                                type="button"
+                                disabled={isBatchBusy}
+                                onClick={() => batchPermanentDeleteMutation.mutate(selectedPhotoIds)}
+                                className="bs-press-pill bs-focus inline-flex min-h-11 items-center gap-1.5 rounded-full border-[2.5px] border-[#C43670] bg-[#9B2656] px-4 py-2 font-bold text-[#FBF4EB] hover:bg-[#C43670] disabled:opacity-45"
+                              >
+                                <Trash2 className="h-3.5 w-3.5" aria-hidden="true" />
+                                <span>
+                                  {batchPermanentDeleteMutation.isPending
+                                    ? 'Deleting…'
+                                    : 'Delete Forever'}
+                                </span>
+                              </button>
+                            </div>
+                          ) : (
+                            <button
+                              ref={batchPermanentDeleteBtnRef}
+                              type="button"
+                              disabled={selectedPhotoIds.length === 0 || isBatchBusy}
+                              onClick={() => setConfirmBatchPermanentDelete(true)}
+                              className="bs-press-pill bs-focus inline-flex min-h-11 items-center gap-1.5 rounded-full border-[2.5px] border-[#C43670] bg-[#F9C6D8] px-4 py-2 font-bold text-[#6B1B3D] hover:bg-[#F283AF] disabled:opacity-45"
+                            >
+                              <Trash2 className="h-3.5 w-3.5" aria-hidden="true" />
+                              <span>Delete Permanently</span>
+                            </button>
+                          )}
+                        </>
+                      ) : (
+                        <>
+                          {albumsList.length > 0 ? (
+                            <div className="flex min-w-0 max-w-full flex-wrap items-center gap-2">
+                              <select
+                                aria-label="Target album for batch add"
+                                value={effectiveBatchAlbumId}
+                                disabled={isBatchBusy}
+                                onChange={(event) => setBatchAlbumId(event.target.value)}
+                                className="bs-input min-w-0 max-w-full flex-1 px-3 py-2 text-base sm:flex-none sm:text-xs"
+                              >
+                                {albumsList.map((album) => (
+                                  <option key={album.id} value={album.id}>
+                                    {album.title}
+                                  </option>
+                                ))}
+                              </select>
+                              <button
+                                type="button"
+                                disabled={
+                                  selectedPhotoIds.length === 0 || !effectiveBatchAlbumId || isBatchBusy
+                                }
+                                onClick={() =>
+                                  batchAddToAlbumMutation.mutate({
+                                    albumId: effectiveBatchAlbumId,
+                                    photoIds: selectedPhotoIds,
+                                  })
+                                }
+                                className="bs-press bs-focus inline-flex min-h-11 items-center gap-1.5 rounded-[16px] border-[2.5px] border-[#C43670] bg-[#F3CC97] px-3.5 py-2 font-bold text-[#6B1B3D] hover:bg-[#E5B678] disabled:opacity-45"
+                              >
+                                <FolderPlus className="h-3.5 w-3.5" aria-hidden="true" />
+                                <span>
+                                  {batchAddToAlbumMutation.isPending ? 'Adding…' : 'Add to Album'}
+                                </span>
+                              </button>
+                            </div>
+                          ) : confirmLeaveForAlbum ? (
+                            <div className="flex flex-wrap items-center gap-1.5 rounded-[16px] border-[2.5px] border-[#C43670] bg-[#F3CC97] px-2.5 py-1">
+                              <span className="font-bold text-[#6B1B3D]">
+                                Leave and clear {selectedPhotoIds.length} selected?
+                              </span>
+                              <button
+                                type="button"
+                                onClick={() => setConfirmLeaveForAlbum(false)}
+                                className="bs-press bs-focus min-h-11 rounded-full border-[2.5px] border-[#C43670] bg-[#FBF4EB] px-3 py-1 font-bold text-[#6B1B3D]"
+                              >
+                                Cancel
+                              </button>
+                              <button
+                                type="button"
+                                onClick={() => handleSelectView('albums')}
+                                className="bs-press bs-focus min-h-11 rounded-full border-[2.5px] border-[#C43670] bg-[#C43670] px-3 py-1 font-bold text-[#FBF4EB]"
+                              >
+                                Open Albums
+                              </button>
+                            </div>
+                          ) : (
+                            <button
+                              type="button"
+                              onClick={() => {
+                                if (selectedPhotoIds.length > 0) {
+                                  setConfirmLeaveForAlbum(true);
+                                } else {
+                                  handleSelectView('albums');
+                                }
+                              }}
+                              className="bs-press bs-focus inline-flex min-h-11 items-center gap-1.5 rounded-[16px] border-[2.5px] border-[#C43670] bg-[#FBF4EB] px-3.5 py-2 font-bold text-[#6B1B3D] hover:bg-[#F3CC97]"
+                            >
+                              <FolderPlus className="h-3.5 w-3.5" aria-hidden="true" />
+                              <span>Create Album</span>
+                            </button>
+                          )}
+
+                          <div className="flex flex-wrap items-center gap-2 rounded-[16px] border-[2.5px] border-[#C43670] bg-[#FBF4EB] p-1.5">
+                            <label
+                              title="Strips GPS and camera info from exported ZIP copies only; vault originals stay unchanged."
+                              className="inline-flex min-h-11 cursor-pointer items-center gap-2 rounded-[12px] px-2 py-1 font-bold text-[#6B1B3D]"
+                            >
+                              <input
+                                type="checkbox"
+                                aria-label="Remove location (GPS) & camera info"
+                                checked={batchStripExif}
+                                onChange={(event) => setBatchStripExif(event.target.checked)}
+                                disabled={isBatchBusy}
+                                className="peer sr-only"
+                              />
+                              <span
+                                aria-hidden="true"
+                                className={`flex h-5 w-5 shrink-0 items-center justify-center rounded-[6px] border-[2.5px] border-[#C43670] peer-focus-visible:outline-[3px] peer-focus-visible:outline-offset-[2px] peer-focus-visible:outline-[#6B1B3D] ${batchStripExif ? 'bg-[#F3CC97]' : 'bg-[#FBF4EB]'
+                                  }`}
+                              >
+                                {batchStripExif ? (
+                                  <CheckmarkSvg className="bs-sticker-svg bs-check-wiggle h-3.5 w-3.5" />
+                                ) : null}
+                              </span>
+                              <span className="leading-tight">
+                                Remove location (GPS) &amp; camera info{' '}
+                                <span className="font-semibold text-[#9B2656]">(ZIP only)</span>
+                              </span>
+                            </label>
+
+                            <button
+                              type="button"
+                              disabled={selectedPhotoIds.length === 0 || isBatchBusy}
+                              onClick={() =>
+                                batchDownloadZipMutation.mutate({
+                                  photoIds: selectedPhotoIds,
+                                  stripExif: batchStripExif,
+                                })
+                              }
+                              className="bs-press-pill bs-focus inline-flex min-h-11 items-center gap-1.5 rounded-full border-[2.5px] border-[#C43670] bg-[#C43670] px-4 py-2 font-bold text-[#FBF4EB] hover:bg-[#9B2656] disabled:opacity-45"
+                            >
+                              <Download className="h-3.5 w-3.5" aria-hidden="true" />
+                              <span>
+                                {batchDownloadZipMutation.isPending ? 'Zipping…' : 'Download ZIP'}
+                              </span>
+                            </button>
+                          </div>
+
+                          <button
+                            type="button"
+                            disabled={selectedPhotoIds.length === 0 || isBatchBusy}
+                            onClick={() => batchTrashMutation.mutate(selectedPhotoIds)}
+                            className="bs-press-pill bs-focus inline-flex min-h-11 items-center gap-1.5 rounded-full border-[2.5px] border-[#C43670] bg-[#F9C6D8] px-4 py-2 font-bold text-[#6B1B3D] hover:bg-[#F283AF] disabled:opacity-45 sm:ml-1"
                           >
                             <Trash2 className="h-3.5 w-3.5" aria-hidden="true" />
-                            <span>
-                              {batchPermanentDeleteMutation.isPending
-                                ? 'Deleting…'
-                                : 'Delete Forever'}
-                            </span>
+                            <span>{batchTrashMutation.isPending ? 'Moving…' : 'Move to Trash'}</span>
                           </button>
-                        </div>
-                      ) : (
-                        <button
-                          ref={batchPermanentDeleteBtnRef}
-                          type="button"
-                          disabled={selectedPhotoIds.length === 0 || isBatchBusy}
-                          onClick={() => setConfirmBatchPermanentDelete(true)}
-                          className="bs-press-pill bs-focus inline-flex min-h-11 items-center gap-1.5 rounded-full border-[2.5px] border-[#C43670] bg-[#F9C6D8] px-4 py-2 font-bold text-[#6B1B3D] hover:bg-[#F283AF] disabled:opacity-45"
-                        >
-                          <Trash2 className="h-3.5 w-3.5" aria-hidden="true" />
-                          <span>Delete Permanently</span>
-                        </button>
+                        </>
                       )}
-                    </>
-                  ) : (
-                    <>
-                      {albumsList.length > 0 ? (
-                        <div className="flex min-w-0 max-w-full flex-wrap items-center gap-2">
-                          <select
-                            aria-label="Target album for batch add"
-                            value={effectiveBatchAlbumId}
-                            disabled={isBatchBusy}
-                            onChange={(event) => setBatchAlbumId(event.target.value)}
-                            className="bs-input min-w-0 max-w-full flex-1 px-3 py-2 text-base sm:flex-none sm:text-xs"
-                          >
-                            {albumsList.map((album) => (
-                              <option key={album.id} value={album.id}>
-                                {album.title}
-                              </option>
-                            ))}
-                          </select>
-                          <button
-                            type="button"
-                            disabled={
-                              selectedPhotoIds.length === 0 || !effectiveBatchAlbumId || isBatchBusy
-                            }
-                            onClick={() =>
-                              batchAddToAlbumMutation.mutate({
-                                albumId: effectiveBatchAlbumId,
-                                photoIds: selectedPhotoIds,
-                              })
-                            }
-                            className="bs-press bs-focus inline-flex min-h-11 items-center gap-1.5 rounded-[16px] border-[2.5px] border-[#C43670] bg-[#F3CC97] px-3.5 py-2 font-bold text-[#6B1B3D] hover:bg-[#E5B678] disabled:opacity-45"
-                          >
-                            <FolderPlus className="h-3.5 w-3.5" aria-hidden="true" />
-                            <span>
-                              {batchAddToAlbumMutation.isPending ? 'Adding…' : 'Add to Album'}
-                            </span>
-                          </button>
-                        </div>
-                      ) : confirmLeaveForAlbum ? (
-                        <div className="flex flex-wrap items-center gap-1.5 rounded-[16px] border-[2.5px] border-[#C43670] bg-[#F3CC97] px-2.5 py-1">
-                          <span className="font-bold text-[#6B1B3D]">
-                            Leave and clear {selectedPhotoIds.length} selected?
-                          </span>
-                          <button
-                            type="button"
-                            onClick={() => setConfirmLeaveForAlbum(false)}
-                            className="bs-press bs-focus min-h-11 rounded-full border-[2.5px] border-[#C43670] bg-[#FBF4EB] px-3 py-1 font-bold text-[#6B1B3D]"
-                          >
-                            Cancel
-                          </button>
-                          <button
-                            type="button"
-                            onClick={() => handleSelectView('albums')}
-                            className="bs-press bs-focus min-h-11 rounded-full border-[2.5px] border-[#C43670] bg-[#C43670] px-3 py-1 font-bold text-[#FBF4EB]"
-                          >
-                            Open Albums
-                          </button>
-                        </div>
-                      ) : (
-                        <button
-                          type="button"
-                          onClick={() => {
-                            if (selectedPhotoIds.length > 0) {
-                              setConfirmLeaveForAlbum(true);
-                            } else {
-                              handleSelectView('albums');
-                            }
-                          }}
-                          className="bs-press bs-focus inline-flex min-h-11 items-center gap-1.5 rounded-[16px] border-[2.5px] border-[#C43670] bg-[#FBF4EB] px-3.5 py-2 font-bold text-[#6B1B3D] hover:bg-[#F3CC97]"
-                        >
-                          <FolderPlus className="h-3.5 w-3.5" aria-hidden="true" />
-                          <span>Create Album</span>
-                        </button>
-                      )}
+                    </div>
+                  </div>
 
-                      <div className="flex flex-wrap items-center gap-2 rounded-[16px] border-[2.5px] border-[#C43670] bg-[#FBF4EB] p-1.5">
-                        <label
-                          title="Strips GPS and camera info from exported ZIP copies only; vault originals stay unchanged."
-                          className="inline-flex min-h-11 cursor-pointer items-center gap-2 rounded-[12px] px-2 py-1 font-bold text-[#6B1B3D]"
-                        >
-                          <input
-                            type="checkbox"
-                            aria-label="Remove location (GPS) & camera info"
-                            checked={batchStripExif}
-                            onChange={(event) => setBatchStripExif(event.target.checked)}
-                            disabled={isBatchBusy}
-                            className="peer sr-only"
-                          />
-                          <span
-                            aria-hidden="true"
-                            className={`flex h-5 w-5 shrink-0 items-center justify-center rounded-[6px] border-[2.5px] border-[#C43670] peer-focus-visible:outline-[3px] peer-focus-visible:outline-offset-[2px] peer-focus-visible:outline-[#6B1B3D] ${batchStripExif ? 'bg-[#F3CC97]' : 'bg-[#FBF4EB]'
-                              }`}
-                          >
-                            {batchStripExif ? (
-                              <CheckmarkSvg className="bs-sticker-svg bs-check-wiggle h-3.5 w-3.5" />
-                            ) : null}
-                          </span>
-                          <span className="leading-tight">
-                            Remove location (GPS) &amp; camera info{' '}
-                            <span className="font-semibold text-[#9B2656]">(ZIP only)</span>
-                          </span>
-                        </label>
+                  {selectionLimitNotice ? (
+                    <p
+                      role="status"
+                      aria-live="polite"
+                      className="mx-auto max-w-7xl rounded-[16px] border-[2.5px] border-[#C43670] bg-[#F3CC97] px-3 py-2 text-xs font-bold text-[#6B1B3D]"
+                    >
+                      {selectionLimitNotice}
+                    </p>
+                  ) : null}
 
-                        <button
-                          type="button"
-                          disabled={selectedPhotoIds.length === 0 || isBatchBusy}
-                          onClick={() =>
-                            batchDownloadZipMutation.mutate({
-                              photoIds: selectedPhotoIds,
-                              stripExif: batchStripExif,
-                            })
-                          }
-                          className="bs-press-pill bs-focus inline-flex min-h-11 items-center gap-1.5 rounded-full border-[2.5px] border-[#C43670] bg-[#C43670] px-4 py-2 font-bold text-[#FBF4EB] hover:bg-[#9B2656] disabled:opacity-45"
-                        >
-                          <Download className="h-3.5 w-3.5" aria-hidden="true" />
-                          <span>
-                            {batchDownloadZipMutation.isPending ? 'Zipping…' : 'Download ZIP'}
-                          </span>
-                        </button>
-                      </div>
+                  {batchActionStatus ? (
+                    <p
+                      role="status"
+                      aria-live="polite"
+                      className="mx-auto max-w-7xl rounded-[16px] border-[2.5px] border-[#C43670] bg-[#FBF4EB] px-3 py-2 text-xs font-bold text-[#6B1B3D]"
+                    >
+                      {batchActionStatus}
+                    </p>
+                  ) : null}
 
-                      <button
-                        type="button"
-                        disabled={selectedPhotoIds.length === 0 || isBatchBusy}
-                        onClick={() => batchTrashMutation.mutate(selectedPhotoIds)}
-                        className="bs-press-pill bs-focus inline-flex min-h-11 items-center gap-1.5 rounded-full border-[2.5px] border-[#C43670] bg-[#F9C6D8] px-4 py-2 font-bold text-[#6B1B3D] hover:bg-[#F283AF] disabled:opacity-45 sm:ml-1"
-                      >
-                        <Trash2 className="h-3.5 w-3.5" aria-hidden="true" />
-                        <span>{batchTrashMutation.isPending ? 'Moving…' : 'Move to Trash'}</span>
-                      </button>
-                    </>
-                  )}
+                  {batchError ? (
+                    <div
+                      role="alert"
+                      className="mx-auto max-w-7xl rounded-[16px] border-[2.5px] border-[#C43670] bg-[#F9C6D8] px-3.5 py-2 text-xs font-bold text-[#6B1B3D]"
+                    >
+                      {batchError.message || 'Unable to complete batch action'}
+                    </div>
+                  ) : null}
                 </div>
-              </div>
-
-              {selectionLimitNotice ? (
-                <p
-                  role="status"
-                  aria-live="polite"
-                  className="mx-auto max-w-7xl rounded-[16px] border-[2.5px] border-[#C43670] bg-[#F3CC97] px-3 py-2 text-xs font-bold text-[#6B1B3D]"
-                >
-                  {selectionLimitNotice}
-                </p>
               ) : null}
 
-              {batchActionStatus ? (
-                <p
-                  role="status"
-                  aria-live="polite"
-                  className="mx-auto max-w-7xl rounded-[16px] border-[2.5px] border-[#C43670] bg-[#FBF4EB] px-3 py-2 text-xs font-bold text-[#6B1B3D]"
-                >
-                  {batchActionStatus}
-                </p>
-              ) : null}
-
-              {batchError ? (
+              {!isSelectionBarOpen && batchError ? (
                 <div
                   role="alert"
-                  className="mx-auto max-w-7xl rounded-[16px] border-[2.5px] border-[#C43670] bg-[#F9C6D8] px-3.5 py-2 text-xs font-bold text-[#6B1B3D]"
+                  className="rounded-[16px] border-[2.5px] border-[#C43670] bg-[#F9C6D8] px-3.5 py-2.5 text-xs font-bold text-[#6B1B3D]"
                 >
                   {batchError.message || 'Unable to complete batch action'}
                 </div>
               ) : null}
-            </div>
-          ) : null}
 
-          {!isSelectionBarOpen && batchError ? (
-            <div
-              role="alert"
-              className="rounded-[16px] border-[2.5px] border-[#C43670] bg-[#F9C6D8] px-3.5 py-2.5 text-xs font-bold text-[#6B1B3D]"
-            >
-              {batchError.message || 'Unable to complete batch action'}
-            </div>
-          ) : null}
-
-          {activePendingViewSwitch ? (
-            <div
-              ref={pendingViewSwitchRef}
-              role="alert"
-              className="flex flex-wrap items-center justify-between gap-3 rounded-[22px] border-[2.5px] border-[#C43670] bg-[#F3CC97] px-4 py-3 text-xs font-bold text-[#6B1B3D]"
-            >
-              <div className="flex min-w-0 items-center gap-2">
-                <AlertCircle className="h-4 w-4 shrink-0" aria-hidden="true" />
-                <span>
-                  You have an unsaved Photo Booth capture. Leave Photo Booth and discard it?
-                </span>
-              </div>
-              <div className="flex flex-wrap items-center gap-2">
-                <button
-                  ref={stayInBoothBtnRef}
-                  type="button"
-                  onClick={() => {
-                    pendingUploadAfterSwitchRef.current = false;
-                    setPendingViewSwitch(null);
-                    tabRefs.current.booth?.focus?.();
-                  }}
-                  className="bs-press-pill bs-focus inline-flex min-h-11 items-center rounded-full border-[2.5px] border-[#C43670] bg-[#FBF4EB] px-4 py-2 text-sm font-bold text-[#6B1B3D] hover:bg-[#FBD9E5]"
+              {activePendingViewSwitch ? (
+                <div
+                  ref={pendingViewSwitchRef}
+                  role="alert"
+                  className="flex flex-wrap items-center justify-between gap-3 rounded-[22px] border-[2.5px] border-[#C43670] bg-[#F3CC97] px-4 py-3 text-xs font-bold text-[#6B1B3D]"
                 >
-                  Stay in Photo Booth
-                </button>
-                <button
-                  type="button"
-                  onClick={() => {
-                    const shouldOpenUpload = pendingUploadAfterSwitchRef.current;
-                    pendingUploadAfterSwitchRef.current = false;
-                    handleSelectView(activePendingViewSwitch, { force: true });
-                    if (shouldOpenUpload) {
-                      openShelfPanel('upload');
-                    }
-                  }}
-                  className="bs-press-pill bs-focus inline-flex min-h-11 items-center rounded-full border-[2.5px] border-[#C43670] bg-[#C43670] px-4 py-2 text-sm font-bold text-[#FBF4EB] hover:bg-[#9B2656]"
-                >
-                  Discard &amp; Leave
-                </button>
-              </div>
-            </div>
-          ) : null}
-
-          <section
-            id={`panel-${activeView}`}
-            role="tabpanel"
-            aria-labelledby={`tab-${activeView}`}
-            className="rounded-[22px]"
-          >
-            {isBoothView ? (
-              <PhotoBoothView
-                albums={albumsQuery.data?.albums ?? []}
-                initialMode={
-                  new URLSearchParams(location.search).get('mode') === 'meme' ? 'meme' : 'classic'
-                }
-                onModeChange={(nextMode) => {
-                  const targetUrl = nextMode === 'meme' ? '/booth?mode=meme' : '/booth';
-                  if (`${location.pathname}${location.search}` !== targetUrl) {
-                    navigate(targetUrl, { replace: true });
-                  }
-                }}
-                onSavedToLibrary={() => {
-                  setPendingViewSwitch(null);
-                }}
-                onOpenInEditor={(photo) => {
-                  setPendingViewSwitch(null);
-                  setEditingPhoto(photo);
-                }}
-                onViewInLibrary={() => {
-                  handleSelectView('library');
-                }}
-                onExitBooth={() => {
-                  handleSelectView('library');
-                }}
-                onUploadInstead={() => {
-                  const switched = handleSelectView('library');
-                  if (switched) {
-                    openShelfPanel('upload');
-                  } else {
-                    pendingUploadAfterSwitchRef.current = true;
-                  }
-                }}
-                onUnsavedCaptureChange={handleBoothUnsavedCaptureChange}
-              />
-            ) : isAlbumsView ? (
-              <AlbumsView
-                selectedAlbumId={activeAlbumId}
-                onSelectAlbum={(nextAlbumId) =>
-                  navigate(nextAlbumId ? `/albums/${nextAlbumId}` : '/albums')
-                }
-                onSelectPhoto={setSelectedPhoto}
-                onUploadToAlbum={() => openShelfPanel('upload')}
-                onViewTrash={() => handleSelectView('trash')}
-                onActiveAlbumChange={setActiveAlbumMeta}
-                onIndexSummaryChange={setAlbumIndexSummary}
-              />
-            ) : (
-              <div className="space-y-4">
-                {visiblePhotos.length > 0 && photosQuery.error && !photosQuery.isFetchNextPageError ? (
-                  <div
-                    role="alert"
-                    className="flex flex-wrap items-center justify-between gap-2 rounded-[16px] border-[2.5px] border-[#C43670] bg-[#F9C6D8] px-4 py-2.5 text-xs font-bold text-[#6B1B3D]"
-                  >
+                  <div className="flex min-w-0 items-center gap-2">
+                    <AlertCircle className="h-4 w-4 shrink-0" aria-hidden="true" />
                     <span>
-                      {photosQuery.error?.message || 'Unable to refresh photos. Showing previous results.'}
+                      You have an unsaved Photo Booth capture. Leave Photo Booth and discard it?
                     </span>
+                  </div>
+                  <div className="flex flex-wrap items-center gap-2">
+                    <button
+                      ref={stayInBoothBtnRef}
+                      type="button"
+                      onClick={() => {
+                        pendingUploadAfterSwitchRef.current = false;
+                        setPendingViewSwitch(null);
+                        tabRefs.current.booth?.focus?.();
+                      }}
+                      className="bs-press-pill bs-focus inline-flex min-h-11 items-center rounded-full border-[2.5px] border-[#C43670] bg-[#FBF4EB] px-4 py-2 text-sm font-bold text-[#6B1B3D] hover:bg-[#FBD9E5]"
+                    >
+                      Stay in Photo Booth
+                    </button>
                     <button
                       type="button"
-                      disabled={photosQuery.isFetching}
-                      onClick={() => photosQuery.refetch()}
-                      className="bs-press bs-focus min-h-11 shrink-0 rounded-full border-[2.5px] border-[#C43670] bg-[#FBF4EB] px-3.5 py-1.5 text-xs font-bold text-[#6B1B3D] hover:bg-[#F3CC97] disabled:opacity-45"
+                      onClick={() => {
+                        const shouldOpenUpload = pendingUploadAfterSwitchRef.current;
+                        pendingUploadAfterSwitchRef.current = false;
+                        handleSelectView(activePendingViewSwitch, { force: true });
+                        if (shouldOpenUpload) {
+                          openShelfPanel('upload');
+                        }
+                      }}
+                      className="bs-press-pill bs-focus inline-flex min-h-11 items-center rounded-full border-[2.5px] border-[#C43670] bg-[#C43670] px-4 py-2 text-sm font-bold text-[#FBF4EB] hover:bg-[#9B2656]"
                     >
-                      Retry
+                      Discard &amp; Leave
                     </button>
                   </div>
-                ) : null}
-                <PhotoGrid
-                  photos={visiblePhotos}
-                  isLoading={photosQuery.isLoading}
-                  error={visiblePhotos.length === 0 ? photosQuery.error : null}
-                  onRetry={() => photosQuery.refetch()}
-                  isRetrying={photosQuery.isFetching}
-                  onSelectPhoto={setSelectedPhoto}
-                  onUploadClick={() => openShelfPanel('upload')}
-                  onOpenBooth={() => handleSelectView('booth')}
-                  mode={activeView}
-                  hasActiveFilters={isFiltered}
-                  onClearFilters={() => updateScopedFilters(DEFAULT_PHOTO_FILTERS)}
-                  selectionMode={isSelecting}
-                  selectedPhotoIds={selectedPhotoIds}
-                  onToggleSelectPhoto={togglePhotoSelection}
-                />
+                </div>
+              ) : null}
 
-                {visiblePhotos.length > 0 &&
-                (photosQuery.hasNextPage || photosQuery.isFetchNextPageError) ? (
-                  <div className="flex flex-col items-center justify-center gap-3 rounded-[22px] border-[2.5px] border-[#C43670] bg-[#FBD9E5] px-4 py-4 text-center sm:flex-row sm:justify-between">
-                    <div className="flex flex-col items-center gap-1.5 sm:flex-row sm:gap-3">
-                      <div className="flex items-center gap-1.5" aria-hidden="true">
-                        {Array.from({ length: visibleDotCount }, (_, index) => (
-                          <span
-                            key={index}
-                            className="bs-page-dot"
-                            data-active={index < activeDotCount ? 'true' : 'false'}
-                          />
-                        ))}
-                      </div>
-                      <p className="text-xs font-bold tabular-nums text-[#6B1B3D]">
-                        Showing {visiblePhotos.length} of {totalPhotos}{' '}
-                        {totalPhotos === 1 ? 'photo' : 'photos'}
-                      </p>
-                    </div>
-                    <div className="flex flex-wrap items-center justify-center gap-2">
-                      {photosQuery.isFetchNextPageError ? (
-                        <span role="alert" className="text-xs font-bold text-[#6B1B3D]">
-                          {photosQuery.error?.message || 'Could not load more photos.'}
-                        </span>
-                      ) : null}
-                      <button
-                        type="button"
-                        disabled={photosQuery.isFetchingNextPage}
-                        onClick={() => photosQuery.fetchNextPage()}
-                        className="bs-press-pill bs-focus inline-flex min-h-11 items-center justify-center rounded-full border-[2.5px] border-[#C43670] bg-[#FBF4EB] px-5 py-2 text-xs font-bold text-[#6B1B3D] hover:bg-[#F3CC97] disabled:opacity-50"
+              <section
+                id={`panel-${activeView}`}
+                role="tabpanel"
+                aria-labelledby={`tab-${activeView}`}
+                className="rounded-[22px]"
+              >
+                {isBoothView ? (
+                  <PhotoBoothView
+                    albums={albumsQuery.data?.albums ?? []}
+                    initialMode={
+                      new URLSearchParams(location.search).get('mode') === 'meme' ? 'meme' : 'classic'
+                    }
+                    onModeChange={(nextMode) => {
+                      const targetUrl = nextMode === 'meme' ? '/booth?mode=meme' : '/booth';
+                      if (`${location.pathname}${location.search}` !== targetUrl) {
+                        navigate(targetUrl, { replace: true });
+                      }
+                    }}
+                    onSavedToLibrary={() => {
+                      setPendingViewSwitch(null);
+                    }}
+                    onOpenInEditor={(photo) => {
+                      setPendingViewSwitch(null);
+                      setEditingPhoto(photo);
+                    }}
+                    onViewInLibrary={() => {
+                      handleSelectView('library');
+                    }}
+                    onExitBooth={() => {
+                      handleSelectView('library');
+                    }}
+                    onUploadInstead={() => {
+                      const switched = handleSelectView('library');
+                      if (switched) {
+                        openShelfPanel('upload');
+                      } else {
+                        pendingUploadAfterSwitchRef.current = true;
+                      }
+                    }}
+                    onUnsavedCaptureChange={handleBoothUnsavedCaptureChange}
+                  />
+                ) : isAlbumsView ? (
+                  <AlbumsView
+                    selectedAlbumId={activeAlbumId}
+                    onSelectAlbum={(nextAlbumId) =>
+                      navigate(nextAlbumId ? `/albums/${nextAlbumId}` : '/albums')
+                    }
+                    onSelectPhoto={setSelectedPhoto}
+                    onUploadToAlbum={() => openShelfPanel('upload')}
+                    onViewTrash={() => handleSelectView('trash')}
+                    onActiveAlbumChange={setActiveAlbumMeta}
+                    onIndexSummaryChange={setAlbumIndexSummary}
+                  />
+                ) : (
+                  <div className="space-y-4">
+                    {visiblePhotos.length > 0 && photosQuery.error && !photosQuery.isFetchNextPageError ? (
+                      <div
+                        role="alert"
+                        className="flex flex-wrap items-center justify-between gap-2 rounded-[16px] border-[2.5px] border-[#C43670] bg-[#F9C6D8] px-4 py-2.5 text-xs font-bold text-[#6B1B3D]"
                       >
-                        {photosQuery.isFetchingNextPage
-                          ? 'Loading more…'
-                          : photosQuery.isFetchNextPageError
-                            ? 'Retry loading more'
-                            : 'Load more photos'}
-                      </button>
-                    </div>
+                        <span>
+                          {photosQuery.error?.message || 'Unable to refresh photos. Showing previous results.'}
+                        </span>
+                        <button
+                          type="button"
+                          disabled={photosQuery.isFetching}
+                          onClick={() => photosQuery.refetch()}
+                          className="bs-press bs-focus min-h-11 shrink-0 rounded-full border-[2.5px] border-[#C43670] bg-[#FBF4EB] px-3.5 py-1.5 text-xs font-bold text-[#6B1B3D] hover:bg-[#F3CC97] disabled:opacity-45"
+                        >
+                          Retry
+                        </button>
+                      </div>
+                    ) : null}
+                    <PhotoGrid
+                      photos={visiblePhotos}
+                      isLoading={photosQuery.isLoading}
+                      error={visiblePhotos.length === 0 ? photosQuery.error : null}
+                      onRetry={() => photosQuery.refetch()}
+                      isRetrying={photosQuery.isFetching}
+                      onSelectPhoto={setSelectedPhoto}
+                      onUploadClick={() => openShelfPanel('upload')}
+                      onOpenBooth={() => handleSelectView('booth')}
+                      mode={activeView}
+                      hasActiveFilters={isFiltered}
+                      onClearFilters={() => updateScopedFilters(DEFAULT_PHOTO_FILTERS)}
+                      selectionMode={isSelecting}
+                      selectedPhotoIds={selectedPhotoIds}
+                      onToggleSelectPhoto={togglePhotoSelection}
+                    />
+
+                    {visiblePhotos.length > 0 &&
+                    (photosQuery.hasNextPage || photosQuery.isFetchNextPageError) ? (
+                      <div className="flex flex-col items-center justify-center gap-3 rounded-[22px] border-[2.5px] border-[#C43670] bg-[#FBD9E5] px-4 py-4 text-center sm:flex-row sm:justify-between">
+                        <div className="flex flex-col items-center gap-1.5 sm:flex-row sm:gap-3">
+                          <div className="flex items-center gap-1.5" aria-hidden="true">
+                            {Array.from({ length: visibleDotCount }, (_, index) => (
+                              <span
+                                key={index}
+                                className="bs-page-dot"
+                                data-active={index < activeDotCount ? 'true' : 'false'}
+                              />
+                            ))}
+                          </div>
+                          <p className="text-xs font-bold tabular-nums text-[#6B1B3D]">
+                            Showing {visiblePhotos.length} of {totalPhotos}{' '}
+                            {totalPhotos === 1 ? 'photo' : 'photos'}
+                          </p>
+                        </div>
+                        <div className="flex flex-wrap items-center justify-center gap-2">
+                          {photosQuery.isFetchNextPageError ? (
+                            <span role="alert" className="text-xs font-bold text-[#6B1B3D]">
+                              {photosQuery.error?.message || 'Could not load more photos.'}
+                            </span>
+                          ) : null}
+                          <button
+                            type="button"
+                            disabled={photosQuery.isFetchingNextPage}
+                            onClick={() => photosQuery.fetchNextPage()}
+                            className="bs-press-pill bs-focus inline-flex min-h-11 items-center justify-center rounded-full border-[2.5px] border-[#C43670] bg-[#FBF4EB] px-5 py-2 text-xs font-bold text-[#6B1B3D] hover:bg-[#F3CC97] disabled:opacity-50"
+                          >
+                            {photosQuery.isFetchingNextPage
+                              ? 'Loading more…'
+                              : photosQuery.isFetchNextPageError
+                                ? 'Retry loading more'
+                                : 'Load more photos'}
+                          </button>
+                        </div>
+                      </div>
+                    ) : null}
                   </div>
-                ) : null}
-              </div>
-            )}
-          </section>
-        </main>
+                )}
+              </section>
+            </main>
 
         {!isBoothView && !isAlbumsView ? (
           <footer className={`bs-footer ${isSelectionBarOpen ? 'hidden md:block' : ''}`}>

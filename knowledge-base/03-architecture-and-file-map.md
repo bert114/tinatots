@@ -53,7 +53,7 @@
 ### `apps/client/src/`
 - `main.jsx`, `AppProviders.jsx` (`ClerkProvider` + `QueryClientProvider`), `App.jsx`, `index.css`.
 - `components/auth/ClerkAuthViews.jsx` — `/sign-in/*` and `/sign-up/*` Clerk screens.
-- `components/landing/` — Public Blossom Storybook landing page: `LandingPage.jsx` (left rail, swept-notch hero, 2x2 feature squircles, wavy CTA pills, `SegmentedMeter`, `StripedChecklist`, 2-page dots, scenic footer), `StorybookIllustrations.jsx` (inline `2.5px`-stroke SVG mascots, scenery and icons), and `landing.css` (`design_direction.md` tokens scoped to `.blossom-landing`).
+- `components/landing/` — Public Blossom Storybook landing page: `LandingPage.jsx` (left rail, swept-notch hero, 2x2 feature squircles, wavy CTA pills, `SegmentedMeter`, `StripedChecklist`, 2-page dots, scenic footer), `StorybookIllustrations.jsx` (inline `2.5px`-stroke SVG mascots, scenery and icons), and `landing.css` (landing layout using shared `apps/client/src/storybook.css` tokens).
 - `components/home/HomePage.jsx` — Main authenticated shell, view switcher tabs (`library`, `albums`, `booth`, `trash`), quota badge, upload/search shelf popovers, batch selection bar, Photo Lightbox & Studio Editor modal host.
 - `components/gallery/` — `PhotoGrid.jsx`, `PhotoFilterBar.jsx`, `PhotoLightbox.jsx`, `QuotaBadge.jsx`, `UploadDropzone.jsx`, `use-photo-upload-queue.js`, `library.css` (Blossom Storybook shell rail, wavy ribbon, flat sticker tokens).
 - `components/albums/AlbumsView.jsx` — Album index, detail folio header, inline create/edit/delete dialogs, add-photos infinite modal, in-album batch selection.

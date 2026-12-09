@@ -1,0 +1,11 @@
+{
+  "target": "apps/client/src/components/gallery",
+  "round": 0,
+  "round_start_commit": "19d6f27",
+  "best_score": 22,
+  "best_p0": 0,
+  "best_p1": 4,
+  "stagnant_rounds": 0,
+  "completed_issues": [],
+  "failed_attempts": []
+}

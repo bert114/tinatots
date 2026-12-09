@@ -1,99 +1,9 @@
 /* =====================================================================
    Blossom Storybook landing page
-   Tokens copied 1:1 from design_direction.md, scoped to .blossom-landing
-   so authenticated views keep their own variables.
+   Layout and component treatments use the shared Storybook tokens.
    ===================================================================== */
 
 .blossom-landing {
-  /* 1. Primitive tokens */
-  --primitive-champagne: #FBF4EB;
-  --primitive-sunset: #F3CC97;
-  --primitive-sunset-deep: #E5B678;
-  --primitive-blush: #FBD9E5;
-  --primitive-cherry-blossom: #F9C6D8;
-  --primitive-tickle-pink: #F283AF;
-  --primitive-tickle-pink-deep: #E06B9A;
-  --primitive-raspberry-rose: #C43670;
-  --primitive-raspberry-dark: #9B2656;
-
-  --primitive-plum-950: #2A1620;
-  --primitive-plum-900: #3B1F2D;
-  --primitive-plum-800: #522B3F;
-
-  --primitive-space-0: 0rem;
-  --primitive-space-1: 0.25rem;
-  --primitive-space-2: 0.5rem;
-  --primitive-space-3: 0.75rem;
-  --primitive-space-4: 1rem;
-  --primitive-space-5: 1.25rem;
-  --primitive-space-6: 1.5rem;
-  --primitive-space-8: 2rem;
-  --primitive-space-12: 3rem;
-
-  /* Fredoka is not self-hosted yet; Nunito (self-hosted) is the offline fallback. */
-  --primitive-font-display: 'Fredoka', 'Nunito', 'Quicksand', system-ui, sans-serif;
-  --primitive-font-sans: 'Nunito', 'Quicksand', system-ui, sans-serif;
-  --primitive-font-size-xs: 0.75rem;
-  --primitive-font-size-sm: 0.875rem;
-  --primitive-font-size-base: 1rem;
-  --primitive-font-size-lg: 1.125rem;
-  --primitive-font-size-xl: 1.5rem;
-  --primitive-font-size-2xl: 2.5rem;
-
-  --primitive-stroke-ink: 2.5px;
-  --primitive-radius-sm: 6px;
-  --primitive-radius-md: 16px;
-  --primitive-radius-lg: 22px;
-  --primitive-radius-pill: 9999px;
-
-  --primitive-ease-spring: cubic-bezier(0.34, 1.56, 0.64, 1);
-  --primitive-duration-fast: 160ms;
-  --primitive-duration-base: 220ms;
-
-  /* 2. Semantic tokens */
-  --color-bg-canvas: var(--primitive-champagne);
-  --color-bg-rail: var(--primitive-sunset);
-  --color-surface-card: var(--primitive-champagne);
-  --color-surface-blush: var(--primitive-blush);
-  --color-surface-blossom: var(--primitive-cherry-blossom);
-  --color-surface-warm: var(--primitive-sunset);
-
-  --color-accent-primary: var(--primitive-tickle-pink);
-  --color-accent-primary-hover: var(--primitive-tickle-pink-deep);
-  --color-accent-warm: var(--primitive-sunset);
-  --color-accent-warm-hover: var(--primitive-sunset-deep);
-
-  --color-ink-primary: var(--primitive-raspberry-rose);
-  --color-ink-strong: var(--primitive-raspberry-dark);
-  --color-ink-inverse: var(--primitive-champagne);
-  --color-border-ink: var(--primitive-raspberry-rose);
-
-  --color-status-full: var(--primitive-raspberry-rose);
-  --color-status-mid: var(--primitive-tickle-pink);
-  --color-status-low: var(--primitive-sunset);
-
-  --space-widget-gap: var(--primitive-space-4);
-  --space-grid-gap: var(--primitive-space-3);
-  --space-card-padding: var(--primitive-space-4);
-  --space-page-padding: var(--primitive-space-4);
-
-  /* 3. Component tokens */
-  --card-bg: var(--color-surface-card);
-  --card-border: var(--primitive-stroke-ink) solid var(--color-border-ink);
-  --card-radius: var(--primitive-radius-lg);
-
-  --icon-tile-size: 52px;
-  --icon-tile-radius: var(--primitive-radius-md);
-  --icon-tile-border: var(--primitive-stroke-ink) solid var(--color-border-ink);
-
-  --checklist-row-odd: var(--color-surface-blush);
-  --checklist-row-even: var(--color-bg-canvas);
-  --checklist-checkbox-size: 20px;
-
-  --rail-width-mobile: 80px;
-  --rail-width-tablet: 104px;
-  --rail-divider: var(--primitive-stroke-ink) solid var(--color-border-ink);
-
   /* Local layout helpers */
   --bl-rail-width: var(--rail-width-mobile);
   --bl-wave-mask: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 200 40' preserveAspectRatio='none'%3E%3Cpath d='M0 9 C32 1 62 1 100 9 S168 17 200 7 V40 H0 Z'/%3E%3C/svg%3E");
@@ -311,10 +221,11 @@
   grid-template-columns: minmax(0, 44fr) minmax(0, 56fr);
   grid-template-areas:
     'hero hero'
-    'grid scene'
+    'grid grid'
     'spot spot'
     'pills pills'
-    'meter list'
+    'meter meter'
+    'list list'
     'dots dots';
   align-items: start;
   column-gap: var(--space-grid-gap);
@@ -328,6 +239,12 @@
 .bl-area-hero { grid-area: hero; }
 .bl-area-grid { grid-area: grid; }
 .bl-area-scene { grid-area: scene; }
+@media (max-width: 639px) {
+  .bl-main > .bl-area-scene { display: none; }
+}
+@media (min-width: 640px) and (max-width: 1023px) {
+  .bl-main { grid-template-areas: "hero hero" "grid scene" "spot spot" "pills pills" "meter list" "dots dots"; }
+}
 .bl-area-spot { grid-area: spot; }
 .bl-area-pills { grid-area: pills; }
 .bl-area-meter { grid-area: meter; }
@@ -389,18 +306,10 @@
   padding: var(--primitive-space-4) var(--primitive-space-4) var(--primitive-space-5);
 }
 
-.bl-hero-kicker {
-  font-size: var(--primitive-font-size-xs);
-  font-weight: 700;
-  letter-spacing: 0.04em;
-  line-height: 1.2;
-  color: var(--color-ink-strong);
-}
-
 .bl-hero-title {
   margin-top: var(--primitive-space-1);
   font-family: var(--primitive-font-display);
-  font-size: min(var(--primitive-font-size-2xl), 13cqi);
+  font-size: clamp(2rem, 12cqi, 4.5rem);
   font-weight: 700;
   line-height: 1.1;
   letter-spacing: -0.01em;

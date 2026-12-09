@@ -27,9 +27,10 @@ import {
   Undo2,
   X,
 } from 'lucide-react';
-import { useId, useState } from 'react';
+import { useId, useRef, useState } from 'react';
 import { useApiClient } from '../../lib/api';
 import { buildCssFilterString } from '../../lib/booth-filters';
+import { useDialogFocusTrap } from '../../lib/use-dialog-focus-trap';
 import { formatBytes } from '../../lib/format';
 import { compressToTargetKb, computeResizedDimensions } from '../../lib/target-kb';
 
@@ -222,11 +223,11 @@ function StudioWorkspace({ photo, initialProject, onClose, onPhotoUpdated }) {
   });
 
   return (
-    <div className="flex max-h-[92vh] w-full max-w-6xl flex-col overflow-hidden rounded-2xl border border-zinc-800 bg-zinc-950 shadow-2xl">
-      <div className="flex flex-wrap items-center justify-between gap-3 border-b border-zinc-800 px-4 py-3">
+    <div className="studio-workspace flex w-full max-w-6xl flex-col overflow-hidden border-ink bg-paper text-berry">
+      <div className="studio-toolbar flex flex-wrap items-center justify-between gap-3 border-b border-ink px-4 py-3">
         <div>
-          <h2 className="text-sm font-semibold text-white">Studio Editor — {photo.filename}</h2>
-          <p className="text-[11px] text-zinc-400">
+          <h2 className="break-all font-display text-xl font-semibold text-berry">Studio Editor — {photo.filename}</h2>
+          <p className="text-xs text-berry">
             Non-destructive edits saved separately from your original image
           </p>
         </div>
@@ -236,7 +237,7 @@ function StudioWorkspace({ photo, initialProject, onClose, onPhotoUpdated }) {
             type="button"
             disabled={historyIndex === 0}
             onClick={() => setHistoryIndex((prev) => Math.max(0, prev - 1))}
-            className="inline-flex items-center gap-1 rounded-lg border border-zinc-700 bg-zinc-900 px-2.5 py-1.5 text-xs text-zinc-200 hover:bg-zinc-800 disabled:opacity-40"
+            className="inline-flex items-center gap-1 rounded-lg border border-ink bg-paper px-2.5 py-1.5 text-xs text-berry hover:bg-blush disabled:opacity-40"
           >
             <Undo2 className="h-3.5 w-3.5" aria-hidden="true" />
             <span>Undo</span>
@@ -245,7 +246,7 @@ function StudioWorkspace({ photo, initialProject, onClose, onPhotoUpdated }) {
             type="button"
             disabled={historyIndex >= history.length - 1}
             onClick={() => setHistoryIndex((prev) => Math.min(history.length - 1, prev + 1))}
-            className="inline-flex items-center gap-1 rounded-lg border border-zinc-700 bg-zinc-900 px-2.5 py-1.5 text-xs text-zinc-200 hover:bg-zinc-800 disabled:opacity-40"
+            className="inline-flex items-center gap-1 rounded-lg border border-ink bg-paper px-2.5 py-1.5 text-xs text-berry hover:bg-blush disabled:opacity-40"
           >
             <Redo2 className="h-3.5 w-3.5" aria-hidden="true" />
             <span>Redo</span>
@@ -256,8 +257,8 @@ function StudioWorkspace({ photo, initialProject, onClose, onPhotoUpdated }) {
             onClick={() => setShowOriginal((prev) => !prev)}
             className={`inline-flex items-center gap-1 rounded-lg border px-2.5 py-1.5 text-xs font-medium ${
               showOriginal
-                ? 'border-amber-500/70 bg-amber-950/60 text-amber-200'
-                : 'border-zinc-700 bg-zinc-900 text-zinc-200 hover:bg-zinc-800'
+                ? 'border-ink bg-sunset text-berry'
+                : 'border-ink bg-paper text-berry hover:bg-blush'
             }`}
           >
             <Eye className="h-3.5 w-3.5" aria-hidden="true" />
@@ -266,7 +267,7 @@ function StudioWorkspace({ photo, initialProject, onClose, onPhotoUpdated }) {
           <button
             type="button"
             onClick={() => commitSnapshot(DEFAULT_EDITOR_ADJUSTMENTS, [])}
-            className="inline-flex items-center gap-1 rounded-lg border border-zinc-700 bg-zinc-900 px-2.5 py-1.5 text-xs text-zinc-200 hover:bg-zinc-800"
+            className="inline-flex items-center gap-1 rounded-lg border border-ink bg-paper px-2.5 py-1.5 text-xs text-berry hover:bg-blush"
           >
             <RotateCcw className="h-3.5 w-3.5" aria-hidden="true" />
             <span>Reset All</span>
@@ -280,7 +281,7 @@ function StudioWorkspace({ photo, initialProject, onClose, onPhotoUpdated }) {
                 layers: current.layers,
               })
             }
-            className="inline-flex items-center gap-1.5 rounded-lg bg-sky-500 px-3.5 py-1.5 text-xs font-semibold text-zinc-950 hover:bg-sky-400 disabled:opacity-60"
+            className="inline-flex items-center gap-1.5 rounded-lg bg-ink px-3.5 py-1.5 text-xs font-semibold text-paper hover:bg-berry disabled:opacity-60"
           >
             <Save className="h-3.5 w-3.5" aria-hidden="true" />
             <span>{saveMutation.isPending ? 'Saving...' : 'Save Project'}</span>
@@ -289,7 +290,7 @@ function StudioWorkspace({ photo, initialProject, onClose, onPhotoUpdated }) {
             type="button"
             aria-label="Close Studio Editor"
             onClick={onClose}
-            className="rounded-lg p-1.5 text-zinc-400 hover:bg-zinc-800 hover:text-zinc-100"
+            className="rounded-lg p-1.5 text-berry hover:bg-blush hover:text-berry"
           >
             <X className="h-4 w-4" aria-hidden="true" />
           </button>
@@ -299,25 +300,25 @@ function StudioWorkspace({ photo, initialProject, onClose, onPhotoUpdated }) {
       {saveMutation.isSuccess ? (
         <div
           role="status"
-          className="border-b border-emerald-900/60 bg-emerald-950/40 px-4 py-2 text-xs text-emerald-200"
+          className="border-b border-ink bg-sunset px-4 py-2 text-xs text-berry"
         >
           Project saved non-destructively
         </div>
       ) : saveMutation.error ? (
         <div
           role="alert"
-          className="border-b border-rose-900/60 bg-rose-950/40 px-4 py-2 text-xs text-rose-200"
+          className="border-b border-ink bg-blush px-4 py-2 text-xs text-berry"
         >
           {saveMutation.error.message || 'Unable to save Studio Editor project'}
         </div>
       ) : null}
 
-      <div className="flex min-h-0 flex-1 flex-col overflow-hidden lg:flex-row">
-        <div className="relative flex min-h-[280px] flex-1 items-center justify-center overflow-hidden bg-zinc-950 p-6">
+      <div className="studio-body flex min-h-0 flex-1 flex-col lg:flex-row">
+        <div className="studio-stage relative flex flex-1 items-center justify-center overflow-hidden bg-matte p-3 lg:p-6">
           <div
             aria-label="Studio Editor canvas"
             data-aspect={activeAdjustments.aspectPreset}
-            className="relative flex max-h-[65vh] max-w-full items-center justify-center overflow-hidden rounded-xl border border-zinc-800 bg-black"
+            className="studio-image relative flex max-h-[65vh] max-w-full items-center justify-center overflow-hidden rounded-xl border border-ink bg-matte"
           >
             {imageSrc ? (
               <img
@@ -384,13 +385,14 @@ function StudioWorkspace({ photo, initialProject, onClose, onPhotoUpdated }) {
           </div>
         </div>
 
-        <aside className="flex w-full shrink-0 flex-col border-t border-zinc-800 bg-zinc-900/40 lg:w-96 lg:border-t-0 lg:border-l">
-          <div className="grid grid-cols-3 border-b border-zinc-800 p-1">
+        <aside className="studio-inspector flex min-h-0 w-full shrink-0 flex-col border-t border-ink bg-blush lg:w-96 lg:border-t-0 lg:border-l">
+          <div className="grid grid-cols-3 gap-1 border-b border-ink p-2">
             <button
               type="button"
               onClick={() => setActiveTab('adjust')}
-              className={`inline-flex items-center justify-center gap-1 rounded-lg py-2 text-[11px] font-medium ${
-                activeTab === 'adjust' ? 'bg-zinc-800 text-white' : 'text-zinc-400'
+              aria-pressed={activeTab === 'adjust'}
+              className={`inline-flex items-center justify-center gap-1 rounded-lg py-2 text-xs font-medium ${
+                activeTab === 'adjust' ? 'bg-sunset text-berry' : 'text-berry'
               }`}
             >
               <Sliders className="h-3.5 w-3.5" aria-hidden="true" />
@@ -399,8 +401,9 @@ function StudioWorkspace({ photo, initialProject, onClose, onPhotoUpdated }) {
             <button
               type="button"
               onClick={() => setActiveTab('layers')}
-              className={`inline-flex items-center justify-center gap-1 rounded-lg py-2 text-[11px] font-medium ${
-                activeTab === 'layers' ? 'bg-zinc-800 text-white' : 'text-zinc-400'
+              aria-pressed={activeTab === 'layers'}
+              className={`inline-flex items-center justify-center gap-1 rounded-lg py-2 text-xs font-medium ${
+                activeTab === 'layers' ? 'bg-sunset text-berry' : 'text-berry'
               }`}
             >
               <Layers className="h-3.5 w-3.5" aria-hidden="true" />
@@ -409,8 +412,9 @@ function StudioWorkspace({ photo, initialProject, onClose, onPhotoUpdated }) {
             <button
               type="button"
               onClick={() => setActiveTab('export')}
-              className={`inline-flex items-center justify-center gap-1 rounded-lg py-2 text-[11px] font-medium ${
-                activeTab === 'export' ? 'bg-zinc-800 text-white' : 'text-zinc-400'
+              aria-pressed={activeTab === 'export'}
+              className={`inline-flex items-center justify-center gap-1 rounded-lg py-2 text-xs font-medium ${
+                activeTab === 'export' ? 'bg-sunset text-berry' : 'text-berry'
               }`}
             >
               <Gauge className="h-3.5 w-3.5" aria-hidden="true" />
@@ -422,7 +426,7 @@ function StudioWorkspace({ photo, initialProject, onClose, onPhotoUpdated }) {
             {activeTab === 'export' ? (
               <div className="space-y-4">
                 <div className="space-y-2">
-                  <span className="block text-[11px] font-semibold tracking-wide text-zinc-300 uppercase">
+                  <span className="block text-xs font-semibold tracking-wide text-berry uppercase">
                     Pixel Resize
                   </span>
                   <div className="flex flex-wrap gap-1.5">
@@ -439,7 +443,7 @@ function StudioWorkspace({ photo, initialProject, onClose, onPhotoUpdated }) {
                           setResizeWidth(dims.width);
                           setResizeHeight(dims.height);
                         }}
-                        className="rounded-lg border border-zinc-700 bg-zinc-950 px-2 py-1 text-[11px] text-zinc-200 hover:bg-zinc-800"
+                        className="rounded-lg border border-ink bg-paper px-2 py-1 text-xs text-berry hover:bg-blush"
                       >
                         {preset}
                       </button>
@@ -448,7 +452,7 @@ function StudioWorkspace({ photo, initialProject, onClose, onPhotoUpdated }) {
 
                   <div className="grid grid-cols-2 gap-2">
                     <div className="space-y-1">
-                      <label htmlFor={resizeWidthId} className="block text-[11px] text-zinc-400">
+                      <label htmlFor={resizeWidthId} className="block text-xs text-berry">
                         Width (px)
                       </label>
                       <input
@@ -470,11 +474,11 @@ function StudioWorkspace({ photo, initialProject, onClose, onPhotoUpdated }) {
                           setResizeWidth(dims.width);
                           setResizeHeight(dims.height);
                         }}
-                        className="w-full rounded-lg border border-zinc-800 bg-zinc-950 px-2.5 py-1.5 text-xs text-zinc-100"
+                        className="w-full rounded-lg border border-ink bg-paper px-2.5 py-1.5 text-xs text-berry"
                       />
                     </div>
                     <div className="space-y-1">
-                      <label htmlFor={resizeHeightId} className="block text-[11px] text-zinc-400">
+                      <label htmlFor={resizeHeightId} className="block text-xs text-berry">
                         Height (px)
                       </label>
                       <input
@@ -496,17 +500,17 @@ function StudioWorkspace({ photo, initialProject, onClose, onPhotoUpdated }) {
                           setResizeWidth(dims.width);
                           setResizeHeight(dims.height);
                         }}
-                        className="w-full rounded-lg border border-zinc-800 bg-zinc-950 px-2.5 py-1.5 text-xs text-zinc-100"
+                        className="w-full rounded-lg border border-ink bg-paper px-2.5 py-1.5 text-xs text-berry"
                       />
                     </div>
                   </div>
 
                   <div className="space-y-1">
-                    <div className="flex justify-between text-[11px]">
-                      <label htmlFor={resizePctId} className="text-zinc-400">
+                    <div className="flex justify-between text-xs">
+                      <label htmlFor={resizePctId} className="text-berry">
                         Scale Percentage
                       </label>
-                      <span className="tabular-nums text-zinc-300">{scalePercent}%</span>
+                      <span className="tabular-nums text-berry">{scalePercent}%</span>
                     </div>
                     <input
                       id={resizePctId}
@@ -526,25 +530,25 @@ function StudioWorkspace({ photo, initialProject, onClose, onPhotoUpdated }) {
                         setResizeWidth(dims.width);
                         setResizeHeight(dims.height);
                       }}
-                      className="w-full accent-sky-400"
+                      className="w-full accent-ink"
                     />
                   </div>
 
-                  <label htmlFor={lockAspectId} className="flex items-center gap-2 text-xs text-zinc-300">
+                  <label htmlFor={lockAspectId} className="flex items-center gap-2 text-xs text-berry">
                     <input
                       id={lockAspectId}
                       aria-label="Lock aspect ratio"
                       type="checkbox"
                       checked={lockAspect}
                       onChange={(event) => setLockAspect(event.target.checked)}
-                      className="accent-sky-400"
+                      className="accent-ink"
                     />
                     <span>Lock Aspect Ratio</span>
                   </label>
                 </div>
 
-                <div className="space-y-2 border-t border-zinc-800 pt-3">
-                  <span className="block text-[11px] font-semibold tracking-wide text-zinc-300 uppercase">
+                <div className="space-y-2 border-t border-ink pt-3">
+                  <span className="block text-xs font-semibold tracking-wide text-berry uppercase">
                     Target-KB Compressor
                   </span>
 
@@ -554,10 +558,10 @@ function StudioWorkspace({ photo, initialProject, onClose, onPhotoUpdated }) {
                         key={kb}
                         type="button"
                         onClick={() => setTargetKb(kb)}
-                        className={`rounded-lg border px-2.5 py-1 text-[11px] font-medium ${
+                        className={`rounded-lg border px-2.5 py-1 text-xs font-medium ${
                           Number(targetKb) === kb
-                            ? 'border-sky-500 bg-sky-950/60 text-sky-200'
-                            : 'border-zinc-700 bg-zinc-950 text-zinc-300'
+                            ? 'border-ink bg-sunset text-berry'
+                            : 'border-ink bg-paper text-berry'
                         }`}
                       >
                         {kb} KB
@@ -567,7 +571,7 @@ function StudioWorkspace({ photo, initialProject, onClose, onPhotoUpdated }) {
 
                   <div className="grid grid-cols-2 gap-2">
                     <div className="space-y-1">
-                      <label htmlFor={targetKbId} className="block text-[11px] text-zinc-400">
+                      <label htmlFor={targetKbId} className="block text-xs text-berry">
                         Target KB
                       </label>
                       <input
@@ -578,11 +582,11 @@ function StudioWorkspace({ photo, initialProject, onClose, onPhotoUpdated }) {
                         max={20480}
                         value={targetKb}
                         onChange={(event) => setTargetKb(Number(event.target.value))}
-                        className="w-full rounded-lg border border-zinc-800 bg-zinc-950 px-2.5 py-1.5 text-xs text-zinc-100"
+                        className="w-full rounded-lg border border-ink bg-paper px-2.5 py-1.5 text-xs text-berry"
                       />
                     </div>
                     <div className="space-y-1">
-                      <label htmlFor={outputFormatId} className="block text-[11px] text-zinc-400">
+                      <label htmlFor={outputFormatId} className="block text-xs text-berry">
                         Format
                       </label>
                       <select
@@ -590,7 +594,7 @@ function StudioWorkspace({ photo, initialProject, onClose, onPhotoUpdated }) {
                         aria-label="Output format"
                         value={outputFormat}
                         onChange={(event) => setOutputFormat(event.target.value)}
-                        className="w-full rounded-lg border border-zinc-800 bg-zinc-950 px-2.5 py-1.5 text-xs text-zinc-100"
+                        className="w-full rounded-lg border border-ink bg-paper px-2.5 py-1.5 text-xs text-berry"
                       >
                         {COMPRESS_OUTPUT_FORMATS.map((fmt) => (
                           <option key={fmt} value={fmt}>
@@ -602,7 +606,7 @@ function StudioWorkspace({ photo, initialProject, onClose, onPhotoUpdated }) {
                   </div>
 
                   {photo.mimeType === 'image/png' && outputFormat === 'image/jpeg' ? (
-                    <p className="rounded-lg border border-amber-900/50 bg-amber-950/30 px-2.5 py-1.5 text-[11px] text-amber-200">
+                    <p className="rounded-lg border border-ink bg-sunset px-2.5 py-1.5 text-xs text-berry">
                       JPEG fills PNG transparency with white. Choose WebP to preserve alpha.
                     </p>
                   ) : null}
@@ -610,28 +614,28 @@ function StudioWorkspace({ photo, initialProject, onClose, onPhotoUpdated }) {
                   <button
                     type="button"
                     onClick={() => void handleRunCompressionPreview()}
-                    className="w-full rounded-lg border border-sky-700/70 bg-sky-950/60 px-3 py-2 text-xs font-medium text-sky-200 hover:bg-sky-900/70"
+                    className="w-full rounded-lg border border-ink bg-sunset px-3 py-2 text-xs font-medium text-berry hover:bg-sunset"
                   >
                     Optimize to Target KB
                   </button>
 
                   {compressionPreview ? (
-                    <div className="space-y-1 rounded-xl border border-zinc-800 bg-zinc-950 p-3 text-xs">
+                    <div className="space-y-1 rounded-xl border border-ink bg-paper p-3 text-xs">
                       <div className="flex justify-between">
-                        <span className="text-zinc-400">Original</span>
-                        <span className="font-medium text-zinc-200">
+                        <span className="text-berry">Original</span>
+                        <span className="font-medium text-berry">
                           {formatBytes(photo.sizeBytes)}
                         </span>
                       </div>
                       <div className="flex justify-between">
-                        <span className="text-zinc-400">Compressed</span>
-                        <span className="font-semibold text-emerald-400">
+                        <span className="text-berry">Compressed</span>
+                        <span className="font-semibold text-berry">
                           {formatBytes(compressionPreview.sizeBytes)} ({compressionPreview.savingsPercent}% saved)
                         </span>
                       </div>
                       <div className="flex justify-between">
-                        <span className="text-zinc-400">Dimensions</span>
-                        <span className="text-zinc-300">
+                        <span className="text-berry">Dimensions</span>
+                        <span className="text-berry">
                           {compressionPreview.width} × {compressionPreview.height} px
                         </span>
                       </div>
@@ -639,14 +643,14 @@ function StudioWorkspace({ photo, initialProject, onClose, onPhotoUpdated }) {
                   ) : null}
                 </div>
 
-                <div className="space-y-2 border-t border-zinc-800 pt-3">
+                <div className="space-y-2 border-t border-ink pt-3">
                   {versionNotice ? (
-                    <p role="status" className="text-xs text-emerald-400">
+                    <p role="status" className="text-xs text-berry">
                       {versionNotice}
                     </p>
                   ) : null}
                   {saveVersionMutation.error ? (
-                    <p role="alert" className="text-xs text-rose-400">
+                    <p role="alert" className="text-xs text-berry">
                       {saveVersionMutation.error.message || 'Unable to save photo version'}
                     </p>
                   ) : null}
@@ -665,7 +669,7 @@ function StudioWorkspace({ photo, initialProject, onClose, onPhotoUpdated }) {
                           adjustments: current.adjustments,
                         })
                       }
-                      className="rounded-lg bg-sky-500 px-3 py-2 text-xs font-semibold text-zinc-950 hover:bg-sky-400 disabled:opacity-60"
+                      className="rounded-lg bg-ink px-3 py-2 text-xs font-semibold text-paper hover:bg-berry disabled:opacity-60"
                     >
                       Save as Copy
                     </button>
@@ -682,7 +686,7 @@ function StudioWorkspace({ photo, initialProject, onClose, onPhotoUpdated }) {
                           adjustments: current.adjustments,
                         })
                       }
-                      className="rounded-lg border border-zinc-700 bg-zinc-900 px-3 py-2 text-xs font-medium text-zinc-100 hover:bg-zinc-800 disabled:opacity-60"
+                      className="rounded-lg border border-ink bg-paper px-3 py-2 text-xs font-medium text-berry hover:bg-blush disabled:opacity-60"
                     >
                       Overwrite Photo
                     </button>
@@ -693,7 +697,7 @@ function StudioWorkspace({ photo, initialProject, onClose, onPhotoUpdated }) {
                       type="button"
                       disabled={saveVersionMutation.isPending}
                       onClick={() => saveVersionMutation.mutate({ mode: 'revert' })}
-                      className="w-full rounded-lg border border-amber-800/70 bg-amber-950/50 px-3 py-2 text-xs font-medium text-amber-200 hover:bg-amber-900/60 disabled:opacity-60"
+                      className="w-full rounded-lg border border-ink bg-sunset px-3 py-2 text-xs font-medium text-berry hover:bg-sunset disabled:opacity-60"
                     >
                       Revert to Original
                     </button>
@@ -713,11 +717,11 @@ function StudioWorkspace({ photo, initialProject, onClose, onPhotoUpdated }) {
                     { key: 'fineAngle', label: 'Fine Angle', min: -45, max: 45 },
                   ].map((slider) => (
                     <div key={slider.key} className="space-y-1">
-                      <div className="flex justify-between text-[11px]">
-                        <label htmlFor={`adj-${slider.key}`} className="text-zinc-300">
+                      <div className="flex justify-between text-xs">
+                        <label htmlFor={`adj-${slider.key}`} className="text-berry">
                           {slider.label}
                         </label>
-                        <span className="tabular-nums text-zinc-400">
+                        <span className="tabular-nums text-berry">
                           {current.adjustments[slider.key]}
                         </span>
                       </div>
@@ -729,20 +733,20 @@ function StudioWorkspace({ photo, initialProject, onClose, onPhotoUpdated }) {
                         max={slider.max}
                         value={current.adjustments[slider.key]}
                         onChange={(event) => updateAdjustment(slider.key, Number(event.target.value))}
-                        className="w-full accent-sky-400"
+                        className="w-full accent-ink"
                       />
                     </div>
                   ))}
                 </div>
 
-                <div className="space-y-2 border-t border-zinc-800 pt-3">
+                <div className="space-y-2 border-t border-ink pt-3">
                   <div className="flex flex-wrap gap-2">
                     <button
                       type="button"
                       onClick={() =>
                         updateAdjustment('rotation', (current.adjustments.rotation + 90) % 360)
                       }
-                      className="inline-flex items-center gap-1 rounded-lg border border-zinc-700 bg-zinc-900 px-2.5 py-1.5 text-xs text-zinc-200 hover:bg-zinc-800"
+                      className="inline-flex items-center gap-1 rounded-lg border border-ink bg-paper px-2.5 py-1.5 text-xs text-berry hover:bg-blush"
                     >
                       <RotateCw className="h-3.5 w-3.5" aria-hidden="true" />
                       <span>Rotate 90°</span>
@@ -751,7 +755,7 @@ function StudioWorkspace({ photo, initialProject, onClose, onPhotoUpdated }) {
                       type="button"
                       aria-pressed={current.adjustments.flipH}
                       onClick={() => updateAdjustment('flipH', !current.adjustments.flipH)}
-                      className="inline-flex items-center gap-1 rounded-lg border border-zinc-700 bg-zinc-900 px-2.5 py-1.5 text-xs text-zinc-200 hover:bg-zinc-800"
+                      className="inline-flex items-center gap-1 rounded-lg border border-ink bg-paper px-2.5 py-1.5 text-xs text-berry hover:bg-blush"
                     >
                       <FlipHorizontal className="h-3.5 w-3.5" aria-hidden="true" />
                       <span>Flip H</span>
@@ -760,7 +764,7 @@ function StudioWorkspace({ photo, initialProject, onClose, onPhotoUpdated }) {
                       type="button"
                       aria-pressed={current.adjustments.flipV}
                       onClick={() => updateAdjustment('flipV', !current.adjustments.flipV)}
-                      className="inline-flex items-center gap-1 rounded-lg border border-zinc-700 bg-zinc-900 px-2.5 py-1.5 text-xs text-zinc-200 hover:bg-zinc-800"
+                      className="inline-flex items-center gap-1 rounded-lg border border-ink bg-paper px-2.5 py-1.5 text-xs text-berry hover:bg-blush"
                     >
                       <FlipVertical className="h-3.5 w-3.5" aria-hidden="true" />
                       <span>Flip V</span>
@@ -768,14 +772,14 @@ function StudioWorkspace({ photo, initialProject, onClose, onPhotoUpdated }) {
                   </div>
 
                   <div className="space-y-1">
-                    <label htmlFor={aspectPresetId} className="block text-[11px] text-zinc-400">
+                    <label htmlFor={aspectPresetId} className="block text-xs text-berry">
                       Aspect Ratio Preset
                     </label>
                     <select
                       id={aspectPresetId}
                       value={current.adjustments.aspectPreset}
                       onChange={(event) => updateAdjustment('aspectPreset', event.target.value)}
-                      className="w-full rounded-lg border border-zinc-800 bg-zinc-950 px-2.5 py-1.5 text-xs text-zinc-100"
+                      className="w-full rounded-lg border border-ink bg-paper px-2.5 py-1.5 text-xs text-berry"
                     >
                       {EDITOR_ASPECT_PRESETS.map((preset) => (
                         <option key={preset} value={preset}>
@@ -786,17 +790,17 @@ function StudioWorkspace({ photo, initialProject, onClose, onPhotoUpdated }) {
                   </div>
 
                   <div className="space-y-1">
-                    <span className="block text-[11px] text-zinc-400">Filter Preset</span>
+                    <span className="block text-xs text-berry">Filter Preset</span>
                     <div className="grid grid-cols-2 gap-1.5">
                       {BOOTH_FILTER_PRESETS.map((preset) => (
                         <button
                           key={preset.id}
                           type="button"
                           onClick={() => updateAdjustment('filterPreset', preset.id)}
-                          className={`rounded-lg border px-2 py-1 text-left text-[11px] ${
+                          className={`rounded-lg border px-2 py-1 text-left text-xs ${
                             current.adjustments.filterPreset === preset.id
-                              ? 'border-sky-500 bg-sky-950/50 text-sky-200'
-                              : 'border-zinc-800 bg-zinc-950 text-zinc-300'
+                              ? 'border-ink bg-sunset text-berry'
+                              : 'border-ink bg-paper text-berry'
                           }`}
                         >
                           {preset.label}
@@ -809,7 +813,7 @@ function StudioWorkspace({ photo, initialProject, onClose, onPhotoUpdated }) {
             ) : (
               <>
                 <div className="space-y-2">
-                  <label htmlFor={textInputId} className="block text-[11px] font-medium text-zinc-300">
+                  <label htmlFor={textInputId} className="block text-xs font-medium text-berry">
                     Add Text Overlay
                   </label>
                   <div className="flex gap-2">
@@ -819,7 +823,7 @@ function StudioWorkspace({ photo, initialProject, onClose, onPhotoUpdated }) {
                       value={textDraft}
                       placeholder="Enter text..."
                       onChange={(event) => setTextDraft(event.target.value)}
-                      className="min-w-0 flex-1 rounded-lg border border-zinc-800 bg-zinc-950 px-2.5 py-1.5 text-xs text-zinc-100"
+                      className="min-w-0 flex-1 rounded-lg border border-ink bg-paper px-2.5 py-1.5 text-xs text-berry"
                     />
                     <input
                       id={textColorId}
@@ -827,7 +831,7 @@ function StudioWorkspace({ photo, initialProject, onClose, onPhotoUpdated }) {
                       type="color"
                       value={textColor}
                       onChange={(event) => setTextColor(event.target.value)}
-                      className="h-8 w-9 rounded border border-zinc-800 bg-zinc-950 p-0.5"
+                      className="h-8 w-9 rounded border border-ink bg-paper p-0.5"
                     />
                     <button
                       type="button"
@@ -847,15 +851,15 @@ function StudioWorkspace({ photo, initialProject, onClose, onPhotoUpdated }) {
                         });
                         setTextDraft('');
                       }}
-                      className="rounded-lg bg-zinc-800 px-3 py-1.5 text-xs font-medium text-white hover:bg-zinc-700 disabled:opacity-50"
+                      className="rounded-lg bg-blush px-3 py-1.5 text-xs font-medium text-berry hover:bg-sunset disabled:opacity-50"
                     >
                       Add Text
                     </button>
                   </div>
                 </div>
 
-                <div className="space-y-1.5 border-t border-zinc-800 pt-3">
-                  <span className="block text-[11px] font-medium text-zinc-300">
+                <div className="space-y-1.5 border-t border-ink pt-3">
+                  <span className="block text-xs font-medium text-berry">
                     Add Shape / Frame
                   </span>
                   <div className="flex flex-wrap gap-1.5">
@@ -878,7 +882,7 @@ function StudioWorkspace({ photo, initialProject, onClose, onPhotoUpdated }) {
                             locked: false,
                           })
                         }
-                        className="rounded-lg border border-zinc-700 bg-zinc-950 px-2.5 py-1 text-[11px] capitalize text-zinc-200 hover:bg-zinc-800"
+                        className="rounded-lg border border-ink bg-paper px-2.5 py-1 text-xs capitalize text-berry hover:bg-blush"
                       >
                         + {shape}
                       </button>
@@ -886,8 +890,8 @@ function StudioWorkspace({ photo, initialProject, onClose, onPhotoUpdated }) {
                   </div>
                 </div>
 
-                <div className="space-y-1.5 border-t border-zinc-800 pt-3">
-                  <label htmlFor={overlayUrlId} className="block text-[11px] font-medium text-zinc-300">
+                <div className="space-y-1.5 border-t border-ink pt-3">
+                  <label htmlFor={overlayUrlId} className="block text-xs font-medium text-berry">
                     Add Photo Overlay (PiP URL)
                   </label>
                   <div className="flex gap-2">
@@ -897,7 +901,7 @@ function StudioWorkspace({ photo, initialProject, onClose, onPhotoUpdated }) {
                       value={overlayUrl}
                       placeholder="https://..."
                       onChange={(event) => setOverlayUrl(event.target.value)}
-                      className="min-w-0 flex-1 rounded-lg border border-zinc-800 bg-zinc-950 px-2.5 py-1.5 text-xs text-zinc-100"
+                      className="min-w-0 flex-1 rounded-lg border border-ink bg-paper px-2.5 py-1.5 text-xs text-berry"
                     />
                     <button
                       type="button"
@@ -917,15 +921,15 @@ function StudioWorkspace({ photo, initialProject, onClose, onPhotoUpdated }) {
                         });
                         setOverlayUrl('');
                       }}
-                      className="rounded-lg bg-zinc-800 px-3 py-1.5 text-xs font-medium text-white hover:bg-zinc-700 disabled:opacity-50"
+                      className="rounded-lg bg-blush px-3 py-1.5 text-xs font-medium text-berry hover:bg-sunset disabled:opacity-50"
                     >
                       Add Photo
                     </button>
                   </div>
                 </div>
 
-                <div className="space-y-2 border-t border-zinc-800 pt-3">
-                  <label htmlFor={emojiSearchId} className="block text-[11px] font-medium text-zinc-300">
+                <div className="space-y-2 border-t border-ink pt-3">
+                  <label htmlFor={emojiSearchId} className="block text-xs font-medium text-berry">
                     Emoji Picker
                   </label>
                   <input
@@ -935,7 +939,7 @@ function StudioWorkspace({ photo, initialProject, onClose, onPhotoUpdated }) {
                     value={emojiSearch}
                     placeholder="Search emojis (e.g. party, heart)..."
                     onChange={(event) => setEmojiSearch(event.target.value)}
-                    className="w-full rounded-lg border border-zinc-800 bg-zinc-950 px-2.5 py-1.5 text-xs text-zinc-100"
+                    className="w-full rounded-lg border border-ink bg-paper px-2.5 py-1.5 text-xs text-berry"
                   />
                   <div className="flex flex-wrap gap-1">
                     {EMOJI_CATEGORIES.map((cat) => (
@@ -943,10 +947,10 @@ function StudioWorkspace({ photo, initialProject, onClose, onPhotoUpdated }) {
                         key={cat}
                         type="button"
                         onClick={() => setEmojiCategory(cat)}
-                        className={`rounded-md px-2 py-0.5 text-[10px] ${
+                        className={`rounded-md px-2 py-0.5 text-xs ${
                           emojiCategory === cat
-                            ? 'bg-sky-600 text-white'
-                            : 'bg-zinc-800 text-zinc-400'
+                            ? 'bg-ink text-paper'
+                            : 'bg-blush text-berry'
                         }`}
                       >
                         {cat}
@@ -972,7 +976,7 @@ function StudioWorkspace({ photo, initialProject, onClose, onPhotoUpdated }) {
                             locked: false,
                           })
                         }
-                        className="rounded-lg border border-zinc-800 bg-zinc-950 px-2.5 py-1.5 text-base hover:border-sky-500"
+                        className="rounded-lg border border-ink bg-paper px-2.5 py-1.5 text-base hover:border-ink"
                       >
                         {item.emoji}
                       </button>
@@ -981,28 +985,28 @@ function StudioWorkspace({ photo, initialProject, onClose, onPhotoUpdated }) {
                 </div>
 
                 {current.layers.length > 0 ? (
-                  <div className="space-y-1.5 border-t border-zinc-800 pt-3">
-                    <span className="block text-[11px] font-medium text-zinc-300">Layer Stack</span>
+                  <div className="space-y-1.5 border-t border-ink pt-3">
+                    <span className="block text-xs font-medium text-berry">Layer Stack</span>
                     <ul className="space-y-1.5">
                       {current.layers.map((layer, idx) => (
                         <li
                           key={layer.id}
-                          className="flex items-center justify-between gap-2 rounded-lg border border-zinc-800 bg-zinc-950 px-2.5 py-1.5 text-xs"
+                          className="flex flex-wrap items-center justify-between gap-2 rounded-lg border border-ink bg-paper px-2.5 py-1.5 text-xs"
                         >
-                          <span className="truncate text-zinc-200">
+                          <span className="truncate text-berry">
                             {layer.type === 'text'
                               ? `Text: ${layer.text}`
                               : layer.type === 'emoji'
                                 ? `Emoji: ${layer.emoji}`
                                 : `${layer.type}`}
                           </span>
-                          <div className="flex shrink-0 items-center gap-1">
+                          <div className="flex max-w-full flex-wrap items-center gap-1">
                             <button
                               type="button"
                               aria-label="Bring Forward"
                               disabled={idx === current.layers.length - 1}
                               onClick={() => moveLayer(idx, 1)}
-                              className="rounded p-1 text-zinc-400 hover:bg-zinc-800 disabled:opacity-40"
+                              className="rounded p-1 text-berry hover:bg-blush disabled:opacity-40"
                             >
                               <ArrowUp className="h-3 w-3" aria-hidden="true" />
                             </button>
@@ -1011,7 +1015,7 @@ function StudioWorkspace({ photo, initialProject, onClose, onPhotoUpdated }) {
                               aria-label="Send Backward"
                               disabled={idx === 0}
                               onClick={() => moveLayer(idx, -1)}
-                              className="rounded p-1 text-zinc-400 hover:bg-zinc-800 disabled:opacity-40"
+                              className="rounded p-1 text-berry hover:bg-blush disabled:opacity-40"
                             >
                               <ArrowDown className="h-3 w-3" aria-hidden="true" />
                             </button>
@@ -1019,7 +1023,7 @@ function StudioWorkspace({ photo, initialProject, onClose, onPhotoUpdated }) {
                               type="button"
                               aria-label="Duplicate layer"
                               onClick={() => duplicateLayer(layer)}
-                              className="rounded p-1 text-zinc-400 hover:bg-zinc-800"
+                              className="rounded p-1 text-berry hover:bg-blush"
                             >
                               <Copy className="h-3 w-3" aria-hidden="true" />
                             </button>
@@ -1027,10 +1031,10 @@ function StudioWorkspace({ photo, initialProject, onClose, onPhotoUpdated }) {
                               type="button"
                               aria-label={layer.locked ? 'Unlock layer' : 'Lock layer'}
                               onClick={() => toggleLayerLock(layer.id)}
-                              className="rounded p-1 text-zinc-400 hover:bg-zinc-800"
+                              className="rounded p-1 text-berry hover:bg-blush"
                             >
                               {layer.locked ? (
-                                <Lock className="h-3 w-3 text-amber-400" aria-hidden="true" />
+                                <Lock className="h-3 w-3 text-berry" aria-hidden="true" />
                               ) : (
                                 <Unlock className="h-3 w-3" aria-hidden="true" />
                               )}
@@ -1039,7 +1043,7 @@ function StudioWorkspace({ photo, initialProject, onClose, onPhotoUpdated }) {
                               type="button"
                               aria-label="Delete layer"
                               onClick={() => removeLayer(layer.id)}
-                              className="rounded p-1 text-rose-400 hover:bg-zinc-800"
+                              className="rounded p-1 text-berry hover:bg-blush"
                             >
                               <Trash2 className="h-3 w-3" aria-hidden="true" />
                             </button>
@@ -1061,6 +1065,9 @@ function StudioWorkspace({ photo, initialProject, onClose, onPhotoUpdated }) {
 export function StudioEditorModal({ photo, onClose, onPhotoUpdated }) {
   const api = useApiClient();
 
+  const dialogRef = useRef(null);
+  useDialogFocusTrap({ isOpen: Boolean(photo), dialogRef, onClose });
+
   const editorQuery = useQuery({
     queryKey: ['photo-editor', photo?.id],
     queryFn: () => api.photos.getEditor(photo.id),
@@ -1074,13 +1081,15 @@ export function StudioEditorModal({ photo, onClose, onPhotoUpdated }) {
 
   return (
     <div
+      ref={dialogRef}
+      tabIndex={-1}
       role="dialog"
       aria-modal="true"
       aria-label={`Studio Editor: ${photo.filename}`}
-      className="fixed inset-0 z-50 flex items-center justify-center bg-black/85 p-3 backdrop-blur-xs"
+      className="fixed inset-0 z-50 flex items-center justify-center bg-matte/85 sm:p-3"
     >
       {editorQuery.isLoading ? (
-        <div className="rounded-2xl border border-zinc-800 bg-zinc-950 px-6 py-4 text-xs text-zinc-300">
+        <div className="rounded-2xl border border-ink bg-paper px-6 py-4 text-xs text-berry">
           Loading Studio Editor...
         </div>
       ) : (

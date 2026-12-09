@@ -375,7 +375,7 @@ export function BoothSetupWizard({
       </div>
 
       {/* Slim Blush Planner Header — Segmented Capsule Gauge (DESIGN.md §5) + Help + Step 1 Quick Start */}
-      <div className="rounded-t-[22px] bg-[#FBD9E5]">
+      <div className="booth-step-heading rounded-t-[22px] bg-sunset">
         <div className="flex flex-col gap-2.5 px-4 py-3 sm:flex-row sm:items-center sm:justify-between sm:gap-3 sm:px-6">
           <div className="min-w-0 flex-1 space-y-1.5">
             <p

@@ -8,16 +8,18 @@
 
 PhotoStudio uses a **printed stationery & sticker-sheet** aesthetic — warm Champagne paper, Blush planner cards, Sunset highlight pills, and crisp Raspberry Rose ink outlines — while keeping real photographs and live camera feeds on neutral matte charcoal (`#1E1E20`).
 
+The landing page, workspace, auth views, and editor share Blossom tokens from `apps/client/src/storybook.css`. The persistent rail uses Sunset, panels use Champagne or Blush, and photo stages use neutral matte. The editor inspector stacks below the image on smaller screens and sits beside it on desktop.
+
 ### Canonical 8-Token Palette
 
 | Role | Name | Hex | Verified Usage & WCAG AA Rules |
 | --- | --- | --- | --- |
 | Canvas | Champagne | `#FBF4EB` | Page background, elevated card interiors, light text **strictly on `#C43670`** solid CTAs |
-| Soft Surface | Blush | `#FBD9E5` | Sidebars, control decks, planner rails, card frames |
+| Soft Surface | Blush | `#FBD9E5` | Control decks, inspectors, card frames |
 | Layered Tint / Danger Fill | Cherry Blossom | `#FBC2D6` | Hover tints, zebra contrast bands, destructive action button fill (`DESTRUCTIVE_BTN`) paired with `#6B1B3D` ink |
 | Playful Accent | Tickle Me Pink | `#F283AF` | Hover fills on primary CTAs, completed strip steps, accent waves (pair text/icons with `#6B1B3D`) |
-| Primary Ink / Outline / CTA | Raspberry Rose | `#C43670` | Signature `2px` sticker borders, primary CTA fills, display headings, focus rings |
-| Active Highlight | Sunset | `#F3CC97` | Active toggle/tab/selected filter & preset fills (always paired with `#6B1B3D` ink) |
+| Primary Ink / Outline / CTA | Raspberry Rose | `#C43670` | Signature `2.5px` sticker borders, primary CTA fills, display headings, focus rings |
+| Active Highlight | Sunset | `#F3CC97` | Navigation rail, active toggle/tab/selected filter & preset fills (always paired with `#6B1B3D` ink) |
 | Body Ink | Deep Berry | `#6B1B3D` | Mandatory for small text (`12px–14px`) on Blush (`#FBD9E5`, `8.74:1`), Cherry Blossom (`#FBC2D6`), Pink (`#F283AF`), and Sunset (`#F3CC97`) |
 | Muted Ink / Secondary Border | Muted Mauve | `#9B5672` | Secondary captions on Champagne (`#FBF4EB`, `4.85:1` AA text pass) and `>=3.0:1` WCAG 1.4.11 non-text borders on `#FBD9E5` (`4.08:1` — **never** small text on Blush!) |
 

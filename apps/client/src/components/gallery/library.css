@@ -10,56 +10,7 @@
 
 @layer components {
   .blossom-shell {
-    /* 1. Primitive tokens (design_direction.md + DESIGN.md accessible body ink) */
-    --primitive-champagne: #FBF4EB;
-    --primitive-sunset: #F3CC97;
-    --primitive-sunset-deep: #E5B678;
-    --primitive-blush: #FBD9E5;
-    --primitive-cherry-blossom: #F9C6D8;
-    --primitive-tickle-pink: #F283AF;
-    --primitive-tickle-pink-deep: #E06B9A;
-    --primitive-raspberry-rose: #C43670;
-    --primitive-raspberry-dark: #9B2656;
-    --primitive-berry-ink: #6B1B3D;
-    --primitive-mauve-muted: #9B5672;
-
-    --primitive-font-display: 'Fredoka', 'Nunito', 'Quicksand', system-ui, sans-serif;
-    --primitive-font-sans: 'Nunito', 'Quicksand', system-ui, sans-serif;
-
-    --primitive-stroke-ink: 2.5px;
-    --primitive-radius-sm: 6px;
-    --primitive-radius-md: 16px;
-    --primitive-radius-lg: 22px;
-    --primitive-radius-pill: 9999px;
-
-    --primitive-ease-spring: cubic-bezier(0.34, 1.56, 0.64, 1);
-    --primitive-duration-fast: 160ms;
-    --primitive-duration-base: 220ms;
-
-    /* 2. Semantic tokens */
-    --color-bg-canvas: var(--primitive-champagne);
-    --color-bg-rail: var(--primitive-sunset);
-    --color-surface-card: var(--primitive-champagne);
-    --color-surface-blush: var(--primitive-blush);
-    --color-surface-blossom: var(--primitive-cherry-blossom);
-    --color-surface-warm: var(--primitive-sunset);
-    --color-accent-primary: var(--primitive-tickle-pink);
-    --color-accent-primary-hover: var(--primitive-tickle-pink-deep);
-    --color-accent-warm: var(--primitive-sunset);
-    --color-accent-warm-hover: var(--primitive-sunset-deep);
-    --color-ink-primary: var(--primitive-raspberry-rose);
-    --color-ink-strong: var(--primitive-raspberry-dark);
-    --color-ink-body: var(--primitive-berry-ink);
-    --color-ink-muted: var(--primitive-mauve-muted);
-    --color-ink-inverse: var(--primitive-champagne);
-    --color-border-ink: var(--primitive-raspberry-rose);
-
-    /* 3. Component tokens */
-    --card-border: var(--primitive-stroke-ink) solid var(--color-border-ink);
-    --card-radius: var(--primitive-radius-lg);
-    --icon-tile-size: 52px;
-    --icon-tile-radius: var(--primitive-radius-md);
-    --rail-width: 80px;
+    --rail-width: var(--rail-width-mobile);
     --planner-max-width: 1080px;
     --bs-wave-mask: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 240 44' preserveAspectRatio='none'%3E%3Cpath d='M0 12 C42 2 80 2 120 12 S198 22 240 10 V44 H0 Z'/%3E%3C/svg%3E");
     --bs-top-wave-mask: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 240 44' preserveAspectRatio='none'%3E%3Cpath d='M0 0 H240 V32 C198 42 160 22 120 32 S42 42 0 30 Z'/%3E%3C/svg%3E");
@@ -333,6 +284,20 @@
     grid-template-columns: minmax(0, 1fr);
     gap: 0.75rem;
     align-items: stretch;
+  }
+
+  /* Library planner rhythm: keep the workspace groups legible before the
+     photo grid while preserving the shared desk-planner geometry. */
+  .bs-layout-breathing {
+    row-gap: 1.25rem;
+  }
+
+  .bs-layout-breathing .bs-planner-deck {
+    gap: 0.75rem;
+  }
+
+  .bs-layout-breathing section[role='tabpanel'] {
+    margin-top: 0.5rem;
   }
 
   @media (min-width: 768px) {
@@ -922,7 +887,7 @@
 
   @media (min-width: 768px) {
     .blossom-shell {
-      --rail-width: 104px;
+      --rail-width: var(--rail-width-tablet);
       --icon-tile-size: 64px;
     }
 

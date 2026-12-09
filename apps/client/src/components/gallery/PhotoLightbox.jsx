@@ -639,7 +639,7 @@ export function PhotoLightbox({
     >
       <div
         onClick={(event) => event.stopPropagation()}
-        className="flex max-h-[92dvh] w-full max-w-5xl flex-col overflow-hidden rounded-[22px] border-[2.5px] border-[#C43670] bg-[#FBF4EB] text-[#6B1B3D]"
+        className="flex max-h-[96dvh] w-full max-w-5xl flex-col overflow-hidden rounded-[22px] border-[2.5px] border-ink bg-paper text-berry sm:max-h-[92dvh]"
       >
         {/* Screen-reader announcement when traversing between photos */}
         {canTraverse ? (

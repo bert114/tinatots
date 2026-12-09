@@ -156,7 +156,10 @@ export function QuotaBadge({ user, isLoading, isError, onRetry, variant = 'inlin
           <span className="sr-only font-extrabold text-[#6B1B3D] sm:not-sr-only">
             {statusLabel}
           </span>
-          <span className="min-w-0 truncate font-bold tabular-nums text-[#6B1B3D]">
+          <span className="font-bold tabular-nums sm:hidden" aria-hidden="true">
+            {isLoading && !user ? 'Syncing…' : `${percent}% used`}
+          </span>
+          <span className="sr-only font-bold tabular-nums text-berry sm:not-sr-only">
             {usageLabel}
           </span>
         </div>
