@@ -1,16 +1,17 @@
 import { API_PREFIX } from '@photostudio/shared';
 import axios from 'axios';
+import { isDevelopmentBuild } from './environment';
 
 const DEFAULT_TIMEOUT_MS = 15_000;
 const DEFAULT_UPLOAD_TIMEOUT_MS = 120_000;
-
-function isBrowserDevEnvironment() {
-  return Boolean(import.meta.env?.DEV) && import.meta.env?.MODE !== 'test';
-}
+const DEFAULT_UNEXPECTED_MESSAGE = 'Something went wrong. Please try again.';
+const DEFAULT_UPLOAD_ERROR_MESSAGE = 'Upload failed. Please try again.';
+const DEFAULT_NETWORK_ERROR_MESSAGE = 'Unable to connect to PhotoStudio. Please try again.';
+const DEFAULT_TIMEOUT_ERROR_MESSAGE = 'Request timed out. Please try again.';
 
 /** Logs structured API error diagnostics to the browser console in development only. */
 export function logApiErrorToConsole(error, config = {}, consoleImpl = console) {
-  if (!error || axios.isCancel(error) || error?.code === 'ERR_CANCELED') {
+  if (!isDevelopmentBuild() || !error || axios.isCancel(error) || error?.code === 'ERR_CANCELED') {
     return;
   }
 
@@ -113,26 +114,71 @@ export class ApiClientError extends Error {
   }
 }
 
-/** Converts Axios HTTP, timeout, and offline network errors into `ApiClientError`. */
-export function normalizeAxiosError(error, fallbackCode = 'REQUEST_FAILED') {
-  if (error instanceof ApiClientError) {
-    return error;
-  }
-
+/** Converts Axios errors into safe UI messages while retaining specifics in development. */
+export function normalizeAxiosError(
+  error,
+  fallbackCode = 'REQUEST_FAILED',
+  { external = false } = {}
+) {
   if (axios.isCancel(error) || error?.code === 'ERR_CANCELED') {
     return error;
   }
 
+  const isDevelopment = isDevelopmentBuild();
+
+  if (error instanceof ApiClientError) {
+    if (isDevelopment) {
+      return error;
+    }
+    if (error.code === 'REQUEST_TIMEOUT') {
+      return new ApiClientError(408, error.code, DEFAULT_TIMEOUT_ERROR_MESSAGE);
+    }
+    if (error.code === 'NETWORK_ERROR') {
+      return new ApiClientError(0, error.code, DEFAULT_NETWORK_ERROR_MESSAGE);
+    }
+    if (external) {
+      return new ApiClientError(error.status, 'UPLOAD_PUT_FAILED', DEFAULT_UPLOAD_ERROR_MESSAGE);
+    }
+    if (error.status >= 400 && error.status < 500 && error.code !== 'INVALID_RESPONSE') {
+      return new ApiClientError(error.status, error.code, error.message);
+    }
+    return new ApiClientError(error.status, 'INTERNAL_SERVER_ERROR', DEFAULT_UNEXPECTED_MESSAGE);
+  }
+
   if (error?.code === 'ECONNABORTED' || error?.code === 'ETIMEDOUT') {
-    return new ApiClientError(408, 'REQUEST_TIMEOUT', 'Request timed out');
+    return new ApiClientError(
+      408,
+      'REQUEST_TIMEOUT',
+      isDevelopment && error?.message
+        ? `Request timed out: ${error.message}`
+        : DEFAULT_TIMEOUT_ERROR_MESSAGE
+    );
   }
 
   if (error?.response) {
     const apiErr = error.response.data?.error;
+    const status = error.response.status;
+    if (!isDevelopment) {
+      if (external) {
+        return new ApiClientError(status, 'UPLOAD_PUT_FAILED', DEFAULT_UPLOAD_ERROR_MESSAGE);
+      }
+      if (
+        status >= 400 && status < 500 &&
+        typeof apiErr?.code === 'string' && apiErr.code &&
+        typeof apiErr?.message === 'string' && apiErr.message.trim()
+      ) {
+        return new ApiClientError(status, apiErr.code, apiErr.message);
+      }
+      return new ApiClientError(
+        status,
+        status >= 500 ? 'INTERNAL_SERVER_ERROR' : fallbackCode,
+        DEFAULT_UNEXPECTED_MESSAGE
+      );
+    }
     return new ApiClientError(
-      error.response.status,
+      status,
       apiErr?.code ?? fallbackCode,
-      apiErr?.message ?? `Request failed (${error.response.status})`,
+      apiErr?.message ?? `Request failed (${status})`,
       apiErr?.details,
       apiErr?.debug
     );
@@ -141,7 +187,9 @@ export function normalizeAxiosError(error, fallbackCode = 'REQUEST_FAILED') {
   return new ApiClientError(
     0,
     'NETWORK_ERROR',
-    error?.message || 'Unable to reach PhotoStudio API server'
+    isDevelopment
+      ? error?.message || 'Unable to reach PhotoStudio API server'
+      : DEFAULT_NETWORK_ERROR_MESSAGE
   );
 }
 
@@ -154,7 +202,7 @@ export function createApiClient({
   timeoutMs = DEFAULT_TIMEOUT_MS,
   getToken = null,
   adapter,
-  logErrors = isBrowserDevEnvironment(),
+  logErrors = isDevelopmentBuild(),
   consoleImpl = console,
 } = {}) {
   const http = axios.create({
@@ -190,7 +238,13 @@ export function createApiClient({
       if (schema) {
         const { error, value } = schema.validate(response.data);
         if (error) {
-          throw new ApiClientError(500, 'INVALID_RESPONSE', error.message);
+          const normalized = normalizeAxiosError(
+            new ApiClientError(500, 'INVALID_RESPONSE', error.message)
+          );
+          if (logErrors && isDevelopmentBuild()) {
+            logApiErrorToConsole(normalized, response.config, consoleImpl);
+          }
+          throw normalized;
         }
         response.data = value;
       }
@@ -198,7 +252,7 @@ export function createApiClient({
     },
     (error) => {
       const normalized = normalizeAxiosError(error);
-      if (logErrors) {
+      if (logErrors && isDevelopmentBuild()) {
         logApiErrorToConsole(normalized, error?.config, consoleImpl);
       }
       return Promise.reject(normalized);
@@ -245,7 +299,7 @@ export async function uploadExternal({
   onUploadProgress,
   signal,
   adapter,
-  logErrors = isBrowserDevEnvironment(),
+  logErrors = isDevelopmentBuild(),
   consoleImpl = console,
 }) {
   const externalHttp = axios.create({
@@ -274,8 +328,8 @@ export async function uploadExternal({
       signal,
     });
   } catch (error) {
-    const normalized = normalizeAxiosError(error, 'UPLOAD_PUT_FAILED');
-    if (logErrors) {
+    const normalized = normalizeAxiosError(error, 'UPLOAD_PUT_FAILED', { external: true });
+    if (logErrors && isDevelopmentBuild()) {
       logApiErrorToConsole(normalized, error?.config ?? { method, url }, consoleImpl);
     }
     throw normalized;

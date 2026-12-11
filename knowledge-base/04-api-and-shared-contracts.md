@@ -71,4 +71,4 @@
   - `createPhotoStudioApi(client)` exposes `health.check`, `auth.me`, `photos.*`, `albums.*`, and `exports.zip`, validating JSON responses against `@photostudio/shared` Joi schemas.
   - `useApiClient()` memoizes the facade wired to Clerk's `getToken()`.
   - `uploadExternal(...)` sends direct `POST multipart/form-data` uploads straight to Cloudinary (never sending Clerk JWTs to third-party origins).
-  - Errors normalize to `ApiClientError` (`status`, `code`, `message`, optional dev `debug`).
+  - Errors normalize to `ApiClientError` (`status`, `code`, `message`, optional dev `debug`). Explicit Vite development builds show specific API/response errors in the UI and log diagnostics to the browser console. Other builds keep actionable app API 4xx messages without diagnostic details, but mask unexpected 5xx, invalid responses, and external upload failures with safe defaults; network failures and timeouts use stable retry messages. Missing Clerk setup details are development-only.

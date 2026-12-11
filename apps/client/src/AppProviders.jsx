@@ -1,6 +1,7 @@
 import { ClerkProvider } from '@clerk/react';
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import { BrowserRouter } from 'react-router';
+import { isDevelopmentBuild } from './lib/environment';
 
 const queryClient = new QueryClient({
   defaultOptions: {
@@ -10,19 +11,25 @@ const queryClient = new QueryClient({
   },
 });
 
-const publishableKey = import.meta.env.VITE_CLERK_PUBLISHABLE_KEY;
-
 export function AppProviders({ children }) {
+  const publishableKey = import.meta.env.VITE_CLERK_PUBLISHABLE_KEY;
   if (!publishableKey) {
+    const isDevelopment = isDevelopmentBuild();
     return (
       <div className="flex min-h-screen items-center justify-center bg-paper px-4 text-berry">
-        <div className="max-w-md rounded-[22px] border-[2.5px] border-ink bg-blush p-6 text-sm">
-          <h1 className="font-display text-xl font-semibold text-berry">Clerk Configuration Required</h1>
-          <p className="mt-2 text-berry">
-            Add <code className="text-berry">VITE_CLERK_PUBLISHABLE_KEY</code> to your{' '}
-            <code className="text-berry">.env</code> file (from your Clerk Dashboard API Keys)
-            and restart the dev server.
-          </p>
+        <div role="alert" className="max-w-md rounded-[22px] border-[2.5px] border-ink bg-blush p-6 text-sm">
+          <h1 className="font-display text-xl font-semibold text-berry">
+            {isDevelopment ? 'Clerk Configuration Required' : 'PhotoStudio is unavailable'}
+          </h1>
+          {isDevelopment ? (
+            <p className="mt-2 text-berry">
+              Add <code className="text-berry">VITE_CLERK_PUBLISHABLE_KEY</code> to your{' '}
+              <code className="text-berry">.env</code> file (from your Clerk Dashboard API Keys)
+              and restart the dev server.
+            </p>
+          ) : (
+            <p className="mt-2 text-berry">Please try again later.</p>
+          )}
         </div>
       </div>
     );

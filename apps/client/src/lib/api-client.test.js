@@ -1,6 +1,6 @@
 import { healthResponseSchema } from '@photostudio/shared';
 import axios, { AxiosError } from 'axios';
-import { describe, expect, it, vi } from 'vitest';
+import { afterEach, describe, expect, it, vi } from 'vitest';
 import {
   ApiClientError,
   createApiClient,
@@ -12,6 +12,8 @@ import { createPhotoStudioApi } from './api';
 function okResponse(config, data, status = 200) {
   return { data, status, statusText: 'OK', headers: {}, config };
 }
+
+afterEach(() => vi.unstubAllEnvs());
 
 describe('centralized Axios apiClient', () => {
   it('normalizes baseURL trailing slashes and attaches Clerk Bearer token unless auth=false', async () => {
@@ -120,7 +122,11 @@ describe('centralized Axios apiClient', () => {
       debug: undefined,
     });
 
+    vi.stubEnv('MODE', 'development');
+    vi.stubEnv('DEV', true);
+    vi.stubEnv('PROD', false);
     const devDebugClient = createApiClient({
+      logErrors: false,
       adapter: async (config) => {
         throw new AxiosError('Request failed', 'ERR_BAD_RESPONSE', config, null, {
           status: 500,
@@ -149,6 +155,7 @@ describe('centralized Axios apiClient', () => {
         trigger: 'postgresql',
       },
     });
+    vi.unstubAllEnvs();
 
     const badSchemaClient = createApiClient({
       adapter: async (config) => okResponse(config, { unexpected: true }),
@@ -160,7 +167,7 @@ describe('centralized Axios apiClient', () => {
       createPhotoStudioApi(badSchemaClient).health.check()
     ).rejects.toMatchObject({
       status: 500,
-      code: 'INVALID_RESPONSE',
+      code: 'INTERNAL_SERVER_ERROR',
     });
   });
 
@@ -213,6 +220,9 @@ describe('centralized Axios apiClient', () => {
   });
 
   it('logs specific API trigger diagnostics to browser console when logErrors is enabled and stays silent when disabled', async () => {
+    vi.stubEnv('MODE', 'development');
+    vi.stubEnv('DEV', true);
+    vi.stubEnv('PROD', false);
     const fakeConsole = {
       groupCollapsed: vi.fn(),
       groupEnd: vi.fn(),
@@ -268,7 +278,8 @@ describe('centralized Axios apiClient', () => {
     expect(fakeConsole.error).toHaveBeenCalledWith('Database:', { code: '42P01' });
     expect(fakeConsole.groupEnd).toHaveBeenCalledTimes(1);
 
-    // Production / logErrors=false should not log to browser console
+    vi.unstubAllEnvs();
+    // Production must stay silent even if a caller requests logging.
     const prodConsole = {
       groupCollapsed: vi.fn(),
       groupEnd: vi.fn(),
@@ -277,7 +288,7 @@ describe('centralized Axios apiClient', () => {
     };
     const prodClient = createApiClient({
       baseUrl: '/api',
-      logErrors: false,
+      logErrors: true,
       consoleImpl: prodConsole,
       adapter: async (config) => {
         throw new AxiosError('Request failed', 'ERR_BAD_RESPONSE', config, null, {
@@ -298,5 +309,164 @@ describe('centralized Axios apiClient', () => {
     await expect(prodClient.get('/auth/me')).rejects.toMatchObject({ status: 500 });
     expect(prodConsole.groupCollapsed).not.toHaveBeenCalled();
     expect(prodConsole.error).not.toHaveBeenCalled();
+  });
+
+  it('shows specific development failures and masks unexpected production failures', async () => {
+    const debug = { environment: 'development', trigger: 'postgresql', hint: 'Check DATABASE_URL' };
+    const adapter = async (config) => {
+      throw new AxiosError('Request failed', 'ERR_BAD_RESPONSE', config, null, {
+        status: 500,
+        statusText: 'Internal Server Error',
+        headers: {},
+        config,
+        data: {
+          error: {
+            code: 'DB_AUTH_FAILED',
+            message: 'PostgreSQL authentication failed: secret detail',
+            debug,
+            details: { internal: 'secret detail' },
+          },
+        },
+      });
+    };
+
+    vi.stubEnv('MODE', 'development');
+    vi.stubEnv('DEV', true);
+    vi.stubEnv('PROD', false);
+    await expect(createApiClient({ adapter, logErrors: false }).get('/photos')).rejects.toMatchObject({
+      status: 500,
+      code: 'DB_AUTH_FAILED',
+      message: 'PostgreSQL authentication failed: secret detail',
+      debug,
+      details: { internal: 'secret detail' },
+    });
+    const badSchemaAdapter = async (config) => okResponse(config, { unexpected: true });
+    await expect(
+      createPhotoStudioApi(createApiClient({ adapter: badSchemaAdapter, logErrors: false })).health.check()
+    ).rejects.toMatchObject({ code: 'INVALID_RESPONSE', message: expect.not.stringContaining('Something went wrong') });
+
+    vi.unstubAllEnvs();
+    await expect(createApiClient({ adapter, logErrors: false }).get('/photos')).rejects.toMatchObject({
+      status: 500,
+      code: 'INTERNAL_SERVER_ERROR',
+      message: 'Something went wrong. Please try again.',
+      debug: undefined,
+      details: undefined,
+    });
+    await expect(
+      createPhotoStudioApi(createApiClient({ adapter: badSchemaAdapter, logErrors: false })).health.check()
+    ).rejects.toMatchObject({
+      status: 500,
+      code: 'INTERNAL_SERVER_ERROR',
+      message: 'Something went wrong. Please try again.',
+    });
+  });
+
+  it('keeps actionable app 4xx messages but uses safe defaults for malformed, network, and upload failures', async () => {
+    const appErrorAdapter = async (config) => {
+      throw new AxiosError('Request failed', 'ERR_BAD_REQUEST', config, null, {
+        status: 413,
+        statusText: 'Payload Too Large',
+        headers: {},
+        config,
+        data: {
+          error: {
+            code: 'QUOTA_EXCEEDED',
+            message: 'Storage quota exceeded',
+            details: { internal: 'do not expose' },
+          },
+        },
+      });
+    };
+    await expect(createApiClient({ adapter: appErrorAdapter }).get('/photos')).rejects.toMatchObject({
+      status: 413,
+      code: 'QUOTA_EXCEEDED',
+      message: 'Storage quota exceeded',
+      details: undefined,
+    });
+
+    const malformedAdapter = async (config) => {
+      throw new AxiosError('Request failed', 'ERR_BAD_REQUEST', config, null, {
+        status: 400,
+        statusText: 'Bad Request',
+        headers: {},
+        config,
+        data: '<html>internal proxy error</html>',
+      });
+    };
+    await expect(createApiClient({ adapter: malformedAdapter }).get('/photos')).rejects.toMatchObject({
+      status: 400,
+      message: 'Something went wrong. Please try again.',
+    });
+
+    const offlineAdapter = async (config) => {
+      throw new AxiosError('Network Error: api.internal.example', 'ERR_NETWORK', config);
+    };
+    await expect(createApiClient({ adapter: offlineAdapter }).get('/photos')).rejects.toMatchObject({
+      code: 'NETWORK_ERROR',
+      message: 'Unable to connect to PhotoStudio. Please try again.',
+    });
+
+    const timeoutAdapter = async (config) => {
+      throw new AxiosError('timeout of 15000ms exceeded for api.internal.example', 'ECONNABORTED', config);
+    };
+    await expect(createApiClient({ adapter: timeoutAdapter }).get('/photos')).rejects.toMatchObject({
+      code: 'REQUEST_TIMEOUT',
+      message: 'Request timed out. Please try again.',
+    });
+
+    await expect(uploadExternal({
+      url: 'https://api.cloudinary.com/v1_1/demo/image/upload',
+      body: new Blob(['photo']),
+      adapter: async (config) => {
+        throw new AxiosError('Bad Request', 'ERR_BAD_REQUEST', config, null, {
+          status: 400,
+          statusText: 'Bad Request',
+          headers: {},
+          config,
+          data: { error: { message: 'Invalid signature: secret detail' } },
+        });
+      },
+    })).rejects.toMatchObject({
+      code: 'UPLOAD_PUT_FAILED',
+      message: 'Upload failed. Please try again.',
+      debug: undefined,
+      details: undefined,
+    });
+  });
+
+  it('shows external upload and timeout specifics in development', async () => {
+    vi.stubEnv('MODE', 'development');
+    vi.stubEnv('DEV', true);
+    vi.stubEnv('PROD', false);
+
+    await expect(uploadExternal({
+      url: 'https://api.cloudinary.com/v1_1/demo/image/upload',
+      body: new Blob(['photo']),
+      logErrors: false,
+      adapter: async (config) => {
+        throw new AxiosError('Bad Request', 'ERR_BAD_REQUEST', config, null, {
+          status: 400,
+          statusText: 'Bad Request',
+          headers: {},
+          config,
+          data: { error: { message: 'Invalid upload signature' } },
+        });
+      },
+    })).rejects.toMatchObject({
+      code: 'UPLOAD_PUT_FAILED',
+      message: 'Invalid upload signature',
+    });
+
+    const timeoutClient = createApiClient({
+      logErrors: false,
+      adapter: async (config) => {
+        throw new AxiosError('timeout of 15000ms exceeded', 'ECONNABORTED', config);
+      },
+    });
+    await expect(timeoutClient.get('/photos')).rejects.toMatchObject({
+      code: 'REQUEST_TIMEOUT',
+      message: 'Request timed out: timeout of 15000ms exceeded',
+    });
   });
 });

@@ -807,7 +807,7 @@ describe('PhotoBoothView hardening', () => {
       target: { value: '2026-11-30' },
     });
     fireEvent.click(screen.getByRole('button', { name: 'Create Album' }));
-    expect(await screen.findByText('Album service busy')).toBeInTheDocument();
+    expect(await screen.findByText('Something went wrong. Please try again.')).toBeInTheDocument();
     expect(titleInput).toHaveValue('Graduation Night 🎉');
 
     // Retry succeeds -> album auto-selected, unsaved capture intact

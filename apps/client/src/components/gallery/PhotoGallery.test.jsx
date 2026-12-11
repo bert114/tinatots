@@ -1911,7 +1911,7 @@ describe('HomePage Upload, Quota & Photo Gallery flow (Axios)', () => {
 
     // 1. PhotoGrid error state renders role="alert" with working Retry button
     const alert = await screen.findByRole('alert');
-    expect(alert).toHaveTextContent('Temporary gallery outage');
+    expect(alert).toHaveTextContent('Something went wrong. Please try again.');
     fireEvent.click(screen.getByRole('button', { name: 'Retry' }));
 
     // 2. Loaded grid displays Edited badge on photo with editedBytes > 0

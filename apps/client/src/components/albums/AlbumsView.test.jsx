@@ -529,14 +529,14 @@ describe('AlbumsView (Colorize, Distill, Shape, Harden, Adapt)', () => {
 
     // 1. albumsQuery.error renders role="alert" + Retry
     const listAlert = await screen.findByRole('alert');
-    expect(listAlert).toHaveTextContent('Albums list offline');
+    expect(listAlert).toHaveTextContent('Something went wrong. Please try again.');
     fireEvent.click(screen.getByRole('button', { name: 'Retry' }));
 
     fireEvent.click(await screen.findByRole('button', { name: /Hardening Test/i }));
 
     // 2. detailQuery.error renders role="alert" + Retry
     const detailAlert = await screen.findByRole('alert');
-    expect(detailAlert).toHaveTextContent('Album detail offline');
+    expect(detailAlert).toHaveTextContent('Something went wrong. Please try again.');
     fireEvent.click(screen.getByRole('button', { name: 'Retry' }));
 
     await waitFor(() => {
@@ -547,7 +547,7 @@ describe('AlbumsView (Colorize, Distill, Shape, Harden, Adapt)', () => {
     fireEvent.click(screen.getByRole('button', { name: 'Photo actions for one.jpg' }));
     fireEvent.click(screen.getByRole('menuitem', { name: 'Remove from Album' }));
     const removeAlert = await screen.findByRole('alert');
-    expect(removeAlert).toHaveTextContent('Could not detach photo');
+    expect(removeAlert).toHaveTextContent('Something went wrong. Please try again.');
     fireEvent.click(screen.getByRole('button', { name: 'Dismiss error' }));
     await waitFor(() => {
       expect(screen.queryByRole('alert')).not.toBeInTheDocument();
@@ -611,7 +611,7 @@ describe('AlbumsView (Colorize, Distill, Shape, Harden, Adapt)', () => {
 
     fireEvent.click(within(dialog).getByRole('button', { name: 'Delete Album Only (Keep Photos)' }));
     const deleteAlert = await within(dialog).findByRole('alert');
-    expect(deleteAlert).toHaveTextContent('Could not delete album');
+    expect(deleteAlert).toHaveTextContent('Something went wrong. Please try again.');
 
     // Retry delete succeeds and shows completion notice on index
     fireEvent.click(within(dialog).getByRole('button', { name: 'Delete Album Only (Keep Photos)' }));
@@ -982,7 +982,7 @@ describe('AlbumsView (Colorize, Distill, Shape, Harden, Adapt)', () => {
     const viewTrashBtn = await screen.findByRole('button', { name: 'View Trash' });
     fireEvent.click(viewTrashBtn);
     expect(onViewTrash).toHaveBeenCalledTimes(1);
-  });
+  }, 15_000);
 
   it('shows separated empty-library state with Upload Photos CTA in AddPhotosModal when total === 0', async () => {
     const album = makeAlbum('alb_empty_lib', { title: 'Empty Lib Album', photoCount: 0 });

@@ -11,6 +11,7 @@ export default [
       '**/node_modules/**',
       '**/coverage/**',
       'apps/client/dev-dist/**',
+      'test-results/**',
     ],
   },
   js.configs.recommended,

@@ -49,6 +49,7 @@ import {
   saveBoothSetupPreferences,
 } from '../../lib/booth-setup-storage';
 import { triggerBlobDownload } from '../../lib/download';
+import { isDevelopmentBuild } from '../../lib/environment';
 import { formatBytes } from '../../lib/format';
 import {
   composeMemeChallengeToBlob,
@@ -180,6 +181,11 @@ function isTextEntryKeyTarget(target) {
 }
 
 function formatFriendlyBoothError(err, fallback) {
+  if (err?.code === 'NETWORK_ERROR') {
+    return isDevelopmentBuild()
+      ? err.message || fallback
+      : 'Check your internet connection and try again.';
+  }
   const raw = typeof err?.message === 'string' ? err.message.trim() : '';
   if (!raw) {
     return fallback;
