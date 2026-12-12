@@ -19,11 +19,12 @@ const INK = {
   strokeLinejoin: 'round',
 };
 
-function Svg({ viewBox, className, children }) {
+function Svg({ viewBox, className, preserveAspectRatio, children }) {
   return (
     <svg
       viewBox={viewBox}
       className={className}
+      preserveAspectRatio={preserveAspectRatio}
       aria-hidden="true"
       focusable="false"
       xmlns="http://www.w3.org/2000/svg"
@@ -52,7 +53,7 @@ function Cheeks({ lx, rx, y, rxs = 3, rys = 2 }) {
 }
 
 /* ------------------------------------------------------------------ */
-/* Mascots                                                             */
+/* Mascots (shared across authenticated views — keep exports intact)  */
 /* ------------------------------------------------------------------ */
 
 export function SquirrelMascot({ className }) {
@@ -115,21 +116,6 @@ export function FoxMascot({ className }) {
   );
 }
 
-export function PillBunnyMascot({ className }) {
-  return (
-    <Svg viewBox="0 0 48 48" className={className}>
-      <ellipse cx="17" cy="14" rx="5" ry="12" fill={C.canvas} {...INK} />
-      <ellipse cx="31" cy="14" rx="5" ry="12" fill={C.canvas} {...INK} />
-      <ellipse cx="17" cy="15" rx="2" ry="7" fill={C.blush} />
-      <ellipse cx="31" cy="15" rx="2" ry="7" fill={C.blush} />
-      <ellipse cx="24" cy="33" rx="15" ry="12" fill={C.canvas} {...INK} />
-      <Eyes lx={19} rx={29} y={32} r={1.7} />
-      <Cheeks lx={15} rx={33} y={37} rxs={2.6} rys={1.7} />
-      <path d="M22 37 Q24 39 26 37" fill="none" {...INK} />
-    </Svg>
-  );
-}
-
 export function PeekingChecklistCritters({ className }) {
   return (
     <Svg viewBox="0 0 140 32" className={className}>
@@ -187,7 +173,7 @@ export function ReadingBunnyScene({ className }) {
 }
 
 /* ------------------------------------------------------------------ */
-/* Scenery                                                             */
+/* Scenery (shared across authenticated views — keep exports intact)  */
 /* ------------------------------------------------------------------ */
 
 function Petal({ x, y, rotate, fill }) {
@@ -247,36 +233,6 @@ export function SpiralSun({ className }) {
         fill="none"
         {...INK}
       />
-    </Svg>
-  );
-}
-
-export function TreesAndSunVignette({ className }) {
-  return (
-    <Svg viewBox="0 0 180 170" className={className}>
-      <Petal x={20} y={40} rotate={-18} fill={C.blossom} />
-      <Petal x={150} y={8} rotate={40} fill={C.pink} />
-      {/* back blossom tree */}
-      <rect x="64" y="104" width="7" height="52" rx="3" fill={C.rose} />
-      <path
-        d="M68 128 C40 128 32 104 40 84 C46 68 58 62 70 62 C86 62 98 78 96 98 C94 118 86 128 68 128 Z"
-        fill={C.blossom}
-        {...INK}
-      />
-      <path d="M68 128 V110 L60 100 M68 116 L76 106" fill="none" {...INK} />
-      {/* tall sunset tree */}
-      <rect x="125" y="110" width="8" height="46" rx="3" fill={C.rose} />
-      <path
-        d="M129 126 C98 126 92 98 102 70 C110 46 120 26 129 18 C138 26 148 46 156 70 C166 98 160 126 129 126 Z"
-        fill={C.sunset}
-        {...INK}
-      />
-      <path d="M129 126 V96 M129 112 L117 98 M129 104 L140 92" fill="none" {...INK} />
-      {/* ground smudge */}
-      <ellipse cx="98" cy="157" rx="78" ry="8" fill={C.sunset} {...INK} />
-      <Toadstool x={36} y={157} scale={0.7} cap={C.pink} />
-      <Toadstool x={158} y={158} scale={0.55} cap={C.rose} />
-      <path d="M86 150 Q90 146 94 150 M104 152 Q108 148 112 152" fill="none" {...INK} />
     </Svg>
   );
 }
@@ -368,16 +324,6 @@ export function EditorDialIcon({ className }) {
   );
 }
 
-export function MailSignInIcon({ className }) {
-  return (
-    <Svg viewBox="0 0 32 32" className={className}>
-      <rect x="4" y="8" width="24" height="17" rx="4" fill={C.canvas} {...INK} />
-      <path d="M5.5 10.5 L16 18 L26.5 10.5" fill="none" {...INK} />
-      <circle cx="16" cy="18" r="3" fill={C.pink} {...INK} />
-    </Svg>
-  );
-}
-
 export function MemeStripIcon({ className }) {
   return (
     <Svg viewBox="0 0 32 32" className={className}>
@@ -424,49 +370,6 @@ export function ZipBoxIcon({ className }) {
   );
 }
 
-export function FlowerShutterIcon({ className }) {
-  const petals = [0, 60, 120, 180, 240, 300];
-  return (
-    <Svg viewBox="0 0 40 40" className={className}>
-      {petals.map((deg) => (
-        <ellipse
-          key={deg}
-          cx="20"
-          cy="10.5"
-          rx="5.5"
-          ry="7"
-          transform={`rotate(${deg} 20 20)`}
-          fill={deg % 120 === 0 ? C.pink : C.blossom}
-          {...INK}
-        />
-      ))}
-      <circle cx="20" cy="20" r="6" fill={C.canvas} {...INK} />
-      <circle cx="20" cy="20" r="2" fill={C.rose} />
-    </Svg>
-  );
-}
-
-export function RingedGlobeIcon({ className }) {
-  return (
-    <Svg viewBox="0 0 40 40" className={className}>
-      <circle cx="20" cy="20" r="10" fill={C.sunset} {...INK} />
-      <path d="M13 15 Q20 19 27 14 M12 23 Q20 27 28 22" fill="none" {...INK} />
-      <ellipse cx="20" cy="20" rx="17" ry="5" transform="rotate(-18 20 20)" fill="none" {...INK} />
-    </Svg>
-  );
-}
-
-export function BlossomClusterIcon({ className }) {
-  return (
-    <Svg viewBox="0 0 44 40" className={className}>
-      <path d="M12 38 V22 M30 38 V20 M21 38 V28" fill="none" {...INK} />
-      <path d="M6 16 Q6 9 9 8 L12 12 L15 8 Q18 9 18 16 Q18 22 12 22 Q6 22 6 16 Z" fill={C.pink} {...INK} />
-      <path d="M24 14 Q24 7 27 6 L30 10 L33 6 Q36 7 36 14 Q36 20 30 20 Q24 20 24 14 Z" fill={C.sunset} {...INK} />
-      <path d="M21 29 C17 27 16 23 21 24 C26 23 25 27 21 29 Z" fill={C.blossom} {...INK} />
-    </Svg>
-  );
-}
-
 export function TrashBinIcon({ className }) {
   return (
     <Svg viewBox="0 0 32 32" className={className}>
@@ -486,6 +389,124 @@ export function CheckmarkSvg({ className }) {
   return (
     <Svg viewBox="0 0 20 20" className={className}>
       <path d="M4.5 10.5 L8.5 14.5 L15.5 5.5" fill="none" {...INK} />
+    </Svg>
+  );
+}
+
+/* ------------------------------------------------------------------ */
+/* Landing-only stationery primitives (Photographer's Desk Spread)     */
+/* ------------------------------------------------------------------ */
+
+export function NotebookSpreadSvg({ className }) {
+  const ringYs = [74, 158, 242, 326];
+  const ruleYs = [62, 102, 142, 182, 222, 262, 302, 342];
+
+  return (
+    <Svg viewBox="0 0 580 400" preserveAspectRatio="none" className={className}>
+      <defs>
+        <clipPath id="bl-notebook-clip">
+          <rect x="2" y="2" width="576" height="396" rx="24" />
+        </clipPath>
+      </defs>
+
+      <g clipPath="url(#bl-notebook-clip)">
+        {/* Left Blush page */}
+        <rect x="2" y="2" width="288" height="396" fill={C.blush} />
+        {/* Right Champagne page */}
+        <rect x="290" y="2" width="288" height="396" fill={C.canvas} />
+        {/* Faint stationery lines & planner corner box on right page */}
+        <g stroke={C.blush} strokeWidth="1.5" strokeLinecap="round">
+          {ruleYs.map((y) => (
+            <line key={y} x1="322" y1={y} x2="554" y2={y} />
+          ))}
+        </g>
+        <rect x="498" y="24" width="54" height="24" rx="8" fill={C.blush} />
+        <line x1="510" y1="36" x2="540" y2="36" stroke={C.blossom} strokeWidth="2.5" strokeLinecap="round" />
+        <circle cx="536" cy="364" r="4" fill={C.blush} />
+        <circle cx="548" cy="364" r="2.5" fill={C.blossom} />
+        {/* Center Sunset binder spine */}
+        <rect x="275" y="2" width="30" height="396" fill={C.sunset} />
+        <line x1="275" y1="2" x2="275" y2="398" {...INK} />
+        <line x1="305" y1="2" x2="305" y2="398" {...INK} />
+      </g>
+
+      {/* Outer notebook ink frame */}
+      <rect x="2" y="2" width="576" height="396" rx="24" fill="none" {...INK} />
+
+      {/* 4 binder rings bridging the spine */}
+      {ringYs.map((y) => (
+        <g key={y}>
+          <circle cx="264" cy={y} r="4.5" fill={C.canvas} {...INK} />
+          <circle cx="316" cy={y} r="4.5" fill={C.canvas} {...INK} />
+          <path
+            d={`M264 ${y - 2} C278 ${y - 14} 302 ${y - 14} 316 ${y - 2}`}
+            fill="none"
+            {...INK}
+          />
+        </g>
+      ))}
+    </Svg>
+  );
+}
+
+export function WashiTapeSvg({ className, tone = 'blossom' }) {
+  const fill = tone === 'sunset' ? C.sunset : C.blossom;
+  return (
+    <Svg viewBox="0 0 112 28" className={className}>
+      <path
+        d="M8 3 H104 L109 8 L103 14 L109 20 L104 25 H8 L3 20 L9 14 L3 8 Z"
+        fill={fill}
+        {...INK}
+      />
+      <path
+        d="M22 14 H90"
+        fill="none"
+        stroke={C.rose}
+        strokeWidth="1.75"
+        strokeDasharray="4 6"
+        strokeLinecap="round"
+      />
+    </Svg>
+  );
+}
+
+export function SizeStampSvg({ className }) {
+  return (
+    <Svg viewBox="0 0 96 96" className={className}>
+      <circle cx="48" cy="48" r="44" fill={C.canvas} {...INK} />
+      <circle
+        cx="48"
+        cy="48"
+        r="36"
+        fill="none"
+        stroke={C.rose}
+        strokeWidth="1.75"
+        strokeDasharray="4 4"
+      />
+      <circle cx="48" cy="21" r="2.2" fill={C.pink} />
+      <circle cx="48" cy="75" r="2.2" fill={C.pink} />
+      <text
+        x="48"
+        y="40"
+        textAnchor="middle"
+        fill={C.rose}
+        fontSize="10.5"
+        fontWeight="700"
+        fontFamily="Nunito, system-ui, sans-serif"
+      >
+        target
+      </text>
+      <text
+        x="48"
+        y="59"
+        textAnchor="middle"
+        fill={C.rose}
+        fontSize="16"
+        fontWeight="700"
+        fontFamily="Fredoka, Nunito, system-ui, sans-serif"
+      >
+        ≤ 100 KB
+      </text>
     </Svg>
   );
 }

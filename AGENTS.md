@@ -42,3 +42,31 @@ Within requested scope, continue through local implementation, affected checks, 
 ## Done Means
 
 Complete requested behavior, run affected checks (`npm test`, `npm run lint`, `npm run build`, and `npm run kb:verify` when architecture/packages/routes/schema/docs change), and fix failures caused by the change. Update `knowledge-base/` and `MEMORY.md` after meaningful milestones, and report actual checks and concrete blockers honestly.
+
+## Design Workflow
+
+For UI design, redesign, and visual improvement tasks,
+execute `workflows/design-loop.md`.
+
+Follow every stage in order.
+
+Automatically execute the visual feedback loop without
+requiring approval between refinement cycles.
+
+Stop only when the acceptance criteria are met,
+the iteration limit is reached, or a blocker prevents
+further progress.
+
+
+
+## Context and Token Budget
+
+- Treat the provided context as the source of truth.
+- Do not invoke tools, subagents, or file searches.
+- Do not independently verify completed research.
+- Do not repeat the provided context in your output.
+- Focus only on creative decisions and design improvements.
+- Keep the output concise and actionable.
+- Complete the task in a single response.
+- If information is missing, state the limitation
+  instead of exploring the codebase.
