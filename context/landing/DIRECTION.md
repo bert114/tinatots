@@ -68,7 +68,7 @@ There must be **exactly one** "start free" link. Duplicates could break a `getBy
 - **Left page:** a framed print. A single photo sits on a #1E1E20 matte, rotated −3°, held by a Cherry Blossom zig-zag washi strip.
 - **Right page:** a 4-shot booth strip on #1E1E20 matte, rotated +4°, overlapping the spine. Each frame shows the photo with a different subtle CSS filter.
 - **Size stamp:** a round "≤ 100 KB" stamp, Raspberry ink on Champagne, rotated −8°, pinned to the strip's lower corner.
-- **Mascots and stickers:** SquirrelMascot perches on the notebook's top edge (left). SpiralSun is a corner sticker (top right). FloatingPetalsTop drifts above.
+- **Mascots and stickers:** CapybaraMascot (landing-only) perches on the notebook's top edge (left). SpiralSun is a corner sticker (top right). FloatingPetalsTop drifts above.
 - **Mobile:** drop the notebook pages and keep the print and the strip overlapping on a Blush squircle, with the stamp. Max height 240px.
 
 ---
@@ -156,7 +156,6 @@ PeekingChecklistCritters peek over the card's top edge.
 
 | Asset | Anchor |
 |---|---|
-| SquirrelMascot | Perched on the hero notebook's top edge |
 | SpiralSun | Hero corner sticker, 56px |
 | FloatingPetalsTop | Above the hero spread |
 | FoxMascot | Right end of the quota meter, fully in frame |
@@ -166,13 +165,14 @@ PeekingChecklistCritters peek over the card's top edge.
 | TwinBudsSticker | Beside the closing CTA |
 | FooterTreesLeft, PuffyCloud, ReadingBunnyScene | Footer scene, grounded on the bar with the full canopy visible (no peeking treetops) |
 
-Not rendered on the landing page: TrashBinIcon. It can stay exported.
+Not rendered on the landing page: TrashBinIcon, SquirrelMascot. Both stay exported and unchanged for shared authenticated views.
 
 **Landing-only SVGs:**
 - **Reuse** as card or chip icons: EditorDialIcon, TargetKbIcon, MemeStripIcon, LiveFilterSunIcon, ZipBoxIcon.
 - **Stop rendering**: TreesAndSunVignette, PillBunnyMascot, FlowerShutterIcon, RingedGlobeIcon, BlossomClusterIcon, MailSignInIcon. Delete them only if no imports remain.
 
 **New lightweight additions:**
+- `CapybaraMascot`: landing-only cute loafing capybara perched on the hero notebook's top-left edge (Sunset coat, blocky snout, tiny rounded ears, calm zen eyes, balanced pink blossom-yuzu fruit, 2.5px Raspberry Rose outline).
 - `NotebookSpread`: an SVG frame with pages, a spine and rings.
 - `WashiTape`: a zig-zag strip in Cherry Blossom or Sunset.
 - `SizeStamp`: a round stamp showing "≤ 100 KB".

@@ -3,6 +3,7 @@ import { Link } from 'react-router';
 import {
   AlbumFolderIcon,
   BoothCameraIcon,
+  CapybaraMascot,
   CheckmarkSvg,
   EditorDialIcon,
   FloatingPetalsTop,
@@ -16,7 +17,6 @@ import {
   ReadingBunnyScene,
   SizeStampSvg,
   SpiralSun,
-  SquirrelMascot,
   TargetKbIcon,
   TwinBudsSticker,
   VaultFrameIcon,
@@ -229,7 +229,7 @@ export function LandingPage() {
 
             <div className="bl-hero-spread" aria-hidden="true">
               <FloatingPetalsTop className="bl-spread-petals" />
-              <SquirrelMascot className="bl-spread-squirrel" />
+              <CapybaraMascot className="bl-spread-capybara" />
               <SpiralSun className="bl-spread-sun" />
 
               <div className="bl-notebook-stage">

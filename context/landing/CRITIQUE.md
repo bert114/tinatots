@@ -77,3 +77,23 @@
 - **Accessibility & Contracts:** `<nav>`, `<main>`, `<footer>`, `<h1>PhotoStudio</h1>`, exact single `'start free'` → `/sign-up`, all visible interactive targets `>= 44×44px` (`smallTargets = []`), `checkboxCount = 0`, `bodyColor = rgb(107, 27, 61)` (`#6B1B3D`), `prefers-reduced-motion: reduce` disables all ambient animations (`petalsAnimation: "none"`, `cloudAnimation: "none"`), zero forbidden copy.
 
 **Status:** Acceptance criteria met after 3 cycles.
+
+---
+
+## Targeted Mascot Refinement — Capybara (`capy1` -> `capy2`)
+
+### Cycle 1 Inspection (`capy1-capybara-closeup.png`, `capy1-1280x800.png`, `capy1-390x844.png`, `capy1-320x640.png`)
+- **Findings:**
+  1. Separate circular head outline + round darker nose patch read slightly hamster/pig-like instead of a blocky-snouted capybara.
+  2. Balanced fruit leaf sat slightly too close to the far ear, creating a 3-bump silhouette cluster.
+  3. Belly stroke sat ~1px above the notebook's top Raspberry Rose border.
+- **Refinements applied for Cycle 2:**
+  1. Unified the body and blocky flat-topped snout into one continuous capybara loaf silhouette with a subtle jaw crease and crisp almond nose + serene inverted-Y smile.
+  2. Shifted both tiny rounded ears back behind the crown so the balanced pink blossom-yuzu fruit sits cleanly centered on the flat forehead.
+  3. Nudged `.bl-spread-capybara` down 2px (`-26px` desktop/tablet, `-37px` mobile) so paws and belly seat flush onto the notebook top stroke.
+
+### Cycle 2 Final Inspection (`capy2-capybara-closeup.png`, `capy2-1280x800.png`, `capy2-768x1024.png`, `capy2-390x844.png`, `capy2-320x640.png`)
+- **Result: PASSED (2 / 2 cycles).**
+- Continuous flat-snouted capybara loaf silhouette reads immediately as a cute zen capybara at both desktop (`108px`) and mobile (`84px`) scales.
+- Back-set rounded ears sit cleanly behind the balanced pink blossom-yuzu topper with zero line crowding.
+- Paws and belly seat flush onto the notebook/squircle top `2.5px` `#C43670` border across all 4 viewports; shared `SquirrelMascot` export remains untouched; zero unrelated components modified.

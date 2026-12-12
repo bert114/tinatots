@@ -397,6 +397,78 @@ export function CheckmarkSvg({ className }) {
 /* Landing-only stationery primitives (Photographer's Desk Spread)     */
 /* ------------------------------------------------------------------ */
 
+export function CapybaraMascot({ className }) {
+  return (
+    <Svg viewBox="0 0 120 68" className={className}>
+      {/* far tiny rounded ear tucked back on crown */}
+      <ellipse
+        cx="53"
+        cy="23"
+        rx="4.6"
+        ry="5.8"
+        transform="rotate(-14 53 23)"
+        fill={C.sunset}
+        {...INK}
+      />
+      {/* continuous plump capybara loaf body flowing into blocky flat-topped snout */}
+      <path
+        d="M19 64 C11 64 8 56 8 44 C8 32 14 25 26 24 C36 23 48 23 58 26 C67 24 77 24 88 26 C104 29 113 40 112 55 C111 61 106 64 98 64 Z"
+        fill={C.sunset}
+        {...INK}
+      />
+      {/* soft sunlit belly/chin warmth */}
+      <path
+        d="M22 61 C15 61 11 55 11 47 C16 51 26 53 38 53 C46 53 52 56 54 61 Z"
+        fill={C.sunsetDeep}
+        opacity="0.45"
+      />
+      {/* subtle jaw/neck crease keeping head & body naturally joined */}
+      <path d="M56 46 Q57 54 51 59" fill="none" {...INK} />
+      {/* near tiny rounded ear set well behind the fruit */}
+      <ellipse
+        cx="61"
+        cy="26"
+        rx="5"
+        ry="6.2"
+        transform="rotate(14 61 26)"
+        fill={C.sunset}
+        {...INK}
+      />
+      <ellipse
+        cx="61"
+        cy="26.5"
+        rx="2.1"
+        ry="3"
+        transform="rotate(14 61 26.5)"
+        fill={C.blush}
+      />
+      {/* calm unbothered zen half-closed eyes */}
+      <path d="M23 36 Q27 37.8 31 36" fill="none" {...INK} />
+      <path d="M39 36.5 Q43.5 38.3 48 36.5" fill="none" {...INK} />
+      {/* soft rosy cheek */}
+      <ellipse cx="47" cy="44.5" rx="4.2" ry="2.4" fill={C.pink} />
+      {/* classic blocky capybara nose & serene inverted-Y smile */}
+      <path
+        d="M12.5 41.5 C12.5 39.5 18.5 39.5 18.5 41.5 C18.5 43.2 16.8 44.6 15.5 44.6 C14.2 44.6 12.5 43.2 12.5 41.5 Z"
+        fill={C.rose}
+      />
+      <path d="M15.5 44.5 V49 M12 50.5 Q15.5 52.8 19 50.5" fill="none" {...INK} />
+      {/* iconic balanced blossom-yuzu fruit centered cleanly on flat forehead */}
+      <path
+        d="M34 9.5 C37 4.2 43.5 5 42 9.6 C40.5 11.8 36.5 11.4 34 9.5 Z"
+        fill={C.blush}
+        {...INK}
+      />
+      <circle cx="33" cy="16.5" r="7" fill={C.pink} {...INK} />
+      <circle cx="30.6" cy="14.4" r="1.6" fill={C.canvas} />
+      {/* tucked loafing paws seated flush on notebook edge */}
+      <ellipse cx="26" cy="64.5" rx="6.2" ry="3" fill={C.canvas} {...INK} />
+      <ellipse cx="43" cy="64.5" rx="6.2" ry="3" fill={C.canvas} {...INK} />
+      <ellipse cx="96" cy="64.5" rx="7.2" ry="3.2" fill={C.canvas} {...INK} />
+    </Svg>
+  );
+}
+
 export function NotebookSpreadSvg({ className }) {
   const ringYs = [74, 158, 242, 326];
   const ruleYs = [62, 102, 142, 182, 222, 262, 302, 342];
