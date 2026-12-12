@@ -1,27 +1,35 @@
 /* =====================================================================
-   Blossom Storybook workspace shell & Library desk-planner surface
-   Aligns the authenticated Library with LandingPage.jsx, design_direction.md,
-   and design_direction_visual_guidelines.md:
-   - Universal 2.5px solid Raspberry Rose (#C43670) ink outlines
-   - Deep Berry (#6B1B3D) small text/icons for WCAG 2.1 AA on pastel fills
-   - Never pairs #6B1B3D text with #E06B9A hover fill (kept strictly to icon tile bezels)
+   Blossom Storybook workspace shell & Library contact-sheet surface
+   "The Desk, After Hours" — aligned with completed Landing Page & DESIGN.md:
+   - Canonical 8-token Blush & Raspberry Rose palette (zero #9B2656, #000, #fff)
+   - Universal 2.5px solid Raspberry Rose (#C43670) outlines
+   - Deep Berry (#6B1B3D) ink for all small UI/body text (WCAG AA+)
+   - Flat zero-blur sticker elevation (0 2px 0 / 0 3px 0 / 0 4px 0)
+   - Neutral #1E1E20 matte framing around every user photograph
    - Scoped in @layer components so Tailwind v4 @layer utilities win cleanly
    ===================================================================== */
 
 @layer components {
   .blossom-shell {
-    --rail-width: var(--rail-width-mobile);
-    --planner-max-width: 1080px;
+    --rail-width: 0px;
+    --planner-max-width: 1120px;
+    --bs-shadow-card: 0 2px 0 var(--color-border-ink);
+    --bs-shadow-card-hover: 0 3px 0 var(--color-border-ink);
+    --bs-shadow-primary: 0 2px 0 var(--color-ink-body);
+    --bs-shadow-primary-hover: 0 3px 0 var(--color-ink-body);
+    --bs-shadow-popover: 0 4px 0 var(--color-ink-body);
     --bs-wave-mask: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 240 44' preserveAspectRatio='none'%3E%3Cpath d='M0 12 C42 2 80 2 120 12 S198 22 240 10 V44 H0 Z'/%3E%3C/svg%3E");
     --bs-top-wave-mask: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 240 44' preserveAspectRatio='none'%3E%3Cpath d='M0 0 H240 V32 C198 42 160 22 120 32 S42 42 0 30 Z'/%3E%3C/svg%3E");
 
     display: flex;
+    flex-direction: column;
     min-height: 100vh;
     min-height: 100dvh;
     background: var(--color-bg-canvas);
     color: var(--color-ink-body);
     font-family: var(--primitive-font-sans);
     caret-color: var(--color-ink-primary);
+    overflow-x: clip;
   }
 
   .blossom-shell .bs-sticker-svg * {
@@ -34,189 +42,222 @@
 
   .bs-focus:focus-visible {
     outline: 3px solid var(--color-ink-body);
-    outline-offset: 3px;
+    outline-offset: 2px;
   }
 
-  /* Tactile flat sticker spring press (zero blurry drop shadows) */
+  /* Tactile flat sticker physics (preserved utility hooks for PhotoLightbox.jsx) */
   .bs-press {
+    box-shadow: var(--bs-shadow-card);
     transition:
-      transform var(--primitive-duration-fast) var(--primitive-ease-spring),
-      background-color var(--primitive-duration-fast) ease,
-      border-color var(--primitive-duration-fast) ease,
-      color var(--primitive-duration-fast) ease;
+      transform 120ms ease,
+      box-shadow 120ms ease,
+      background-color 120ms ease,
+      border-color 120ms ease,
+      color 120ms ease;
   }
 
   .bs-press:active:not(:disabled) {
-    transform: scale(0.94);
+    transform: translateY(2px);
+    box-shadow: 0 0 0 transparent;
   }
 
   .bs-press-pill {
+    box-shadow: var(--bs-shadow-card);
     transition:
-      transform var(--primitive-duration-fast) var(--primitive-ease-spring),
-      background-color var(--primitive-duration-fast) ease,
-      border-color var(--primitive-duration-fast) ease,
-      color var(--primitive-duration-fast) ease;
+      transform 120ms ease,
+      box-shadow 120ms ease,
+      background-color 120ms ease,
+      border-color 120ms ease,
+      color 120ms ease;
   }
 
   .bs-press-pill:active:not(:disabled) {
-    transform: scale(0.96);
+    transform: translateY(2px);
+    box-shadow: 0 0 0 transparent;
+  }
+
+  .bs-btn-primary-shadow {
+    box-shadow: var(--bs-shadow-primary);
+  }
+
+  .bs-btn-primary-shadow:active:not(:disabled) {
+    transform: translateY(2px);
+    box-shadow: 0 0 0 transparent;
+  }
+
+  @media (hover: hover) {
+    .bs-press:hover:not(:disabled),
+    .bs-press-pill:hover:not(:disabled) {
+      transform: translateY(-1px);
+      box-shadow: var(--bs-shadow-card-hover);
+    }
+
+    .bs-btn-primary-shadow:hover:not(:disabled) {
+      transform: translateY(-1px);
+      box-shadow: var(--bs-shadow-primary-hover);
+    }
   }
 
   /* ---------------------------------------------------------------------
-     Persistent asymmetric left navigation rail (Sunset #F3CC97)
-     Matches LandingPage.jsx dimensions (80px mobile / 104px tablet)
+     Top Sunset Binder Header (continuous with completed Landing Page)
      --------------------------------------------------------------------- */
 
-  .bs-rail {
+  .bs-header {
     position: sticky;
     top: 0;
-    z-index: 22;
-    display: flex;
-    flex: 0 0 var(--rail-width);
-    width: var(--rail-width);
-    height: 100vh;
-    height: 100dvh;
-    flex-direction: column;
-    align-items: center;
-    gap: 1.5rem;
-    overflow-y: auto;
-    scrollbar-width: none;
-    padding: 0.875rem 0.25rem max(1.25rem, env(safe-area-inset-bottom));
-    border-right: var(--card-border);
+    z-index: 28;
+    border-bottom: var(--card-border);
     background: var(--color-bg-rail);
   }
 
-  .bs-rail::-webkit-scrollbar {
+  .bs-header-inner {
+    display: flex;
+    flex-wrap: nowrap;
+    align-items: center;
+    justify-content: space-between;
+    gap: 0.5rem;
+    min-height: 52px;
+    width: 100%;
+    padding: 4px 14px;
+  }
+
+  .bs-brand-lockup {
+    display: inline-flex;
+    align-items: center;
+    gap: 8px;
+    min-width: 0;
+    flex-shrink: 1;
+  }
+
+  .bs-brand-icon {
+    width: 26px;
+    height: 26px;
+    flex-shrink: 0;
+  }
+
+  .bs-brand-title {
+    font-family: var(--primitive-font-display);
+    font-size: 1.25rem;
+    font-weight: 700;
+    line-height: 1.05;
+    letter-spacing: -0.01em;
+    color: var(--color-ink-primary);
+  }
+
+  /* ---------------------------------------------------------------------
+     Responsive Workspace Shell + Single role="tablist" Navigation
+     - <640px:   Fixed Sunset bottom tab bar (0px left rail — full width!)
+     - 640-1023: Sticky Champagne segmented nav strip directly under header
+     - >=1024px: Full-height Sunset left binder rail (196px) + sticky inner tabs
+     --------------------------------------------------------------------- */
+
+  .bs-workspace {
+    display: flex;
+    flex: 1 1 auto;
+    flex-direction: column;
+    min-width: 0;
+  }
+
+  .bs-rail {
+    position: fixed;
+    right: 0;
+    bottom: 0;
+    left: 0;
+    z-index: 25;
+    border-top: var(--card-border);
+    background: var(--color-bg-rail);
+    padding: 6px 8px max(6px, env(safe-area-inset-bottom));
+  }
+
+  .bs-rail[data-hidden-mobile='true'] {
     display: none;
   }
 
-  .bs-rail-brand {
-    display: grid;
-    place-items: center;
-    width: 46px;
-    height: 46px;
-    flex-shrink: 0;
-    border: var(--card-border);
-    border-radius: var(--primitive-radius-md);
-    background: var(--color-bg-canvas);
-    padding: 3px;
-  }
-
-  .bs-rail-brand img {
+  .bs-rail-sticky {
     width: 100%;
-    height: 100%;
-    border-radius: 10px;
   }
 
   .bs-rail-tabs {
-    display: flex;
+    display: grid;
+    grid-template-columns: repeat(4, minmax(0, 1fr));
+    gap: 4px;
     width: 100%;
-    flex-direction: column;
-    align-items: center;
-    gap: 1rem;
   }
 
   .bs-rail-tab {
     display: inline-flex;
     flex-direction: column;
     align-items: center;
-    gap: 6px;
+    justify-content: center;
+    gap: 2px;
     min-width: 44px;
-    min-height: 44px;
-    padding: 2px;
-    border-radius: var(--primitive-radius-md);
+    min-height: 48px;
+    padding: 4px 2px;
+    border: 2px solid transparent;
+    border-radius: 14px;
     background: transparent;
     color: var(--color-ink-body);
     cursor: pointer;
     -webkit-tap-highlight-color: transparent;
-  }
-
-  .bs-rail-tile {
-    --tile-fill: var(--color-surface-warm);
-    --tile-fill-hover: var(--color-accent-warm-hover);
-    --tile-inner: var(--color-bg-canvas);
-    display: grid;
-    place-items: center;
-    width: var(--icon-tile-size);
-    height: var(--icon-tile-size);
-    border: var(--card-border);
-    border-radius: var(--icon-tile-radius);
-    background: var(--tile-fill);
     transition:
-      transform var(--primitive-duration-fast) var(--primitive-ease-spring),
-      background-color var(--primitive-duration-fast) ease,
-      box-shadow var(--primitive-duration-fast) ease;
+      transform 120ms ease,
+      box-shadow 120ms ease,
+      background-color 120ms ease,
+      border-color 120ms ease,
+      color 120ms ease;
   }
 
-  .bs-rail-tile[data-tone='sunset'] {
-    --tile-fill: var(--color-surface-warm);
-    --tile-fill-hover: var(--color-accent-warm-hover);
-  }
-
-  .bs-rail-tile[data-tone='blush'] {
-    --tile-fill: var(--color-surface-blush);
-    --tile-fill-hover: var(--color-surface-blossom);
-  }
-
-  .bs-rail-tile[data-tone='blossom'] {
-    --tile-fill: var(--color-surface-blossom);
-    --tile-fill-hover: var(--color-accent-primary);
-  }
-
-  .bs-rail-tile[data-tone='pink'] {
-    --tile-fill: var(--color-accent-primary);
-    --tile-fill-hover: var(--color-accent-primary-hover);
-    --tile-inner: var(--color-surface-blush);
-  }
-
-  .bs-rail-tile[data-tone='canvas'] {
-    --tile-fill: var(--color-bg-canvas);
-    --tile-fill-hover: var(--color-surface-blush);
-  }
-
-  .bs-rail-tab[data-active='true'] .bs-rail-tile {
-    --tile-fill: var(--color-accent-primary);
-    --tile-fill-hover: var(--color-accent-primary-hover);
-    --tile-inner: var(--color-surface-blush);
-    box-shadow: inset 0 0 0 3px var(--color-bg-canvas);
-  }
-
-  .bs-rail-tile-inner {
+  .bs-rail-icon-badge {
     display: grid;
     place-items: center;
-    width: calc(100% - 12px);
-    height: calc(100% - 12px);
-    border-radius: 10px;
-    background: var(--tile-inner);
+    width: 28px;
+    height: 28px;
+    flex-shrink: 0;
+    border: 2px solid var(--color-border-ink);
+    border-radius: 9px;
+    background: var(--color-bg-canvas);
   }
 
   .bs-rail-tile-icon {
-    width: 26px;
-    height: 26px;
+    width: 18px;
+    height: 18px;
   }
 
   .bs-rail-label {
-    font-size: 0.75rem;
-    font-weight: 700;
-    line-height: 1.2;
+    font-size: 0.6875rem;
+    font-weight: 800;
+    line-height: 1.1;
     text-align: center;
-    color: var(--color-ink-body);
+    color: inherit;
+    white-space: nowrap;
   }
 
-  .bs-rail-tab:active .bs-rail-tile {
-    transform: scale(0.94);
+  .bs-rail-tab[data-active='true'] {
+    border-color: var(--color-border-ink);
+    background: var(--color-ink-primary);
+    color: var(--color-ink-inverse);
+    box-shadow: var(--bs-shadow-primary);
+  }
+
+  .bs-rail-tab[data-active='true'] .bs-rail-icon-badge {
+    border-color: var(--color-ink-body);
+    background: var(--color-bg-canvas);
+  }
+
+  .bs-rail-tab:active {
+    transform: translateY(2px);
+    box-shadow: 0 0 0 transparent;
   }
 
   @media (hover: hover) {
-    .bs-rail-tab:hover .bs-rail-tile {
-      background: var(--tile-fill-hover);
+    .bs-rail-tab:hover:not([data-active='true']) {
+      border-color: var(--color-border-ink);
+      background: var(--color-bg-canvas);
+      box-shadow: var(--bs-shadow-card);
     }
   }
 
-  /* ---------------------------------------------------------------------
-     Right canvas + framed desk-planner container (1080px max on desktop)
-     --------------------------------------------------------------------- */
-
+  /* Main right/lower canvas */
   .bs-canvas {
     display: flex;
     flex: 1 1 auto;
@@ -225,413 +266,223 @@
     background: var(--color-bg-canvas);
   }
 
+  .bs-canvas[data-has-footer='false'][data-selection-open='false'] {
+    padding-bottom: calc(68px + env(safe-area-inset-bottom));
+  }
+
   .bs-planner-inner {
     width: 100%;
     max-width: var(--planner-max-width);
     margin-inline: auto;
   }
 
-  .bs-header {
-    position: sticky;
-    top: 0;
-    z-index: 20;
-    border-bottom: var(--card-border);
-    background: var(--color-bg-canvas);
+  .bs-main {
+    display: flex;
+    flex: 1 0 auto;
+    flex-direction: column;
+    gap: 12px;
+    width: 100%;
+    padding: 12px 14px 20px;
+  }
+
+  .bs-main-booth {
+    gap: 12px;
+    padding: 12px 14px 20px;
   }
 
   /* Dynamic clearance on <md so fixed batch bar never hides the last row of photos */
   .bs-main-with-batch {
-    padding-bottom: calc(var(--batch-bar-height, 20rem) + 1.5rem);
-  }
-
-  @media (min-width: 768px) {
-    .bs-main-with-batch {
-      padding-bottom: 2rem;
-    }
-  }
-
-  /* Viewport-fixed status/Undo toast stays visible regardless of scroll depth */
-  .bs-toast-fixed {
-    position: fixed;
-    right: 0.75rem;
-    bottom: 0.75rem;
-    left: calc(var(--rail-width) + 0.75rem);
-    z-index: 40;
-  }
-
-  .bs-toast-fixed[data-above-batch='true'] {
-    bottom: calc(var(--batch-bar-height, 14rem) + 0.75rem);
-  }
-
-  @media (min-width: 768px) {
-    .bs-toast-fixed,
-    .bs-toast-fixed[data-above-batch='true'] {
-      right: 1.5rem;
-      bottom: 1.25rem;
-      left: auto;
-      width: min(34rem, calc(100vw - var(--rail-width) - 3rem));
-    }
+    padding-bottom: calc(var(--batch-bar-height, 14rem) + 1rem);
   }
 
   /* ---------------------------------------------------------------------
-     Desk-planner two-widget top deck (Library & Trash)
-     Left: Wavy storybook Library card with perched squirrel & buds
-     Right: 4-vertical-bar SegmentedMeter storage card with peeking fox
+     Top Command Deck (Library & Trash — photography-first, zero dead zone)
      --------------------------------------------------------------------- */
 
-  .bs-planner-deck {
+  .bs-command-deck {
     display: grid;
     grid-template-columns: minmax(0, 1fr);
-    gap: 0.75rem;
-    align-items: stretch;
+    grid-template-areas:
+      'title'
+      'actions'
+      'quota';
+    gap: 8px;
   }
 
-  /* Library planner rhythm: keep the workspace groups legible before the
-     photo grid while preserving the shared desk-planner geometry. */
-  .bs-layout-breathing {
-    row-gap: 1.25rem;
+  .bs-deck-title-group {
+    grid-area: title;
+    display: flex;
+    min-width: 0;
+    align-items: center;
+    gap: 8px;
   }
 
-  .bs-layout-breathing .bs-planner-deck {
-    gap: 0.75rem;
+  .bs-deck-heading {
+    font-family: var(--primitive-font-display);
+    font-size: clamp(1.5rem, 2.2vw + 0.85rem, 1.875rem);
+    font-weight: 700;
+    line-height: 1.1;
+    color: var(--color-ink-body);
   }
 
-  .bs-layout-breathing section[role='tabpanel'] {
-    margin-top: 0.5rem;
+  .bs-count-pill {
+    display: inline-flex;
+    height: 26px;
+    min-width: 28px;
+    flex-shrink: 0;
+    align-items: center;
+    justify-content: center;
+    border: 2px solid var(--color-border-ink);
+    border-radius: var(--primitive-radius-pill);
+    background: var(--color-surface-blush);
+    padding: 0 10px;
+    font-size: 0.75rem;
+    font-weight: 800;
+    font-variant-numeric: tabular-nums;
+    color: var(--color-ink-body);
   }
 
-  @media (min-width: 768px) {
-    .bs-planner-deck {
-      grid-template-columns: minmax(0, 1fr) 292px;
-      gap: 1rem;
-    }
+  .bs-deck-quota {
+    grid-area: quota;
+    min-width: 0;
+    width: 100%;
   }
 
+  .bs-deck-actions {
+    grid-area: actions;
+    display: flex;
+    flex-wrap: nowrap;
+    align-items: center;
+    gap: 8px;
+  }
+
+  /* Compact Albums ribbon preserved */
   .bs-ribbon {
-    --ribbon-wave: var(--color-surface-warm);
+    --ribbon-wave: var(--color-surface-blossom);
     position: relative;
     isolation: isolate;
     display: flex;
-    flex-direction: column;
+    flex-direction: row;
+    flex-wrap: wrap;
+    align-items: center;
     justify-content: space-between;
     gap: 0.75rem;
     min-width: 0;
     border: var(--card-border);
-    border-radius: var(--card-radius);
+    border-radius: 18px;
     background: var(--color-surface-card);
-    padding: 0.875rem 1rem;
-  }
-
-  .bs-ribbon[data-compact='true'] {
-    flex-direction: row;
-    flex-wrap: wrap;
-    align-items: center;
-    padding: 0.75rem 1rem;
-  }
-
-  .bs-ribbon[data-wave='sunset'] {
-    --ribbon-wave: var(--color-surface-warm);
-  }
-
-  .bs-ribbon[data-wave='blush'] {
-    --ribbon-wave: var(--color-surface-blush);
-  }
-
-  .bs-ribbon[data-wave='blossom'] {
-    --ribbon-wave: var(--color-surface-blossom);
+    box-shadow: var(--bs-shadow-card);
+    padding: 0.625rem 1rem;
   }
 
   .bs-ribbon-wave {
     position: absolute;
-    inset: 0 0 auto 0;
-    z-index: -1;
-    height: 48%;
-    overflow: hidden;
-    border-top-left-radius: calc(var(--card-radius) - 2.5px);
-    border-top-right-radius: calc(var(--card-radius) - 2.5px);
-    background: var(--ribbon-wave);
-    -webkit-mask: var(--bs-top-wave-mask) center bottom / 100% 100% no-repeat;
-    mask: var(--bs-top-wave-mask) center bottom / 100% 100% no-repeat;
-    pointer-events: none;
-  }
-
-  .bs-ribbon[data-compact='true'] .bs-ribbon-wave {
     inset: auto 0 0 0;
+    z-index: -1;
     height: 40%;
-    border-top-left-radius: 0;
-    border-top-right-radius: 0;
-    border-bottom-left-radius: calc(var(--card-radius) - 2.5px);
-    border-bottom-right-radius: calc(var(--card-radius) - 2.5px);
+    overflow: hidden;
+    border-bottom-left-radius: 15.5px;
+    border-bottom-right-radius: 15.5px;
+    background: var(--ribbon-wave);
     -webkit-mask: var(--bs-wave-mask) center top / 100% 100% no-repeat;
     mask: var(--bs-wave-mask) center top / 100% 100% no-repeat;
-  }
-
-  /* Soft bottom-right sun seal on desktop deck card (400px+ clear of left action buttons) */
-  .bs-ribbon-sun {
-    position: absolute;
-    right: 16px;
-    bottom: 8px;
-    z-index: -1;
-    width: 46px;
-    height: 46px;
     pointer-events: none;
   }
 
-  /* Mascots perched optically along top border of Library card (proportional stroke avoids crushing inner paws) */
-  .bs-ribbon-mascot {
-    position: absolute;
-    top: -31px;
-    left: 16px;
-    z-index: 2;
-    width: 64px;
-    pointer-events: none;
-  }
+  /* ---------------------------------------------------------------------
+     Storage Quota Meter (Horizontal 4-segment ruler, Landing continuity)
+     --------------------------------------------------------------------- */
 
-  .bs-ribbon-buds {
-    position: absolute;
-    top: -22px;
-    right: 18px;
-    z-index: 2;
-    width: 42px;
-    pointer-events: none;
-  }
-
-  .bs-ribbon-petals {
-    position: absolute;
-    top: -48px;
-    right: 18px;
-    z-index: 1;
-    width: 48px;
-    pointer-events: none;
-    animation: bs-drift 6.5s ease-in-out infinite alternate;
-  }
-
-  @media (min-width: 640px) {
-    .bs-ribbon {
-      padding: 1rem 1.25rem;
-    }
-
-    .bs-ribbon-mascot {
-      top: -39px;
-      left: 22px;
-      width: 78px;
-    }
-
-    .bs-ribbon-buds {
-      top: -26px;
-      right: 22px;
-      width: 50px;
-    }
-  }
-
-  /* Dedicated storage SegmentedMeter deck card + peeking FoxMascot */
   .bs-meter-card {
-    --meter-wave: var(--color-surface-blush);
-    position: relative;
-    isolation: isolate;
     display: flex;
     flex-direction: column;
-    justify-content: space-between;
-    gap: 0.5rem;
+    justify-content: center;
+    gap: 5px;
     min-width: 0;
-    border: var(--card-border);
-    border-radius: var(--card-radius);
-    background: var(--color-surface-card);
-    padding: 0.75rem 1rem;
+    width: 100%;
+    border: 2px solid var(--color-border-ink);
+    border-radius: 14px;
+    background: var(--color-surface-blush);
+    padding: 7px 10px;
+    color: var(--color-ink-body);
   }
 
   .bs-meter-card[data-tone='warning'] {
-    --meter-wave: var(--color-surface-warm);
+    background: var(--color-surface-warm);
   }
 
   .bs-meter-card[data-tone='critical'] {
-    --meter-wave: var(--color-surface-blossom);
+    background: var(--color-surface-blossom);
   }
 
-  .bs-meter-card-wave {
-    position: absolute;
-    inset: auto 0 0 0;
-    z-index: -1;
-    height: 44%;
-    overflow: hidden;
-    border-bottom-left-radius: calc(var(--card-radius) - 2.5px);
-    border-bottom-right-radius: calc(var(--card-radius) - 2.5px);
-    background: var(--meter-wave);
-    -webkit-mask: var(--bs-wave-mask) center top / 100% 100% no-repeat;
-    mask: var(--bs-wave-mask) center top / 100% 100% no-repeat;
-    pointer-events: none;
+  .bs-meter-card[data-tone='error'] {
+    background: var(--color-surface-warm);
   }
 
-  .bs-meter-fox {
-    position: absolute;
-    top: -54px;
-    right: 16px;
-    z-index: 2;
-    width: 66px;
-    pointer-events: none;
-  }
-
-  /* Vertical 4-capsule SegmentedMeter bars (WCAG 1.4.11 >=3:1 empty vs filled) */
-  .bs-vmeter-track {
+  .bs-hmeter-track {
     display: grid;
     grid-template-columns: repeat(4, minmax(0, 1fr));
-    gap: 6px;
-    height: 48px;
-    padding: 5px;
-    border: var(--card-border);
-    border-radius: 18px;
+    gap: 3px;
+    height: 12px;
+    width: 100%;
+    padding: 1.5px;
+    border: 2px solid var(--color-border-ink);
+    border-radius: var(--primitive-radius-pill);
     background: var(--color-bg-canvas);
   }
 
-  .bs-vbar-slot {
+  .bs-hmeter-track[data-error='true'] {
+    border-style: dashed;
+    background: var(--color-bg-canvas);
+  }
+
+  .bs-hmeter-slot {
     position: relative;
-    display: flex;
-    align-items: flex-end;
     height: 100%;
     overflow: hidden;
-    border-radius: var(--primitive-radius-pill);
-    background: var(--color-bg-canvas);
-    border: 2px dashed var(--color-ink-muted);
-  }
-
-  .bs-vbar-slot[data-filled='true'] {
-    border: var(--card-border);
-  }
-
-  .bs-vbar-fill {
-    position: relative;
-    display: block;
-    width: 100%;
-    transition: height var(--primitive-duration-base) var(--primitive-ease-spring);
-  }
-
-  .bs-vbar-fill[data-partial='true'] {
-    border-top: 2px solid var(--color-border-ink);
-  }
-
-  .bs-vbar-fill::after {
-    content: '';
-    position: absolute;
-    top: 3px;
-    bottom: 4px;
-    left: 24%;
-    width: 22%;
-    border-radius: var(--primitive-radius-pill);
-    background: var(--color-bg-canvas);
-    opacity: 0.55;
-  }
-
-  /* Compact inline horizontal SegmentedMeter (Albums & Booth header) */
-  .bs-quota-bar {
-    position: relative;
-    overflow: hidden;
-    border: 1.5px dashed var(--color-ink-muted);
+    border: 1.5px solid rgba(196, 54, 112, 0.32);
     border-radius: var(--primitive-radius-pill);
     background: var(--color-bg-canvas);
   }
 
-  .bs-quota-bar[data-filled='true'] {
-    border: 2px solid var(--color-border-ink);
+  .bs-hmeter-slot[data-filled='true'] {
+    border-color: var(--color-border-ink);
   }
 
-  .bs-quota-fill {
-    position: relative;
+  .bs-hmeter-fill {
     display: block;
     height: 100%;
     border-radius: var(--primitive-radius-pill);
     transition: width var(--primitive-duration-base) var(--primitive-ease-spring);
   }
 
-  .bs-quota-fill[data-partial='true'] {
-    box-shadow: 0 0 0 1.5px var(--color-border-ink);
+  .bs-hmeter-fill[data-warning='true'] {
+    background-image: repeating-linear-gradient(
+      45deg,
+      transparent,
+      transparent 4px,
+      rgba(107, 27, 61, 0.22) 4px,
+      rgba(107, 27, 61, 0.22) 6px
+    );
   }
 
-  .bs-quota-fill::after {
-    content: '';
-    position: absolute;
-    top: 1px;
-    left: 2px;
-    right: 2px;
-    height: 30%;
+  /* Compact inline horizontal meter (Albums & Booth header) */
+  .bs-quota-bar {
+    position: relative;
+    overflow: hidden;
     border-radius: var(--primitive-radius-pill);
     background: var(--color-bg-canvas);
-    opacity: 0.55;
   }
 
-  /* Wavy two-tone empty state card */
-  .bs-empty-card {
-    --empty-wave: var(--color-surface-blush);
-    position: relative;
-    isolation: isolate;
-    overflow: hidden;
-    border: var(--card-border);
-    border-radius: var(--card-radius);
-    background: var(--color-surface-card);
-  }
-
-  .bs-empty-card[data-wave='sunset'] {
-    --empty-wave: var(--color-surface-warm);
-  }
-
-  .bs-empty-card::before {
-    content: '';
-    position: absolute;
-    inset: auto 0 0 0;
-    z-index: -1;
-    height: 38%;
-    background: var(--empty-wave);
-    -webkit-mask: var(--bs-wave-mask) center top / 100% 100% no-repeat;
-    mask: var(--bs-wave-mask) center top / 100% 100% no-repeat;
+  .bs-quota-fill {
+    display: block;
+    height: 100%;
+    border-radius: var(--primitive-radius-pill);
+    transition: width var(--primitive-duration-base) var(--primitive-ease-spring);
   }
 
   /* ---------------------------------------------------------------------
-     Tethered popover shelf (preserves .gallery-popover-layer test hook)
-     --------------------------------------------------------------------- */
-
-  .blossom-shell .gallery-popover-notch {
-    border-top: var(--primitive-stroke-ink) solid var(--color-border-ink);
-    border-left: var(--primitive-stroke-ink) solid var(--color-border-ink);
-    background: var(--color-surface-warm);
-  }
-
-  .bs-shelf-card {
-    position: relative;
-    z-index: 1;
-    overflow: hidden;
-    border: var(--card-border);
-    border-radius: var(--card-radius);
-    background: var(--color-surface-blush);
-    color: var(--color-ink-body);
-  }
-
-  .bs-shelf-header {
-    display: flex;
-    align-items: center;
-    justify-content: space-between;
-    gap: 0.75rem;
-    border-bottom: var(--card-border);
-    background: var(--color-surface-warm);
-    padding: 0.625rem 1rem;
-  }
-
-  /* Striped card peeking footer strip (matches LandingPage StripedChecklist) */
-  .bs-striped-footer {
-    display: flex;
-    align-items: flex-end;
-    justify-content: center;
-    height: 30px;
-    background: var(--color-surface-blush);
-    padding-inline: 0.5rem;
-    pointer-events: none;
-  }
-
-  .bs-striped-footer svg {
-    width: auto;
-    height: 26px;
-  }
-
-  /* ---------------------------------------------------------------------
-     Sticker action buttons (always WCAG AA >=4.67:1 in default & hover)
+     Sticker Action Buttons (canonical tokens, zero #9B2656)
      --------------------------------------------------------------------- */
 
   .bs-action-btn {
@@ -642,46 +493,49 @@
     gap: 0.375rem;
     min-width: 44px;
     min-height: 44px;
-    padding: 0 0.75rem;
+    padding: 0 0.875rem;
     border: var(--card-border);
-    border-radius: var(--primitive-radius-md);
+    border-radius: 14px;
     background: var(--color-bg-canvas);
     color: var(--color-ink-body);
-    font-size: 0.8125rem;
-    font-weight: 700;
+    font-size: 0.875rem;
+    font-weight: 800;
     line-height: 1.1;
     white-space: nowrap;
     cursor: pointer;
+    -webkit-tap-highlight-color: transparent;
   }
 
   .bs-action-btn[data-active='true'] {
     background: var(--color-accent-primary);
     color: var(--color-ink-body);
-    box-shadow: inset 0 0 0 2.5px var(--color-bg-canvas);
+    box-shadow: inset 0 0 0 2px var(--color-bg-canvas), var(--bs-shadow-card);
   }
 
   .bs-action-btn[data-kind='select'][data-active='true'] {
     background: var(--color-surface-warm);
     color: var(--color-ink-body);
-    box-shadow: inset 0 0 0 2.5px var(--color-bg-canvas);
+    box-shadow: inset 0 0 0 2px var(--color-bg-canvas), var(--bs-shadow-card);
   }
 
   .bs-action-btn[data-kind='upload'] {
     border-radius: var(--primitive-radius-pill);
     background: var(--color-ink-primary);
     color: var(--color-ink-inverse);
-    padding: 0 1rem;
+    box-shadow: var(--bs-shadow-primary);
+    padding: 0 1.125rem;
   }
 
   .bs-action-btn[data-kind='upload'][data-active='true'] {
-    background: var(--color-ink-strong);
+    background: var(--color-ink-body);
+    border-color: var(--color-ink-body);
     color: var(--color-ink-inverse);
-    box-shadow: none;
+    box-shadow: 0 0 0 transparent;
   }
 
   @media (hover: hover) {
     .bs-action-btn:hover:not(:disabled) {
-      background: var(--color-surface-blossom);
+      background: var(--color-surface-blush);
       color: var(--color-ink-body);
     }
 
@@ -696,29 +550,31 @@
     }
 
     .bs-action-btn[data-kind='upload']:hover:not(:disabled) {
-      background: var(--color-ink-strong);
+      background: var(--color-ink-body);
+      border-color: var(--color-ink-body);
       color: var(--color-ink-inverse);
+      box-shadow: var(--bs-shadow-primary-hover);
     }
   }
 
   /* ---------------------------------------------------------------------
-     Sticker form controls (placeholder #9B2656 = 6.86:1 on #FBF4EB)
+     Sticker Form Controls (preserved for PhotoLightbox.jsx; zero #9B2656)
      --------------------------------------------------------------------- */
 
   .bs-input {
     min-height: 44px;
     border: var(--card-border);
-    border-radius: var(--primitive-radius-md);
+    border-radius: 12px;
     background: var(--color-bg-canvas);
     color: var(--color-ink-body);
-    font-weight: 600;
+    font-weight: 700;
     transition:
-      background-color var(--primitive-duration-fast) ease,
-      border-color var(--primitive-duration-fast) ease;
+      background-color 120ms ease,
+      border-color 120ms ease;
   }
 
   .bs-input::placeholder {
-    color: var(--color-ink-strong);
+    color: var(--color-ink-muted);
     opacity: 1;
   }
 
@@ -728,71 +584,318 @@
   }
 
   /* ---------------------------------------------------------------------
-     Sticker Photo Card + checkbox wiggle + pagination dots
+     Tethered Popover Shelf (#gallery-shelf-panel — elevated 0 4px 0)
      --------------------------------------------------------------------- */
 
-  .bs-photo-card {
-    border: var(--card-border);
-    border-radius: var(--card-radius);
-    background: var(--color-surface-card);
-    color: var(--color-ink-body);
-    transition:
-      transform var(--primitive-duration-fast) var(--primitive-ease-spring),
-      background-color var(--primitive-duration-fast) ease;
-  }
-
-  .bs-photo-card[data-selected='true'] {
+  .blossom-shell .gallery-popover-notch {
+    border-top: var(--primitive-stroke-ink) solid var(--color-border-ink);
+    border-left: var(--primitive-stroke-ink) solid var(--color-border-ink);
     background: var(--color-surface-warm);
   }
 
-  .bs-photo-card:active {
-    transform: scale(0.98);
+  .bs-shelf-card {
+    position: relative;
+    z-index: 1;
+    overflow: hidden;
+    border: var(--card-border);
+    border-radius: 20px;
+    background: var(--color-surface-blush);
+    color: var(--color-ink-body);
+    box-shadow:
+      var(--bs-shadow-popover),
+      0 0 0 3px var(--color-bg-canvas);
   }
 
-  @media (hover: hover) {
+  .bs-shelf-header {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 0.75rem;
+    border-bottom: var(--card-border);
+    background: var(--color-surface-warm);
+    padding: 0.5rem 0.875rem;
+  }
+
+  /* Striped card peeking footer strip (preserved for PhotoLightbox.jsx) */
+  .bs-striped-footer {
+    display: flex;
+    align-items: flex-end;
+    justify-content: center;
+    height: 32px;
+    background: var(--color-surface-blush);
+    padding-inline: 0.5rem;
+    pointer-events: none;
+  }
+
+  .bs-striped-footer svg {
+    width: auto;
+    height: 28px;
+  }
+
+  /* ---------------------------------------------------------------------
+     Photo Contact Sheet & Framed Matte Print Cards (#1E1E20 neutral matte)
+     --------------------------------------------------------------------- */
+
+  .bs-photo-grid {
+    display: grid;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: 10px;
+  }
+
+  .bs-photo-card {
+    position: relative;
+    display: flex;
+    flex-direction: column;
+    min-width: 0;
+    border: var(--card-border);
+    border-radius: 14px;
+    background: var(--color-photo-matte);
+    padding: 4px;
+    color: var(--color-ink-body);
+    box-shadow: var(--bs-shadow-card);
+    cursor: pointer;
+    -webkit-tap-highlight-color: transparent;
+    transition:
+      transform 140ms ease,
+      box-shadow 140ms ease,
+      border-color 140ms ease;
+  }
+
+  .bs-photo-stage {
+    position: relative;
+    aspect-ratio: 1 / 1;
+    width: 100%;
+    overflow: hidden;
+    border-radius: 8px;
+    background: var(--color-photo-matte);
+  }
+
+  .bs-photo-card[data-selected='true'] {
+    border-color: var(--color-ink-primary);
+    box-shadow:
+      0 0 0 3px var(--color-ink-primary),
+      0 4px 0 var(--color-ink-body);
+  }
+
+  .bs-photo-card:active {
+    transform: translateY(2px);
+    box-shadow: 0 0 0 transparent;
+  }
+
+  .bs-photo-card[data-selected='true']:active {
+    box-shadow: 0 0 0 3px var(--color-ink-primary);
+  }
+
+  @media (hover: hover) and (pointer: fine) {
     .bs-photo-card:hover {
       transform: translateY(-2px);
-      background: var(--color-surface-blush);
+      box-shadow: 0 4px 0 var(--color-border-ink);
     }
 
     .bs-photo-card[data-selected='true']:hover {
-      background: var(--color-accent-warm-hover);
+      transform: translateY(-2px);
+      box-shadow:
+        0 0 0 3px var(--color-ink-primary),
+        0 5px 0 var(--color-ink-body);
     }
 
     .bs-photo-card:active {
-      transform: scale(0.98);
+      transform: translateY(2px);
+      box-shadow: 0 0 0 transparent;
     }
+  }
+
+  /* Metadata caption bar: visually hidden on touch / <640px, revealed on desktop hover/focus */
+  .bs-photo-meta {
+    position: absolute;
+    width: 1px;
+    height: 1px;
+    padding: 0;
+    margin: -1px;
+    overflow: hidden;
+    clip-path: inset(50%);
+    white-space: nowrap;
+    border: 0;
+  }
+
+  @media (min-width: 640px) and (hover: hover) and (pointer: fine) {
+    .bs-photo-meta {
+      position: absolute;
+      inset-inline: 0;
+      bottom: 0;
+      z-index: 2;
+      display: flex;
+      width: auto;
+      height: auto;
+      margin: 0;
+      align-items: center;
+      justify-content: space-between;
+      gap: 8px;
+      overflow: hidden;
+      border-top: 2px solid var(--color-border-ink);
+      background: var(--color-bg-canvas);
+      padding: 6px 9px;
+      font-size: 0.75rem;
+      line-height: 1.2;
+      color: var(--color-ink-body);
+      opacity: 0;
+      clip-path: inset(100% 0 0 0);
+      transform: translateY(6px);
+      pointer-events: none;
+      transition:
+        opacity 140ms ease,
+        transform 140ms ease,
+        clip-path 140ms ease;
+    }
+
+    .bs-photo-card:hover .bs-photo-meta,
+    .bs-photo-card:focus-visible .bs-photo-meta {
+      opacity: 1;
+      clip-path: inset(0 0 0 0);
+      transform: translateY(0);
+    }
+  }
+
+  .bs-photo-skeleton {
+    border: var(--card-border);
+    border-radius: 14px;
+    background: var(--color-bg-canvas);
+    padding: 4px;
+    box-shadow: var(--bs-shadow-card);
+  }
+
+  .bs-photo-skeleton-inner {
+    aspect-ratio: 1 / 1;
+    width: 100%;
+    border-radius: 8px;
+    background: var(--color-surface-blush);
   }
 
   .bs-check-wiggle {
     animation: bs-check-pop 320ms var(--primitive-ease-spring) both;
   }
 
+  /* ---------------------------------------------------------------------
+     Empty State Stage (centered, crisp, keeps scenic footer below fold)
+     --------------------------------------------------------------------- */
+
+  .bs-empty-stage {
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    justify-content: center;
+    min-height: calc(100dvh - 180px);
+    padding: 16px 0 36px;
+  }
+
+  .bs-empty-card {
+    --empty-wave: var(--color-surface-blush);
+    position: relative;
+    isolation: isolate;
+    overflow: hidden;
+    width: 100%;
+    max-width: 520px;
+    border: var(--card-border);
+    border-radius: 24px;
+    background: var(--color-surface-card);
+    box-shadow: var(--bs-shadow-card);
+  }
+
+  .bs-empty-card[data-wave='sunset'] {
+    --empty-wave: var(--color-surface-warm);
+  }
+
+  .bs-empty-card::before {
+    content: '';
+    position: absolute;
+    inset: auto 0 0 0;
+    z-index: -1;
+    height: 36%;
+    background: var(--empty-wave);
+    -webkit-mask: var(--bs-wave-mask) center top / 100% 100% no-repeat;
+    mask: var(--bs-wave-mask) center top / 100% 100% no-repeat;
+  }
+
+  /* ---------------------------------------------------------------------
+     Batch Selection Bar (Flush mobile tray + sticky elevated desktop bar)
+     --------------------------------------------------------------------- */
+
+  .bs-batch-bar {
+    position: fixed;
+    right: 0;
+    bottom: 0;
+    left: 0;
+    z-index: 32;
+    margin: 0 !important;
+    max-height: 46dvh;
+    overflow-y: auto;
+    border-top: var(--card-border);
+    background: var(--color-surface-blush);
+    color: var(--color-ink-body);
+    padding-bottom: max(6px, env(safe-area-inset-bottom));
+    font-size: 0.75rem;
+  }
+
+  .bs-batch-bar-head {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    justify-content: space-between;
+    gap: 6px;
+    border-bottom: var(--card-border);
+    background: var(--color-surface-warm);
+    padding: 6px 12px;
+  }
+
+  .bs-batch-bar-body {
+    display: flex;
+    flex-direction: column;
+    gap: 6px;
+    padding: 8px 12px 0;
+  }
+
+  /* ---------------------------------------------------------------------
+     Floating Action / Undo Toast
+     --------------------------------------------------------------------- */
+
+  .bs-toast-fixed {
+    position: fixed;
+    right: 12px;
+    bottom: calc(74px + env(safe-area-inset-bottom));
+    left: 12px;
+    z-index: 40;
+    box-shadow: var(--bs-shadow-popover);
+  }
+
+  .bs-toast-fixed[data-above-batch='true'] {
+    bottom: calc(var(--batch-bar-height, 13rem) + 10px);
+  }
+
+  /* ---------------------------------------------------------------------
+     Pagination Bar & Grounded Scenic Footer (Capybara continuity)
+     --------------------------------------------------------------------- */
+
   .bs-page-dot {
     display: inline-block;
     width: 10px;
     height: 10px;
-    border: var(--card-border);
+    border: 2px solid var(--color-border-ink);
     border-radius: var(--primitive-radius-pill);
-    background: var(--color-surface-warm);
+    background: var(--color-bg-canvas);
   }
 
   .bs-page-dot[data-active='true'] {
     background: var(--color-ink-primary);
   }
 
-  /* ---------------------------------------------------------------------
-     Grounded scenic footer (matches LandingPage.jsx storybook world)
-     --------------------------------------------------------------------- */
-
   .bs-footer {
     margin-top: auto;
-    padding-top: 2.25rem;
+    padding-top: 2.5rem;
   }
 
   .bs-footer-scene {
     position: relative;
-    height: 112px;
+    height: 122px;
     overflow: hidden;
     pointer-events: none;
   }
@@ -800,52 +903,108 @@
   .bs-footer-trees {
     position: absolute;
     bottom: 0;
-    left: -20px;
-    height: 106px;
+    left: 6px;
+    height: 112px;
+    width: auto;
   }
 
   .bs-footer-cloud {
     position: absolute;
-    width: 54px;
+    width: 52px;
     animation: bs-drift 7s ease-in-out infinite alternate;
   }
 
   .bs-footer-cloud-a {
-    top: 20px;
-    left: 44%;
+    top: 14px;
+    left: 42%;
   }
 
   .bs-footer-cloud-b {
-    top: 6px;
-    right: 16%;
-    width: 44px;
+    display: none;
+    top: 8px;
+    right: 18%;
+    width: 42px;
     animation-delay: -3.2s;
   }
 
   .bs-footer-buds {
     position: absolute;
     bottom: 0;
-    left: 52%;
-    width: 50px;
+    left: 50%;
+    width: 46px;
   }
 
-  .bs-footer-bunny {
+  .bs-footer-mascot {
     position: absolute;
-    right: 5%;
+    right: 4%;
     bottom: 0;
-    height: 98px;
+    height: 108px;
+    width: auto;
   }
 
   .bs-footer-ground {
     border-top: var(--card-border);
     background: var(--color-bg-rail);
-    padding: 0.625rem 1rem max(0.75rem, env(safe-area-inset-bottom));
+    padding: 0.625rem 1rem calc(4.75rem + env(safe-area-inset-bottom));
     color: var(--color-ink-body);
   }
 
   /* ---------------------------------------------------------------------
-     Responsive rail & scale
+     Responsive Breakpoints
      --------------------------------------------------------------------- */
+
+  @media (max-width: 389.98px) {
+    .bs-photo-grid {
+      gap: 8px;
+    }
+
+    .bs-main {
+      padding: 10px 12px 18px;
+      gap: 10px;
+    }
+
+    .bs-header-inner {
+      padding: 4px 12px;
+    }
+  }
+
+  /* Small mobile (<360px): icon-only Select & Filter (44x44) + labeled Upload */
+  @media (max-width: 359.98px) {
+    .bs-action-label-collapsible {
+      position: absolute;
+      width: 1px;
+      height: 1px;
+      padding: 0;
+      margin: -1px;
+      overflow: hidden;
+      clip-path: inset(50%);
+      white-space: nowrap;
+      border: 0;
+    }
+
+    .bs-action-btn:not([data-kind='upload']) {
+      padding: 0;
+      width: 44px;
+    }
+
+    .bs-action-btn[data-kind='upload'] {
+      flex: 1 1 auto;
+    }
+
+    .bs-footer-cloud-b {
+      display: none;
+    }
+
+    .bs-footer-trees {
+      left: 4px;
+      height: 100px;
+    }
+
+    .bs-footer-mascot {
+      right: 2%;
+      height: 98px;
+    }
+  }
 
   @media (max-width: 479.98px) {
     .bs-footer-buds {
@@ -853,57 +1012,151 @@
     }
   }
 
-  @media (max-width: 399.98px) {
-    .bs-ribbon-actions {
-      gap: 0.375rem;
+  /* Tablet (640px - 1023px): Sticky horizontal segmented strip below Sunset header */
+  @media (min-width: 640px) {
+    .bs-header-inner {
+      min-height: 56px;
+      padding: 6px 20px;
     }
 
-    .bs-action-btn {
-      padding: 0 0.5rem;
-      font-size: 0.75rem;
-      gap: 0.25rem;
+    .bs-brand-icon {
+      width: 28px;
+      height: 28px;
     }
 
-    .bs-action-btn[data-kind='upload'] {
-      padding: 0 0.65rem;
-    }
-  }
-
-  @media (max-width: 359.98px) {
-    .blossom-shell {
-      --rail-width: 68px;
-      --icon-tile-size: 46px;
+    .bs-brand-title {
+      font-size: 1.375rem;
     }
 
-    .bs-rail-tile-icon {
-      width: 22px;
-      height: 22px;
+    .bs-rail,
+    .bs-rail[data-hidden-mobile='true'] {
+      display: block;
+      position: sticky;
+      top: var(--app-top-bar-height, 56px);
+      right: auto;
+      bottom: auto;
+      left: auto;
+      z-index: 22;
+      border-top: 0;
+      border-bottom: var(--card-border);
+      background: var(--color-bg-canvas);
+      padding: 4px 20px;
+    }
+
+    .bs-rail-tabs {
+      max-width: var(--planner-max-width);
+      margin-inline: auto;
+      gap: 8px;
+    }
+
+    .bs-rail-tab {
+      flex-direction: row;
+      min-height: 44px;
+      gap: 8px;
+      padding: 4px 10px;
+      border-width: 2.5px;
+    }
+
+    .bs-rail-label {
+      font-size: 0.875rem;
+    }
+
+    .bs-canvas,
+    .bs-canvas[data-has-footer='false'][data-selection-open='false'] {
+      padding-bottom: 0;
+    }
+
+    .bs-footer-ground {
+      padding: 0.625rem 1rem 0.75rem;
     }
 
     .bs-footer-cloud-b {
-      display: none;
+      display: block;
+    }
+
+    .bs-main {
+      gap: 12px;
+      padding: 10px 20px 24px;
+    }
+
+    .bs-command-deck {
+      grid-template-columns: minmax(0, 1fr) auto;
+      grid-template-areas:
+        'title actions'
+        'quota quota';
+      align-items: center;
+      gap: 8px 12px;
+    }
+
+    .bs-deck-actions {
+      justify-content: flex-end;
+    }
+
+    .bs-photo-grid {
+      grid-template-columns: repeat(3, minmax(0, 1fr));
+      gap: 12px;
+    }
+
+    .bs-photo-card {
+      border-radius: 16px;
+      padding: 5px;
+    }
+
+    .bs-photo-stage {
+      border-radius: 9px;
+    }
+
+    .bs-photo-skeleton {
+      border-radius: 16px;
+      padding: 5px;
+    }
+
+    .bs-photo-skeleton-inner {
+      border-radius: 9px;
     }
   }
 
+  /* Tablet+ Batch Selection Bar (768px+): Sticky inline elevated card */
   @media (min-width: 768px) {
-    .blossom-shell {
-      --rail-width: var(--rail-width-tablet);
-      --icon-tile-size: 64px;
+    .bs-main-with-batch {
+      padding-bottom: 24px;
     }
 
-    .bs-rail {
-      gap: 1.75rem;
-      padding-top: 1.125rem;
+    .bs-batch-bar {
+      position: sticky;
+      top: calc(var(--app-header-height, 56px) + 8px);
+      right: auto;
+      bottom: auto;
+      left: auto;
+      z-index: 18;
+      max-height: none;
+      overflow: visible;
+      border: var(--card-border);
+      border-radius: 18px;
+      box-shadow: 0 3px 0 var(--color-border-ink);
+      padding: 10px 14px;
     }
 
-    .bs-rail-brand {
-      width: 54px;
-      height: 54px;
+    .bs-batch-bar-head {
+      border-bottom: 1.5px dashed rgba(196, 54, 112, 0.45);
+      background: transparent;
+      padding: 0 0 8px;
     }
 
-    .bs-rail-tile-icon {
-      width: 32px;
-      height: 32px;
+    .bs-batch-bar-body {
+      flex-direction: row;
+      flex-wrap: wrap;
+      align-items: center;
+      gap: 10px;
+      padding: 8px 0 0;
+    }
+
+    .bs-toast-fixed,
+    .bs-toast-fixed[data-above-batch='true'] {
+      right: 24px;
+      bottom: 20px;
+      left: auto;
+      width: min(32rem, calc(100vw - var(--rail-width) - 48px));
     }
 
     .bs-footer-scene {
@@ -911,16 +1164,136 @@
     }
 
     .bs-footer-trees {
+      left: 16px;
       height: 138px;
     }
 
-    .bs-footer-bunny {
-      right: 8%;
-      height: 128px;
+    .bs-footer-mascot {
+      right: 6%;
+      height: 132px;
     }
 
     .bs-footer-cloud {
-      width: 64px;
+      width: 62px;
+    }
+  }
+
+  /* Desktop (>=1024px): Full-height Sunset Left Binder Rail (196px) + single-row Command Deck */
+  @media (min-width: 1024px) {
+    .blossom-shell {
+      --rail-width: 196px;
+    }
+
+    .bs-header-inner {
+      padding: 6px 24px;
+    }
+
+    .bs-workspace {
+      flex-direction: row;
+      align-items: stretch;
+    }
+
+    .bs-rail,
+    .bs-rail[data-hidden-mobile='true'] {
+      position: static;
+      top: auto;
+      display: block;
+      flex: 0 0 var(--rail-width);
+      width: var(--rail-width);
+      align-self: stretch;
+      border-right: var(--card-border);
+      border-bottom: 0;
+      background: var(--color-bg-rail);
+      padding: 0;
+    }
+
+    .bs-rail-sticky {
+      position: sticky;
+      top: var(--app-top-bar-height, 56px);
+      max-height: calc(100dvh - var(--app-top-bar-height, 56px));
+      overflow-y: auto;
+      scrollbar-width: none;
+      padding: 16px 12px 24px;
+    }
+
+    .bs-rail-sticky::-webkit-scrollbar {
+      display: none;
+    }
+
+    .bs-rail-tabs {
+      display: flex;
+      flex-direction: column;
+      max-width: none;
+      margin-inline: 0;
+      gap: 8px;
+    }
+
+    .bs-rail-tab {
+      width: 100%;
+      min-height: 48px;
+      justify-content: flex-start;
+      gap: 10px;
+      padding: 6px 10px;
+      border-radius: 14px;
+    }
+
+    .bs-rail-icon-badge {
+      width: 32px;
+      height: 32px;
+      border-radius: 10px;
+    }
+
+    .bs-rail-tile-icon {
+      width: 20px;
+      height: 20px;
+    }
+
+    .bs-rail-label {
+      font-size: 0.9375rem;
+      text-align: left;
+    }
+
+    .bs-main {
+      gap: 16px;
+      padding: 16px 28px 28px;
+    }
+
+    .bs-command-deck {
+      grid-template-columns: minmax(0, 1fr) auto auto;
+      grid-template-areas: 'title quota actions';
+      align-items: center;
+      gap: 12px;
+    }
+
+    .bs-deck-quota {
+      width: 276px;
+    }
+
+    .bs-meter-card {
+      width: 276px;
+      flex-shrink: 0;
+    }
+
+    .bs-photo-grid {
+      grid-template-columns: repeat(4, minmax(0, 1fr));
+      gap: 14px;
+    }
+
+    .bs-empty-stage {
+      min-height: calc(100dvh - 140px);
+    }
+  }
+
+  @media (min-width: 1200px) {
+    .bs-deck-quota,
+    .bs-meter-card {
+      width: 296px;
+    }
+  }
+
+  @media (min-width: 1280px) {
+    .bs-photo-grid {
+      gap: 16px;
     }
   }
 }
@@ -940,12 +1313,13 @@
 @media (prefers-reduced-motion: reduce) {
   .blossom-shell .bs-press,
   .blossom-shell .bs-press-pill,
-  .blossom-shell .bs-rail-tile,
+  .blossom-shell .bs-btn-primary-shadow,
+  .blossom-shell .bs-rail-tab,
   .blossom-shell .bs-photo-card,
+  .blossom-shell .bs-photo-meta,
   .blossom-shell .bs-quota-fill,
-  .blossom-shell .bs-vbar-fill,
+  .blossom-shell .bs-hmeter-fill,
   .blossom-shell .bs-check-wiggle,
-  .blossom-shell .bs-ribbon-petals,
   .blossom-shell .bs-footer-cloud {
     animation: none !important;
     transition: none !important;
@@ -954,9 +1328,13 @@
 
   .bs-photo-card:hover,
   .bs-photo-card:active,
-  .bs-rail-tab:active .bs-rail-tile,
+  .bs-rail-tab:active,
+  .bs-press:hover,
   .bs-press:active,
-  .bs-press-pill:active {
+  .bs-press-pill:hover,
+  .bs-press-pill:active,
+  .bs-btn-primary-shadow:hover,
+  .bs-btn-primary-shadow:active {
     transform: none !important;
   }
 }

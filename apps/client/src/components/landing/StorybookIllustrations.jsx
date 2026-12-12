@@ -469,6 +469,189 @@ export function CapybaraMascot({ className }) {
   );
 }
 
+export function MeterCapybaraCamera({ className }) {
+  return (
+    <Svg viewBox="0 0 116 104" className={className}>
+      {/* playful camera flash sparkle */}
+      <path
+        d="M12 36 L16 40 M7 49 H13 M13 61 L18 57"
+        fill="none"
+        {...INK}
+      />
+      <path
+        d="M23 41 L25 46 L30 48 L25 50 L23 55 L21 50 L16 48 L21 46 Z"
+        fill={C.pink}
+        {...INK}
+      />
+      {/* plump seated capybara body (tailless rounded pear loaf) */}
+      <path
+        d="M32 102 C25 82 32 60 58 60 C84 60 91 82 84 102 Z"
+        fill={C.sunset}
+        {...INK}
+      />
+      <path
+        d="M46 102 C44 88 49 80 58 80 C67 80 72 88 70 102 Z"
+        fill={C.canvas}
+      />
+      {/* tiny rounded side-set capybara ears */}
+      <ellipse cx="36" cy="28" rx="6" ry="7.2" transform="rotate(-18 36 28)" fill={C.sunset} {...INK} />
+      <ellipse cx="36.5" cy="28.5" rx="2.6" ry="3.6" transform="rotate(-18 36.5 28.5)" fill={C.blush} />
+      <ellipse cx="80" cy="28" rx="6" ry="7.2" transform="rotate(18 80 28)" fill={C.sunset} {...INK} />
+      <ellipse cx="79.5" cy="28.5" rx="2.6" ry="3.6" transform="rotate(18 79.5 28.5)" fill={C.blush} />
+      {/* iconic blocky rounded-rect capybara head */}
+      <path
+        d="M35 30 C35 20 44 17 58 17 C72 17 81 20 81 30 C83 41 81 55 71 58 C65 60 51 60 45 58 C35 55 33 41 35 30 Z"
+        fill={C.sunset}
+        {...INK}
+      />
+      {/* balanced little blossom-yuzu on flat crown */}
+      <path d="M58 6.5 C61 2 67 3 65 7 C63.5 9 60 8.5 58 6.5 Z" fill={C.blush} {...INK} />
+      <circle cx="58" cy="12" r="5.8" fill={C.pink} {...INK} />
+      <circle cx="56" cy="10.4" r="1.3" fill={C.canvas} />
+      {/* calm chill capybara eyes */}
+      <path d="M43 35.5 Q47 37.8 51 35.5" fill="none" {...INK} />
+      <path d="M65 35.5 Q69 37.8 73 35.5" fill="none" {...INK} />
+      <Cheeks lx={41} rx={75} y={42.5} rxs={3.6} rys={2.2} />
+      {/* classic capybara nose & calm smile */}
+      <path
+        d="M55 42 C55 40.3 61 40.3 61 42 C61 43.4 59.4 44.6 58 44.6 C56.6 44.6 55 43.4 55 42 Z"
+        fill={C.rose}
+      />
+      <path d="M58 44.6 V48.2 M54.5 49.5 Q58 51.6 61.5 49.5" fill="none" {...INK} />
+      {/* kawaii camera held in front taking a picture */}
+      <path d="M49 62 L51.5 57.5 H64.5 L67 62" fill={C.sunset} {...INK} />
+      <rect x="37" y="62" width="42" height="26" rx="7" fill={C.canvas} {...INK} />
+      <rect x="38.2" y="72" width="39.6" height="6" fill={C.pink} />
+      <circle cx="58" cy="75" r="8.5" fill={C.blush} {...INK} />
+      <circle cx="58" cy="75" r="4.2" fill={C.rose} />
+      <circle cx="56.4" cy="73.2" r="1.4" fill={C.canvas} />
+      <circle cx="71.5" cy="67.5" r="2" fill={C.sunset} {...INK} />
+      {/* paws gripping camera sides */}
+      <ellipse cx="36.5" cy="76" rx="5.2" ry="4" fill={C.canvas} {...INK} />
+      <ellipse cx="79.5" cy="76" rx="5.2" ry="4" fill={C.canvas} {...INK} />
+      {/* seated little paws resting flush on quota bar */}
+      <ellipse cx="42" cy="101.5" rx="6.5" ry="3.2" fill={C.canvas} {...INK} />
+      <ellipse cx="74" cy="101.5" rx="6.5" ry="3.2" fill={C.canvas} {...INK} />
+    </Svg>
+  );
+}
+
+export function PeekingCapybaraCritters({ className }) {
+  return (
+    <Svg viewBox="0 0 144 38" className={className}>
+      {/* toadstool (preserved stationery accent) */}
+      <path d="M22 38 V28 H32 V38" fill={C.canvas} {...INK} />
+      <path d="M12 29 Q12 15 27 15 Q42 15 42 29 Z" fill={C.pink} {...INK} />
+      <circle cx="22" cy="22" r="2.2" fill={C.canvas} />
+      <circle cx="32" cy="20" r="1.8" fill={C.canvas} />
+      {/* tiny bud */}
+      <path d="M50 38 V30" fill="none" {...INK} />
+      <ellipse cx="50" cy="27" rx="4" ry="5" fill={C.sunset} {...INK} />
+      {/* peeking capybara: tiny rounded side ears + blocky flat-topped head + balanced fruit */}
+      <ellipse cx="88" cy="23.5" rx="4.8" ry="5.5" transform="rotate(-16 88 23.5)" fill={C.sunset} {...INK} />
+      <ellipse cx="130" cy="23.5" rx="4.8" ry="5.5" transform="rotate(16 130 23.5)" fill={C.sunset} {...INK} />
+      <path
+        d="M88 38 C87 24 93 16.5 109 16.5 C125 16.5 131 24 130 38"
+        fill={C.sunset}
+        {...INK}
+      />
+      <ellipse cx="88.5" cy="24" rx="2" ry="2.6" transform="rotate(-16 88.5 24)" fill={C.blush} />
+      <ellipse cx="129.5" cy="24" rx="2" ry="2.6" transform="rotate(16 129.5 24)" fill={C.blush} />
+      {/* balanced pink blossom-yuzu on flat crown */}
+      <path d="M109 5.5 C112 1.8 117 2.5 115.5 6 C114 7.8 111 7.4 109 5.5 Z" fill={C.blush} {...INK} />
+      <circle cx="109" cy="11.5" r="5.2" fill={C.pink} {...INK} />
+      <circle cx="107.2" cy="10" r="1.2" fill={C.canvas} />
+      {/* zen peeking eyes, cheeks & nose */}
+      <path d="M96.5 29 Q100 30.8 103.5 29" fill="none" {...INK} />
+      <path d="M114.5 29 Q118 30.8 121.5 29" fill="none" {...INK} />
+      <Cheeks lx={95} rx={123} y={34} rxs={2.8} rys={1.7} />
+      <path
+        d="M106.5 34 C106.5 32.7 111.5 32.7 111.5 34 C111.5 35.3 110 36.3 109 36.3 C108 36.3 106.5 35.3 106.5 34 Z"
+        fill={C.rose}
+      />
+    </Svg>
+  );
+}
+
+export function FooterCapybaraCameraScene({ className }) {
+  return (
+    <Svg viewBox="0 0 176 176" className={className}>
+      {/* tree stump (grounded seamlessly on footer horizon) */}
+      <path d="M44 176 V136 H134 V176" fill={C.sunsetDeep} {...INK} />
+      <path d="M66 154 V171 M112 150 V169" fill="none" {...INK} />
+      <ellipse cx="89" cy="136" rx="45" ry="11" fill={C.sunset} {...INK} />
+      <ellipse cx="89" cy="136" rx="24" ry="5.5" fill="none" {...INK} />
+
+      {/* camera flash starburst to the left (photographing the woodland trees!) */}
+      <path
+        d="M25 68 L28 75 L35 78 L28 81 L25 88 L22 81 L15 78 L22 75 Z"
+        fill={C.pink}
+        {...INK}
+      />
+      <path d="M13 98 L21 96 M31 59 L35 64 M34 100 L40 95" fill="none" {...INK} />
+
+      {/* plump capybara seated on stump, facing 3/4 left */}
+      <path
+        d="M58 134 C53 108 62 84 91 84 C118 84 128 108 122 134 Z"
+        fill={C.sunset}
+        {...INK}
+      />
+      {/* warm sunlit belly patch */}
+      <path
+        d="M68 134 C66 116 74 106 86 106 C97 106 103 116 101 134 Z"
+        fill={C.canvas}
+        opacity="0.88"
+      />
+      {/* tiny rounded far ear (clear of balanced fruit) */}
+      <ellipse cx="89" cy="48" rx="5.8" ry="7" transform="rotate(-12 89 48)" fill={C.sunset} {...INK} />
+      {/* iconic blocky flat-topped capybara head facing left */}
+      <path
+        d="M84 46 C71 45 58 47 51 53 C45 59 44 68 46 77 C48 86 58 90 75 90 C94 90 108 84 111 70 C113 55 102 47 84 46 Z"
+        fill={C.sunset}
+        {...INK}
+      />
+      {/* tiny rounded near ear */}
+      <ellipse cx="102" cy="52" rx="6.2" ry="7.5" transform="rotate(18 102 52)" fill={C.sunset} {...INK} />
+      <ellipse cx="102" cy="52.5" rx="2.7" ry="3.8" transform="rotate(18 102 52.5)" fill={C.blush} />
+      {/* balanced pink blossom-yuzu on flat crown */}
+      <path d="M72 30 C75.5 24 82.5 25 81 30.2 C79.5 32.8 75 32.2 72 30 Z" fill={C.blush} {...INK} />
+      <circle cx="71" cy="38" r="8" fill={C.pink} {...INK} />
+      <circle cx="68.2" cy="35.6" r="1.8" fill={C.canvas} />
+      {/* camera neck strap */}
+      <path d="M98 87 Q94 102 82 106" fill="none" {...INK} />
+      {/* chill photographer eyes */}
+      <path d="M58 63 Q62 65.5 66 63" fill="none" {...INK} />
+      <path d="M76 63.5 Q81 66.2 86 63.5" fill="none" {...INK} />
+      <ellipse cx="86" cy="73" rx="5.2" ry="3" fill={C.pink} />
+      {/* classic blocky capybara nose & calm smile */}
+      <path
+        d="M50 71 C50 69 56.5 69 56.5 71 C56.5 72.8 54.8 74.2 53.2 74.2 C51.6 74.2 50 72.8 50 71 Z"
+        fill={C.rose}
+      />
+      <path d="M53.2 74.2 V78.6 M49.5 80.2 Q53.2 82.6 57 80.2" fill="none" {...INK} />
+
+      {/* retro kawaii camera held cleanly below chin toward the left */}
+      <path d="M50 96 L52.5 91.5 H64.5 L67 96" fill={C.sunset} {...INK} />
+      <rect x="42" y="96" width="40" height="27" rx="7" fill={C.canvas} {...INK} />
+      <rect x="43.2" y="106" width="37.6" height="6.5" fill={C.pink} />
+      {/* lens pointing slightly left */}
+      <circle cx="56" cy="109.5" r="8.8" fill={C.blush} {...INK} />
+      <circle cx="55.5" cy="109.5" r="4.4" fill={C.rose} />
+      <circle cx="53.6" cy="107.5" r="1.5" fill={C.canvas} />
+      <circle cx="72" cy="101.5" r="2.2" fill={C.sunset} {...INK} />
+      {/* paws holding camera */}
+      <ellipse cx="44" cy="111" rx="5.5" ry="4.4" fill={C.canvas} {...INK} />
+      <ellipse cx="82" cy="111" rx="6" ry="4.8" fill={C.canvas} {...INK} />
+
+      {/* seated stubby paws resting on stump */}
+      <ellipse cx="70" cy="135" rx="9" ry="5.5" fill={C.canvas} {...INK} />
+      <ellipse cx="109" cy="135" rx="9" ry="5.5" fill={C.canvas} {...INK} />
+      <circle cx="70" cy="135" r="2.2" fill={C.pink} />
+      <circle cx="109" cy="135" r="2.2" fill={C.pink} />
+    </Svg>
+  );
+}
+
 export function NotebookSpreadSvg({ className }) {
   const ringYs = [74, 158, 242, 326];
   const ruleYs = [62, 102, 142, 182, 222, 262, 302, 342];

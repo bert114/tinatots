@@ -24,10 +24,10 @@ export function PhotoFilterBar({ filters, onChange, onClear }) {
     <div
       role="search"
       aria-label="Filter gallery photos"
-      className="space-y-3 rounded-[22px] border-[2.5px] border-[#C43670] bg-[#FBD9E5] p-3.5 text-[#6B1B3D]"
+      className="space-y-3.5 text-[#6B1B3D]"
     >
       {/* Tier 1: Keyword search + file attributes */}
-      <div className="space-y-2.5">
+      <div className="space-y-3">
         <div className="relative">
           <label htmlFor={searchId} className="sr-only">
             Search photos
@@ -49,7 +49,7 @@ export function PhotoFilterBar({ filters, onChange, onClear }) {
 
         <div className="grid grid-cols-1 gap-2.5 sm:grid-cols-3">
           <div className="space-y-1">
-            <label htmlFor={formatId} className="block text-xs font-bold text-[#6B1B3D]">
+            <label htmlFor={formatId} className="block text-xs font-extrabold text-[#6B1B3D]">
               format
             </label>
             <select
@@ -68,7 +68,7 @@ export function PhotoFilterBar({ filters, onChange, onClear }) {
           </div>
 
           <div className="space-y-1">
-            <label htmlFor={sizeId} className="block text-xs font-bold text-[#6B1B3D]">
+            <label htmlFor={sizeId} className="block text-xs font-extrabold text-[#6B1B3D]">
               size
             </label>
             <select
@@ -86,7 +86,7 @@ export function PhotoFilterBar({ filters, onChange, onClear }) {
           </div>
 
           <div className="space-y-1">
-            <label htmlFor={orientationId} className="block text-xs font-bold text-[#6B1B3D]">
+            <label htmlFor={orientationId} className="block text-xs font-extrabold text-[#6B1B3D]">
               orientation
             </label>
             <select
@@ -105,11 +105,11 @@ export function PhotoFilterBar({ filters, onChange, onClear }) {
         </div>
       </div>
 
-      {/* Tier 2: Date range band */}
-      <div className="space-y-2 rounded-[16px] border-[2.5px] border-[#C43670] bg-[#FBF4EB] p-3">
-        <div className="grid grid-cols-1 gap-2.5 sm:flex sm:flex-wrap sm:items-end">
-          <div className="flex min-w-0 flex-col gap-1">
-            <label htmlFor={dateModeId} className="shrink-0 text-xs font-bold text-[#6B1B3D]">
+      {/* Tier 2: Balanced 3-column date range (no nested bordered card) */}
+      <div className="space-y-2.5 border-t-[1.5px] border-dashed border-[#C43670]/45 pt-3">
+        <div className="grid grid-cols-1 gap-2.5 sm:grid-cols-3">
+          <div className="space-y-1">
+            <label htmlFor={dateModeId} className="block text-xs font-extrabold text-[#6B1B3D]">
               date by
             </label>
             <select
@@ -117,15 +117,15 @@ export function PhotoFilterBar({ filters, onChange, onClear }) {
               aria-label="Date filter mode"
               value={filters.dateMode}
               onChange={(event) => updateField('dateMode', event.target.value)}
-              className="bs-input w-full min-w-0 px-3 py-2 text-base sm:w-auto sm:text-xs"
+              className="bs-input w-full min-w-0 px-3 py-2 text-base sm:text-xs"
             >
               <option value="uploaded">Upload date</option>
               <option value="captured">Capture date</option>
             </select>
           </div>
 
-          <div className="flex min-w-0 flex-col gap-1">
-            <label htmlFor={fromId} className="shrink-0 text-xs font-bold text-[#6B1B3D]">
+          <div className="space-y-1">
+            <label htmlFor={fromId} className="block text-xs font-extrabold text-[#6B1B3D]">
               from
             </label>
             <input
@@ -135,12 +135,12 @@ export function PhotoFilterBar({ filters, onChange, onClear }) {
               value={filters.from}
               max={filters.to || undefined}
               onChange={(event) => updateField('from', event.target.value)}
-              className="bs-input w-full min-w-0 px-3 py-2 text-base tabular-nums sm:w-auto sm:text-xs"
+              className="bs-input w-full min-w-0 px-3 py-2 text-base tabular-nums sm:text-xs"
             />
           </div>
 
-          <div className="flex min-w-0 flex-col gap-1">
-            <label htmlFor={toId} className="shrink-0 text-xs font-bold text-[#6B1B3D]">
+          <div className="space-y-1">
+            <label htmlFor={toId} className="block text-xs font-extrabold text-[#6B1B3D]">
               to
             </label>
             <input
@@ -150,26 +150,28 @@ export function PhotoFilterBar({ filters, onChange, onClear }) {
               value={filters.to}
               min={filters.from || undefined}
               onChange={(event) => updateField('to', event.target.value)}
-              className="bs-input w-full min-w-0 px-3 py-2 text-base tabular-nums sm:w-auto sm:text-xs"
+              className="bs-input w-full min-w-0 px-3 py-2 text-base tabular-nums sm:text-xs"
             />
           </div>
+        </div>
 
-          {isFiltered ? (
+        {filters.dateMode === 'captured' && !filters.from && !filters.to ? (
+          <p className="text-xs font-bold text-[#6B1B3D]">
+            Pick a From or To date to filter by capture date.
+          </p>
+        ) : null}
+
+        {isFiltered ? (
+          <div className="flex justify-end pt-0.5">
             <button
               type="button"
               onClick={onClear}
-              className="bs-press-pill bs-focus inline-flex min-h-11 items-center justify-center gap-1.5 rounded-full border-[2.5px] border-[#C43670] bg-[#F3CC97] px-4 py-2 text-xs font-bold text-[#6B1B3D] hover:bg-[#E5B678] sm:ml-auto"
+              className="bs-press-pill bs-focus inline-flex min-h-11 items-center justify-center gap-1.5 rounded-full border-[2.5px] border-[#C43670] bg-[#F3CC97] px-4 py-2 text-xs font-extrabold text-[#6B1B3D] hover:bg-[#E5B678]"
             >
               <X className="h-3.5 w-3.5" aria-hidden="true" />
               <span>Clear Filters</span>
             </button>
-          ) : null}
-        </div>
-
-        {filters.dateMode === 'captured' && !filters.from && !filters.to ? (
-          <p className="text-xs font-semibold text-[#9B2656]">
-            Pick a From or To date to filter by capture date.
-          </p>
+          </div>
         ) : null}
       </div>
     </div>

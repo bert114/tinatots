@@ -97,3 +97,41 @@
 - Continuous flat-snouted capybara loaf silhouette reads immediately as a cute zen capybara at both desktop (`108px`) and mobile (`84px`) scales.
 - Back-set rounded ears sit cleanly behind the balanced pink blossom-yuzu topper with zero line crowding.
 - Paws and belly seat flush onto the notebook/squircle top `2.5px` `#C43670` border across all 4 viewports; shared `SquirrelMascot` export remains untouched; zero unrelated components modified.
+
+---
+
+## Targeted Hero Photography Replacement (`hero1` -> `hero2`)
+
+### Cycle 1 Inspection (`hero1-1280x800.png`, `hero1-768x1024.png`, `hero1-390x844.png`, `hero1-320x640.png`)
+- **Verified Passes:** All 5 EXIF-stripped custom hero photos load with `brokenImgs = []`, `overflowX = 0`, `heroVerticalDelta = 0px`, intact `CapybaraMascot`, and clean `WashiTapeSvg` / `SizeStampSvg` clearance.
+- **Findings for Cycle 2:**
+  1. `hero-strip-1.jpg` indoor exposure reads slightly dim against the bright stationery spread.
+  2. `hero-strip-3.jpg` showed subtle vertical seams where the portrait frame met its blurred side fill, with eyes sitting close to the top edge.
+  3. `hero-main.jpg` benefits from a gentle `+4%` brightness lift so the subject's face pops against the shaded palm under the arch.
+- **Refinements applied for Cycle 2:** Lifted `hero-strip-1.jpg` exposure (`+16%`) and `hero-main.jpg` (`+4%`), started `hero-strip-3.jpg` cleanly below the video-call PiP (`y=116`), and applied a 12% alpha edge feather so side transitions blend seamlessly.
+
+### Cycle 2 Final Inspection (`hero2-1280x800.png`, `hero2-768x1024.png`, `hero2-390x844.png`, `hero2-320x640.png`)
+- **Result: PASSED (2 / 2 cycles).**
+- `hero-main.jpg`, `hero-strip-1.jpg`, `hero-strip-2.jpg`, `hero-strip-3.jpg`, and `hero-strip-4.jpg` render crisply with balanced exposure, zero EXIF/GPS metadata, zero screenshot bezels or video-call PiP artifacts, and smooth feathered transitions on frame 3.
+- `CapybaraMascot`, `#1E1E20` mattes, `WashiTapeSvg`, `SizeStampSvg`, and all Feature/Quota/Footer sections remain intact (`brokenImgs = []`, `overflowX = 0`, `smallTargets = []`).
+
+---
+
+## Targeted Mascot Refinement — All Landing Cat & Bunny Mascots -> Capybaras + Camera (`mascots1` -> `mascots2`)
+
+### Cycle 1 Inspection (`mascots1-meter-closeup.png`, `mascots1-privacy-closeup.png`, `mascots1-footer-closeup.png`, `mascots1-1280x800-full.png`, `mascots1-390x844-full.png`)
+- **Findings:**
+  1. `MeterCapybaraCamera` hovered ~2px above the quota bar's top Raspberry Rose border and its top flash ray slightly touched the pink star.
+  2. `PeekingCapybaraCritters` dipped ~1.5px below the Privacy card's top border.
+  3. `FooterCapybaraCameraScene`'s camera viewfinder slightly kissed the capybara's chin and the far ear sat close to the balanced blossom-yuzu.
+- **Refinements applied for Cycle 2:**
+  1. Seated `MeterCapybaraCamera` flush onto the quota ruler with tucked front paws (`top: -8px` mobile / `-10px` desktop) and cleanly separated flash rays.
+  2. Raised `PeekingCapybaraCritters` by `2px` (`top: -36px`) and broadened the flat capybara crown so stems and chin sit flush on the top stroke.
+  3. Shifted `FooterCapybaraCameraScene`'s camera down `3px` for clear chin separation and shifted the far ear right by `5px` clear of the fruit.
+
+### Cycle 2 Final Inspection (`mascots2-meter-closeup.png`, `mascots2-privacy-closeup.png`, `mascots2-footer-closeup.png`, `mascots2-1280x800-full.png`, `mascots2-390x844-full.png`)
+- **Result: PASSED (2 / 2 cycles).**
+- `MeterCapybaraCamera` sits flush on the quota ruler with tucked front paws, crisp camera, and cleanly spaced flash rays.
+- `PeekingCapybaraCritters` seats flush along the Privacy card top border with zero interior overhang.
+- `FooterCapybaraCameraScene` frames the camera cleanly below the chin with clear separation between the far ear and the balanced blossom-yuzu fruit.
+- All shared exports (`SquirrelMascot`, `FoxMascot`, `PeekingChecklistCritters`, `ReadingBunnyScene`) remain untouched; `111/111` client tests, ESLint, and Vite build pass cleanly.

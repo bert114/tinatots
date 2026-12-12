@@ -94,7 +94,7 @@ There must be **exactly one** "start free" link. Duplicates could break a `getBy
 - The segment proportions are illustrative and show no numbers. The meter is `role="img"` with an aria-label listing what counts.
 - Beside the bar is a dashed-border chip: `400px thumbnails · never counted`.
 - Footnote: *"Overwriting an edit only adds the size difference."*
-- FoxMascot sits **fully visible** on the bar's right end. Nothing on the meter is clickable.
+- MeterCapybaraCamera (landing-only cute capybara holding a camera taking a photo) sits **fully visible** on the bar's right end. Nothing on the meter is clickable.
 
 **Privacy card, "private by default":** a stamped list. Use `<ul>` with Raspberry stamp-tick SVGs (CheckmarkSvg). Do **not** use checkbox inputs.
 - Clerk sign-in with SMS 2-step verification
@@ -103,7 +103,7 @@ There must be **exactly one** "start free" link. Duplicates could break a `getBy
 - Send with your device's share menu
 - Trash empties itself after 30 days
 
-PeekingChecklistCritters peek over the card's top edge.
+PeekingCapybaraCritters (toadstool, tiny bud, and peeking capybara with a balanced fruit) peek over the card's top edge.
 
 **Forbidden copy:** share links, link expiry, PINs, and any mention of AI.
 
@@ -158,14 +158,12 @@ PeekingChecklistCritters peek over the card's top edge.
 |---|---|
 | SpiralSun | Hero corner sticker, 56px |
 | FloatingPetalsTop | Above the hero spread |
-| FoxMascot | Right end of the quota meter, fully in frame |
-| PeekingChecklistCritters | Top edge of the privacy card |
 | VaultFrameIcon, AlbumFolderIcon, BoothCameraIcon | Card title icons, 32px. VaultFrameIcon also serves as the brand mark at 28px. |
 | CheckmarkSvg | Privacy stamp ticks |
 | TwinBudsSticker | Beside the closing CTA |
-| FooterTreesLeft, PuffyCloud, ReadingBunnyScene | Footer scene, grounded on the bar with the full canopy visible (no peeking treetops) |
+| FooterTreesLeft, PuffyCloud | Footer scene, grounded on the bar with the full canopy visible (no peeking treetops) |
 
-Not rendered on the landing page: TrashBinIcon, SquirrelMascot. Both stay exported and unchanged for shared authenticated views.
+Not rendered on the landing page: TrashBinIcon, SquirrelMascot, FoxMascot, PeekingChecklistCritters, ReadingBunnyScene. All stay exported and unchanged for shared authenticated views.
 
 **Landing-only SVGs:**
 - **Reuse** as card or chip icons: EditorDialIcon, TargetKbIcon, MemeStripIcon, LiveFilterSunIcon, ZipBoxIcon.
@@ -173,6 +171,9 @@ Not rendered on the landing page: TrashBinIcon, SquirrelMascot. Both stay export
 
 **New lightweight additions:**
 - `CapybaraMascot`: landing-only cute loafing capybara perched on the hero notebook's top-left edge (Sunset coat, blocky snout, tiny rounded ears, calm zen eyes, balanced pink blossom-yuzu fruit, 2.5px Raspberry Rose outline).
+- `MeterCapybaraCamera`: landing-only cute seated capybara perched on the right end of the 5 GB quota ruler, holding a kawaii camera taking a picture with a pink flash sparkle.
+- `PeekingCapybaraCritters`: landing-only toadstool, tiny bud, and peeking flat-topped capybara with balanced blossom-yuzu perched flush along the Privacy card top border.
+- `FooterCapybaraCameraScene`: landing-only cute capybara sitting on the woodland tree stump, holding a retro camera toward the trees with flash sparkles.
 - `NotebookSpread`: an SVG frame with pages, a spine and rings.
 - `WashiTape`: a zig-zag strip in Cherry Blossom or Sunset.
 - `SizeStamp`: a round stamp showing "≤ 100 KB".
@@ -180,7 +181,8 @@ Not rendered on the landing page: TrashBinIcon, SquirrelMascot. Both stay export
 - `QuotaRuler`: HTML or SVG.
 
 **Photos:**
-- Use 3–4 existing images from `apps/client/public/memes/`. I haven't checked the filenames, so the engineer should pick portraits that crop well to 3:4.
+- Hero desk spread uses custom EXIF-stripped local photos under `apps/client/public/landing/` (`hero-main.jpg` for the main framed print, `hero-strip-1.jpg`..`hero-strip-4.jpg` for the hero booth strip).
+- Feature Spread previews continue using existing images from `apps/client/public/memes/`.
 - No external images and no new packages.
 - Set explicit width and height on every image. Hero images use eager loading; everything below the fold uses `loading="lazy"`.
 - The compositions are decorative: wrap them in `aria-hidden` and give the images `alt=""`, since the copy already carries the meaning.

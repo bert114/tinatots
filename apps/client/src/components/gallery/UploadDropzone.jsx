@@ -1,7 +1,7 @@
 import { MAX_BATCH_FILES, MAX_UPLOAD_BYTES } from '@photostudio/shared';
 import { AlertCircle, CheckCircle2, FolderPlus, Loader2, RotateCw, Upload, X } from 'lucide-react';
 import { useEffect, useId, useRef, useState } from 'react';
-import { PeekingChecklistCritters } from '../landing/StorybookIllustrations';
+import { PeekingCapybaraCritters } from '../landing/StorybookIllustrations';
 import { usePhotoUploadQueue } from './use-photo-upload-queue';
 
 const MAX_UPLOAD_MB = Math.round(MAX_UPLOAD_BYTES / (1024 * 1024));
@@ -117,7 +117,7 @@ function UploadDropzoneView({
       {targetAlbum ? (
         <div
           role="note"
-          className="flex items-center gap-2 rounded-[16px] border-[2.5px] border-[#C43670] bg-[#F3CC97] px-3.5 py-2 text-xs font-bold text-[#6B1B3D]"
+          className="flex items-center gap-2 rounded-[14px] border-[2.5px] border-[#C43670] bg-[#F3CC97] px-3.5 py-2 text-xs font-bold text-[#6B1B3D]"
         >
           <FolderPlus className="h-4 w-4 shrink-0 text-[#C43670]" aria-hidden="true" />
           <span>{`Uploading into "${targetAlbum.title}"`}</span>
@@ -129,7 +129,7 @@ function UploadDropzoneView({
         onDragOver={handleDragOver}
         onDragLeave={handleDragLeave}
         onDrop={handleDrop}
-        className={`upload-dropzone-well flex flex-col items-center justify-between gap-4 rounded-[22px] border-[2.5px] border-[#C43670] p-5 transition-colors sm:flex-row ${
+        className={`upload-dropzone-well flex flex-col items-center justify-between gap-4 rounded-[16px] border-[2.5px] border-[#C43670] p-5 transition-colors sm:flex-row ${
           isDragging && !isUploading
             ? 'border-solid bg-[#F3CC97]'
             : isUploading
@@ -137,16 +137,24 @@ function UploadDropzoneView({
               : 'border-dashed bg-[#FBF4EB] hover:bg-[#FBD9E5]/60'
         }`}
       >
-        <div className="space-y-1 text-center sm:text-left">
-          <p className="text-sm font-extrabold text-[#6B1B3D]">
-            Upload JPEG, PNG, WebP, or HEIC photos
-          </p>
-          <p className="text-xs font-semibold text-[#6B1B3D]">
-            Up to {MAX_UPLOAD_MB} MB per photo and {MAX_BATCH_FILES} files per batch inside your 5 GB vault.
-          </p>
+        <div className="flex items-center gap-3.5 text-center sm:text-left">
+          <span
+            aria-hidden="true"
+            className="hidden h-11 w-11 shrink-0 items-center justify-center rounded-[12px] border-2 border-[#C43670] bg-[#FBD9E5] text-[#C43670] sm:inline-flex"
+          >
+            <Upload className="h-5 w-5" />
+          </span>
+          <div className="space-y-0.5">
+            <p className="text-sm font-extrabold text-[#6B1B3D]">
+              Upload JPEG, PNG, WebP, or HEIC photos
+            </p>
+            <p className="text-xs font-semibold text-[#6B1B3D]">
+              Drop files here or browse · up to {MAX_UPLOAD_MB} MB each and {MAX_BATCH_FILES} per batch inside your 5 GB vault.
+            </p>
+          </div>
         </div>
 
-        <div>
+        <div className="shrink-0">
           <input
             ref={inputRef}
             id={inputId}
@@ -163,7 +171,7 @@ function UploadDropzoneView({
             type="button"
             disabled={isUploading}
             onClick={() => inputRef.current?.click()}
-            className="bs-press-pill bs-focus inline-flex min-h-11 items-center gap-2 rounded-full border-[2.5px] border-[#C43670] bg-[#C43670] px-5 py-2.5 text-sm font-bold text-[#FBF4EB] hover:bg-[#9B2656] disabled:cursor-not-allowed disabled:opacity-50"
+            className="bs-press-pill bs-btn-primary-shadow bs-focus inline-flex min-h-11 items-center gap-2 rounded-full border-[2.5px] border-[#C43670] bg-[#C43670] px-5 py-2.5 text-sm font-extrabold text-[#FBF4EB] hover:border-[#6B1B3D] hover:bg-[#6B1B3D] disabled:cursor-not-allowed disabled:opacity-50"
           >
             {isUploading ? (
               <Loader2 className="h-4 w-4 animate-spin motion-reduce:animate-none" aria-hidden="true" />
@@ -179,7 +187,7 @@ function UploadDropzoneView({
         <div
           role="status"
           aria-live="polite"
-          className="flex items-center justify-between gap-2 rounded-[16px] border-[2.5px] border-[#C43670] bg-[#FBF4EB] px-3.5 py-2 text-xs font-semibold text-[#6B1B3D]"
+          className="flex items-center justify-between gap-2 rounded-[14px] border-[2.5px] border-[#C43670] bg-[#FBF4EB] px-3.5 py-2 text-xs font-semibold text-[#6B1B3D]"
         >
           <span>{albumAttachStatus}</span>
           <button
@@ -196,13 +204,13 @@ function UploadDropzoneView({
       {batchError ? (
         <div
           role="alert"
-          className="flex flex-wrap items-center justify-between gap-2 rounded-[16px] border-[2.5px] border-[#C43670] bg-[#F9C6D8] px-3.5 py-2.5 text-xs font-bold text-[#6B1B3D]"
+          className="flex flex-wrap items-center justify-between gap-2 rounded-[14px] border-[2.5px] border-[#C43670] bg-[#F9C6D8] px-3.5 py-2.5 text-xs font-bold text-[#6B1B3D]"
         >
           <div className="flex min-w-0 flex-1 items-center gap-2">
             <AlertCircle className="h-4 w-4 shrink-0" aria-hidden="true" />
             <span className="min-w-0 break-words">{batchError}</span>
           </div>
-          <div className="flex flex-wrap shrink-0 items-center gap-1.5">
+          <div className="flex shrink-0 flex-wrap items-center gap-1.5">
             {unattachedAlbumCount > 0 && handleRetryAlbumAttach && !isUploading ? (
               <button
                 type="button"
@@ -250,7 +258,7 @@ function UploadDropzoneView({
       ) : null}
 
       {items.length > 0 ? (
-        <div className="overflow-hidden rounded-[22px] border-[2.5px] border-[#C43670] bg-[#FBF4EB]">
+        <div className="overflow-hidden rounded-[16px] border-[2.5px] border-[#C43670] bg-[#FBF4EB]">
           <div className="flex flex-wrap items-center justify-between gap-2 border-b-[2.5px] border-[#C43670] bg-[#F3CC97] px-3.5 py-2">
             <span className="bs-font-display tabular-nums text-sm font-semibold text-[#6B1B3D]">
               Upload queue ({items.length})
@@ -265,7 +273,7 @@ function UploadDropzoneView({
                 <button
                   type="button"
                   onClick={handleCancelUpload}
-                  className="bs-press bs-focus inline-flex min-h-11 items-center gap-1.5 rounded-full border-[2.5px] border-[#C43670] bg-[#9B2656] px-3.5 py-2 text-xs font-bold text-[#FBF4EB] hover:bg-[#C43670]"
+                  className="bs-press bs-btn-primary-shadow bs-focus inline-flex min-h-11 items-center gap-1.5 rounded-full border-[2.5px] border-[#6B1B3D] bg-[#6B1B3D] px-3.5 py-2 text-xs font-bold text-[#FBF4EB] hover:border-[#C43670] hover:bg-[#C43670]"
                 >
                   <X className="h-3.5 w-3.5" aria-hidden="true" />
                   <span>Cancel</span>
@@ -317,9 +325,9 @@ function UploadDropzoneView({
                         entry.status === 'done'
                           ? 'shrink-0 text-[#6B1B3D]'
                           : entry.status === 'error'
-                            ? 'rounded-[12px] border-[2.5px] border-[#C43670] bg-[#9B2656] px-2.5 py-0.5 text-[#FBF4EB]'
+                            ? 'rounded-[10px] border-2 border-[#C43670] bg-[#C43670] px-2.5 py-0.5 text-[#FBF4EB]'
                             : entry.status === 'cancelled'
-                              ? 'rounded-[12px] border-[2.5px] border-[#C43670] bg-[#F3CC97] px-2.5 py-0.5 text-[#6B1B3D]'
+                              ? 'rounded-[10px] border-2 border-[#C43670] bg-[#F3CC97] px-2.5 py-0.5 text-[#6B1B3D]'
                               : 'shrink-0 text-[#6B1B3D]'
                       }`}
                     >
@@ -338,7 +346,7 @@ function UploadDropzoneView({
                   {showProgressBar ? (
                     <div
                       aria-hidden="true"
-                      className="h-3.5 w-full overflow-hidden rounded-full border-[2.5px] border-[#C43670] bg-[#FBF4EB]"
+                      className="h-2.5 w-full overflow-hidden rounded-full border-2 border-[#C43670] bg-[#FBF4EB]"
                     >
                       <span
                         className="block h-full bg-[#C43670] transition-[width] duration-150 motion-reduce:transition-none"
@@ -351,7 +359,7 @@ function UploadDropzoneView({
             })}
           </ul>
           <div className="bs-striped-footer" aria-hidden="true">
-            <PeekingChecklistCritters className="bs-sticker-svg" />
+            <PeekingCapybaraCritters className="bs-sticker-svg" />
           </div>
         </div>
       ) : null}

@@ -7,14 +7,14 @@ import {
   CheckmarkSvg,
   EditorDialIcon,
   FloatingPetalsTop,
+  FooterCapybaraCameraScene,
   FooterTreesLeft,
-  FoxMascot,
   LiveFilterSunIcon,
   MemeStripIcon,
+  MeterCapybaraCamera,
   NotebookSpreadSvg,
-  PeekingChecklistCritters,
+  PeekingCapybaraCritters,
   PuffyCloud,
-  ReadingBunnyScene,
   SizeStampSvg,
   SpiralSun,
   TargetKbIcon,
@@ -33,10 +33,10 @@ const NAV_ANCHORS = [
 ];
 
 const HERO_STRIP_SHOTS = [
-  { src: '/memes/solo-side-eye.jpg', filterClass: 'bl-filter-clean' },
-  { src: '/memes/solo-shocked-gasp.jpg', filterClass: 'bl-filter-warm' },
-  { src: '/memes/solo-smug-sip.jpg', filterClass: 'bl-filter-cool' },
-  { src: '/memes/solo-chaos-smile.jpg', filterClass: 'bl-filter-mono', desktopOnly: true },
+  { src: '/landing/hero-strip-1.jpg', filterClass: 'bl-filter-clean' },
+  { src: '/landing/hero-strip-2.jpg', filterClass: 'bl-filter-warm' },
+  { src: '/landing/hero-strip-3.jpg', filterClass: 'bl-filter-cool' },
+  { src: '/landing/hero-strip-4.jpg', filterClass: 'bl-filter-mono', desktopOnly: true },
 ];
 
 const VAULT_GRID_PHOTOS = [
@@ -239,12 +239,12 @@ export function LandingPage() {
                   <WashiTapeSvg tone="blossom" className="bl-hero-washi" />
                   <div className="bl-matte bl-print-matte">
                     <img
-                      src="/memes/duo-half-heart.jpg"
+                      src="/landing/hero-main.jpg"
                       alt=""
                       width="240"
                       height="300"
                       loading="eager"
-                      className="bl-photo-img"
+                      className="bl-photo-img bl-hero-main-img"
                     />
                   </div>
                 </figure>
@@ -512,7 +512,7 @@ export function LandingPage() {
                 <h3 className="bl-card-title">how your 5 GB is counted</h3>
 
                 <div className="bl-meter-visual">
-                  <FoxMascot className="bl-meter-fox" />
+                  <MeterCapybaraCamera className="bl-meter-capybara" />
                   <QuotaRuler />
                 </div>
 
@@ -526,7 +526,7 @@ export function LandingPage() {
 
               {/* Privacy Card (5 cols, Blush) */}
               <article className="bl-card bl-card-blush bl-privacy-card">
-                <PeekingChecklistCritters className="bl-privacy-critters" />
+                <PeekingCapybaraCritters className="bl-privacy-critters" />
                 <h3 className="bl-card-title">private by default</h3>
 
                 <ul className="bl-stamped-list">
@@ -581,7 +581,7 @@ export function LandingPage() {
             <FooterTreesLeft className="bl-footer-trees" />
             <PuffyCloud className="bl-footer-cloud bl-footer-cloud-a" />
             <PuffyCloud className="bl-footer-cloud bl-footer-cloud-b" />
-            <ReadingBunnyScene className="bl-footer-bunny" />
+            <FooterCapybaraCameraScene className="bl-footer-capybara" />
           </div>
         </div>
         <div className="bl-ground">
