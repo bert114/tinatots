@@ -1249,7 +1249,7 @@ export function HomePage({
                         />
                       </div>
 
-                      <div className="bs-deck-actions">
+                      <div className={isTrashView ? 'bs-deck-actions' : 'bs-deck-actions bs-deck-actions--joined'}>
                         {visiblePhotos.length > 0 ? (
                           <button
                             type="button"

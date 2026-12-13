@@ -700,6 +700,42 @@ describe('AlbumsView (Colorize, Distill, Shape, Harden, Adapt)', () => {
     }
   });
 
+  it('keeps mobile selection actions in a compact disclosure', async () => {
+    const previousWidth = window.innerWidth;
+    window.innerWidth = 390;
+    const album = makeAlbum('alb_mobile', { photoCount: 1 });
+    const photo = makePhoto('mobile_photo');
+
+    axios.defaults.adapter = vi.fn(async (config) => {
+      const parsed = new URL(axios.getUri(config), 'http://localhost');
+      if (parsed.pathname === '/api/albums') {
+        return adapterResponse(config, { albums: [album] });
+      }
+      if (parsed.pathname === '/api/albums/alb_mobile') {
+        return adapterResponse(config, { album, photos: [photo] });
+      }
+      return adapterResponse(config, {}, 404);
+    });
+
+    try {
+      renderStandaloneAlbums({ selectedAlbumId: 'alb_mobile', onSelectAlbum: vi.fn() });
+      await screen.findByText('mobile_photo.jpg');
+      expect(screen.getAllByLabelText('Sort photos by')).toHaveLength(1);
+      fireEvent.click(screen.getByRole('button', { name: 'Select' }));
+      const batchBar = screen.getByRole('region', { name: 'Album batch selection actions' });
+      expect(batchBar).toHaveTextContent('0 selected');
+      expect(within(batchBar).getByText('Actions')).toBeInTheDocument();
+      expect(batchBar.querySelector('details')).not.toHaveAttribute('open');
+      fireEvent.click(within(batchBar).getByText('Actions'));
+      expect(batchBar.querySelector('details')).toHaveAttribute('open');
+      expect(within(batchBar).getByRole('button', { name: 'Download Selected (.zip)' })).toBeDisabled();
+      expect(screen.queryByLabelText('Sort photos by')).toBeNull();
+    } finally {
+      window.innerWidth = previousWidth;
+      fireEvent.resize(window);
+    }
+  });
+
   it('preserves /albums/:albumId route, returns to /albums when clicking active Albums tab, updates toolbar count pill, and targets open album on upload', async () => {
     const p1 = makePhoto('p1', { filename: 'existing.jpg' });
     const uploadedPhoto = makePhoto('p_up_1', { filename: 'fresh.jpg' });
@@ -1076,7 +1112,7 @@ describe('AlbumsView (Colorize, Distill, Shape, Harden, Adapt)', () => {
     // Open album detail
     fireEvent.click(albumCardBtn);
     const detailHeading = await screen.findByRole('heading', { level: 2, name: longTitle });
-    expect(detailHeading.className).toContain('text-2xl');
+    expect(detailHeading.className).toContain('text-[26px]');
     expect(detailHeading.className).toContain('break-words');
 
     // Detail photo filename uses text-sm and exposes hover title tooltip
