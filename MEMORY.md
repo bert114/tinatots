@@ -39,3 +39,11 @@
 - Active roadmap & open decisions: `knowledge-base/08-current-state-and-roadmap.md`
 - Architecture Decision Records (ADR-001 through ADR-010): `knowledge-base/decisions/ADR-LOG.md`
 - Known issues & testing playbook: `knowledge-base/07-conventions-gotchas-testing.md`
+
+## December 13, 2026 accessory implementation
+
+Classic Booth accessories are implemented in local tracking and rendering modules. The user approved optional on-device ML face landmarks and locally hosted CC0 Blender-authored GLBs. See context/classic-booth-accessories/PLAN.md and CRITIQUE.md for scope and verification evidence.
+
+## December 13, 2026 accessory follow-up
+
+Video tracking, capture mode isolation, capability fallback, accessory-only comparison, and rapid-switch resource cleanup are verified locally. The Gallery test query optimization fixes its default timeout. All 207 tests, lint, build, and KB verification pass. Full agent instructions remain in workflow/agent-instructions.md, reached through AGENTS.md. Chrome and Firefox camera fixtures pass. The integrated camera was started and stopped without saving images. Safari, physical mobile hardware, and visual fit during actual head turns remain open.

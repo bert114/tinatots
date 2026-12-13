@@ -1,0 +1,16 @@
+{
+  "browser": "158.0.8127.109",
+  "simulatedCamera": true,
+  "passed": [
+    "rapid switching with an old model load pending",
+    "two detected faces with changed prominence",
+    "simulated roll and scale",
+    "mirror off capture",
+    "keyboard compare with accessory and Original color",
+    "zoom and escape",
+    "retake reacquisition",
+    "workers stop in review and Off",
+    "model load failure and retry",
+    "ordinary capture without WebGL 2"
+  ]
+}

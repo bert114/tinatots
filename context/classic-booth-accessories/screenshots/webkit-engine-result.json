@@ -1,0 +1,15 @@
+{
+  "browser": "27.2",
+  "simulatedStillImage": true,
+  "support": {
+    "canvasStream": "undefined",
+    "webgl2": true,
+    "offscreen": "undefined"
+  },
+  "init": {
+    "id": 1,
+    "error": "Face tracking could not start. Try again or turn accessories off."
+  },
+  "error": "Face tracking could not start. Try again or turn accessories off.",
+  "faceCount": 0
+}

@@ -48,6 +48,7 @@ import {
   saveBoothSessionDraft,
   saveBoothSetupPreferences,
 } from '../../lib/booth-setup-storage';
+import { useBoothAccessory } from '../../lib/use-booth-accessory';
 import { triggerBlobDownload } from '../../lib/download';
 import { isDevelopmentBuild } from '../../lib/environment';
 import { formatBytes } from '../../lib/format';
@@ -426,6 +427,8 @@ export function PhotoBoothView({
   const hasUserEditedQueueRef = useRef(false);
   const videoRef = useRef(null);
   const rawCanvasRef = useRef(null);
+  const accessoryCompositeRef = useRef(null);
+  const [accessory, setAccessory] = useState('off');
   const canvasRef = useRef(null);
   const streamRef = useRef(null);
   const countdownTimerRef = useRef(null);
@@ -565,6 +568,11 @@ export function PhotoBoothView({
   const isMemeMode = boothMode === 'meme';
   const isStripRunning = Boolean(memeStripSession);
   const isReviewing = Boolean(captured && retakingShotIndex === null);
+  const accessoryEffect = useBoothAccessory({
+    enabled: !isMemeMode && !isReviewing && cameraStatus === 'ready',
+    accessory, videoRef, viewfinderRef,
+    cameraKey: `${selectedDeviceId}|${facingMode}|${cameraRetryKey}`,
+  });
   isReviewingRef.current = isReviewing;
   const isCountdownActive = activeCountdown !== null;
   const currentMemeEditSignature = captured?.isMemeChallenge
@@ -1496,11 +1504,11 @@ export function PhotoBoothView({
   }, [isComparingOriginal]);
 
   useEffect(() => {
-    if (presetId === 'original' || (savedPhoto && !captured?.isMemeChallenge) || areFilterControlsLocked) {
+    if ((presetId === 'original' && accessory === 'off' && !captured?.cleanPreview) || (savedPhoto && !captured?.isMemeChallenge) || areFilterControlsLocked) {
       comparePointerIdRef.current = null;
       setIsComparingOriginal(false);
     }
-  }, [presetId, savedPhoto, captured?.isMemeChallenge, areFilterControlsLocked]);
+  }, [presetId, accessory, captured?.cleanPreview, savedPhoto, captured?.isMemeChallenge, areFilterControlsLocked]);
 
   function handleSelectPreset(nextPresetId) {
     if (areFilterControlsLocked) {
@@ -2952,8 +2960,16 @@ export function PhotoBoothView({
         targetAspectRatio,
       });
 
+      accessoryCompositeRef.current = null;
+      let cleanPreview = null;
+      if (accessory !== 'off') {
+        try {
+          accessoryCompositeRef.current = await accessoryEffect.composite(rawCanvasRef.current, mirrored);
+          if (accessoryCompositeRef.current) cleanPreview = rawCanvasRef.current.toDataURL('image/jpeg', .92);
+        } catch { accessoryCompositeRef.current = null; }
+      }
       const rawEncoded = await renderFilteredCanvasToBlob({
-        sourceCanvas: rawCanvasRef.current,
+        sourceCanvas: accessoryCompositeRef.current ?? rawCanvasRef.current,
         outputCanvas: canvasRef.current,
         presetId: 'original',
         intensity: 100,
@@ -2963,7 +2979,7 @@ export function PhotoBoothView({
         presetId === 'original' || intensity === 0
           ? rawEncoded
           : await renderFilteredCanvasToBlob({
-            sourceCanvas: rawCanvasRef.current,
+            sourceCanvas: accessoryCompositeRef.current ?? rawCanvasRef.current,
             outputCanvas: canvasRef.current,
             presetId,
             intensity,
@@ -3002,7 +3018,11 @@ export function PhotoBoothView({
       triggerShutterFlash();
       focusReviewOnCaptureRef.current = true;
       setCountdownAnnouncement('Photo captured. Ready to review or save.');
+      if (accessory !== 'off' && !accessoryCompositeRef.current) {
+        setBoothNotice({ tone: 'info', kind: 'capture', text: 'No accessory applied. Retake to try again.' });
+      }
       setCaptured({
+        cleanPreview,
         blob: initialExport.blob,
         width: initialExport.width,
         height: initialExport.height,
@@ -3084,7 +3104,7 @@ export function PhotoBoothView({
         }
 
         const rendered = await renderFilteredCanvasToBlob({
-          sourceCanvas: rawCanvasRef.current,
+          sourceCanvas: accessoryCompositeRef.current ?? rawCanvasRef.current,
           outputCanvas: canvasRef.current,
           presetId,
           intensity,
@@ -3272,7 +3292,7 @@ export function PhotoBoothView({
     }
 
     const rendered = await renderFilteredCanvasToBlob({
-      sourceCanvas: rawCanvasRef.current,
+      sourceCanvas: accessoryCompositeRef.current ?? rawCanvasRef.current,
       outputCanvas: canvasRef.current,
       presetId,
       intensity,
@@ -4170,6 +4190,16 @@ export function PhotoBoothView({
         }`}
       />
 
+      {!isMemeMode && accessory !== 'off' ? (
+        <>
+          <canvas key={accessoryEffect.canvasKey} ref={accessoryEffect.canvasRef} aria-hidden="true"
+            className="pointer-events-none absolute inset-0 h-full w-full object-cover object-center"
+            style={{ filter: displayedCssFilter, transform: mirrored ? 'scaleX(-1)' : 'none', visibility: isComparingOriginal || accessoryEffect.status !== 'tracking' ? 'hidden' : 'visible' }} />
+          <span role="status" className="absolute bottom-24 left-3 rounded-full bg-[#FBF4EB] px-3 py-2 text-xs font-bold text-[#6B1B3D]">
+            {accessoryEffect.status === 'loading' ? 'Loading accessory...' : accessoryEffect.status === 'tracking' ? 'Accessory ready' : accessoryEffect.status === 'unsupported' ? 'Accessories are unavailable in this browser. You can still take photos.' : accessoryEffect.status === 'error' ? 'Accessory unavailable. Retry in Filters.' : 'Move your face into view.'}
+          </span>
+        </>
+      ) : null}
       {cameraStatus === 'loading' ? (
         <div className="flex h-full flex-col items-center justify-center gap-2 p-4 text-center">
           <span
@@ -4316,7 +4346,7 @@ export function PhotoBoothView({
           src={
             captured.isMemeChallenge && isComparingOriginal && hasFreshUnfilteredMemePreview
               ? unfilteredMemePreviewUrl
-              : captured.previewUrl
+              : isComparingOriginal && captured.cleanPreview ? captured.cleanPreview : captured.previewUrl
           }
           alt={
             captured.isMemeChallenge
@@ -4771,6 +4801,21 @@ export function PhotoBoothView({
       aria-labelledby={showMemeReviewTabsInSidebar ? `${sidebarTabsBaseId}-tab-filters` : undefined}
       className="space-y-3 p-3.5"
     >
+      {!isMemeMode && !isReviewing ? (
+        <fieldset className="space-y-2 border-b-2 border-[#C43670]/25 pb-3">
+          <legend className="text-sm font-extrabold text-[#6B1B3D]">Accessories</legend>
+          <div className="flex flex-wrap gap-2">
+            {[['off', 'Off'], ['sunglasses', 'Sunglasses'], ['cowboy-hat', 'Cowboy Hat']].map(([id, label]) => (
+              <button key={id} type="button" disabled={areFilterControlsLocked}
+                aria-pressed={accessory === id} onClick={() => setAccessory(id)}
+                className={`min-h-11 rounded-full border-2 border-[#C43670] px-3 text-xs font-bold text-[#6B1B3D] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#C43670] disabled:opacity-50 ${accessory === id ? 'bg-[#F3CC97]' : 'bg-[#FBF4EB] hover:bg-[#FBC2D6]'}`}>
+                {label}
+              </button>
+            ))}
+            {accessoryEffect.status === 'error' && accessory !== 'off' ? <button type="button" onClick={accessoryEffect.retry} className="min-h-11 px-3 text-sm font-bold text-[#6B1B3D] underline">Retry accessory</button> : null}
+          </div>
+        </fieldset>
+      ) : null}
       <div
         role="group"
         aria-label="Filter categories"
@@ -4857,11 +4902,12 @@ export function PhotoBoothView({
         ))}
       </div>
 
-      {presetId !== 'original' ? (
+      {presetId !== 'original' || (!isMemeMode && (accessory !== 'off' || captured?.cleanPreview)) ? (
         <div
           data-filter-intensity-section="true"
           className="space-y-2 border-t-2 border-[#C43670]/25 pt-3"
         >
+          {presetId !== 'original' ? <>
           <div className="flex items-center justify-between gap-2 text-xs">
             <label htmlFor={intensityId} className="font-bold text-[#6B1B3D]">
               Filter Intensity
@@ -4898,6 +4944,7 @@ export function PhotoBoothView({
             }}
             className="min-h-11 w-full cursor-pointer accent-[#C43670] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#C43670] disabled:cursor-not-allowed disabled:opacity-55"
           />
+          </> : null}
           <button
             type="button"
             data-compare-original="true"
@@ -5809,7 +5856,7 @@ export function PhotoBoothView({
                   src={
                     captured.isMemeChallenge && isComparingOriginal && hasFreshUnfilteredMemePreview
                       ? unfilteredMemePreviewUrl
-                      : captured.previewUrl
+                      : isComparingOriginal && captured.cleanPreview ? captured.cleanPreview : captured.previewUrl
                   }
                   alt={
                     captured.isMemeChallenge

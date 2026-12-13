@@ -1,0 +1,20 @@
+{
+  "simulated": false,
+  "imagesSaved": false,
+  "browser": "158.0.8127.109",
+  "camera": {
+    "width": 640,
+    "height": 480,
+    "trackLive": true
+  },
+  "trackingStatus": [
+    "Move your face into view."
+  ],
+  "tracking": {
+    "sampleCount": 17,
+    "medianMs": 23.5,
+    "maxMs": 30.700000000186265
+  },
+  "videoFramesPerSecond": 9.921291090679684,
+  "cameraStopped": true
+}

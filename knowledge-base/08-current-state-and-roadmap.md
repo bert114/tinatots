@@ -6,6 +6,8 @@
 
 ## 1. Current Status Snapshot
 
+- **December 13 Classic Booth extension:** Off, Sunglasses, and Cowboy Hat controls now use optional local MediaPipe tracking and Three.js GLBs. Captured composites preserve accessories during color edits and export. Simulated camera checks cover desktop/mobile layouts and mocked share/upload payloads. Chrome and Firefox fixtures and physical-camera startup pass. Safari, mobile hardware, and physical head-turn fit remain unverified. Evidence is in `context/classic-booth-accessories/CRITIQUE.md`.
+
 - **Completed Core Phases:** Phases 1–7C (Auth/Clerk JIT Sync, Photo Vault + HEIC/Thumbnails + Search + 30-Day Trash & Auto-Purge, Customizable Albums, Live Camera Photo Booth + TikTok-style Meme Challenge, Non-Destructive Canvas2D Studio Editor + Resize + Target-KB Compressor, Single EXIF-Stripped Download, Streaming `.zip` Batch Export, Web Share API).
 - **Completed UI/UX Overhauls:** Cozy Kawaii Stationery system applied & audited across `HomePage`, `PhotoGrid`, `UploadDropzone`, `AlbumsView`, `PhotoBoothView`, and the full **Meme Challenge** overhaul (camera-dominant desktop split, docked mobile reference above unobstructed camera, 4-tab non-destructive deck, 2-tab review sidebar, all P0/P1/P2 reliability fixes).
 - **Knowledge Base Hardening:** Unified `knowledge-base/` Single Source of Truth + universal AI routers (`AGENTS.md`, `CLAUDE.md`, `GEMINI.md`, Cursor, Copilot) + automated `npm run kb:verify` CI gate.

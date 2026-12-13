@@ -15,6 +15,7 @@ export default defineConfig({
     VitePWA({
       registerType: 'autoUpdate',
       workbox: {
+        globIgnores: ['**/accessories/**', '**/accessory-tracker*', '**/accessory-renderer*', '**/vision_bundle*'],
         navigateFallbackDenylist: [/^\/api\//],
         runtimeCaching: [
           {

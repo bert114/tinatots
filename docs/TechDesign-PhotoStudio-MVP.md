@@ -133,7 +133,7 @@ graph TB
 - **Monitoring:** Sentry (frontend + Express error tracking) + structured JSON logs (`pino`)
 
 ### AI/LLM Integration
-- **Not applicable in product scope.** Per `PRD-PhotoStudio-MVP.md`, PhotoStudio uses deterministic image processing, filters, and search with **zero product AI features** in MVP. AI tools are used strictly for developer coding assistance.
+- Optional on-device face landmark detection for Classic Booth accessories was approved on December 13, 2026. The original no-product-AI baseline below is historical.
 
 ---
 
@@ -616,7 +616,7 @@ Provisioned via a Render Blueprint (`render.yaml`) in the **Singapore** region (
 - Target platform: Responsive Web App / PWA (React + Vite + JavaScript ESM)
 - Budget: Free tier + pay-as-you-go Clerk, Cloudflare R2, and Render (exact ceiling TBD)
 - Timeline: 4-8 weeks MVP (exact launch date TBD)
-- AI in product scope: no
+- AI in product scope: optional local face landmarks for Classic Booth accessories
 - Chosen stack: PERN — React 19 + Vite + JavaScript (ESM/JSX) PWA + Tailwind CSS + shadcn/ui + @clerk/react + react-konva + @jsquash/* WASM + Zustand (Render Static Site with /api/* proxy rewrite) | Node.js + Express.js + JavaScript (ESM) + Joi + @clerk/express + node-postgres (pg Pool + raw SQL migrations) + sharp + heic-convert + archiver (Render Web Service, Singapore) | Render Managed PostgreSQL | Cloudflare R2 object storage (with CORS)
 - AI coding tool: Google Antigravity
 - Constraints: Hybrid client Canvas/WebGL/WASM + Express/Node sharp, heic-convert & streaming ZIP; Clerk (@clerk/react + @clerk/express) auth & SMS 2FA with JIT PostgreSQL quota sync; 20 MB/image (25 batch max); 5 GB/user quota (originals + edits + active pending + 30-day Trash, excluding thumbnails); <1s thumbnails; 60 fps canvas; 1-3s KB compression (<=15 MB); signed URLs + EXIF GPS stripping; WCAG 2.1 AA; Render ephemeral disk requires R2 storage; plain JavaScript ESM + Joi validation (no TypeScript)
@@ -648,6 +648,9 @@ Provisioned via a Render Blueprint (`render.yaml`) in the **Singapore** region (
     "lint": "npm run lint",
     "build": "npm run build"
   },
-  "aiScope": "none"
+  "aiScope": "optional on-device face landmarks for Classic Booth accessories"
 }
 ```
+## Classic Booth accessory amendment, December 13, 2026
+
+The approved extension adds Off, Sunglasses, and Cowboy Hat controls to the existing Classic Booth filters drawer. MediaPipe landmarks select the most prominent visible face among up to four detections, with stable selection across near ties. Three.js renders locally hosted CC0 GLBs. Face geometry stays in memory. Captured composites preserve the selected accessory through color edits and export, with clean original comparison. No server endpoints or schema changes are required. See [the implementation plan](../context/classic-booth-accessories/PLAN.md) for behavior and verification.

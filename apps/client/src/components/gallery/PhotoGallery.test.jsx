@@ -1929,9 +1929,9 @@ describe('HomePage Upload, Quota & Photo Gallery flow (Axios)', () => {
 
     // 4. Selection limit (25 max) shows visible notice on 26th click
     fireEvent.click(screen.getByRole('button', { name: 'Select' }));
-    for (let i = 1; i <= 26; i += 1) {
-      fireEvent.click(screen.getByRole('button', { name: new RegExp(`batch-${i}\\.jpg`, 'i') }));
-    }
+    const selectionButtons = screen.getAllByRole('button', { name: /batch-\d+\.jpg/i });
+    expect(selectionButtons).toHaveLength(26);
+    for (const button of selectionButtons) fireEvent.click(button);
     expect(screen.getByText(/Selection limit reached \(25 photos per ZIP export\)/i)).toBeInTheDocument();
     fireEvent.click(screen.getByRole('button', { name: 'Done' }));
 

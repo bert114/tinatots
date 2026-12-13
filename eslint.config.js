@@ -8,6 +8,7 @@ export default [
   {
     ignores: [
       '**/dist/**',
+      'apps/client/public/accessories/wasm/**',
       '**/node_modules/**',
       '**/coverage/**',
       'apps/client/dev-dist/**',

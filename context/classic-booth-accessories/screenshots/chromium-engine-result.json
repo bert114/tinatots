@@ -1,0 +1,13 @@
+{
+  "browser": "158.0.8127.109",
+  "simulatedStillImage": true,
+  "support": {
+    "canvasStream": "function",
+    "webgl2": true,
+    "offscreen": "function"
+  },
+  "initialized": true,
+  "faceCount": 1,
+  "exportType": "image/jpeg",
+  "exportBytes": 84098
+}

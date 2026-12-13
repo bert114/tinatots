@@ -187,10 +187,10 @@ Users who capture event photos, organize personal memories, create quick social 
 - **Authorization & Media Access:** Signed, short-lived URLs for private media; server-side ownership checks on `photos`, `albums`, `edit_projects`, and `share_links` enforcement (PIN/expiry/revocation).
 - **Transport & Upload Safety:** HTTPS/TLS everywhere; MIME-type & magic-byte validation (`≤ 20 MB`/file, `≤ 25` files/batch); server-side EXIF GPS stripping (`SHR-03`).
 - **Public Share Rate Limiting:** Rate-limit public share-link PIN unlock attempts to prevent brute force.
-- **AI/Tool Permissions:** Not applicable — no AI product tools or agents run in the MVP.
+- **AI/Tool Permissions:** Optional on-device face landmark inference. Frames and landmarks stay in the browser.
 
 ### AI / Automation Requirements
-- **AI Surface:** **None** in the product (AI is used strictly for developer coding assistance).
+- **AI Surface:** Optional on-device face landmarks for Classic Booth accessories, approved December 13, 2026.
 - **Provider Strategy:** No product AI provider.
 - **Output Contract:** Not applicable (deterministic image processing and JSON `edit_projects` state).
 
@@ -320,7 +320,7 @@ Users who capture event photos, organize personal memories, create quick social 
 - Target platform: Responsive Web App / PWA (React + Vite + JavaScript ESM + Express.js/Node.js + PostgreSQL)
 - Budget: Free tier + pay-as-you-go Clerk, Cloudflare R2, and Render (exact ceiling TBD)
 - Timeline: 4-8 weeks MVP (exact launch date TBD)
-- AI in product scope: no
+- AI in product scope: optional local face landmarks for Classic Booth accessories
 - Research status: baseline architecture & vendor parameters established
 - Constraints: PERN stack (React Vite PWA + Express/Node + PostgreSQL with pg Pool + Joi); Clerk (@clerk/react + @clerk/express) auth & SMS 2FA with JIT PostgreSQL quota sync; Hybrid client Canvas/WebGL/WASM + server sharp/heic-convert/streaming ZIP; 20 MB/image (25 batch max); 5 GB/user quota (originals + edits + active pending + 30-day Trash, excluding thumbnails); <1s thumbnails; 60 fps canvas; 1-3s KB compression (<=15 MB); signed URLs + EXIF GPS stripping; WCAG 2.1 AA
 - Decisions: User level B; Clerk managed auth & SMS 2FA (replaced custom SmsService/Argon2id/OTP tables); P0 core features (Clerk auth + JIT quota sync, Photo CRUD/Search/Trash, Custom Albums, Live Photo Booth + 10 filters, Layered Studio Editor + Emojis + Resize + <=Target KB Compressor, Single/ZIP Download + Expiring/PIN Share + EXIF GPS strip); P1/P2 deferred; Out of scope (native apps, AI image features, video, enterprise SSO, paid billing); UI stack Tailwind CSS + shadcn/ui; free/freemium-ready beta (50-100 users)
@@ -366,3 +366,6 @@ Users who capture event photos, organize personal memories, create quick social 
   ]
 }
 ```
+## Classic Booth accessory amendment, December 13, 2026
+
+The approved extension adds Off, Sunglasses, and Cowboy Hat controls to the existing Classic Booth filters drawer. MediaPipe landmarks select the most prominent visible face among up to four detections, with stable selection across near ties. Three.js renders locally hosted CC0 GLBs. Face geometry stays in memory. Captured composites preserve the selected accessory through color edits and export, with clean original comparison. No server endpoints or schema changes are required. See [the implementation plan](../context/classic-booth-accessories/PLAN.md) for behavior and verification.

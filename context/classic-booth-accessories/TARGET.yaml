@@ -1,0 +1,23 @@
+target: Classic Booth accessories
+route: /booth
+approval: Approved in conversation on 2026-12-13
+controls: [Off, Sunglasses, Cowboy Hat]
+design: Reuse DESIGN.md and existing Photo Booth drawer
+editable:
+  - apps/client/src/components/booth/PhotoBoothView.jsx
+  - apps/client/src/lib/accessory-placement.js
+  - apps/client/src/lib/accessory-placement.test.js
+  - apps/client/src/lib/accessory-renderer.js
+  - apps/client/src/lib/accessory-tracker.worker.js
+  - apps/client/src/lib/use-booth-accessory.js
+  - apps/client/public/accessories/
+  - apps/client/package.json
+  - apps/client/vite.config.js
+  - package-lock.json
+  - eslint.config.js
+  - scripts/sync-accessory-runtime.mjs
+  - scripts/check-accessory-browser.mjs
+  - docs/
+  - knowledge-base/
+  - MEMORY.md
+verification: See CRITIQUE.md and screenshots/browser-result.json

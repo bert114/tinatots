@@ -1,0 +1,35 @@
+{
+  "browser": "158.0.8127.109",
+  "device": "headless chromium, default graphics, NASA portrait canvas stream",
+  "baselineFps": 46.51162790697674,
+  "effectFps": 60.60003973772537,
+  "trackingRoundTripMs": [
+    231.9000000001397,
+    56.10000000009313,
+    42.39999999990687,
+    40.699999999953434,
+    42.199999999953434,
+    47.800000000046566,
+    46.60000000009313,
+    49.200000000186265,
+    48.9000000001397,
+    45.0999999998603,
+    62.5,
+    161.60000000009313,
+    84.30000000004657,
+    65.39999999990687,
+    149.5999999998603
+  ],
+  "checked": [
+    "no accessory requests while Off",
+    "real worker inference",
+    "face loss and return",
+    "both GLBs",
+    "desktop and mobile controls",
+    "captured composite",
+    "color change and download",
+    "mocked native share bytes",
+    "mocked Library upload bytes"
+  ],
+  "physicalCamera": false
+}

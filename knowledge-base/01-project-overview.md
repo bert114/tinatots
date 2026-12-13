@@ -11,7 +11,7 @@
   - **Primary ("Maya"):** Everyday users capturing, organizing, and sharing personal/event photos without leaking EXIF GPS metadata.
   - **Secondary â€” Content Creators:** Adding overlays, shapes/text, emojis, aspect presets (`1:1`, `9:16`, `16:9`), and TikTok-style Solo/Duo Meme Challenge strips.
   - **Secondary â€” Students & Professionals:** Exact pixel resizing (`Width x Height`, Passport/ID) and strict `<= Target KB` compression (`50`, `100`, `200`, `500 KB`, or custom) for strict upload portals.
-- **Product AI Scope:** **None.** PhotoStudio uses deterministic client/server image processing only (no AI generation, auto-tagging, or background removal in v1).
+- **Product AI Scope:** Optional local face tracking is approved for Classic Booth accessories. Other processing remains deterministic. PhotoStudio uses deterministic client/server image processing only (no AI generation, auto-tagging, or background removal in v1).
 
 ---
 
@@ -58,3 +58,7 @@ Never assume a planned feature already exists in code. Check status here first:
 - AI image generation, auto-tagging, or background removal.
 - Video recording, storage, or editing.
 - Enterprise SSO / SAML and paid billing gateways.
+
+## Classic Booth accessory amendment, December 13, 2026
+
+The approved extension adds Off, Sunglasses, and Cowboy Hat controls to the existing Classic Booth filters drawer. MediaPipe landmarks select the most prominent visible face among up to four detections, with stable selection across near ties. Three.js renders locally hosted CC0 GLBs. Face geometry stays in memory. Captured composites preserve the selected accessory through color edits and export, with clean original comparison. No server endpoints or schema changes are required. See [the implementation plan](../context/classic-booth-accessories/PLAN.md) for behavior and verification.

@@ -57,3 +57,9 @@ The landing page, workspace, auth views, and editor share Blossom tokens from `a
 ### `AlbumsView.jsx` & `StudioEditorModal.jsx`
 - `AlbumsView.jsx` uses `useDialogFocusTrap` (`apps/client/src/lib/use-dialog-focus-trap.js`) with `inert` background handling, `Tab` trapping, and trigger-ref focus return on `AddPhotosModal` (infinite paginated `limit: 60`) and `DeleteAlbumDialog`.
 - `StudioEditorModal.jsx` renders non-destructive adjustments, layers (`text`, `emoji`, `shape`, `photo`), Undo/Redo, Before/After compare, pixel/aspect resizing, and `target-kb.js` iterative compression in native Canvas2D.
+
+## Classic Booth accessories
+
+The existing Filters drawer includes an Accessories fieldset with Off, Sunglasses, and Cowboy Hat. One accessory is selected before capture. Status text announces loading, tracking loss, and errors. Retry and Off provide recovery. Review keeps the captured fit while color changes remain available. Compare Original hides both color and accessories.
+
+Hold to compare also appears when an accessory is selected with the Original color preset. Missing worker, bitmap, or OffscreenCanvas support produces an early unsupported-browser message while ordinary capture remains available.

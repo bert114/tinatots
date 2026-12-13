@@ -52,6 +52,8 @@
 | `@clerk/react` | `^6.18.9` | Clerk auth views, `useAuth`, `<UserButton />` |
 | `@tanstack/react-query` | `^5.76.0` | Server state caching, queries, mutations, invalidation |
 | `axios` | `^1.21.1` | API client (`api-client.js`) & external multipart Cloudinary upload |
+| `@mediapipe/tasks-vision` | `^1.4.0` | Optional local face landmark detection in a worker |
+| `three` | `^0.187.0` | Optional GLB accessory rendering over the Booth camera |
 | `lucide-react` | `^0.511.0` | UI icon set |
 <!-- kb:installed-packages:end -->
 

@@ -93,3 +93,9 @@
 - **Production (`render.yaml`, Render Singapore):**
   - `photostudio-server` (Node Web Service, `startCommand: npm run start:prod -w apps/server`, health check `/api/health`).
   - `photostudio-client` (Static Site publishing `apps/client/dist`) rewrites `/api/*` → `https://tinatots.onrender.com/api/:splat` **before** `/*` → `/index.html`, keeping API requests same-origin across `.onrender.com` (Public Suffix List).
+
+## Optional Classic Booth accessories
+
+`apps/client/src/lib/use-booth-accessory.js` manages a lazy face tracking worker and renderer. `accessory-placement.js` selects the visible target. `accessory-tracker.worker.js` runs MediaPipe inference. `accessory-renderer.js` fits GLBs with Three.js. `scripts/sync-accessory-runtime.mjs` copies the SDK runtime during client predev and prebuild. Public accessory assets load on selection and stay outside service worker precaching.
+
+The accessory worker serializes VIDEO inference and independent IMAGE snapshots, restoring video mode afterward. Monotonic timestamps are maintained across mode changes. Live overlay rendering is capped at 960px wide, with full-size Canvas2D output for captured composites.

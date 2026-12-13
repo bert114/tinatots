@@ -1,0 +1,31 @@
+{
+  "browser": "162.0",
+  "device": "headless firefox, default graphics, NASA portrait canvas stream",
+  "baselineFps": 31.620553359683793,
+  "effectFps": 60.636182902584494,
+  "trackingRoundTripMs": [
+    82,
+    124,
+    44,
+    53,
+    36,
+    42,
+    36,
+    44,
+    50,
+    39,
+    113
+  ],
+  "checked": [
+    "no accessory requests while Off",
+    "real worker inference",
+    "face loss and return",
+    "both GLBs",
+    "desktop and mobile controls",
+    "captured composite",
+    "color change and download",
+    "mocked native share bytes",
+    "mocked Library upload bytes"
+  ],
+  "physicalCamera": false
+}
