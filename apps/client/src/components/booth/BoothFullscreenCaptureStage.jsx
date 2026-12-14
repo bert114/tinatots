@@ -5,9 +5,11 @@ import {
   Camera,
   Check,
   CheckCircle2,
+  ChevronDown,
   Download,
   FlipHorizontal,
   FolderPlus,
+  HelpCircle,
   LogOut,
   Share2,
   ShieldCheck,
@@ -18,7 +20,7 @@ import {
   Undo2,
   X,
 } from 'lucide-react';
-import { useCallback, useEffect, useId, useMemo, useRef } from 'react';
+import { useCallback, useEffect, useId, useLayoutEffect, useMemo, useRef, useState } from 'react';
 import { useDialogFocusTrap } from '../../lib/use-dialog-focus-trap';
 import { MemeReferenceStage } from './MemeReferenceStage';
 
@@ -83,10 +85,10 @@ function cameraControlPill(active = false, isSplitStage = false) {
   const layoutClass = isSplitStage
     ? 'xl:flex-row xl:gap-1.5 xl:rounded-full xl:px-3 xl:py-1.5'
     : 'sm:flex-row sm:gap-1.5 sm:rounded-full sm:px-3 sm:py-1.5';
-  return `inline-flex min-h-11 min-w-11 flex-col items-center justify-center gap-0.5 rounded-xl px-2 py-1 text-xs leading-none font-bold text-[#6B1B3D] ${layoutClass} ${DARK_STAGE_PRESS_FX} ${
+  return `inline-flex min-h-11 min-w-11 flex-col items-center justify-center gap-0.5 rounded-xl border-2 px-1.5 py-1 text-xs leading-none font-bold text-[#6B1B3D] ${layoutClass} ${DARK_STAGE_PRESS_FX} ${
     active
-      ? 'bg-[#F3CC97] hover:bg-[#F283AF] disabled:hover:bg-[#F3CC97]'
-      : 'bg-[#FBF4EB] hover:bg-[#FBD9E5] disabled:hover:bg-[#FBF4EB]'
+      ? 'border-[#C43670] bg-[#F3CC97] shadow-[0_2px_0_#C43670] hover:bg-[#F283AF] disabled:hover:bg-[#F3CC97]'
+      : 'border-transparent bg-[#FBF4EB] hover:bg-[#FBD9E5] disabled:hover:bg-[#FBF4EB]'
   }`;
 }
 
@@ -112,6 +114,7 @@ export function BoothFullscreenCaptureStage({
   nextWebcamDeviceLabel = null,
   presetId = 'original',
   viewfinderFilterPillText = 'Original',
+  activeAccessoryLabel = null,
   memeShotCount = 1,
   deckScope = 'builtin',
   deckScopeLabel = 'Built-in',
@@ -133,6 +136,7 @@ export function BoothFullscreenCaptureStage({
   filtersTriggerRef = null,
   isTimerPopoverOpen = false,
   isSessionSetupOpen = false,
+  isHelpOpen = false,
   timerContainerRef = null,
   timerTriggerRef = null,
   boothNotice = null,
@@ -160,6 +164,7 @@ export function BoothFullscreenCaptureStage({
   onOpenUploadTab,
   onUseBuiltinDeck,
   onDismissNotice,
+  onOpenHelp,
 }) {
   const drawerHeadingId = useId();
   const timerHeadingId = useId();
@@ -168,7 +173,7 @@ export function BoothFullscreenCaptureStage({
   const localTimerDialogRef = useRef(null);
   const resolvedTimerDialogRef = timerContainerRef ?? localTimerDialogRef;
   const hasInnerModalOpen = Boolean(
-    isTimerPopoverOpen || activeCaptureDrawer || isSessionSetupOpen
+    isTimerPopoverOpen || activeCaptureDrawer || isSessionSetupOpen || isHelpOpen
   );
 
   // Mark underlying HomePage siblings inert while fullscreen capture covers the viewport (WCAG 2.4.3 / 2.4.11).
@@ -361,25 +366,68 @@ export function BoothFullscreenCaptureStage({
   const isFiltersButtonDisabled =
     cameraStatus !== 'ready' || isCountdownActive || isStripRunning;
   const hasActiveFilter = presetId !== 'original';
+  const hasActiveAccessory = !isMemeMode && Boolean(activeAccessoryLabel);
+  const hasActiveFilterOrProp = hasActiveFilter || hasActiveAccessory;
+  const filtersMenuTitle = isMemeMode ? 'Filters' : 'Filters & Props';
   const showActiveFilterReadout =
     cameraStatus === 'ready' && !isCountdownActive && !isStripRunning;
   const filtersButtonLabel =
     hasActiveFilter || viewfinderFilterPillText !== 'Original'
       ? viewfinderFilterPillText
-      : 'Filters';
+      : hasActiveAccessory
+        ? activeAccessoryLabel
+        : filtersMenuTitle;
+
+  const isFiltersDrawer = activeCaptureDrawer === 'filters';
+  const [filtersAnchorX, setFiltersAnchorX] = useState(null);
+
+  useLayoutEffect(() => {
+    if (!isFiltersDrawer) {
+      setFiltersAnchorX(null);
+      return undefined;
+    }
+
+    function updateAnchorX() {
+      const triggerEl = filtersTriggerRef?.current;
+      const drawerEl = drawerContainerRef?.current;
+      if (!triggerEl || !drawerEl) {
+        return;
+      }
+      const triggerRect = triggerEl.getBoundingClientRect();
+      const drawerRect = drawerEl.getBoundingClientRect();
+      if (triggerRect.width === 0 || drawerRect.width === 0) {
+        return;
+      }
+      const triggerCenterX = triggerRect.left + triggerRect.width / 2;
+      const rawOffsetX = triggerCenterX - drawerRect.left;
+      const clampedX = Math.max(28, Math.min(drawerRect.width - 28, rawOffsetX));
+      setFiltersAnchorX(Math.round(clampedX));
+    }
+
+    updateAnchorX();
+    window.addEventListener('resize', updateAnchorX);
+    return () => window.removeEventListener('resize', updateAnchorX);
+  }, [isFiltersDrawer, filtersTriggerRef, drawerContainerRef, filtersButtonLabel]);
 
   const cameraPaneTopControls = (
     <div
-      className={`pointer-events-none absolute inset-x-0 top-0 z-20 flex flex-wrap items-start justify-between gap-1.5 px-2 sm:px-3 xl:px-4 ${
+      data-camera-top-controls="true"
+      className={`pointer-events-none absolute inset-x-0 top-0 flex flex-wrap items-start justify-between gap-1.5 px-2 sm:px-3 xl:px-4 ${
+        isFiltersDrawer ? 'z-[45]' : 'z-20'
+      } ${
         showMemeSplitStage
           ? 'pt-1.5 md:pt-[max(0.75rem,env(safe-area-inset-top))]'
           : 'pt-[max(0.5rem,env(safe-area-inset-top))] md:pt-[max(0.75rem,env(safe-area-inset-top))]'
       }`}
     >
-      {/* Classic navigation and camera status */}
+      {/* Classic navigation and camera status (full width on <md so Help sits cleanly right without crowding) */}
       <div
         className={`pointer-events-auto items-center gap-1 sm:gap-1.5 ${
-          showMemeSplitStage && !stageStatusPill ? 'hidden' : 'flex min-w-0'
+          showMemeSplitStage && !stageStatusPill
+            ? 'hidden'
+            : !showMemeSplitStage
+              ? 'flex w-full min-w-0 md:w-auto'
+              : 'flex min-w-0'
         }`}
       >
         {!showMemeSplitStage && typeof onEditSetup === 'function' ? (
@@ -418,15 +466,37 @@ export function BoothFullscreenCaptureStage({
             {stageStatusPill}
           </span>
         ) : null}
+
+        {!showMemeSplitStage && typeof onOpenHelp === 'function' ? (
+          <button
+            type="button"
+            data-booth-help-trigger="true"
+            disabled={isCountdownActive || isStripRunning}
+            aria-haspopup="dialog"
+            aria-expanded={isHelpOpen}
+            aria-label="Help: booth guide and keyboard shortcuts"
+            title="Photo Booth Guide"
+            onClick={(event) => onOpenHelp(event.currentTarget)}
+            className={`${cameraControlPill(isHelpOpen, false)} ml-auto md:ml-0`}
+          >
+            <HelpCircle className="h-3.5 w-3.5 shrink-0 text-[#C43670]" aria-hidden="true" />
+            <span className="hidden sm:inline">Help</span>
+          </button>
+        ) : null}
       </div>
 
-      {/* Right: Camera controls hidden on error screen (reduces clutter & prevents 360px overflow) */}
+      {/* Camera controls: bottom thumb zone above shutter on <md Classic Booth; top-right on md+ desktop */}
       {cameraStatus !== 'error' ? (
         <div
-          className={`pointer-events-auto flex max-w-full flex-wrap items-center gap-0.5 rounded-2xl bg-[#FBF4EB] p-0.5 ${
-            showMemeSplitStage && !stageStatusPill
-              ? 'mx-auto justify-center md:mr-0 md:justify-end'
-              : 'justify-end'
+          data-camera-action-tray="true"
+          className={`pointer-events-auto flex max-w-full items-center gap-0.5 rounded-2xl bg-[#FBF4EB] p-0.5 ${
+            showMemeSplitStage
+              ? !stageStatusPill
+                ? 'mx-auto flex-wrap justify-center md:mr-0 md:justify-end'
+                : 'flex-wrap justify-end'
+              : `${
+                  isCaptureHudActive || isFiltersDrawer || isTimerPopoverOpen ? 'max-md:hidden ' : ''
+                }fixed inset-x-2 bottom-[calc(max(0.5rem,env(safe-area-inset-bottom))+3.75rem)] z-30 mx-auto w-fit max-w-[calc(100vw-1rem)] justify-center border-2 border-[#C43670] shadow-[0_2px_0_#C43670] md:static md:inset-x-auto md:bottom-auto md:z-auto md:mx-0 md:w-auto md:max-w-full md:flex-wrap md:justify-end md:border-0 md:shadow-none`
           }`}
         >
           <button
@@ -447,6 +517,12 @@ export function BoothFullscreenCaptureStage({
             <span className="tabular-nums">
               {countdownSec === 0 ? 'Timer' : `${countdownSec}s`}
             </span>
+            <ChevronDown
+              className={`hidden h-3 w-3 shrink-0 text-[#C43670] transition-transform duration-150 sm:inline ${
+                isTimerPopoverOpen ? 'rotate-180' : ''
+              }`}
+              aria-hidden="true"
+            />
           </button>
 
           <button
@@ -472,21 +548,34 @@ export function BoothFullscreenCaptureStage({
               ref={filtersTriggerRef}
               type="button"
               data-filters-drawer-trigger="true"
+              data-filters-connected={isFiltersDrawer ? 'true' : undefined}
               data-active-filter-pill={showActiveFilterReadout ? 'true' : undefined}
               disabled={isFiltersButtonDisabled}
-              aria-expanded={activeCaptureDrawer === 'filters'}
+              aria-expanded={isFiltersDrawer}
               aria-controls="booth-filters-drawer"
               aria-keyshortcuts="f"
-              aria-label={hasActiveFilter ? `Filters: ${filtersButtonLabel}` : 'Filters'}
-              title="Live filters (F)"
+              aria-label={
+                hasActiveFilterOrProp ? `${filtersMenuTitle}: ${filtersButtonLabel}` : filtersMenuTitle
+              }
+              title={isMemeMode ? 'Live filters (F)' : 'Live filters & props (F)'}
               onClick={(event) => onOpenDrawer?.('filters', event.currentTarget)}
-              className={cameraControlPill(
-                activeCaptureDrawer === 'filters' || hasActiveFilter,
+              className={`${cameraControlPill(
+                !isFiltersDrawer && hasActiveFilterOrProp,
                 showMemeSplitStage
-              )}
+              )} ${
+                isFiltersDrawer
+                  ? '!bg-[#FBD9E5] ring-2 ring-[#C43670] ring-inset hover:!bg-[#FBD9E5]'
+                  : ''
+              }`}
             >
               <Sliders className="h-3.5 w-3.5 shrink-0 text-[#C43670]" aria-hidden="true" />
-              <span className="max-w-[54px] truncate tabular-nums xl:max-w-[96px]">
+              <span
+                className={`truncate tabular-nums ${
+                  isMemeMode
+                    ? 'max-w-[54px] xl:max-w-[96px]'
+                    : 'max-w-[78px] sm:max-w-[144px] xl:max-w-[180px]'
+                }`}
+              >
                 {filtersButtonLabel}
               </span>
             </button>
@@ -509,6 +598,23 @@ export function BoothFullscreenCaptureStage({
           ) : null}
 
           {showMemeSplitStage ? sessionSetupTriggerElement : null}
+
+          {showMemeSplitStage && typeof onOpenHelp === 'function' ? (
+            <button
+              type="button"
+              data-booth-help-trigger="true"
+              disabled={isCountdownActive || isStripRunning}
+              aria-haspopup="dialog"
+              aria-expanded={isHelpOpen}
+              aria-label="Help: booth guide and keyboard shortcuts"
+              title="Photo Booth Guide"
+              onClick={(event) => onOpenHelp(event.currentTarget)}
+              className={cameraControlPill(isHelpOpen, true)}
+            >
+              <HelpCircle className="h-3.5 w-3.5 shrink-0 text-[#C43670]" aria-hidden="true" />
+              <span className="hidden xl:inline">Help</span>
+            </button>
+          ) : null}
         </div>
       ) : null}
     </div>
@@ -521,11 +627,10 @@ export function BoothFullscreenCaptureStage({
     </div>
   );
 
-  const isFiltersDrawer = activeCaptureDrawer === 'filters';
   const drawerPositionClass = isFiltersDrawer
     ? showMemeSplitStage
-      ? 'inset-x-0 top-0 max-h-[50dvh] rounded-b-[24px] border-2 border-[#C43670] md:inset-x-auto md:top-4 md:bottom-4 md:left-4 md:max-h-none md:w-[356px] md:rounded-[24px]'
-      : 'inset-x-0 bottom-0 max-h-[44dvh] rounded-t-[24px] border-2 border-[#C43670] md:inset-x-auto md:top-4 md:bottom-4 md:left-4 md:max-h-none md:w-[356px] md:rounded-[24px]'
+      ? 'inset-x-0 top-0 max-h-[50dvh] rounded-b-[24px] border-2 border-[#C43670] md:inset-x-auto md:top-[calc(max(0.75rem,env(safe-area-inset-top))+3.75rem)] md:right-3 md:bottom-4 md:left-auto md:max-h-none md:w-[356px] md:rounded-[24px] xl:right-4'
+      : 'inset-x-0 bottom-0 max-h-[54dvh] rounded-t-[24px] border-2 border-[#C43670] md:inset-x-auto md:top-[calc(max(0.75rem,env(safe-area-inset-top))+3.75rem)] md:right-3 md:bottom-4 md:left-auto md:max-h-none md:w-[364px] md:rounded-[24px] xl:right-4'
     : 'inset-x-0 bottom-0 max-h-[78dvh] rounded-t-[24px] border-2 border-[#C43670] md:inset-x-auto md:top-4 md:bottom-4 md:left-4 md:max-h-none md:w-[356px] md:rounded-[24px]';
 
   const isTopDockedDrawer = isFiltersDrawer && showMemeSplitStage;
@@ -658,7 +763,17 @@ export function BoothFullscreenCaptureStage({
         data-booth-controls-deck="true"
         className="pointer-events-none fixed inset-x-0 bottom-0 z-30 flex flex-col items-center gap-1.5 px-2 pb-[max(0.5rem,env(safe-area-inset-bottom))] md:gap-2 md:px-3 md:pb-[max(1rem,env(safe-area-inset-bottom))]"
       >
-        {!activeCaptureDrawer && !isSessionSetupOpen ? boothNoticeBanner : null}
+        {!activeCaptureDrawer && !isSessionSetupOpen && boothNoticeBanner ? (
+          <div
+            className={
+              !showMemeSplitStage && !isCaptureHudActive && cameraStatus !== 'error'
+                ? 'mb-[3.75rem] flex w-full justify-center md:mb-0'
+                : 'flex w-full justify-center'
+            }
+          >
+            {boothNoticeBanner}
+          </div>
+        ) : null}
 
         {isCaptureHudActive ? (
           <div className="pointer-events-auto w-full max-w-xl">{countdownHudElement}</div>
@@ -763,8 +878,8 @@ export function BoothFullscreenCaptureStage({
                             areMemeSetupControlsLocked || activeMemeDeck.length < 1 || isSpinningMeme
                           }
                           aria-keyshortcuts="r"
-                          aria-label={isSpinningMeme ? 'Rolling random meme…' : 'Roll random meme'}
-                          title="Randomize slot (R)"
+                          aria-label={isSpinningMeme ? 'Shuffling pose…' : 'Shuffle pose'}
+                          title="Shuffle current slot (R)"
                           onClick={onRandomMeme}
                           className={`inline-flex min-h-11 min-w-11 shrink-0 items-center justify-center gap-1 rounded-full px-2 text-xs font-extrabold text-[#6B1B3D] hover:bg-[#FBD9E5] md:px-2.5 ${PRESS_FX}`}
                         >
@@ -774,7 +889,7 @@ export function BoothFullscreenCaptureStage({
                             }`}
                             aria-hidden="true"
                           />
-                          <span>Roll</span>
+                          <span>Shuffle</span>
                         </button>
                       </div>
                     ) : null}
@@ -812,8 +927,8 @@ export function BoothFullscreenCaptureStage({
                           areMemeSetupControlsLocked || activeMemeDeck.length < 1 || isSpinningMeme
                         }
                         aria-keyshortcuts="r"
-                        aria-label={isSpinningMeme ? 'Rolling random meme…' : 'Roll random meme'}
-                        title="Roll random pose (R)"
+                        aria-label={isSpinningMeme ? 'Shuffling pose…' : 'Shuffle pose'}
+                        title="Shuffle pose (R)"
                         onClick={onRandomMeme}
                         className={`inline-flex min-h-11 shrink-0 items-center justify-center gap-1 rounded-full px-3 text-xs font-extrabold text-[#6B1B3D] hover:bg-[#FBD9E5] ${PRESS_FX}`}
                       >
@@ -823,7 +938,7 @@ export function BoothFullscreenCaptureStage({
                           }`}
                           aria-hidden="true"
                         />
-                        <span>Roll</span>
+                        <span>Shuffle</span>
                       </button>
                     ) : null}
                   </div>
@@ -871,7 +986,8 @@ export function BoothFullscreenCaptureStage({
                         type="button"
                         data-mobile-roll-button="true"
                         disabled={areMemeSetupControlsLocked || isSpinningMeme}
-                        aria-label={isSpinningMeme ? 'Rolling random meme…' : 'Roll random pose'}
+                        aria-label={isSpinningMeme ? 'Shuffling pose…' : 'Shuffle pose'}
+                        title="Shuffle pose (R)"
                         onClick={onRandomMeme}
                         className={`inline-flex min-h-11 items-center gap-1.5 rounded-full border-2 border-[#C43670] bg-[#FBF4EB] px-3.5 py-1.5 text-xs font-extrabold text-[#6B1B3D] shadow-[0_2px_0_#C43670] hover:bg-[#F3CC97] md:hidden ${DARK_STAGE_PRESS_FX}`}
                       >
@@ -881,7 +997,7 @@ export function BoothFullscreenCaptureStage({
                           }`}
                           aria-hidden="true"
                         />
-                        <span>Roll</span>
+                        <span>Shuffle</span>
                       </button>
                     ) : null}
                   </div>
@@ -957,13 +1073,16 @@ export function BoothFullscreenCaptureStage({
                     title={isStripOffBlocked ? 'Timer is required for multi-shot strips' : undefined}
                     aria-pressed={countdownSec === sec}
                     onClick={() => onSelectTimer?.(sec)}
-                    className={`min-h-11 min-w-11 rounded-[12px] border-2 px-2 py-2 text-xs font-extrabold tabular-nums text-[#6B1B3D] ${PRESS_FX} ${
+                    className={`inline-flex min-h-11 min-w-11 items-center justify-center gap-1 rounded-[12px] border-2 px-2 py-2 text-xs font-extrabold tabular-nums text-[#6B1B3D] ${PRESS_FX} ${
                       countdownSec === sec
                         ? 'border-[#C43670] bg-[#F3CC97] shadow-[0_2px_0_#C43670]'
                         : 'border-[#9B5672] bg-[#FBF4EB] hover:border-[#C43670] hover:bg-[#FBC2D6]'
                     }`}
                   >
-                    {sec === 0 ? 'Off' : `${sec}s`}
+                    {countdownSec === sec ? (
+                      <Check className="h-3.5 w-3.5 shrink-0 stroke-[3] text-[#C43670]" aria-hidden="true" />
+                    ) : null}
+                    <span>{sec === 0 ? 'Off' : `${sec}s`}</span>
                   </button>
                 );
               })}
@@ -998,20 +1117,36 @@ export function BoothFullscreenCaptureStage({
             aria-modal="true"
             aria-labelledby={drawerHeadingId}
             data-capture-drawer={activeCaptureDrawer}
+            data-sheet-edge={isFiltersDrawer ? (isTopDockedDrawer ? 'top' : 'bottom') : undefined}
             data-mobile-sheet-open={activeCaptureDrawer === 'deck' ? 'true' : undefined}
-            className={`fixed z-50 flex flex-col overflow-hidden bg-[#FBD9E5] shadow-[0_2px_0_#C43670] ${drawerPositionClass}`}
+            style={
+              isFiltersDrawer && filtersAnchorX !== null
+                ? { '--filters-anchor-x': `${filtersAnchorX}px` }
+                : undefined
+            }
+            className={`fixed z-50 flex flex-col bg-[#FBD9E5] shadow-[0_2px_0_#C43670] ${
+              isFiltersDrawer ? 'booth-filters-popover overflow-visible' : 'overflow-hidden'
+            } ${drawerPositionClass}`}
           >
-            <div
-              className={`shrink-0 space-y-2 border-b-2 border-[#C43670]/25 bg-[#FBD9E5] px-4 pb-3 ${
-                isTopDockedDrawer
-                  ? 'pt-[max(0.75rem,env(safe-area-inset-top))] md:pt-3'
-                  : 'pt-3'
-              }`}
-            >
+            {isFiltersDrawer ? (
+              <span
+                aria-hidden="true"
+                data-filters-connector="true"
+                className="booth-filters-notch"
+              />
+            ) : null}
+            <div className="flex min-h-0 flex-1 flex-col overflow-hidden rounded-[22px]">
+              <div
+                className={`shrink-0 space-y-2 border-b-2 border-[#C43670]/25 bg-[#FBD9E5] px-4 pb-3 ${
+                  isTopDockedDrawer
+                    ? 'pt-[max(0.75rem,env(safe-area-inset-top))] md:pt-3'
+                    : 'pt-3'
+                }`}
+              >
               <div className="flex items-center justify-between gap-2">
                 <div className="min-w-0">
                   <h2 id={drawerHeadingId} className="text-base font-extrabold text-[#6B1B3D]">
-                    {isFiltersDrawer ? 'Filters' : 'Choose Pose'}
+                    {isFiltersDrawer ? filtersMenuTitle : 'Choose Pose'}
                   </h2>
                   {activeCaptureDrawer === 'deck' ? (
                     <p
@@ -1062,13 +1197,16 @@ export function BoothFullscreenCaptureStage({
                             aria-pressed={isFocused}
                             aria-label={`Edit shot #${idx + 1}`}
                             onClick={() => onSelectQueueSlot?.(idx)}
-                            className={`inline-flex min-h-11 min-w-11 items-center justify-center rounded-full border-2 px-2 text-xs font-extrabold tabular-nums ${PRESS_FX} ${
+                            className={`inline-flex min-h-11 min-w-11 items-center justify-center gap-1 rounded-full border-2 px-2 text-xs font-extrabold tabular-nums text-[#6B1B3D] ${PRESS_FX} ${
                               isFocused
-                                ? 'border-[#C43670] bg-[#C43670] text-[#FBF4EB]'
-                                : 'border-[#9B5672] bg-[#FBD9E5] text-[#6B1B3D] hover:border-[#C43670] hover:bg-[#F3CC97]'
+                                ? 'border-[#C43670] bg-[#F3CC97] shadow-[0_2px_0_#C43670]'
+                                : 'border-[#9B5672] bg-[#FBF4EB] hover:border-[#C43670] hover:bg-[#FBD9E5]'
                             }`}
                           >
-                            #{idx + 1}
+                            {isFocused ? (
+                              <Check className="h-3 w-3 shrink-0 stroke-[3] text-[#C43670]" aria-hidden="true" />
+                            ) : null}
+                            <span>#{idx + 1}</span>
                           </button>
                         );
                       })}
@@ -1089,25 +1227,27 @@ export function BoothFullscreenCaptureStage({
                     disabled={
                       areMemeSetupControlsLocked || activeMemeDeck.length < 1 || isSpinningMeme
                     }
-                    aria-label={isSpinningMeme ? 'Rolling random meme…' : 'Roll random meme'}
+                    aria-label={isSpinningMeme ? 'Shuffling pose…' : 'Shuffle pose'}
+                    title="Pick a random pose from this deck"
                     onClick={onRandomMeme}
                     className={`flex min-h-11 w-full items-center justify-center gap-1.5 rounded-full border-2 border-[#C43670] bg-[#F3CC97] px-3 py-1.5 text-xs font-extrabold text-[#6B1B3D] shadow-[0_2px_0_#C43670] hover:bg-[#FBC2D6] ${PRESS_FX}`}
                   >
                     <Shuffle className="h-3.5 w-3.5 text-[#C43670]" aria-hidden="true" />
-                    <span>{isSpinningMeme ? 'Rolling…' : 'Random pose'}</span>
+                    <span>{isSpinningMeme ? 'Shuffling…' : 'Shuffle pose'}</span>
                   </button>
                 </div>
               ) : null}
               {isFiltersDrawer ? filtersPanelElement : memePickerElement}
             </div>
-            {boothNoticeBanner ? (
-              <div
-                data-drawer-pinned-notice="true"
-                className="shrink-0 border-t-2 border-[#C43670]/25 bg-[#FBD9E5] px-3.5 pt-2.5 pb-[max(0.75rem,env(safe-area-inset-bottom))] md:pb-3"
-              >
-                {boothNoticeBanner}
-              </div>
-            ) : null}
+              {boothNoticeBanner ? (
+                <div
+                  data-drawer-pinned-notice="true"
+                  className="shrink-0 border-t-2 border-[#C43670]/25 bg-[#FBD9E5] px-3.5 pt-2.5 pb-[max(0.75rem,env(safe-area-inset-bottom))] md:pb-3"
+                >
+                  {boothNoticeBanner}
+                </div>
+              ) : null}
+            </div>
           </aside>
         </>
       ) : null}

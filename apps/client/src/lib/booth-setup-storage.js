@@ -89,12 +89,12 @@ export function saveBoothSetupPreferences(prefs = {}, storageImpl = globalThis.l
 
 /**
  * Returns the ordered setup steps relevant to the active booth mode:
- * - Classic Booth: mode -> timer (2 steps)
+ * - Classic Booth: mode (1 step — inline timer + Open Camera on the starting page)
  * - Meme Challenge (Solo or Duo): mode -> poses -> timer (3 steps)
  */
 export function getBoothSetupSteps({ mode = 'classic' } = {}) {
   if (mode !== 'meme') {
-    return ['mode', 'timer'];
+    return ['mode'];
   }
   return ['mode', 'poses', 'timer'];
 }

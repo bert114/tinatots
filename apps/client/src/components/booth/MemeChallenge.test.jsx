@@ -335,7 +335,7 @@ describe('Photo Booth Meme Challenge', () => {
         'Reference meme: bird smug',
       ]);
       for (let i = 0; i < 4; i += 1) {
-        fireEvent.click(screen.getByRole('button', { name: 'Roll random meme' }));
+        fireEvent.click(screen.getByRole('button', { name: 'Shuffle pose' }));
         const img = container.querySelector('[data-meme-reference-stage="true"] img');
         expect(allowedUploadAlts.has(img.getAttribute('alt'))).toBe(true);
       }

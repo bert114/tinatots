@@ -286,8 +286,31 @@
   }
 
   .bs-main-booth {
-    gap: 12px;
+    gap: 10px;
     padding: 12px 14px 20px;
+  }
+
+  .bs-booth-board {
+    border: 2.5px solid var(--color-border-ink);
+    border-radius: 24px;
+    background: var(--color-surface-card);
+    box-shadow: 0 3px 0 var(--color-border-ink);
+    overflow: hidden;
+  }
+
+  .bs-booth-board-header {
+    background: var(--color-surface-blush);
+    border-bottom: 2px solid var(--color-border-ink);
+  }
+
+  .bs-booth-studio-mat {
+    aspect-ratio: 4 / 3;
+  }
+
+  @media (min-width: 640px) {
+    .bs-booth-studio-mat {
+      aspect-ratio: 16 / 10;
+    }
   }
 
   /* Dynamic clearance on <md so fixed batch bar never hides the last row of photos */

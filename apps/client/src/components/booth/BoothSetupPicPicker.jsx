@@ -4,6 +4,7 @@ import {
   ArrowLeft,
   ArrowRight,
   CheckCircle2,
+  ChevronDown,
   ChevronLeft,
   ChevronRight,
   FolderHeart,
@@ -149,6 +150,7 @@ export function BoothSetupPicPicker({
   const [uploadTitle, setUploadTitle] = useState('');
   const [uploadErrors, setUploadErrors] = useState([]);
   const [isDraggingFiles, setIsDraggingFiles] = useState(false);
+  const [showUploadOptions, setShowUploadOptions] = useState(false);
   const [showSaveAlbumForm, setShowSaveAlbumForm] = useState(false);
   const [saveAlbumTitle, setSaveAlbumTitle] = useState('Meme Challenge Pack');
   const [saveAlbumValidationError, setSaveAlbumValidationError] = useState('');
@@ -528,7 +530,7 @@ export function BoothSetupPicPicker({
       const rolled = pickRandomMeme(browsedItems, selectedList[0]?.id);
       if (rolled) {
         onChangePickedPics?.([rolled], effectiveScope);
-        setTrayAnnouncement(`Picked ${rolled.title} at random.`);
+        setTrayAnnouncement(`Shuffled to ${rolled.title}.`);
       }
       return;
     }
@@ -551,7 +553,7 @@ export function BoothSetupPicPicker({
       cursor += 1;
     }
     onChangePickedPics?.(base, effectiveScope);
-    setTrayAnnouncement(`Filled ${base.length} poses at random.`);
+    setTrayAnnouncement(`Shuffled ${base.length} poses.`);
   }
 
   function processUploadedFiles(files) {
@@ -672,13 +674,18 @@ export function BoothSetupPicPicker({
           data-setup-autofill-random={isMultiShot ? 'true' : undefined}
           data-setup-surprise-me={!isMultiShot ? 'true' : undefined}
           disabled={browsedItems.length === 0}
+          title={
+            isMultiShot
+              ? isReadyToContinue
+                ? 'Shuffle all selected pose slots'
+                : 'Fill remaining slots with shuffled poses'
+              : 'Shuffle a random pose from this tab'
+          }
           onClick={handleAutoFillRandom}
           className={`inline-flex min-h-11 shrink-0 items-center gap-1.5 rounded-full border-2 border-[#C43670] bg-[#FBF4EB] px-4 py-2 text-xs font-extrabold text-[#6B1B3D] shadow-[0_2px_0_#C43670] hover:bg-[#F3CC97] ${PRESS_FX}`}
         >
           <Shuffle className="h-3.5 w-3.5 text-[#C43670]" aria-hidden="true" />
-          <span>
-            {isMultiShot ? (isReadyToContinue ? 'Shuffle' : 'Fill random') : 'Pick random'}
-          </span>
+          <span>Shuffle</span>
         </button>
       </div>
 
@@ -902,19 +909,49 @@ export function BoothSetupPicPicker({
           {SOURCE_HELP_COPY[picSource] || SOURCE_HELP_COPY.builtin}
         </p>
 
-        {/* Sub-Filter Row */}
-        {picSource === 'builtin' && packs.length > 0 ? (
-          <div className="flex items-center gap-2 text-sm font-semibold text-[#6B1B3D]">
-            <label htmlFor={`${tabsBaseId}-collection`}>Collection</label>
-            <select
-              id={`${tabsBaseId}-collection`}
-              value={selectedPackId}
-              onChange={(event) => onSelectedPackIdChange?.(event.target.value)}
-              className="min-h-11 min-w-0 rounded-lg border border-[#9B5672] bg-[#FBF4EB] px-2"
-            >
-              {packs.map(pack => <option key={pack.id} value={pack.id}>{pack.label}</option>)}
-              <option value="all">All collections</option>
-            </select>
+        {/* Compact Filter + Search Bar for Built-in Poses */}
+        {picSource === 'builtin' && (packs.length > 0 || browsedItems.length > ITEMS_PER_PAGE) ? (
+          <div className="flex flex-wrap items-center gap-2.5">
+            {packs.length > 0 ? (
+              <div className="flex items-center gap-2 text-xs font-extrabold text-[#6B1B3D]">
+                <label htmlFor={`${tabsBaseId}-collection`} className="shrink-0">
+                  Collection
+                </label>
+                <select
+                  id={`${tabsBaseId}-collection`}
+                  value={selectedPackId}
+                  onChange={(event) => onSelectedPackIdChange?.(event.target.value)}
+                  className={`min-h-11 min-w-0 rounded-[14px] border-2 border-[#C43670] bg-[#FBF4EB] px-3 py-1.5 text-base font-bold text-[#6B1B3D] shadow-[0_2px_0_#C43670] sm:text-xs ${FOCUS_RING}`}
+                >
+                  {packs.map((pack) => (
+                    <option key={pack.id} value={pack.id}>
+                      {pack.label}
+                    </option>
+                  ))}
+                  <option value="all">All collections</option>
+                </select>
+              </div>
+            ) : null}
+
+            {browsedItems.length > ITEMS_PER_PAGE ? (
+              <div className="relative min-w-[180px] flex-1">
+                <label htmlFor={searchInputId} className="sr-only">
+                  Search poses in this tab
+                </label>
+                <Search
+                  className="pointer-events-none absolute top-1/2 left-3 h-4 w-4 -translate-y-1/2 text-[#C43670]"
+                  aria-hidden="true"
+                />
+                <input
+                  id={searchInputId}
+                  type="search"
+                  value={searchQuery}
+                  placeholder={`Search ${browsedItems.length} poses…`}
+                  onChange={(event) => setSearchQuery(event.target.value)}
+                  className={`min-h-11 w-full rounded-full border-2 border-[#9B5672] bg-[#FBF4EB] py-1.5 pr-4 pl-9 text-base font-semibold text-[#6B1B3D] placeholder:text-[#9B5672] focus:border-[#C43670] sm:text-xs ${FOCUS_RING}`}
+                />
+              </div>
+            ) : null}
           </div>
         ) : null}
 
@@ -1011,67 +1048,93 @@ export function BoothSetupPicPicker({
                 isDraggingFiles ? 'bg-[#FBC2D6]' : 'bg-[#FBD9E5]/75'
               }`}
             >
-              <button
-                ref={uploadTriggerBtnRef}
-                type="button"
-                data-setup-upload-trigger="true"
-                onClick={() => fileInputRef.current?.click?.()}
-                className={`inline-flex min-h-11 items-center gap-2 rounded-full border-2 border-[#C43670] bg-[#FBF4EB] px-4 py-1.5 text-xs font-extrabold text-[#6B1B3D] shadow-[0_2px_0_#C43670] hover:bg-[#F3CC97] ${PRESS_FX}`}
-              >
-                <Upload className="h-3.5 w-3.5 text-[#C43670]" aria-hidden="true" />
-                <span>Upload photos</span>
-              </button>
-              <span className="text-xs font-semibold text-[#6B1B3D]">
-                Drop or pick JPEG, PNG, WebP, or GIF. Saved in this browser.
-              </span>
-            </div>
-
-            <div className="flex flex-col gap-2 sm:flex-row sm:items-end">
-              <div className="min-w-0 flex-1 space-y-1">
-                <label htmlFor={uploadTitleId} className="block text-xs font-bold text-[#6B1B3D]">
-                  Name for next upload (optional)
-                </label>
-                <input
-                  id={uploadTitleId}
-                  type="text"
-                  maxLength={48}
-                  value={uploadTitle}
-                  placeholder="e.g. Reaction Pack"
-                  onChange={(event) => setUploadTitle(event.target.value)}
-                  className={`min-h-11 w-full rounded-[14px] border-2 border-[#9B5672] bg-[#FBF4EB] px-3 py-2 text-base font-semibold text-[#6B1B3D] placeholder:text-[#9B5672] focus:border-[#C43670] sm:text-xs ${FOCUS_RING}`}
-                />
+              <div className="flex flex-wrap items-center gap-2">
+                <button
+                  ref={uploadTriggerBtnRef}
+                  type="button"
+                  data-setup-upload-trigger="true"
+                  onClick={() => fileInputRef.current?.click?.()}
+                  className={`inline-flex min-h-11 items-center gap-2 rounded-full border-2 border-[#C43670] bg-[#FBF4EB] px-4 py-1.5 text-xs font-extrabold text-[#6B1B3D] shadow-[0_2px_0_#C43670] hover:bg-[#F3CC97] ${PRESS_FX}`}
+                >
+                  <Upload className="h-3.5 w-3.5 text-[#C43670]" aria-hidden="true" />
+                  <span>Upload photos</span>
+                </button>
+                <span className="text-xs font-semibold text-[#6B1B3D]">
+                  Drop or pick JPEG, PNG, WebP, or GIF.
+                </span>
               </div>
-
-              {customMemes.length > 0 ? (
-                <div className="flex flex-wrap items-center gap-2">
-                  {typeof onSaveUploadsAsAlbum === 'function' && !showSaveAlbumForm ? (
-                    <button
-                      type="button"
-                      disabled={saveUploadsAlbumState.status === 'saving'}
-                      onClick={() => {
-                        setSaveAlbumValidationError('');
-                        setShowSaveAlbumForm(true);
-                      }}
-                      className={`inline-flex min-h-11 shrink-0 items-center justify-center gap-1.5 rounded-[14px] border-2 border-[#C43670] bg-[#FBF4EB] px-3.5 py-2 text-xs font-extrabold text-[#6B1B3D] shadow-[0_2px_0_#C43670] hover:bg-[#F3CC97] ${PRESS_FX}`}
-                    >
-                      <FolderPlus className="h-3.5 w-3.5 text-[#C43670]" aria-hidden="true" />
-                      <span>Save set as album</span>
-                    </button>
-                  ) : null}
-
-                  {typeof onClearCustomMemes === 'function' && !confirmingClearAll ? (
-                    <button
-                      ref={clearAllBtnRef}
-                      type="button"
-                      onClick={() => setConfirmingClearAll(true)}
-                      className={`inline-flex min-h-11 items-center rounded-[14px] px-2.5 text-xs font-bold text-[#6B1B3D] underline decoration-2 underline-offset-2 hover:bg-[#FBC2D6] ${PRESS_FX}`}
-                    >
-                      Clear All
-                    </button>
-                  ) : null}
-                </div>
-              ) : null}
+              <button
+                type="button"
+                data-setup-upload-more="true"
+                aria-expanded={showUploadOptions || showSaveAlbumForm || confirmingClearAll}
+                onClick={() => setShowUploadOptions((prev) => !prev)}
+                className={`inline-flex min-h-11 shrink-0 items-center gap-1.5 rounded-full border-2 px-3 py-1.5 text-xs font-extrabold text-[#6B1B3D] ${PRESS_FX} ${
+                  showUploadOptions || showSaveAlbumForm || confirmingClearAll
+                    ? 'border-[#C43670] bg-[#F3CC97] shadow-[0_2px_0_#C43670]'
+                    : 'border-[#9B5672] bg-[#FBF4EB] hover:border-[#C43670] hover:bg-[#FBD9E5]'
+                }`}
+              >
+                <span>More options</span>
+                <ChevronDown
+                  className={`h-3.5 w-3.5 text-[#C43670] transition-transform duration-150 ${
+                    showUploadOptions || showSaveAlbumForm || confirmingClearAll ? 'rotate-180' : ''
+                  }`}
+                  aria-hidden="true"
+                />
+              </button>
             </div>
+
+            {showUploadOptions || showSaveAlbumForm || confirmingClearAll ? (
+              <div
+                data-setup-upload-options-panel="true"
+                className="flex flex-col gap-2.5 rounded-[16px] border-2 border-[#C43670]/35 bg-[#FBD9E5]/55 p-3 sm:flex-row sm:items-end"
+              >
+                <div className="min-w-0 flex-1 space-y-1">
+                  <label htmlFor={uploadTitleId} className="block text-xs font-bold text-[#6B1B3D]">
+                    Name for next upload (optional)
+                  </label>
+                  <input
+                    id={uploadTitleId}
+                    type="text"
+                    maxLength={48}
+                    value={uploadTitle}
+                    placeholder="e.g. Reaction Pack"
+                    onChange={(event) => setUploadTitle(event.target.value)}
+                    className={`min-h-11 w-full rounded-[14px] border-2 border-[#9B5672] bg-[#FBF4EB] px-3 py-2 text-base font-semibold text-[#6B1B3D] placeholder:text-[#9B5672] focus:border-[#C43670] sm:text-xs ${FOCUS_RING}`}
+                  />
+                </div>
+
+                {customMemes.length > 0 ? (
+                  <div className="flex flex-wrap items-center gap-2">
+                    {typeof onSaveUploadsAsAlbum === 'function' && !showSaveAlbumForm ? (
+                      <button
+                        type="button"
+                        disabled={saveUploadsAlbumState.status === 'saving'}
+                        onClick={() => {
+                          setSaveAlbumValidationError('');
+                          setShowSaveAlbumForm(true);
+                        }}
+                        className={`inline-flex min-h-11 shrink-0 items-center justify-center gap-1.5 rounded-[14px] border-2 border-[#C43670] bg-[#FBF4EB] px-3.5 py-2 text-xs font-extrabold text-[#6B1B3D] shadow-[0_2px_0_#C43670] hover:bg-[#F3CC97] ${PRESS_FX}`}
+                      >
+                        <FolderPlus className="h-3.5 w-3.5 text-[#C43670]" aria-hidden="true" />
+                        <span>Save set as album</span>
+                      </button>
+                    ) : null}
+
+                    {typeof onClearCustomMemes === 'function' && !confirmingClearAll ? (
+                      <button
+                        ref={clearAllBtnRef}
+                        type="button"
+                        onClick={() => setConfirmingClearAll(true)}
+                        className={`inline-flex min-h-11 items-center rounded-[14px] px-2.5 text-xs font-bold text-[#6B1B3D] underline decoration-2 underline-offset-2 hover:bg-[#FBC2D6] ${PRESS_FX}`}
+                      >
+                        Clear All
+                      </button>
+                    ) : null}
+                  </div>
+                ) : null}
+              </div>
+            ) : null}
 
             {confirmingClearAll && customMemes.length > 0 ? (
               <div
@@ -1235,8 +1298,8 @@ export function BoothSetupPicPicker({
           </div>
         ) : null}
 
-        {/* Progressive Search Box when pool exceeds 1 page (>6 items) */}
-        {browsedItems.length > ITEMS_PER_PAGE ? (
+        {/* Progressive Search Box when non-Built-in pool exceeds 1 page (>6 items) */}
+        {picSource !== 'builtin' && browsedItems.length > ITEMS_PER_PAGE ? (
           <div className="relative">
             <label htmlFor={searchInputId} className="sr-only">
               Search poses in this tab

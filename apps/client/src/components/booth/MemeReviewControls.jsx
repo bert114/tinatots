@@ -1,5 +1,5 @@
 import { MEME_CHALLENGE_FRAME_THEMES } from '@photostudio/shared';
-import { Columns2, Grid2x2, ImageOff, Palette, RotateCcw, Rows3, Tag } from 'lucide-react';
+import { Check, Columns2, Grid2x2, ImageOff, Palette, RotateCcw, Rows3, Tag } from 'lucide-react';
 import { useState } from 'react';
 import {
   getAvailableLayoutsForShotCount,
@@ -62,6 +62,9 @@ export function MemeReviewControls({
               >
                 <LayoutIcon layout={layoutId} />
                 <span>{MEME_LAYOUT_LABELS[layoutId] || layoutId}</span>
+                {active ? (
+                  <Check className="h-3.5 w-3.5 shrink-0 stroke-[3] text-[#C43670]" aria-hidden="true" />
+                ) : null}
               </button>
             );
           })}
@@ -99,6 +102,9 @@ export function MemeReviewControls({
                   className="inline-block h-3.5 w-3.5 rounded-full border-2"
                 />
                 <span>{cfg.label}</span>
+                {active ? (
+                  <Check className="h-3.5 w-3.5 shrink-0 stroke-[3] text-[#C43670]" aria-hidden="true" />
+                ) : null}
               </button>
             );
           })}
@@ -118,6 +124,9 @@ export function MemeReviewControls({
           >
             <Tag className="h-3.5 w-3.5 text-[#C43670]" aria-hidden="true" />
             <span>{showCaptions ? 'Badges & Captions: On' : 'Badges & Captions: Off'}</span>
+            {showCaptions ? (
+              <Check className="h-3.5 w-3.5 shrink-0 stroke-[3] text-[#C43670]" aria-hidden="true" />
+            ) : null}
           </button>
           <p className="text-xs font-semibold text-[#6B1B3D]">
             Shows MEME/{photoTag} tags and pose captions on your {artifactNoun}.

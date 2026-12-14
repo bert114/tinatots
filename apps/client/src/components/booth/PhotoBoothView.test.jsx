@@ -251,6 +251,7 @@ describe('PhotoBoothView hardening', () => {
 
     const captureBtn = await screen.findByRole('button', { name: 'Capture Photo' });
     await waitFor(() => expect(captureBtn).not.toBeDisabled());
+
     fireEvent.click(captureBtn);
     await screen.findByAltText('Photo Booth capture preview');
 
@@ -299,7 +300,8 @@ describe('PhotoBoothView hardening', () => {
     vi.spyOn(HTMLVideoElement.prototype, 'videoWidth', 'get').mockReturnValue(1280);
     vi.spyOn(HTMLVideoElement.prototype, 'videoHeight', 'get').mockReturnValue(720);
 
-    const { container } = renderBooth();
+    const onExitBooth = vi.fn();
+    const { container } = renderBooth({ onExitBooth });
 
     // Stage heading is sr-only (active tab titles the view), status pill sits in viewfinder corner,
     // polite live region is permanently mounted, shutter exposes aria-keyshortcuts="Space",
@@ -334,11 +336,53 @@ describe('PhotoBoothView hardening', () => {
     });
     expect(screen.getByRole('button', { name: 'Switch to Rear' })).not.toBeDisabled();
     expect(container.querySelector('[data-active-filter-pill="true"]')).toHaveTextContent(
-      'Filters'
+      'Filters & Props'
     );
 
     fireEvent.click(container.querySelector('[data-filters-drawer-trigger="true"]'));
-    expect(container.querySelector('#booth-filters-drawer')).toHaveAttribute('aria-modal', 'true');
+    const filtersDrawer = container.querySelector('#booth-filters-drawer');
+    expect(filtersDrawer).toHaveAttribute('aria-modal', 'true');
+    expect(screen.getByRole('heading', { level: 2, name: 'Filters & Props' })).toBeInTheDocument();
+    expect(filtersDrawer.querySelector('[data-booth-props-section="true"]')).not.toBeNull();
+    expect(filtersDrawer.querySelector('[data-booth-filters-section="true"]')).not.toBeNull();
+    expect(screen.getByText('Add accessories like hats and sunglasses.')).toBeInTheDocument();
+    expect(screen.getByText("Change the photo's appearance.")).toBeInTheDocument();
+    // Selecting, switching, and removing props updates aria-pressed and top pill readout
+    const sunglassesBtn = screen.getByRole('button', { name: 'Sunglasses' });
+    const cowboyHatBtn = screen.getByRole('button', { name: 'Cowboy Hat' });
+    const propOffBtn = screen.getByRole('button', { name: 'Off' });
+    expect(propOffBtn).toHaveAttribute('aria-pressed', 'true');
+    fireEvent.click(sunglassesBtn);
+    expect(sunglassesBtn).toHaveAttribute('aria-pressed', 'true');
+    expect(container.querySelector('[data-active-filter-pill="true"]')).toHaveTextContent(
+      'Sunglasses'
+    );
+    fireEvent.click(cowboyHatBtn);
+    expect(cowboyHatBtn).toHaveAttribute('aria-pressed', 'true');
+    expect(container.querySelector('[data-active-filter-pill="true"]')).toHaveTextContent(
+      'Cowboy Hat'
+    );
+    fireEvent.click(propOffBtn);
+    expect(propOffBtn).toHaveAttribute('aria-pressed', 'true');
+    expect(container.querySelector('[data-active-filter-pill="true"]')).toHaveTextContent(
+      'Filters & Props'
+    );
+    // Filters drawer anchors below the top-right Filters button with a visual connector notch,
+    // leaving top-left Setup/Exit uncovered and clickable above the z-40 backdrop
+    expect(filtersDrawer.className).toContain('booth-filters-popover');
+    expect(filtersDrawer.className).toContain('md:right-3');
+    expect(filtersDrawer.className).toContain(
+      'md:top-[calc(max(0.75rem,env(safe-area-inset-top))+3.75rem)]'
+    );
+    expect(filtersDrawer.querySelector('[data-filters-connector="true"]')).not.toBeNull();
+    expect(
+      container.querySelector('[data-filters-drawer-trigger="true"]')
+    ).toHaveAttribute('data-filters-connected', 'true');
+    expect(container.querySelector('[data-camera-top-controls="true"]').className).toContain(
+      'z-[45]'
+    );
+    expect(container.querySelector('[data-edit-setup-trigger="true"]')).not.toBeDisabled();
+    expect(container.querySelector('[data-exit-booth-trigger="true"]')).not.toBeDisabled();
     expect(screen.getByRole('group', { name: 'Filter categories' })).toBeInTheDocument();
     expect(screen.getByRole('group', { name: 'Natural' })).toBeInTheDocument();
     expect(screen.getByRole('group', { name: 'Color & Film' })).toBeInTheDocument();
@@ -548,7 +592,7 @@ describe('PhotoBoothView hardening', () => {
     fireEvent.click(captureBtn);
     const previewImg = await screen.findByAltText('Photo Booth capture preview');
     expect(container.querySelector('[data-fullscreen-capture-stage="true"]')).toBeNull();
-    expect(screen.getByRole('heading', { level: 2, name: 'Adjust Filter' })).toBeInTheDocument();
+    expect(screen.getByRole('heading', { level: 2, name: 'Photo Filters' })).toBeInTheDocument();
     expect(container.querySelector('[data-capture-specs="true"]')).toHaveTextContent(
       '1280 × 720 · 16 B · Sepia 100%'
     );
@@ -790,8 +834,22 @@ describe('PhotoBoothView hardening', () => {
 
     const captureBtn = await screen.findByRole('button', { name: 'Capture Photo' });
     await waitFor(() => expect(captureBtn).not.toBeDisabled());
+
     fireEvent.click(captureBtn);
     await screen.findByAltText('Photo Booth capture preview');
+
+    // Review keeps Photo Filters, Album controls, and Hold to compare visible with zero <details> disclosures
+    const reviewLayout = document.querySelector('[data-review-layout="true"]');
+    expect(reviewLayout.querySelector('details')).toBeNull();
+    expect(screen.getByRole('heading', { level: 2, name: 'Photo Filters' })).toBeInTheDocument();
+    const primaryRow = document.querySelector('[data-review-primary-row="true"]');
+    expect(primaryRow.querySelector('[data-review-album-controls="true"]')).not.toBeNull();
+    expect(primaryRow.contains(screen.getByRole('button', { name: 'Save to Library' }))).toBe(true);
+    const compareBar = document.querySelector('[data-review-compare-bar="true"]');
+    expect(
+      document.querySelector('[data-review-preview-sticky="true"]').contains(compareBar)
+    ).toBe(true);
+    expect(compareBar.querySelector('[data-compare-original="true"]')).toBeDisabled();
 
     // Open inline album form -> focuses title input
     fireEvent.click(screen.getByRole('button', { name: 'New Album' }));
@@ -830,7 +888,7 @@ describe('PhotoBoothView hardening', () => {
     expect(stickyPreviewWrap.contains(document.querySelector('[data-booth-notice="true"]'))).toBe(true);
     expect(document.querySelector('[data-active-filter-pill="true"]')).toBeNull();
 
-    // Filtering triggers Updating preview... busy state and displays the active filter pill
+    // Filtering triggers Updating preview... busy state, enables Hold to compare below preview, and displays the active filter pill
     fireEvent.click(screen.getByRole('button', { name: /Warm/i }));
     expect(document.querySelector('[data-recompositing-indicator="true"]')).toHaveTextContent(
       'Updating preview…'
@@ -838,6 +896,12 @@ describe('PhotoBoothView hardening', () => {
     expect(document.querySelector('[data-active-filter-pill="true"]')).toHaveTextContent(
       /Warm · 100%/i
     );
+    const reviewCompareBtn = screen.getByRole('button', { name: 'Hold to compare' });
+    expect(reviewCompareBtn).not.toBeDisabled();
+    fireEvent.pointerDown(reviewCompareBtn, { pointerId: 1 });
+    expect(screen.getByRole('button', { name: 'Showing original' })).toBeInTheDocument();
+    fireEvent.pointerCancel(reviewCompareBtn);
+    expect(screen.getByRole('button', { name: 'Hold to compare' })).toBeInTheDocument();
     fireEvent.click(screen.getByRole('button', { name: 'Original' }));
 
     // Save photo -> primary CTA reflects the newly selected album target directly
@@ -1033,8 +1097,21 @@ describe('PhotoBoothView hardening', () => {
     const { container } = renderBooth();
     const captureBtn = await screen.findByRole('button', { name: 'Capture Photo' });
     await waitFor(() => expect(captureBtn).not.toBeDisabled());
+    // Mobile Classic Booth places frequently used camera controls in the bottom thumb zone (static top-right on md+)
+    const actionTray = container.querySelector('[data-camera-action-tray="true"]');
+    expect(actionTray.className).toContain('fixed');
+    expect(actionTray.className).toContain('md:static');
+
     fireEvent.click(captureBtn);
-    await screen.findByAltText('Photo Booth capture preview');
+    const reviewPreviewImg = await screen.findByAltText('Photo Booth capture preview');
+    // Mobile Review enlarges the preview frame while keeping original aspect ratio and face-focused filter swatches
+    const reviewPreviewFrame = container.querySelector('[data-review-preview-frame="true"]');
+    expect(reviewPreviewFrame.className).toContain('max-h-[48dvh]');
+    expect(reviewPreviewImg.className).toContain('max-h-[45dvh]');
+    expect(reviewPreviewImg.className).toContain('object-contain');
+    const swatchImgs = container.querySelectorAll('[data-filter-swatch-img="true"]');
+    expect(swatchImgs.length).toBeGreaterThan(0);
+    expect(swatchImgs[0].className).toContain('object-[center_22%]');
 
     const stickyPreview = container.querySelector('[data-review-preview-sticky="true"]');
     expect(stickyPreview.className).toContain('top-[var(--app-header-height,66px)]');
@@ -1120,5 +1197,60 @@ describe('PhotoBoothView hardening', () => {
     await screen.findByAltText('Photo Booth capture preview');
     expect(outsideHeader).not.toHaveAttribute('inert');
     expect(outsideHeader).not.toHaveAttribute('aria-hidden');
+  });
+
+  it('opens stage-aware Photo Booth Guide during Capture and Review without firing camera shortcuts', async () => {
+    const { stopTrackSpy } = mockWorkingCameraAndCanvas();
+    const { container } = renderBooth();
+
+    const captureBtn = await screen.findByRole('button', { name: 'Capture Photo' });
+    await waitFor(() => expect(captureBtn).not.toBeDisabled());
+
+    // Capture Help button opens Photo Booth Guide with capture tips and shortcuts
+    const captureHelpBtn = container.querySelector('[data-booth-help-trigger="true"]');
+    expect(captureHelpBtn).not.toBeNull();
+    fireEvent.click(captureHelpBtn);
+
+    const captureHelpDialog = screen.getByRole('dialog', { name: 'Photo Booth Guide' });
+    expect(captureHelpDialog).toHaveAttribute('data-booth-help-stage', 'capture');
+    expect(captureHelpDialog).toHaveTextContent(/Space/i);
+    expect(captureHelpDialog).toHaveTextContent(/Filters & Props/i);
+
+    // Camera shortcuts (Space, M, F, T) are blocked while Help is open and camera stays active
+    fireEvent.keyDown(window, { key: ' ', code: 'Space' });
+    fireEvent.keyDown(window, { key: 'm' });
+    fireEvent.keyDown(window, { key: 'f' });
+    fireEvent.keyDown(window, { key: 't' });
+    expect(screen.queryByAltText('Photo Booth capture preview')).not.toBeInTheDocument();
+    expect(container.querySelector('#booth-filters-drawer')).toBeNull();
+    expect(container.querySelector('#booth-timer-popover')).toBeNull();
+    expect(stopTrackSpy).not.toHaveBeenCalled();
+
+    // Pressing Escape closes Help cleanly and restores focus so user can continue shooting
+    fireEvent.keyDown(document, { key: 'Escape' });
+    await waitFor(() => {
+      expect(screen.queryByRole('dialog', { name: 'Photo Booth Guide' })).not.toBeInTheDocument();
+    });
+    expect(document.activeElement).toBe(captureHelpBtn);
+
+    // Capture photo -> Review stage exposes Help button with Review-specific guide
+    fireEvent.click(captureBtn);
+    await screen.findByAltText('Photo Booth capture preview');
+
+    const reviewHelpBtn = container.querySelector('[data-booth-help-trigger="true"]');
+    expect(reviewHelpBtn).not.toBeNull();
+    fireEvent.click(reviewHelpBtn);
+
+    const reviewHelpDialog = screen.getByRole('dialog', { name: 'Photo Booth Guide' });
+    expect(reviewHelpDialog).toHaveAttribute('data-booth-help-stage', 'review');
+    expect(reviewHelpDialog).toHaveTextContent(/Hold to compare/i);
+    expect(reviewHelpDialog).toHaveTextContent(/Save to Library/i);
+
+    // Done button closes Review Help cleanly and returns focus
+    fireEvent.click(screen.getByRole('button', { name: 'Done, close guide' }));
+    await waitFor(() => {
+      expect(screen.queryByRole('dialog', { name: 'Photo Booth Guide' })).not.toBeInTheDocument();
+    });
+    expect(document.activeElement).toBe(reviewHelpBtn);
   });
 });
