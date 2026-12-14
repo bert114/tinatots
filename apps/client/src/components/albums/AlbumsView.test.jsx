@@ -825,8 +825,9 @@ describe('AlbumsView (Colorize, Distill, Shape, Harden, Adapt)', () => {
     });
     expect(screen.getAllByText('1 photo').length).toBeGreaterThanOrEqual(2);
 
-    // Open Upload popover -> shows explicit "Uploading into \"Palawan Trip\"" banner and attaches completed upload
-    fireEvent.click(screen.getByRole('button', { name: 'Upload' }));
+    // Open Upload popover via Add Photos -> Upload from Device -> shows explicit "Uploading into \"Palawan Trip\"" banner and attaches completed upload
+    fireEvent.click(screen.getByRole('button', { name: 'Add Photos' }));
+    fireEvent.click(screen.getByRole('menuitem', { name: 'Upload from Device' }));
     expect(await screen.findByText('Uploading into "Palawan Trip"')).toBeInTheDocument();
 
     const fileInput = screen.getByLabelText('Upload photos');
