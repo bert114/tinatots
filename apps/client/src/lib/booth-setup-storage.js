@@ -114,10 +114,10 @@ export function formatBoothShotCountLabel(shotCount) {
  * Builds the concise Quick Start / Skip setup button label.
  * Returning users see their saved setup summary; first-time users see a clear Skip shortcut.
  */
-export function formatQuickStartLabel(prefs, { fallbackMode = 'classic' } = {}) {
+export function formatQuickStartLabel(prefs) {
   const normalized = normalizeBoothSetupPreferences(prefs);
   if (!normalized.hasCompletedSetup) {
-    return fallbackMode === 'meme' ? 'Skip to Meme' : 'Skip to Classic';
+    return 'Open camera now';
   }
 
   const timerLabel = formatBoothTimerLabel(normalized.countdownSec);

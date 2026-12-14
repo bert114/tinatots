@@ -47,6 +47,7 @@ console.log('Captured accessory preview',await page.getByAltText('Photo Booth ca
 const download=page.waitForEvent('download');
 await page.getByRole('button',{name:'Download',exact:true}).click();
 await (await download).saveAs(join(output, 'sunglasses-export.jpg'));
+await page.getByText('Photo filters', { exact: true }).click();
 await page.getByRole('button',{name:'B&W',exact:true}).click();
 await page.getByRole('button',{name:'Download',exact:true}).waitFor({state:'visible'});
 const bw=page.waitForEvent('download');

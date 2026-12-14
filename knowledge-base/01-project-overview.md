@@ -13,7 +13,7 @@ Library lightbox slideshow (`IMG-02`) is built. Play advances through loaded pho
   - **Primary ("Maya"):** Everyday users capturing, organizing, and sharing personal/event photos without leaking EXIF GPS metadata.
   - **Secondary â€” Content Creators:** Adding overlays, shapes/text, emojis, aspect presets (`1:1`, `9:16`, `16:9`), and TikTok-style Solo/Duo Meme Challenge strips.
   - **Secondary â€” Students & Professionals:** Exact pixel resizing (`Width x Height`, Passport/ID) and strict `<= Target KB` compression (`50`, `100`, `200`, `500 KB`, or custom) for strict upload portals.
-- **Product AI Scope:** Optional local face tracking is approved for Classic Booth accessories. Other processing remains deterministic. PhotoStudio uses deterministic client/server image processing only (no AI generation, auto-tagging, or background removal in v1).
+- **Product AI Scope:** The approved machine-learning use in v1 is optional on-device face tracking for Classic Booth accessories. Editing and export use deterministic image processing. Image generation, auto-tagging, and background removal are out of scope.
 
 ---
 
@@ -45,7 +45,7 @@ Never assume a planned feature already exists in code. Check status here first:
 | **Live Camera Photo Booth (10 Filters, Countdown, Mirror, Camera Switch, Inline Album Create)** | `BOOTH-01`â€“`BOOTH-03` | **BUILT** | `apps/client/src/components/booth/PhotoBoothView.jsx`, `apps/client/src/lib/booth-filters.js` |
 | **Photo Booth Meme Challenge (Solo/Duo, 1/3/4-Shot Roulette/Same Strips, 3 Frame Themes, Built-in/Uploads/Library/Albums/My Mix, IndexedDB Deck Persistence)** | `BOOTH` Extension | **BUILT** | `apps/client/src/components/booth/{PhotoBoothView,MemeReferenceStage,MemePickerPanel,MemeReviewControls}.jsx`, `apps/client/src/lib/{meme-presets,meme-compositor,meme-deck-storage}.js` |
 | **Studio Editor (Non-Destructive Adjustments, Transform, Text/Shape/Photo/Emoji Layers, Undo/Redo, Before/After, `edit_projects` Persistence)** | `EDIT-01`â€“`03`, `DES-01`â€“`03`, `EMOJI-01`â€“`02` | **BUILT** | `apps/client/src/components/editor/StudioEditorModal.jsx`, `packages/shared/src/editor.js` |
-| **Pixel/Aspect Resize & `<= Target KB` Compressor + Save Copy / Overwrite / Revert** | `SIZE-01`â€“`02`, `COMP-01`â€“`03`, `IMG-03` | **BUILT** | `apps/client/src/lib/target-kb.js`, `StudioEditorModal.jsx`, `POST /api/photos/:id/save-version` |
+| **Pixel/Aspect Resize & Target KB + Save Copy / Overwrite / Revert** | `SIZE-01`â€“`02`, `COMP-01`â€“`03`, `IMG-03` | **BUILT.** The preview estimates size. Server encoding can downsize the image or save a file above the target when no attempt fits. | `apps/client/src/lib/target-kb.js`, `StudioEditorModal.jsx`, `POST /api/photos/:id/save-version` |
 | **Single Download & EXIF GPS Stripping (`stripExif=true` default)** | `EXP-01`, `SHR-03` | **BUILT** | `GET /api/photos/:id/download`, `apps/client/src/lib/download.js`, `image-processor.js` |
 | **Streaming Batch `.zip` Downloads (Library Multi-Select & Album Download All)** | `EXP-02`, `SHR-03` | **BUILT** | `POST /api/exports/zip`, `apps/server/src/modules/exports/`, `services/zip/zip-exporter.js` |
 | **Web Share API & Clipboard/Download Fallback** | `SHR-02`, `BOOTH-03` | **BUILT** | `apps/client/src/lib/web-share.js`, `PhotoLightbox.jsx`, `PhotoBoothView.jsx` |

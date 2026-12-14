@@ -5,23 +5,20 @@ import {
   ArrowRight,
   Camera,
   Check,
-  ChevronRight,
   Columns2,
   FastForward,
   Grid2x2,
   HelpCircle,
   Pencil,
   Rows3,
-  ShieldCheck,
   Shuffle,
   Sparkles,
-  Timer,
   Undo2,
   User,
   Users,
   X,
 } from 'lucide-react';
-import { Fragment, useEffect, useId, useMemo, useRef, useState } from 'react';
+import { useEffect, useId, useMemo, useRef, useState } from 'react';
 import {
   formatBoothShotCountLabel,
   formatBoothTimerLabel,
@@ -32,13 +29,6 @@ import { BoothSetupPicPicker } from './BoothSetupPicPicker';
 
 const PRESS_FX =
   'transition-[transform,box-shadow,background-color,color,border-color] duration-150 ease-[cubic-bezier(0.16,1,0.3,1)] active:translate-y-[2px] active:shadow-none motion-reduce:transition-none motion-reduce:active:translate-y-0 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#C43670] disabled:cursor-not-allowed disabled:opacity-55 disabled:active:translate-y-0';
-
-const TIMER_DESCRIPTIONS = {
-  0: 'No countdown',
-  3: 'Quick count',
-  5: 'Time to step back',
-  10: 'Hands-free',
-};
 
 const SHOT_META = {
   1: { title: '1 Shot', Icon: Columns2 },
@@ -54,54 +44,7 @@ const SOURCE_LABELS = {
   custom: 'My Mix',
 };
 
-const SEGMENT_TONES = ['bg-[#F3CC97]', 'bg-[#F283AF]', 'bg-[#C43670]'];
 
-function StationeryWelcomeCamera() {
-  return (
-    <svg
-      width="56"
-      height="42"
-      viewBox="0 0 64 48"
-      fill="none"
-      aria-hidden="true"
-      className="shrink-0"
-    >
-      <rect
-        x="21"
-        y="8"
-        width="22"
-        height="10"
-        rx="5"
-        fill="#F3CC97"
-        stroke="#C43670"
-        strokeWidth="2.4"
-      />
-      <rect
-        x="8"
-        y="14"
-        width="48"
-        height="28"
-        rx="11"
-        fill="#FBD9E5"
-        stroke="#C43670"
-        strokeWidth="2.4"
-      />
-      <circle cx="32" cy="28" r="8.5" fill="#FBF4EB" stroke="#C43670" strokeWidth="2.4" />
-      <circle cx="32" cy="28" r="4.5" fill="#F283AF" stroke="#C43670" strokeWidth="2" />
-      <circle cx="30" cy="26" r="1.5" fill="#FBF4EB" />
-      <circle cx="47" cy="21" r="2.2" fill="#F3CC97" stroke="#C43670" strokeWidth="1.6" />
-      <ellipse cx="18" cy="33" rx="2.8" ry="1.6" fill="#F283AF" />
-      <ellipse cx="46" cy="33" rx="2.8" ry="1.6" fill="#F283AF" />
-      <path
-        d="M57 3L58.4 6.6L62 8L58.4 9.4L57 13L55.6 9.4L52 8L55.6 6.6L57 3Z"
-        fill="#F3CC97"
-        stroke="#C43670"
-        strokeWidth="1.4"
-        strokeLinejoin="round"
-      />
-    </svg>
-  );
-}
 
 function DuoGuideMiniPreview({ showGuide }) {
   return (
@@ -126,30 +69,6 @@ function DuoGuideMiniPreview({ showGuide }) {
       )}
     </div>
   );
-}
-
-function stepSummaryCopy(stepId, { mode, playersMode, showDuoGuide, shotCount, pickedPics }) {
-  if (stepId === 'mode') {
-    if (mode !== 'meme') {
-      return 'Classic Booth';
-    }
-    if (playersMode === 'duo') {
-      return showDuoGuide ? 'Meme · Duo (Guide)' : 'Meme · Duo';
-    }
-    return 'Meme · Solo';
-  }
-  if (stepId === 'poses') {
-    const filled = (Array.isArray(pickedPics) ? pickedPics : []).filter(Boolean);
-    const shotLabel = formatBoothShotCountLabel(shotCount);
-    if (filled.length === 0) {
-      return `${shotLabel} · Auto`;
-    }
-    if (shotCount === 1 && filled[0]?.title) {
-      return `1 Shot · ${filled[0].title}`;
-    }
-    return `${shotLabel} (${filled.length}/${shotCount})`;
-  }
-  return 'Timer & Ready';
 }
 
 function getStepAnnouncement(stepId, stepNumber, totalSteps, mode, shotCount) {
@@ -201,7 +120,7 @@ export function BoothSetupWizard({
   chosenMemeIds = [],
   onToggleChosenMeme,
   onClearChosenMix,
-  quickStartLabel = 'Skip to Classic',
+  quickStartLabel = 'Open camera now',
   isEditingExistingSession = false,
   setupNotice = null,
   onDismissSetupNotice,
@@ -357,7 +276,6 @@ export function BoothSetupWizard({
     setStepId(steps[resolvedStepIndex - 1]);
   }
 
-  const completedPriorSteps = steps.slice(0, resolvedStepIndex);
   const activeSourceLabel =
     SOURCE_LABELS[effectiveDeckScopeRef.current || picSource] || 'Built-in';
 
@@ -375,8 +293,8 @@ export function BoothSetupWizard({
       </div>
 
       {/* Slim Blush Planner Header — Segmented Capsule Gauge (DESIGN.md §5) + Help + Step 1 Quick Start */}
-      <div className="booth-step-heading rounded-t-[22px] bg-sunset">
-        <div className="flex flex-col gap-2.5 px-4 py-3 sm:flex-row sm:items-center sm:justify-between sm:gap-3 sm:px-6">
+      <div className="rounded-t-[22px] bg-[#FBF4EB]">
+        <div className="flex items-center justify-between gap-3 px-4 py-1.5 sm:px-6">
           <div className="min-w-0 flex-1 space-y-1.5">
             <p
               data-setup-step-counter="true"
@@ -391,22 +309,16 @@ export function BoothSetupWizard({
               aria-valuemin={0}
               aria-valuemax={100}
               aria-valuetext={`Step ${stepNumber} of ${totalSteps} (${progressPercent}%)`}
-              className="flex h-3 w-full max-w-[200px] gap-1 rounded-full border-2 border-[#C43670] bg-[#FBF4EB] p-0.5"
+              className="flex h-1 w-24 gap-1"
             >
               {steps.map((id, idx) => {
                 const isFilled = idx < stepNumber;
-                const tone =
-                  totalSteps === 2
-                    ? idx === 0
-                      ? 'bg-[#F3CC97]'
-                      : 'bg-[#C43670]'
-                    : SEGMENT_TONES[idx] || 'bg-[#C43670]';
                 return (
                   <span
                     key={id}
                     aria-hidden="true"
                     className={`h-full flex-1 rounded-full transition-colors duration-200 motion-reduce:transition-none ${
-                      isFilled ? tone : 'bg-[#FBD9E5]/60'
+                      isFilled ? 'bg-[#C43670]' : 'bg-[#FBD9E5]'
                     }`}
                   />
                 );
@@ -425,16 +337,6 @@ export function BoothSetupWizard({
                 <Camera className="h-3.5 w-3.5 shrink-0 text-[#C43670]" aria-hidden="true" />
                 <span>Back to camera</span>
               </button>
-            ) : resolvedStepId === 'mode' ? (
-              <button
-                type="button"
-                data-setup-quick-start="true"
-                onClick={() => onQuickStart?.()}
-                className={`inline-flex min-h-11 flex-1 items-center justify-center gap-1.5 rounded-full border-2 border-[#C43670] bg-[#FBF4EB] px-4 py-2 text-center text-xs font-extrabold text-[#6B1B3D] shadow-[0_2px_0_#C43670] hover:bg-[#F3CC97] sm:flex-initial ${PRESS_FX}`}
-              >
-                <FastForward className="h-3.5 w-3.5 shrink-0 text-[#C43670]" aria-hidden="true" />
-                <span className="leading-snug">{quickStartLabel}</span>
-              </button>
             ) : null}
 
             <button
@@ -445,7 +347,7 @@ export function BoothSetupWizard({
               aria-expanded={isHelpOpen}
               aria-label="Help: booth guide and keyboard shortcuts"
               onClick={() => setIsHelpOpen(true)}
-              className={`inline-flex min-h-11 min-w-11 shrink-0 items-center justify-center gap-1 rounded-full border-2 border-[#C43670] bg-[#FBF4EB] px-3 py-1.5 text-xs font-extrabold text-[#6B1B3D] shadow-[0_2px_0_#C43670] hover:bg-[#F3CC97] ${PRESS_FX}`}
+              className={`inline-flex min-h-11 items-center gap-1 rounded-lg px-2 text-sm font-semibold hover:bg-[#FBD9E5] ${PRESS_FX}`}
             >
               <HelpCircle className="h-4 w-4 text-[#C43670]" aria-hidden="true" />
               <span>Help</span>
@@ -453,43 +355,7 @@ export function BoothSetupWizard({
           </div>
         </div>
 
-        {/* Single-Line Scrollable Breadcrumb Strip */}
-        {completedPriorSteps.length > 0 ? (
-          <nav
-            aria-label="Previous setup choices"
-            data-setup-summary-chips="true"
-            className="flex items-center gap-1 overflow-x-auto border-t-2 border-[#C43670]/20 bg-[#FBD9E5] px-4 py-1 whitespace-nowrap sm:px-6"
-          >
-            {completedPriorSteps.map((priorId, idx) => {
-              const label = stepSummaryCopy(priorId, {
-                mode,
-                playersMode,
-                showDuoGuide,
-                shotCount,
-                pickedPics,
-              });
-              return (
-                <Fragment key={priorId}>
-                  {idx > 0 ? (
-                    <ChevronRight
-                      className="h-3.5 w-3.5 shrink-0 text-[#6B1B3D]"
-                      aria-hidden="true"
-                    />
-                  ) : null}
-                  <button
-                    type="button"
-                    onClick={() => setStepId(priorId)}
-                    aria-label={`Change ${label}`}
-                    className={`inline-flex min-h-11 max-w-[220px] shrink-0 items-center rounded-full px-3 py-1 text-xs font-extrabold text-[#6B1B3D] underline decoration-[#C43670]/60 decoration-2 underline-offset-2 hover:bg-[#FBF4EB] ${PRESS_FX}`}
-                  >
-                    <span className="truncate">{label}</span>
-                  </button>
-                </Fragment>
-              );
-            })}
-          </nav>
-        ) : null}
-        <div aria-hidden="true" className="h-0.5 w-full bg-[#C43670]/30" />
+          <div aria-hidden="true" className="h-0.5 w-full bg-[#C43670]/30" />
       </div>
 
       {/* Main Champagne Sheet */}
@@ -534,10 +400,9 @@ export function BoothSetupWizard({
                   Pick a booth mode
                 </h2>
                 <p className="text-sm font-semibold text-[#6B1B3D]">
-                  Tap to select. Your camera stays off until you tap Open Camera.
+                  Your camera stays off during setup.
                 </p>
               </div>
-              <StationeryWelcomeCamera />
             </div>
 
             <div
@@ -549,13 +414,13 @@ export function BoothSetupWizard({
                 {
                   id: 'classic',
                   title: 'Classic Booth',
-                  desc: 'Take a single photo with live filters. (2 steps)',
+                  desc: 'Take a photo with optional filters.',
                   Icon: Camera,
                 },
                 {
                   id: 'meme',
                   title: 'Meme Challenge',
-                  desc: 'Match poses solo or with a friend. (3 steps)',
+                  desc: 'Copy a pose on your own or with a friend.',
                   Icon: Sparkles,
                 },
               ].map(({ id, title, desc, Icon }) => {
@@ -567,7 +432,7 @@ export function BoothSetupWizard({
                     data-setup-option={`mode:${id}`}
                     aria-pressed={isSelected}
                     onClick={() => handleSelectModeInPlace(id)}
-                    className={`min-h-[112px] ${optionCardClass(isSelected)}`}
+                    className={`group flex min-h-20 items-center gap-3 rounded-2xl border-2 px-4 py-3 text-left ${PRESS_FX} ${isSelected ? 'border-[#C43670] bg-[#FBD9E5]' : 'border-[#9B5672]/40 hover:border-[#C43670]'}`}
                   >
                     <div className="flex items-center justify-between gap-2">
                       <span
@@ -578,12 +443,6 @@ export function BoothSetupWizard({
                       >
                         <Icon className="h-5 w-5 text-[#C43670]" />
                       </span>
-                      {isSelected ? (
-                        <Check
-                          className="h-4 w-4 stroke-[3] text-[#C43670]"
-                          aria-hidden="true"
-                        />
-                      ) : null}
                     </div>
 
                     <div className="space-y-0.5">
@@ -596,6 +455,12 @@ export function BoothSetupWizard({
                         {desc}
                       </span>
                     </div>
+                      {isSelected ? (
+                        <Check
+                          className="ml-auto h-4 w-4 shrink-0 stroke-[3] text-[#C43670]"
+                          aria-hidden="true"
+                        />
+                      ) : null}
                   </button>
                 );
               })}
@@ -707,14 +572,14 @@ export function BoothSetupWizard({
         ) : resolvedStepId === 'poses' ? (
           <div className="space-y-4">
             {/* Compact Inline Shots Segmented Control (stacks cleanly on 360px so buttons never wrap tightly) */}
-            <div className="flex flex-col gap-2 rounded-[16px] bg-[#FBD9E5] p-2.5 sm:flex-row sm:items-center sm:justify-between">
+            <div className="flex flex-wrap items-center gap-2 border-b border-[#C43670]/25 pb-3">
               <span className="px-1 text-xs font-extrabold tracking-wide text-[#6B1B3D]">
                 Shots
               </span>
               <div
                 role="group"
                 aria-label="Shot count options"
-                className="grid w-full grid-cols-3 gap-1.5 sm:max-w-sm"
+                className="grid min-w-0 flex-1 grid-cols-3 gap-1 sm:max-w-sm"
               >
                 {MEME_CHALLENGE_SHOT_COUNTS.map((count) => {
                   const meta = SHOT_META[count] ?? SHOT_META[1];
@@ -786,7 +651,7 @@ export function BoothSetupWizard({
                 Timer &amp; ready
               </h2>
               <p className="text-sm font-semibold text-[#6B1B3D]">
-                Choose a countdown, review your setup, then tap Open Camera when you&apos;re set.
+                Choose how much time you need to get in position.
               </p>
             </div>
 
@@ -803,7 +668,7 @@ export function BoothSetupWizard({
             <div
               role="group"
               aria-label="Countdown timer options"
-              className="grid grid-cols-2 gap-3 sm:grid-cols-4"
+              className="grid grid-cols-4 gap-1.5"
             >
               {BOOTH_COUNTDOWN_SECONDS.map((sec) => {
                 const isDisabled = isTimerOffBlocked && sec === 0;
@@ -818,50 +683,19 @@ export function BoothSetupWizard({
                     data-setup-option={`timer:${sec}`}
                     aria-pressed={isSelected}
                     onClick={() => handleSelectTimerInPlace(sec)}
-                    className={`min-h-[92px] ${optionCardClass(isSelected)}`}
+                    className={`inline-flex min-h-12 items-center justify-center gap-1 rounded-xl border-2 text-sm font-bold ${PRESS_FX} ${
+                      isSelected ? 'border-[#C43670] bg-[#FBD9E5]' : 'border-[#9B5672]/40 hover:bg-[#FBD9E5]/50'
+                    }`}
                   >
-                    <div className="flex items-center justify-between gap-2">
-                      <span
-                        className={`inline-flex items-center gap-1 text-xl font-extrabold tracking-wide tabular-nums ${
-                          isSelected
-                            ? 'text-[#6B1B3D]'
-                            : 'text-[#C43670] group-hover:text-[#6B1B3D]'
-                        }`}
-                      >
-                        <Timer className="h-4 w-4 shrink-0" aria-hidden="true" />
-                        <span>{numeral}</span>
-                      </span>
-                      {isSelected ? (
-                        <Check
-                          className="h-4 w-4 stroke-[3] text-[#C43670]"
-                          aria-hidden="true"
-                        />
-                      ) : null}
-                    </div>
-
-                    <span
-                      className={`block text-xs font-semibold ${
-                        isSelected ? 'text-[#6B1B3D]' : 'text-[#9B5672] group-hover:text-[#6B1B3D]'
-                      }`}
-                    >
-                      {TIMER_DESCRIPTIONS[sec]}
-                    </span>
+                    {isSelected ? <Check className="size-4" aria-hidden="true" /> : null}
+                    {numeral}
                   </button>
                 );
               })}
             </div>
 
-            {/* Zebra-Striped Editable Session Summary (DESIGN.md §4) */}
-            <div
-              data-setup-summary="true"
-              className="overflow-hidden rounded-[18px] border-2 border-[#C43670] text-[#6B1B3D]"
-            >
-              <div className="border-b-2 border-[#C43670]/30 bg-[#F3CC97] px-3.5 py-2">
-                <h3 className="text-xs font-extrabold tracking-wide text-[#6B1B3D] uppercase">
-                  Your session summary
-                </h3>
-              </div>
-
+            <details data-setup-summary="true" className="border-t border-[#C43670]/30">
+              <summary className="cursor-pointer rounded-lg py-3 text-sm font-semibold focus-visible:outline-[#C43670]">Review setup choices</summary>
               <div className="flex flex-wrap items-center justify-between gap-2 bg-[#FBF4EB] px-3.5 py-3">
                 <div className="min-w-0 space-y-0.5">
                   <p className="text-xs font-bold text-[#9B5672]">Mode &amp; Players</p>
@@ -945,7 +779,7 @@ export function BoothSetupWizard({
                   ) : null}
                 </div>
               ) : null}
-            </div>
+            </details>
           </div>
         )}
       </div>
@@ -1040,20 +874,21 @@ export function BoothSetupWizard({
                 </span>
               ) : null}
             </div>
-          ) : (
-            <p className="inline-flex items-center gap-1.5 text-xs font-bold text-[#6B1B3D]">
-              <ShieldCheck className="h-4 w-4 shrink-0 text-[#C43670]" aria-hidden="true" />
-              <span>Stays on your device. No GPS saved.</span>
-            </p>
-          )}
+          ) : !isEditingExistingSession ? (
+            <button
+              type="button"
+              data-setup-quick-start="true"
+              onClick={() => onQuickStart?.()}
+              className={`inline-flex min-h-11 items-center gap-1.5 rounded-lg px-2 text-sm font-semibold text-[#6B1B3D] underline-offset-4 hover:underline ${PRESS_FX}`}
+              >
+              <FastForward className="h-3.5 w-3.5 shrink-0 text-[#C43670]" aria-hidden="true" />
+              <span className="leading-snug">{quickStartLabel}</span>
+            </button>
+          ) : null}
 
-          <div className="flex flex-wrap items-center gap-2">
+          <div className="ml-auto flex flex-wrap items-center justify-end gap-2">
             {resolvedStepId === 'timer' ? (
               <>
-                <p className="hidden items-center gap-1.5 text-xs font-bold text-[#6B1B3D] sm:inline-flex">
-                  <ShieldCheck className="h-3.5 w-3.5 shrink-0 text-[#C43670]" aria-hidden="true" />
-                  <span>Private on-device camera</span>
-                </p>
                 <button
                   type="button"
                   data-setup-open-camera="true"
@@ -1074,17 +909,18 @@ export function BoothSetupWizard({
                     className={`inline-flex min-h-11 items-center gap-1.5 rounded-full border-2 border-[#C43670] bg-[#FBF4EB] px-3.5 py-2 text-xs font-extrabold text-[#6B1B3D] shadow-[0_2px_0_#C43670] hover:bg-[#F3CC97] ${PRESS_FX}`}
                   >
                     <Shuffle className="h-3.5 w-3.5 text-[#C43670]" aria-hidden="true" />
-                    <span>Auto-pick in camera</span>
+                    <span>Let Booth pick</span>
                   </button>
                 ) : null}
                 <button
                   type="button"
                   data-setup-continue-pics="true"
+                  hidden={filledPics.length === 0}
                   disabled={!isPosesReady}
                   onClick={handleContinueFromPoses}
                   className={`inline-flex min-h-11 items-center gap-2 rounded-full border-2 border-[#C43670] bg-[#C43670] px-5 py-2 text-sm font-extrabold text-[#FBF4EB] shadow-[0_2px_0_#6B1B3D] hover:bg-[#F283AF] hover:text-[#6B1B3D] disabled:shadow-none disabled:hover:bg-[#C43670] disabled:hover:text-[#FBF4EB] ${PRESS_FX}`}
                 >
-                  <span>Next: Timer &amp; Ready</span>
+                  <span>Choose timer</span>
                   <ArrowRight className="h-4 w-4 shrink-0" aria-hidden="true" />
                 </button>
               </>
@@ -1095,7 +931,7 @@ export function BoothSetupWizard({
                 onClick={handleAdvanceFromMode}
                 className={`inline-flex min-h-11 items-center gap-2 rounded-full border-2 border-[#C43670] bg-[#C43670] px-5 py-2 text-sm font-extrabold text-[#FBF4EB] shadow-[0_2px_0_#6B1B3D] hover:bg-[#F283AF] hover:text-[#6B1B3D] ${PRESS_FX}`}
               >
-                <span>{mode === 'meme' ? 'Next: Shots & Poses' : 'Next: Timer & Ready'}</span>
+                <span>{mode === 'meme' ? 'Choose poses' : 'Choose timer'}</span>
                 <ArrowRight className="h-4 w-4 shrink-0" aria-hidden="true" />
               </button>
             )}

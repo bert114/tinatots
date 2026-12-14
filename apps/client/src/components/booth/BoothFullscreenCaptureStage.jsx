@@ -83,7 +83,7 @@ function cameraControlPill(active = false, isSplitStage = false) {
   const layoutClass = isSplitStage
     ? 'xl:flex-row xl:gap-1.5 xl:rounded-full xl:px-3 xl:py-1.5'
     : 'sm:flex-row sm:gap-1.5 sm:rounded-full sm:px-3 sm:py-1.5';
-  return `inline-flex min-h-11 min-w-11 flex-col items-center justify-center gap-0.5 rounded-[16px] border-2 border-[#C43670] px-2 py-1 text-xs leading-none font-extrabold text-[#6B1B3D] shadow-[0_2px_0_#C43670] ${layoutClass} ${DARK_STAGE_PRESS_FX} ${
+  return `inline-flex min-h-11 min-w-11 flex-col items-center justify-center gap-0.5 rounded-xl px-2 py-1 text-xs leading-none font-bold text-[#6B1B3D] ${layoutClass} ${DARK_STAGE_PRESS_FX} ${
     active
       ? 'bg-[#F3CC97] hover:bg-[#F283AF] disabled:hover:bg-[#F3CC97]'
       : 'bg-[#FBF4EB] hover:bg-[#FBD9E5] disabled:hover:bg-[#FBF4EB]'
@@ -344,7 +344,7 @@ export function BoothFullscreenCaptureStage({
     !areMemeSetupControlsLocked &&
     typeof onSelectQueueSlot === 'function';
 
-  const desktopShutterLabel = isCountdownActive
+  const shutterLabel = isCountdownActive
     ? `Capturing in ${activeCountdown}s`
     : isStripRunning
       ? memeStripSession?.phase === 'paused'
@@ -376,10 +376,10 @@ export function BoothFullscreenCaptureStage({
           : 'pt-[max(0.5rem,env(safe-area-inset-top))] md:pt-[max(0.75rem,env(safe-area-inset-top))]'
       }`}
     >
-      {/* Left: Classic Setup + Exit, decorative camera badge (2xl+ only, no button shadow), offline pill */}
+      {/* Classic navigation and camera status */}
       <div
         className={`pointer-events-auto items-center gap-1 sm:gap-1.5 ${
-          showMemeSplitStage && !stageStatusPill ? 'hidden 2xl:flex' : 'flex min-w-0'
+          showMemeSplitStage && !stageStatusPill ? 'hidden' : 'flex min-w-0'
         }`}
       >
         {!showMemeSplitStage && typeof onEditSetup === 'function' ? (
@@ -410,19 +410,6 @@ export function BoothFullscreenCaptureStage({
           </button>
         ) : null}
 
-        <span
-          data-camera-badge="true"
-          className="hidden min-h-11 items-center gap-1.5 rounded-full border-2 border-[#C43670] bg-[#FBF4EB] px-3 py-1.5 text-xs font-extrabold text-[#6B1B3D] 2xl:inline-flex"
-        >
-          <span
-            aria-hidden="true"
-            className={`h-2 w-2 rounded-full ${
-              cameraStatus === 'ready' ? 'bg-[#C43670]' : 'bg-[#9B5672]'
-            }`}
-          />
-          <span>Your Camera</span>
-        </span>
-
         {stageStatusPill ? (
           <span
             data-stage-status-pill="true"
@@ -436,9 +423,9 @@ export function BoothFullscreenCaptureStage({
       {/* Right: Camera controls hidden on error screen (reduces clutter & prevents 360px overflow) */}
       {cameraStatus !== 'error' ? (
         <div
-          className={`pointer-events-auto flex flex-wrap items-center gap-1 xl:gap-1.5 ${
+          className={`pointer-events-auto flex max-w-full flex-wrap items-center gap-0.5 rounded-2xl bg-[#FBF4EB] p-0.5 ${
             showMemeSplitStage && !stageStatusPill
-              ? 'w-full justify-center md:justify-end 2xl:w-auto'
+              ? 'mx-auto justify-center md:mr-0 md:justify-end'
               : 'justify-end'
           }`}
         >
@@ -854,9 +841,9 @@ export function BoothFullscreenCaptureStage({
                       aria-keyshortcuts="Space"
                       aria-label={shutterAriaLabel}
                       onClick={onCaptureClick}
-                      className={`group relative inline-flex h-14 w-14 items-center justify-center rounded-full border-2 border-[#C43670] bg-[#FBF4EB] p-1 shadow-[0_2px_0_#C43670] md:h-auto md:w-auto md:min-h-12 md:gap-2 md:bg-[#C43670] md:px-6 md:py-2.5 md:text-sm md:font-extrabold md:text-[#FBF4EB] md:shadow-[0_2px_0_#6B1B3D] md:hover:bg-[#F283AF] md:hover:text-[#6B1B3D] md:disabled:hover:bg-[#C43670] md:disabled:hover:text-[#FBF4EB] ${DARK_STAGE_PRESS_FX}`}
+                      className={`group relative inline-flex min-h-12 items-center justify-center gap-2 rounded-full border-2 border-[#FBF4EB] bg-[#C43670] px-4 py-2 text-sm font-extrabold text-[#FBF4EB] hover:bg-[#A83162] disabled:hover:bg-[#C43670] md:px-6 ${DARK_STAGE_PRESS_FX}`}
                     >
-                      <span className="flex h-full w-full items-center justify-center rounded-full border-2 border-[#C43670] bg-[#C43670] text-[#FBF4EB] transition-colors duration-150 group-hover:bg-[#F283AF] group-hover:text-[#6B1B3D] group-disabled:bg-[#C43670] group-disabled:text-[#FBF4EB] motion-reduce:transition-none md:h-auto md:w-auto md:border-0 md:bg-transparent md:text-inherit md:group-hover:bg-transparent md:group-hover:text-inherit">
+                      <span className="inline-flex items-center justify-center">
                         {isCountdownActive ? (
                           <span className="text-lg font-extrabold tabular-nums">
                             {activeCountdown}
@@ -865,8 +852,8 @@ export function BoothFullscreenCaptureStage({
                           <Camera className="h-5 w-5 md:h-4 md:w-4" aria-hidden="true" />
                         )}
                       </span>
-                      <span className="hidden whitespace-nowrap md:inline">
-                        {desktopShutterLabel}
+                      <span className="whitespace-nowrap">
+                        {shutterLabel}
                         {!isCountdownActive && !isStripRunning ? (
                           <span
                             data-desktop-shortcut-hint="true"

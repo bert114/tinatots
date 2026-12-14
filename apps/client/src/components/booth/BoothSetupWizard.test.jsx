@@ -225,6 +225,10 @@ describe('PhotoBoothView 3-step guided pre-capture setup wizard', () => {
     expect(container.querySelector('[data-setup-quick-start="true"]')).toBeNull();
 
     // Tapping 3s selects in place — does NOT auto-launch camera!
+    const summary = container.querySelector('[data-setup-summary]');
+    expect(summary.open).toBe(false);
+    fireEvent.click(summary.querySelector('summary'));
+    expect(summary.open).toBe(true);
     fireEvent.click(container.querySelector('[data-setup-option="timer:3"]'));
     expect(container.querySelector('[data-setup-option="timer:3"]')).toHaveAttribute(
       'aria-pressed',
@@ -315,7 +319,7 @@ describe('PhotoBoothView 3-step guided pre-capture setup wizard', () => {
 
     // Paginates 6 photo preview tiles per page (All solo pack has 16 -> 6, 6, 4)
     expect(container.querySelectorAll('[data-setup-pic-tile]')).toHaveLength(6);
-    fireEvent.click(screen.getByRole('button', { name: 'All' }));
+    fireEvent.change(screen.getByRole('combobox', { name: 'Collection' }), { target: { value: 'all' } });
     expect(container.querySelectorAll('[data-setup-pic-tile]')).toHaveLength(6);
     expect(container.querySelector('[data-setup-page-indicator="true"]')).toHaveTextContent(
       'Page 1 of 3'
@@ -570,7 +574,7 @@ describe('PhotoBoothView 3-step guided pre-capture setup wizard', () => {
 
     const firstRender = renderBooth();
     const skipBtn = firstRender.container.querySelector('[data-setup-quick-start="true"]');
-    expect(skipBtn).toHaveTextContent('Skip to Classic');
+    expect(skipBtn).toHaveTextContent('Open camera now');
     expect(skipBtn.className).not.toContain('max-w-[60%]');
     fireEvent.click(skipBtn);
 
@@ -687,7 +691,7 @@ describe('PhotoBoothView 3-step guided pre-capture setup wizard', () => {
 
     // Step 2: reducing shotCount with filled poses offers 1-click Undo
     fireEvent.click(container.querySelector('[data-setup-next="true"]'));
-    expect(screen.getByRole('button', { name: /Auto-pick in camera/i })).toBeInTheDocument();
+    expect(screen.getByRole('button', { name: /Let Booth pick/i })).toBeInTheDocument();
     fireEvent.click(container.querySelector('[data-setup-option="shots:3"]'));
     fireEvent.click(container.querySelector('[data-setup-autofill-random="true"]'));
     expect(container.querySelector('[data-setup-selection-count="true"]')).toHaveTextContent(

@@ -621,8 +621,8 @@ export function BoothSetupPicPicker({
 
   const statusLine = isReadyToContinue
     ? isMultiShot
-      ? 'Ready. Reorder below or tap Next: Timer & Ready.'
-      : 'Pose selected. Tap Next: Timer & Ready to continue.'
+      ? 'Change the order below or choose your timer.'
+      : 'Choose your timer when you’re ready.'
     : filledCount === 0
       ? isMultiShot
         ? `Tap ${shotCount} photos below in the order you want.`
@@ -636,7 +636,7 @@ export function BoothSetupPicPicker({
       </div>
 
       {/* Heading + Live Selection Status + Random Fill */}
-      <div className="flex flex-wrap items-start justify-between gap-3">
+      <div className="flex items-start justify-between gap-2">
         <div className="min-w-0 space-y-1">
           <h2
             id={headingId}
@@ -646,7 +646,7 @@ export function BoothSetupPicPicker({
           >
             {isMultiShot ? `Pick ${shotCount} photos in order` : 'Pick a photo to copy'}
           </h2>
-          <div className="flex flex-wrap items-center gap-x-2 gap-y-1 text-sm font-semibold text-[#6B1B3D]">
+          <div className={filledCount ? "flex flex-wrap items-center gap-x-2 gap-y-1 text-sm font-semibold text-[#6B1B3D]" : "sr-only"}>
             <span data-setup-selection-count="true" className="font-extrabold tabular-nums">
               Selected: {filledCount}/{shotCount}
             </span>
@@ -685,6 +685,7 @@ export function BoothSetupPicPicker({
       {/* Persistent Reorderable & Removable Selected Poses Tray — 2-row compact layout on 360px so titles never crush */}
       <div
         data-selected-poses-tray="true"
+        hidden={filledCount === 0}
         className={`space-y-2 rounded-[16px] p-3 transition-colors ${
           slotStatusNotice
             ? 'border-2 border-[#C43670] bg-[#F3CC97]/65'
@@ -852,7 +853,7 @@ export function BoothSetupPicPicker({
         onKeyDown={(event) =>
           handleTablistKeyDown(event, sourceIds, picSource, (nextId) => onChangeSource?.(nextId))
         }
-        className="grid grid-cols-2 gap-1 rounded-[20px] bg-[#FBD9E5] p-1 sm:grid-cols-4 sm:rounded-full"
+        className="grid grid-cols-4 gap-0.5 rounded-2xl bg-[#FBD9E5] p-1"
       >
         {SOURCE_TABS.map(({ id, label, Icon }) => {
           const isSelected = picSource === id;
@@ -874,16 +875,16 @@ export function BoothSetupPicPicker({
               aria-controls={panelId}
               tabIndex={isSelected ? 0 : -1}
               onClick={() => onChangeSource?.(id)}
-              className={`inline-flex min-h-11 items-center justify-center gap-1.5 rounded-full border-2 px-3 py-1.5 text-xs font-extrabold text-[#6B1B3D] ${PRESS_FX} ${
+              className={`inline-flex min-h-11 items-center justify-center min-w-0 gap-1 rounded-xl border-2 px-1 sm:px-3 py-1.5 text-xs font-extrabold text-[#6B1B3D] ${PRESS_FX} ${
                 isSelected
                   ? 'border-[#C43670] bg-[#F3CC97] shadow-[0_2px_0_#C43670]'
                   : 'border-transparent hover:bg-[#FBC2D6]'
               }`}
             >
-              <Icon className="h-3.5 w-3.5 shrink-0 text-[#C43670]" aria-hidden="true" />
+              <Icon className="hidden h-3.5 w-3.5 shrink-0 sm:block text-[#C43670]" aria-hidden="true" />
               <span className="truncate">{label}</span>
               {showCount ? (
-                <span className="tabular-nums text-[#6B1B3D]">({count})</span>
+                <span className="sr-only tabular-nums sm:not-sr-only">({count})</span>
               ) : null}
             </button>
           );
@@ -897,43 +898,23 @@ export function BoothSetupPicPicker({
         aria-labelledby={`${tabsBaseId}-tab-${picSource}`}
         className="space-y-3"
       >
-        <p data-setup-tab-help="true" className="text-xs font-semibold text-[#9B5672]">
+        <p data-setup-tab-help="true" className={picSource === "builtin" ? "sr-only" : "text-xs font-semibold text-[#6B1B3D]"}>
           {SOURCE_HELP_COPY[picSource] || SOURCE_HELP_COPY.builtin}
         </p>
 
         {/* Sub-Filter Row */}
         {picSource === 'builtin' && packs.length > 0 ? (
-          <div role="group" aria-label="Built-in meme packs" className="flex flex-wrap gap-1.5">
-            {packs.map((pack) => {
-              const active = selectedPackId === pack.id;
-              return (
-                <button
-                  key={pack.id}
-                  type="button"
-                  aria-pressed={active}
-                  onClick={() => onSelectedPackIdChange?.(pack.id)}
-                  className={`inline-flex min-h-11 items-center rounded-full border-2 px-3.5 py-1 text-xs font-bold text-[#6B1B3D] ${PRESS_FX} ${
-                    active
-                      ? 'border-[#C43670] bg-[#F3CC97] shadow-[0_2px_0_#C43670]'
-                      : 'border-[#9B5672] bg-[#FBF4EB] hover:border-[#C43670] hover:bg-[#FBD9E5]'
-                  }`}
-                >
-                  {pack.label}
-                </button>
-              );
-            })}
-            <button
-              type="button"
-              aria-pressed={selectedPackId === 'all'}
-              onClick={() => onSelectedPackIdChange?.('all')}
-              className={`inline-flex min-h-11 min-w-11 items-center justify-center rounded-full border-2 px-3.5 py-1 text-xs font-bold text-[#6B1B3D] ${PRESS_FX} ${
-                selectedPackId === 'all'
-                  ? 'border-[#C43670] bg-[#F3CC97] shadow-[0_2px_0_#C43670]'
-                  : 'border-[#9B5672] bg-[#FBF4EB] hover:border-[#C43670] hover:bg-[#FBD9E5]'
-              }`}
+          <div className="flex items-center gap-2 text-sm font-semibold text-[#6B1B3D]">
+            <label htmlFor={`${tabsBaseId}-collection`}>Collection</label>
+            <select
+              id={`${tabsBaseId}-collection`}
+              value={selectedPackId}
+              onChange={(event) => onSelectedPackIdChange?.(event.target.value)}
+              className="min-h-11 min-w-0 rounded-lg border border-[#9B5672] bg-[#FBF4EB] px-2"
             >
-              All
-            </button>
+              {packs.map(pack => <option key={pack.id} value={pack.id}>{pack.label}</option>)}
+              <option value="all">All collections</option>
+            </select>
           </div>
         ) : null}
 

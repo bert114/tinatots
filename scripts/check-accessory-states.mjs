@@ -64,6 +64,7 @@ try {
   const preview = page.getByAltText('Photo Booth capture preview', { exact: true }); await preview.waitFor();
   await page.waitForFunction(() => window.accessoryStateChecks.workers === 0);
   const composite = await preview.getAttribute('src');
+  await page.getByText('Photo filters', { exact: true }).click();
   const compare = page.locator('[data-compare-original="true"]');
   await compare.focus(); await page.keyboard.down('Space');
   assert.match(await preview.getAttribute('src'), /^data:image\/jpeg/);

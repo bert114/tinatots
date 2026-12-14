@@ -14,35 +14,36 @@ web
 
 ## Product Purpose
 
-PhotoStudio is a secure, non-destructive Responsive Web App / PWA combining cloud photo management, a live-filter Photo Booth (Classic + Solo/Duo Meme Challenge), customizable albums, date and EXIF/metadata search, a layered Canvas2D Studio Editor (`≤ Target KB` compressor & pixel resizing), batch `.zip` downloads, and privacy-safe sharing behind phone-number SMS Two-Factor Authentication (2FA).
+PhotoStudio is a responsive, installable web app for capturing, organizing, editing, and sharing photos. A user can take a picture in Photo Booth or upload one, find it later by date or metadata, collect it in an event album, and export an edited version while keeping the original available.
 
-It exists to replace disconnected, ad-cluttered, or privacy-risky tools (separate camera-booth websites, generic cloud galleries, graphic overlay apps, and one-off online KB compressors) with one unified workspace where originals stay intact and EXIF GPS location data is stripped on export.
-
-MVP success targets launching to 50–100 beta users within 4–8 weeks with `≥ 70%` SMS 2FA + first-photo activation, `≥ 3` edits/compressions/exports per active user per week, and `≥ 30%` 30-day retention.
+The approved MVP plan targets a beta of 50–100 users within a 4–8-week launch window. Its success targets are at least 70% SMS two-factor authentication and first-photo activation, at least three edits, compressions, or exports per active user per week, and at least 30% retention at 30 days.
 
 ## Positioning
 
-- **End-to-end non-destructive studio + portal utility:** Moves seamlessly from live-filter Photo Booth capture or batch upload into custom-dated albums, layered editing (`edit_projects`), exact `≤ Target KB` optimization in `1–3s` (`JPEG`/`WebP`), and streaming `.zip` or expiring/PIN sharing without losing original files.
-- **Privacy and security by construction:** Clerk-managed SMS OTP 2FA, server-verified EXIF GPS stripping by default on export/share, and explicit Save as Copy vs. Overwrite/Revert flows.
-- **Deterministic processing (zero product AI):** Deliberately avoids AI generation, auto-tagging, or background removal in MVP to keep edits predictable, fast, and free of model-inference cost or latency.
+- **Capture through export.** Photo Booth, event albums, and layered editing share one workspace. The editor offers pixel and file-size targets for JPEG and WebP files destined for upload portals.
+- **Control over originals and exports.** Save as Copy, Overwrite, and Revert are explicit choices. Account access uses Clerk with SMS two-factor authentication. Single and batch downloads strip EXIF GPS metadata by default.
 
 ## Operating Context
 
-- **Environments & Devices:** Modern desktop, tablet, and mobile browsers (latest 2 major versions of Chrome, Safari, Firefox, Edge) plus installable PWA mode (`vite-plugin-pwa`), supporting touch gestures on iOS 14+ and Android 10+.
+- **Environments & Devices:** Targets modern desktop, tablet, and mobile browsers, including the latest two major versions of Chrome, Safari, Firefox, and Edge. The app can also be installed as a PWA.
 - **Core Workflows:**
   - **Authentication & Recovery:** Clerk registration, sign-in, SMS OTP MFA, backup recovery codes (`/sign-in`, `/sign-up`), `<UserButton />` profile/phone management, and Just-In-Time (JIT) local PostgreSQL `users` quota sync.
-  - **Photo Vault & Search:** Drag-and-drop/picker/camera upload (`JPEG`, `PNG`, `WebP`, `HEIC/HEIF`), thumbnail gallery, Lightbox viewer with EXIF Inspector, Capture vs. Upload date/metadata/keyword filtering, and 30-day Trash (Restore / Permanent Delete).
+  - **Photo Vault & Search:** Drag-and-drop/picker/camera upload (`JPEG`, `PNG`, `WebP`, `HEIC/HEIF`), thumbnail gallery, Lightbox with EXIF Inspector, filters by capture or upload date, metadata and keyword search, and 30-day Trash (Restore / Permanent Delete). The Library lightbox can play loaded photos in their current order, pause during interaction or when the tab is hidden, and replay from the start.
   - **Albums:** Custom event dates independent of upload date, descriptions, cover selection with non-trashed fallback, sorting (`Date Taken`, `Date Added`, `Name`, `File Size`), and safe deletion (keep photos or move to Trash).
-  - **Photo Booth & Meme Challenge:** Browser `getUserMedia` camera switching (front/rear/webcam), countdown (`Off`, `3s`, `5s`, `10s`), mirror toggle, 10 real-time filter presets (`0%–100%` intensity), and Solo/Duo Meme Challenge (1/3/4-shot strips, 3 frame themes, Built-in/Uploads/Library/Albums/My Mix decks) with immediate retake, download, share, album save, or Studio Editor handoff.
-  - **Studio Editor & Export:** Native Canvas2D editor with 9 color/tone adjustments, crop/rotate/flip, Undo/Redo, Before/After compare, PiP photo overlays, shapes/frames/text, layer ordering, searchable categorized emojis, pixel/percentage/aspect resizing, `≤ Target KB` compression preview, single/streaming `.zip` downloads, Web Share API / clipboard fallback, and planned revocable expiring/PIN `share_links` (`/s/:token`, Phase 7D).
+  - **Photo Booth Workflow.** The camera stays off when the user enters Booth. The user chooses when to start capture and can review the result before saving or sharing.
+  - **Classic Booth:** Front, rear, or webcam capture with a countdown (Off, 3, 5, or 10 seconds), mirror toggle, and 10 live filter presets. Users can choose Sunglasses, Cowboy Hat, or Off. Optional on-device tracking places one accessory on the most prominent face. Face landmarks stay in memory, and comparison shows the clean original.
+  - **Meme Challenge:** Solo or Duo reference poses and 1-, 3-, or 4-shot strips with three frame themes. Reference decks can use built-in images, uploads, Library photos, Albums, or My Mix. Booth captures can be retaken, downloaded, shared, saved to an album, or opened in Studio Editor.
+  - **Studio Editor:** Color and tone adjustments, crop/rotate/flip, Undo/Redo, Before/After comparison, photo overlays, shapes, frames, text, searchable emoji, pixel/percentage/aspect resizing, and a target file-size preview.
+  - **Export & Sharing:** Single and streaming ZIP downloads, native file sharing with clipboard or download fallback, and EXIF GPS removal on downloads by default.
 
 ## Capabilities and Constraints
 
 - **Quotas & File Limits:** `20 MB` max per image upload, `25` files max per batch, and `5 GB` (`5,368,709,120` bytes) storage quota per user (covering originals, edited outputs, active 15-minute pending uploads, and 30-day Trash; system thumbnails excluded).
+- **Planned Public Sharing:** Phase 7D covers revocable, expiring public links with optional PIN protection. The database table exists. The share API and public viewer remain planned.
 - **Performance & Media Constraints:**
-  - Client-side Canvas2D editing and iterative `≤ Target KB` compression (`apps/client/src/lib/target-kb.js`) for images `≤ 15 MB` (`JPEG`/`WebP`, with white/custom fill or WebP warning when source PNG has transparency).
+  - The browser renders the editing preview and estimates compressed size. Saving a version encodes the JPEG or WebP on the server. To approach the size target, encoding may reduce pixel dimensions and can return a larger file if no attempt fits. The approved performance target is 1–3 seconds for images up to 15 MB. JPEG fills transparent areas with white, and WebP can preserve transparency.
   - Server-side `heic-convert` + `sharp` fallback for `HEIC/HEIF` decoding, `400px` WebP thumbnails, and EXIF GPS metadata stripping; sequential streaming `archiver` `.zip` exports to stay within Render starter RAM limits.
-- **Technical Stack & Integrations:** Plain JavaScript (ESM) monorepo (`apps/client` React 19 + Vite PWA + Tailwind CSS v4 + React Query; `apps/server` Express + `node-postgres` `pg.Pool`; `packages/shared` Joi schemas), Clerk Auth/MFA, Cloudinary Free Tier signed direct uploads & CDN delivery, PostgreSQL, and Render hosting with same-origin `/api/*` proxy.
+- **Processing Scope:** Optional local tracking for Classic Booth accessories is the approved machine-learning use in v1. Editing, sizing, compression, and export use deterministic image processing.
 - **Out of Scope (MVP):** Native iOS/Android App Store builds, AI image generation/auto-tagging/background removal, video capture/storage/editing, enterprise SSO/SAML, and integrated paid billing.
 - **Explicitly Undecided Open Decisions:**
   - Exact monthly dollar ceiling for Render, Clerk SMS MFA, and Cloudinary during beta (`TBD`).
@@ -53,23 +54,23 @@ MVP success targets launching to 50–100 beta users within 4–8 weeks with `�
 
 - **Product Name:** PhotoStudio (`PhotoStudio — Photo Vault, Booth & Studio Editor`).
 - **Existing Assets:** [public/favicon.svg](public/favicon.svg) and [public/pwa-icon.svg](public/pwa-icon.svg).
-- **Voice & Brand Guardrails:** Locked to the **Cozy Kawaii Stationery (Blush & Raspberry Rose)** visual system in [DESIGN.md](../../DESIGN.md) and [knowledge-base/06-design-system-and-ui.md](../../knowledge-base/06-design-system-and-ui.md) (Champagne `#FBF4EB`, Blush `#FBD9E5`, Raspberry Rose `#C43670`, Sunset `#F3CC97`, Deep Berry `#6B1B3D`, flat `2px` sticker borders, neutral matte `#1E1E20` behind photos/camera/editor), upholding canvas-first clarity, non-destructive confidence, and visible privacy controls.
+- **Visual Identity:** Keep PhotoStudio’s established Blossom identity as documented in [DESIGN.md](../../DESIGN.md) and the [UI contracts](../../knowledge-base/06-design-system-and-ui.md).
 
 ## Evidence on Hand
 
 - Mechanically verified Knowledge Base in [knowledge-base/INDEX.md](../../knowledge-base/INDEX.md), plus approved baseline [docs/PRD-PhotoStudio-MVP.md](../../docs/PRD-PhotoStudio-MVP.md), [DESIGN.md](../../DESIGN.md), and [MEMORY.md](../../MEMORY.md).
-- Implemented React client views and tests under `apps/client/src/` covering Clerk auth, Gallery/Search/Lightbox/Trash, Albums, Photo Booth, Studio Editor, Target-KB compressor, EXIF-stripped single & `.zip` downloads, and Web Share API fallback (with `ShareLink` `/s/:token` viewer and cross-browser QA still pending).
-- **Absences not to fabricate:** No customer testimonials, user quotes, case studies, press coverage, pricing plans, or live beta metrics exist yet; future surfaces must not invent them.
+- The [verified feature matrix](../../knowledge-base/01-project-overview.md) lists implemented capabilities and points to their source. The [Classic Booth accessory test record](../../context/classic-booth-accessories/CRITIQUE.md) distinguishes simulated camera coverage from pending physical camera and Safari checks.
+- **Evidence gaps:** The project has no approved customer testimonials, user quotes, case studies, press coverage, pricing plans, or measured beta results to cite.
 
 ## Product Principles
 
 1. **Non-Destructive Confidence:** Never risk a user's original memory—keep `edit_projects` reversible, distinguish Save as Copy from Overwrite/Revert clearly, and back deletes with a 30-day Trash.
-2. **Privacy Visible by Default:** Make SMS 2FA protection, EXIF GPS stripping toggles, and share-link expiry/PIN rules explicit and verifiable rather than buried.
+2. **Privacy Visible by Default:** Show account protection and whether downloads remove location metadata. Keep accessory tracking on-device.
 3. **Canvas-First Utility:** Keep tools collapsible and responsive so the photo remains primary across mobile touchscreens and desktop viewports.
-4. **Deterministic Precision:** Guarantee exact pixel dimensions, verified `≤ Target KB` outputs, and accurate storage-quota math without AI guesswork.
-5. **Server-Enforced Trust:** Enforce storage quotas, magic-byte file checks, Clerk JWT auth, share-link rules, and EXIF GPS stripping on the server regardless of client state.
+4. **Deterministic Precision:** Show the actual dimensions and file size so users can verify that an export meets their portal requirements.
+5. **Server-Enforced Trust:** Check identity, ownership, file type, and quotas on the server. Apply the requested EXIF removal to single and batch downloads.
 
 ## Accessibility & Inclusion
 
 - **Standard:** `WCAG 2.1 AA` baseline (keyboard navigation, ARIA labels on editor and booth controls, and accessible color contrast).
-- **Device & Capability Inclusion:** Mobile-first touch gestures (pinch-zoom, drag, rotate) on iOS 14+ and Android 10+, plus graceful fallbacks when camera access is denied/missing, `HEIC` requires server conversion, or `navigator.share({ files })` falls back to clipboard/download.
+- **Device & Capability Inclusion:** Target touch gestures (pinch-zoom, drag, rotate) on iOS 14+ and Android 10+. Handle missing cameras and denied permissions, convert HEIC on the server where needed, and offer clipboard or download when native file sharing is unavailable.

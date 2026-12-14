@@ -4,6 +4,11 @@
 
 ## Current handoff — December 14, 2026
 
+- **Photo Booth guidance** — Setup highlights the next choice. The camera shutter names the action, and review puts saving ahead of optional album, frame, and filter controls.
+
+- **Impeccable product context** — [PRODUCT.md](apps/client/PRODUCT.md) records the approved audiences, current Library and Classic Booth behavior, and the planned Phase 7D share links. Keep visual details in [DESIGN.md](DESIGN.md).
+- **Booth surface context** — The [Photo Booth surface brief](apps/client/.impeccable/surfaces/src-components-booth-photoboothview-jsx.md) records the current setup, capture, and review flow for Classic Booth and Meme Challenge, together with camera privacy and verification constraints.
+
 - **Albums design** — Albums now use Welcome’s folder tabs, capybara and 4:3 cover frames. The accepted Impeccable Live variants join the Albums title and Blush toolbar and reveal the search field to the left of a fixed magnifying-glass button. Escape restores focus and reduced motion opens the field immediately. The New Album form sits in the page so it can scroll on phones.
 
 - **Library slideshow** — Approved and implemented Play/Pause/Replay for loaded Library photos, with five seconds after loading and a stop at the end. Playback pauses for user interaction, unavailable images and hidden tabs. Verification uses timing tests and generated-image browser previews. The design loop remains paused.

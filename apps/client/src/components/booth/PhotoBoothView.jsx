@@ -5028,9 +5028,7 @@ export function PhotoBoothView({
     </div>
   );
 
-  const quickStartLabel = formatQuickStartLabel(savedSetupPrefs, {
-    fallbackMode: boothMode,
-  });
+  const quickStartLabel = formatQuickStartLabel(savedSetupPrefs);
 
   return (
     <div className="space-y-3 text-[#6B1B3D] lg:space-y-4">
@@ -5193,14 +5191,14 @@ export function PhotoBoothView({
             data-review-layout="true"
             className={`grid grid-cols-1 gap-3 sm:gap-4 ${
               showFiltersPanel
-                ? 'lg:grid-cols-[minmax(0,1fr)_344px] lg:grid-rows-[auto_1fr] lg:items-start lg:gap-5'
+                ? 'lg:grid-cols-[minmax(0,1fr)_minmax(320px,380px)] lg:grid-rows-[auto_1fr] lg:items-start lg:gap-5'
                 : 'mx-auto max-w-4xl'
             }`}
           >
             {/* Sticky Composite Preview + Elevated Notice Banner (clears sticky header & unsticks at 200% zoom) */}
             <div
               data-review-preview-sticky="true"
-              className="sticky top-[var(--app-header-height,66px)] z-[15] min-w-0 space-y-2 bg-[#FBF4EB] pt-2 pb-1 sm:top-[var(--app-header-height,82px)] [@media(max-height:540px)]:static [@media(max-height:540px)]:pt-0 lg:static lg:z-auto lg:col-start-1 lg:row-start-1 lg:space-y-3 lg:bg-transparent lg:pt-0 lg:pb-0"
+              className="sticky top-[var(--app-header-height,66px)] z-[15] min-w-0 space-y-2 bg-[#FBF4EB] pt-2 pb-1 sm:top-[var(--app-header-height,82px)] [@media(max-height:540px)]:static [@media(max-height:540px)]:pt-0 lg:static lg:z-auto lg:col-start-1 lg:row-span-2 lg:row-start-1 lg:space-y-3 lg:bg-transparent lg:pt-0 lg:pb-0"
             >
               {reviewViewfinderElement}
 
@@ -5254,135 +5252,10 @@ export function PhotoBoothView({
               ) : null}
             </div>
 
-            {/* Styling Inspector: directly below sticky preview on <lg; right sticky column on lg+ */}
-            {showFiltersPanel ? (
-              <aside
-                aria-label={
-                  showMemeReviewTabsInSidebar ? 'Meme Strip Inspector' : 'Photo Booth filters'
-                }
-                className="min-w-0 overflow-hidden rounded-[24px] border-2 border-[#C43670] bg-[#FBD9E5] lg:sticky lg:top-[calc(var(--app-header-height,82px)+12px)] lg:col-start-2 lg:row-span-2 lg:row-start-1 lg:flex lg:max-h-[calc(100dvh-var(--app-header-height,82px)-24px)] lg:flex-col lg:self-start"
-              >
-                <div className="flex shrink-0 items-center justify-between gap-2 border-b-2 border-[#C43670]/30 bg-[#FBD9E5] px-3.5 py-2.5">
-                  {showMemeReviewTabsInSidebar ? (
-                    <div
-                      role="tablist"
-                      aria-label="Meme review inspector"
-                      onKeyDown={(event) =>
-                        handleTablistKeyDown(
-                          event,
-                          ['customize', 'filters'],
-                          memeReviewSidebarTab,
-                          setMemeReviewSidebarTab
-                        )
-                      }
-                      className="grid w-full grid-cols-2 gap-1.5 rounded-[16px] bg-[#FBF4EB] p-1"
-                    >
-                      <button
-                        id={`${sidebarTabsBaseId}-tab-customize`}
-                        data-tab-id="customize"
-                        type="button"
-                        role="tab"
-                        aria-selected={memeReviewSidebarTab === 'customize'}
-                        aria-controls={`${sidebarTabsBaseId}-panel`}
-                        tabIndex={memeReviewSidebarTab === 'customize' ? 0 : -1}
-                        onClick={() => setMemeReviewSidebarTab('customize')}
-                        className={`inline-flex min-h-11 items-center justify-center gap-1.5 rounded-[14px] border-2 px-2.5 py-1.5 text-xs font-extrabold text-[#6B1B3D] ${PRESS_FX} ${
-                          memeReviewSidebarTab === 'customize'
-                            ? 'border-[#C43670] bg-[#F3CC97] shadow-[0_2px_0_#C43670]'
-                            : 'border-transparent hover:bg-[#FBD9E5]'
-                        }`}
-                      >
-                        <Sparkles className="h-3.5 w-3.5 text-[#C43670]" aria-hidden="true" />
-                        <span>Frame &amp; Layout</span>
-                      </button>
-                      <button
-                        id={`${sidebarTabsBaseId}-tab-filters`}
-                        data-tab-id="filters"
-                        type="button"
-                        role="tab"
-                        aria-selected={memeReviewSidebarTab === 'filters'}
-                        aria-controls={`${sidebarTabsBaseId}-panel`}
-                        tabIndex={memeReviewSidebarTab === 'filters' ? 0 : -1}
-                        onClick={() => setMemeReviewSidebarTab('filters')}
-                        className={`inline-flex min-h-11 items-center justify-center gap-1.5 rounded-[14px] border-2 px-2.5 py-1.5 text-xs font-extrabold text-[#6B1B3D] ${PRESS_FX} ${
-                          memeReviewSidebarTab === 'filters'
-                            ? 'border-[#C43670] bg-[#F3CC97] shadow-[0_2px_0_#C43670]'
-                            : 'border-transparent hover:bg-[#FBD9E5]'
-                        }`}
-                      >
-                        <Sliders className="h-3.5 w-3.5 text-[#C43670]" aria-hidden="true" />
-                        <span>Filters</span>
-                      </button>
-                    </div>
-                  ) : (
-                    <div className="flex items-center gap-2 py-0.5">
-                      {showClassicSavedFilterSummary ? (
-                        <CheckCircle2 className="h-4 w-4 text-[#6B1B3D]" aria-hidden="true" />
-                      ) : (
-                        <Sliders className="h-4 w-4 text-[#6B1B3D]" aria-hidden="true" />
-                      )}
-                      <h2 className="text-base font-extrabold tracking-wide text-[#6B1B3D]">
-                        {showClassicSavedFilterSummary ? 'Saved Filter' : 'Adjust Filter'}
-                      </h2>
-                    </div>
-                  )}
-                </div>
-
-                <div
-                  data-review-inspector-scroll="true"
-                  className="lg:min-h-0 lg:flex-1 lg:overflow-y-auto"
-                >
-                  {showMemeReviewCustomizeInSidebar ? (
-                    <div
-                      id={`${sidebarTabsBaseId}-panel`}
-                      role="tabpanel"
-                      aria-labelledby={`${sidebarTabsBaseId}-tab-customize`}
-                      className="p-3.5"
-                    >
-                      <MemeReviewControls
-                        shots={capturedMemeShots}
-                        playersMode={memePlayersMode}
-                        layout={resolveLayoutForShotCount(memeLayout, capturedMemeShots.length)}
-                        onLayoutChange={setMemeLayout}
-                        frameTheme={memeFrameTheme}
-                        onFrameThemeChange={setMemeFrameTheme}
-                        showCaptions={showMemeCaptions}
-                        onShowCaptionsChange={setShowMemeCaptions}
-                        onRetakeShot={handleStartSingleShotRetake}
-                        disabled={isPersistBusy}
-                      />
-                    </div>
-                  ) : showClassicSavedFilterSummary ? (
-                    <div data-saved-filter-summary="true" className="space-y-3 p-4">
-                      <div className="flex items-center gap-3">
-                        <span className="block h-12 w-16 shrink-0 overflow-hidden rounded-[16px] border-2 border-[#C43670] bg-[#1E1E20]">
-                          <FilterSwatchPreview
-                            presetId={presetId}
-                            intensity={intensity}
-                            previewUrl={captured?.swatchPreviewUrl ?? captured?.previewUrl ?? null}
-                          />
-                        </span>
-                        <div className="min-w-0">
-                          <p className="truncate text-xs font-extrabold text-[#6B1B3D]">
-                            Saved with {activeFilterSummary}
-                          </p>
-                          <p className="text-xs font-semibold text-[#6B1B3D]">
-                            Open Edit in Studio to resize or adjust this photo.
-                          </p>
-                        </div>
-                      </div>
-                    </div>
-                  ) : (
-                    filtersControlsContent
-                  )}
-                </div>
-              </aside>
-            ) : null}
-
             {/* Distilled Action & Album Deck (<= 3 peer items per row) */}
             <div
               data-booth-controls-deck="true"
-              className="min-w-0 space-y-2.5 sm:space-y-3 lg:col-start-1 lg:row-start-2"
+              className="min-w-0 space-y-2.5 sm:space-y-3 lg:col-start-2 lg:row-start-1"
             >
               {captured ? (
                 <div className="space-y-3 rounded-[24px] border-2 border-[#C43670] bg-[#FBD9E5] p-3.5">
@@ -5402,21 +5275,7 @@ export function PhotoBoothView({
                             : 'Saved to library'}
                         </span>
                       </span>
-                    ) : (
-                      <span className="inline-flex items-center gap-1 font-semibold text-[#6B1B3D]">
-                        {captured.isMemeChallenge ? (
-                          <Sparkles
-                            className="h-3.5 w-3.5 shrink-0 text-[#C43670]"
-                            aria-hidden="true"
-                          />
-                        ) : null}
-                        <span>
-                          {captured.isMemeChallenge
-                            ? 'Ready to save or tweak.'
-                            : 'Try a filter before saving.'}
-                        </span>
-                      </span>
-                    )}
+                    ) : null}
                   </div>
 
                   {/* Primary Row: 1 dominant Primary CTA + 1 grouped secondary pair (Download | Share) */}
@@ -5510,198 +5369,203 @@ export function PhotoBoothView({
                     </div>
                   </div>
 
-                  {/* Album Row: Album <select> + Add to Album / In Album + New Album */}
-                  <div className="flex min-w-0 flex-wrap items-center gap-2 border-t-2 border-[#C43670]/20 pt-2.5">
-                    {availableAlbums.length > 0 ? (
-                      <>
-                        <label
-                          htmlFor={albumSelectId}
-                          className="text-xs font-extrabold text-[#6B1B3D]"
-                        >
-                          Album
-                        </label>
-                        <select
-                          id={albumSelectId}
-                          disabled={isPersistBusy || albumAssignStatus === 'assigning'}
-                          value={selectedAlbumId}
-                          onChange={(event) => {
-                            setSelectedAlbumId(event.target.value);
-                            setAlbumAssignStatus('idle');
-                          }}
-                          className="min-h-11 max-w-full truncate rounded-[16px] border-2 border-[#C43670] bg-[#FBF4EB] px-3 py-2 text-base font-semibold text-[#6B1B3D] shadow-[0_2px_0_#C43670] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#C43670] disabled:cursor-not-allowed disabled:opacity-55 sm:max-w-[220px] sm:text-xs"
-                        >
-                          <option value="">Library Only</option>
-                          {availableAlbums.map((album) => (
-                            <option key={album.id} value={album.id}>
-                              {album.title}
-                            </option>
-                          ))}
-                        </select>
+                  <details className="border-y border-[#C43670]/25">
+                    <summary className="cursor-pointer rounded-lg py-3 text-sm font-semibold focus-visible:outline-[#C43670]">
+                      {selectedAlbumObj ? `Album · ${selectedAlbumObj.title}` : 'Album options'}
+                    </summary>
+                    <div className="flex min-w-0 flex-wrap items-center gap-2 border-t-2 border-[#C43670]/20 pt-2.5">
+                      {availableAlbums.length > 0 ? (
+                        <>
+                          <label
+                            htmlFor={albumSelectId}
+                            className="text-xs font-extrabold text-[#6B1B3D]"
+                          >
+                            Album
+                          </label>
+                          <select
+                            id={albumSelectId}
+                            disabled={isPersistBusy || albumAssignStatus === 'assigning'}
+                            value={selectedAlbumId}
+                            onChange={(event) => {
+                              setSelectedAlbumId(event.target.value);
+                              setAlbumAssignStatus('idle');
+                            }}
+                            className="min-h-11 max-w-full truncate rounded-[16px] border-2 border-[#C43670] bg-[#FBF4EB] px-3 py-2 text-base font-semibold text-[#6B1B3D] shadow-[0_2px_0_#C43670] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#C43670] disabled:cursor-not-allowed disabled:opacity-55 sm:max-w-[220px] sm:text-xs"
+                          >
+                            <option value="">Library Only</option>
+                            {availableAlbums.map((album) => (
+                              <option key={album.id} value={album.id}>
+                                {album.title}
+                              </option>
+                            ))}
+                          </select>
 
-                        {canAssignSavedPhotoToAlbum ? (
+                          {canAssignSavedPhotoToAlbum ? (
+                            <button
+                              type="button"
+                              disabled={isPersistBusy || albumAssignStatus === 'assigning'}
+                              onClick={() => void handleAssignSavedPhotoToAlbum()}
+                              className={SECONDARY_BTN}
+                            >
+                              <FolderPlus className="h-3.5 w-3.5 text-[#6B1B3D]" aria-hidden="true" />
+                              <span>
+                                {hasUnsavedMemeEditsAfterSave
+                                  ? saveStatus === 'saving'
+                                    ? 'Saving Copy…'
+                                    : 'Save Copy to Album'
+                                  : albumAssignStatus === 'assigning'
+                                    ? 'Adding...'
+                                    : 'Add to Album'}
+                              </span>
+                            </button>
+                          ) : isSelectedAlbumAlreadyAdded ? (
+                            <span className="inline-flex min-h-11 items-center gap-1 rounded-[16px] border-2 border-[#C43670] bg-[#F3CC97] px-3 py-2 text-xs font-bold text-[#6B1B3D]">
+                              <CheckCircle2
+                                className="h-3.5 w-3.5 text-[#6B1B3D]"
+                                aria-hidden="true"
+                              />
+                              <span>In Album</span>
+                            </span>
+                          ) : null}
+                        </>
+                      ) : (
+                        <span className="text-xs font-bold text-[#6B1B3D]">
+                          Album: Library Only
+                        </span>
+                      )}
+
+                      <button
+                        ref={newAlbumTriggerRef}
+                        type="button"
+                        disabled={isPersistBusy || createAlbumStatus === 'creating'}
+                        aria-expanded={isCreatingAlbum}
+                        onClick={() => {
+                          setCreateAlbumError('');
+                          setIsCreatingAlbum((prev) => !prev);
+                        }}
+                        className={
+                          isCreatingAlbum
+                            ? secondaryBtn('bg-[#F3CC97] hover:bg-[#FBC2D6] disabled:hover:bg-[#F3CC97]')
+                            : SECONDARY_BTN
+                        }
+                      >
+                        <FolderPlus className="h-3.5 w-3.5 text-[#6B1B3D]" aria-hidden="true" />
+                        <span>New Album</span>
+                      </button>
+                    </div>
+
+                    {isCreatingAlbum ? (
+                      <form
+                        role="region"
+                        aria-label="Create new album"
+                        noValidate
+                        onSubmit={(event) => void handleCreateInlineAlbum(event)}
+                        className="space-y-3 rounded-[16px] bg-[#FBF4EB] p-3"
+                      >
+                        <div className="flex items-center justify-between gap-2">
+                          <p className="text-xs font-extrabold text-[#6B1B3D]">New album</p>
                           <button
                             type="button"
-                            disabled={isPersistBusy || albumAssignStatus === 'assigning'}
-                            onClick={() => void handleAssignSavedPhotoToAlbum()}
-                            className={SECONDARY_BTN}
+                            aria-label="Close new album form"
+                            disabled={createAlbumStatus === 'creating'}
+                            onClick={() => {
+                              setIsCreatingAlbum(false);
+                              setCreateAlbumError('');
+                              window.requestAnimationFrame(() => {
+                                newAlbumTriggerRef.current?.focus?.();
+                              });
+                            }}
+                            className="inline-flex min-h-11 min-w-11 items-center justify-center rounded-[14px] bg-[#FBD9E5] text-[#6B1B3D] transition-colors hover:bg-[#FBC2D6] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#C43670] disabled:opacity-55"
                           >
-                            <FolderPlus className="h-3.5 w-3.5 text-[#6B1B3D]" aria-hidden="true" />
+                            <X className="h-4 w-4" aria-hidden="true" />
+                          </button>
+                        </div>
+
+                        <div className="grid grid-cols-1 gap-2.5 sm:grid-cols-[minmax(0,1fr)_170px]">
+                          <div className="min-w-0 space-y-1">
+                            <label
+                              htmlFor={newAlbumTitleId}
+                              className="block text-xs font-bold text-[#6B1B3D]"
+                            >
+                              Album Title
+                            </label>
+                            <input
+                              ref={newAlbumTitleInputRef}
+                              id={newAlbumTitleId}
+                              type="text"
+                              required
+                              maxLength={120}
+                              disabled={createAlbumStatus === 'creating'}
+                              value={newAlbumTitle}
+                              placeholder="e.g. Graduation Night"
+                              onChange={(event) => {
+                                setNewAlbumTitle(event.target.value);
+                                if (createAlbumError) {
+                                  setCreateAlbumError('');
+                                }
+                              }}
+                              className="min-h-11 w-full rounded-[14px] border-2 border-[#C43670] bg-[#FBF4EB] px-3 py-2 text-base font-semibold text-[#6B1B3D] placeholder:text-[#9B5672] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#C43670] disabled:cursor-not-allowed disabled:opacity-55 sm:text-xs"
+                            />
+                          </div>
+
+                          <div className="min-w-0 space-y-1">
+                            <label
+                              htmlFor={newAlbumDateId}
+                              className="block text-xs font-bold text-[#6B1B3D]"
+                            >
+                              Event Date (optional)
+                            </label>
+                            <input
+                              id={newAlbumDateId}
+                              type="date"
+                              disabled={createAlbumStatus === 'creating'}
+                              value={newAlbumDate}
+                              onChange={(event) => setNewAlbumDate(event.target.value)}
+                              className="min-h-11 w-full rounded-[14px] border-2 border-[#C43670] bg-[#FBF4EB] px-3 py-2 text-base font-semibold text-[#6B1B3D] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#C43670] disabled:cursor-not-allowed disabled:opacity-55 sm:text-xs"
+                            />
+                          </div>
+                        </div>
+
+                        {createAlbumError ? (
+                          <p
+                            role="alert"
+                            className="flex items-center gap-1.5 rounded-[14px] bg-[#FBC2D6] px-3 py-2 text-xs font-semibold text-[#6B1B3D]"
+                          >
+                            <AlertCircle className="h-4 w-4 shrink-0 text-[#6B1B3D]" aria-hidden="true" />
+                            <span>{createAlbumError}</span>
+                          </p>
+                        ) : null}
+
+                        <div className="flex flex-wrap items-center justify-end gap-2">
+                          <button
+                            type="button"
+                            disabled={createAlbumStatus === 'creating'}
+                            onClick={() => {
+                              setIsCreatingAlbum(false);
+                              setCreateAlbumError('');
+                              window.requestAnimationFrame(() => {
+                                newAlbumTriggerRef.current?.focus?.();
+                              });
+                            }}
+                            className={`inline-flex min-h-11 items-center gap-1.5 rounded-[14px] border-2 border-[#C43670] bg-[#FBF4EB] px-3.5 py-2 text-xs font-bold text-[#6B1B3D] shadow-[0_2px_0_#C43670] hover:bg-[#FBC2D6] disabled:hover:bg-[#FBF4EB] ${PRESS_FX}`}
+                          >
+                            Cancel
+                          </button>
+                          <button
+                            type="submit"
+                            disabled={createAlbumStatus === 'creating'}
+                            className={`inline-flex min-h-11 items-center gap-2 rounded-[14px] border-2 border-[#C43670] bg-[#C43670] px-4 py-2 text-sm font-bold text-[#FBF4EB] shadow-[0_2px_0_#6B1B3D] hover:bg-[#F283AF] hover:text-[#6B1B3D] disabled:hover:bg-[#C43670] disabled:hover:text-[#FBF4EB] ${PRESS_FX}`}
+                          >
+                            <FolderPlus className="h-4 w-4" aria-hidden="true" />
                             <span>
-                              {hasUnsavedMemeEditsAfterSave
-                                ? saveStatus === 'saving'
-                                  ? 'Saving Copy…'
-                                  : 'Save Copy to Album'
-                                : albumAssignStatus === 'assigning'
-                                  ? 'Adding...'
-                                  : 'Add to Album'}
+                              {createAlbumStatus === 'creating' ? 'Creating...' : 'Create Album'}
                             </span>
                           </button>
-                        ) : isSelectedAlbumAlreadyAdded ? (
-                          <span className="inline-flex min-h-11 items-center gap-1 rounded-[16px] border-2 border-[#C43670] bg-[#F3CC97] px-3 py-2 text-xs font-bold text-[#6B1B3D]">
-                            <CheckCircle2
-                              className="h-3.5 w-3.5 text-[#6B1B3D]"
-                              aria-hidden="true"
-                            />
-                            <span>In Album</span>
-                          </span>
-                        ) : null}
-                      </>
-                    ) : (
-                      <span className="text-xs font-bold text-[#6B1B3D]">
-                        Album: Library Only
-                      </span>
-                    )}
-
-                    <button
-                      ref={newAlbumTriggerRef}
-                      type="button"
-                      disabled={isPersistBusy || createAlbumStatus === 'creating'}
-                      aria-expanded={isCreatingAlbum}
-                      onClick={() => {
-                        setCreateAlbumError('');
-                        setIsCreatingAlbum((prev) => !prev);
-                      }}
-                      className={
-                        isCreatingAlbum
-                          ? secondaryBtn('bg-[#F3CC97] hover:bg-[#FBC2D6] disabled:hover:bg-[#F3CC97]')
-                          : SECONDARY_BTN
-                      }
-                    >
-                      <FolderPlus className="h-3.5 w-3.5 text-[#6B1B3D]" aria-hidden="true" />
-                      <span>New Album</span>
-                    </button>
-                  </div>
-
-                  {isCreatingAlbum ? (
-                    <form
-                      role="region"
-                      aria-label="Create new album"
-                      noValidate
-                      onSubmit={(event) => void handleCreateInlineAlbum(event)}
-                      className="space-y-3 rounded-[16px] bg-[#FBF4EB] p-3"
-                    >
-                      <div className="flex items-center justify-between gap-2">
-                        <p className="text-xs font-extrabold text-[#6B1B3D]">New album</p>
-                        <button
-                          type="button"
-                          aria-label="Close new album form"
-                          disabled={createAlbumStatus === 'creating'}
-                          onClick={() => {
-                            setIsCreatingAlbum(false);
-                            setCreateAlbumError('');
-                            window.requestAnimationFrame(() => {
-                              newAlbumTriggerRef.current?.focus?.();
-                            });
-                          }}
-                          className="inline-flex min-h-11 min-w-11 items-center justify-center rounded-[14px] bg-[#FBD9E5] text-[#6B1B3D] transition-colors hover:bg-[#FBC2D6] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#C43670] disabled:opacity-55"
-                        >
-                          <X className="h-4 w-4" aria-hidden="true" />
-                        </button>
-                      </div>
-
-                      <div className="grid grid-cols-1 gap-2.5 sm:grid-cols-[minmax(0,1fr)_170px]">
-                        <div className="min-w-0 space-y-1">
-                          <label
-                            htmlFor={newAlbumTitleId}
-                            className="block text-xs font-bold text-[#6B1B3D]"
-                          >
-                            Album Title
-                          </label>
-                          <input
-                            ref={newAlbumTitleInputRef}
-                            id={newAlbumTitleId}
-                            type="text"
-                            required
-                            maxLength={120}
-                            disabled={createAlbumStatus === 'creating'}
-                            value={newAlbumTitle}
-                            placeholder="e.g. Graduation Night"
-                            onChange={(event) => {
-                              setNewAlbumTitle(event.target.value);
-                              if (createAlbumError) {
-                                setCreateAlbumError('');
-                              }
-                            }}
-                            className="min-h-11 w-full rounded-[14px] border-2 border-[#C43670] bg-[#FBF4EB] px-3 py-2 text-base font-semibold text-[#6B1B3D] placeholder:text-[#9B5672] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#C43670] disabled:cursor-not-allowed disabled:opacity-55 sm:text-xs"
-                          />
                         </div>
+                      </form>
+                    ) : null}
 
-                        <div className="min-w-0 space-y-1">
-                          <label
-                            htmlFor={newAlbumDateId}
-                            className="block text-xs font-bold text-[#6B1B3D]"
-                          >
-                            Event Date (optional)
-                          </label>
-                          <input
-                            id={newAlbumDateId}
-                            type="date"
-                            disabled={createAlbumStatus === 'creating'}
-                            value={newAlbumDate}
-                            onChange={(event) => setNewAlbumDate(event.target.value)}
-                            className="min-h-11 w-full rounded-[14px] border-2 border-[#C43670] bg-[#FBF4EB] px-3 py-2 text-base font-semibold text-[#6B1B3D] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#C43670] disabled:cursor-not-allowed disabled:opacity-55 sm:text-xs"
-                          />
-                        </div>
-                      </div>
-
-                      {createAlbumError ? (
-                        <p
-                          role="alert"
-                          className="flex items-center gap-1.5 rounded-[14px] bg-[#FBC2D6] px-3 py-2 text-xs font-semibold text-[#6B1B3D]"
-                        >
-                          <AlertCircle className="h-4 w-4 shrink-0 text-[#6B1B3D]" aria-hidden="true" />
-                          <span>{createAlbumError}</span>
-                        </p>
-                      ) : null}
-
-                      <div className="flex flex-wrap items-center justify-end gap-2">
-                        <button
-                          type="button"
-                          disabled={createAlbumStatus === 'creating'}
-                          onClick={() => {
-                            setIsCreatingAlbum(false);
-                            setCreateAlbumError('');
-                            window.requestAnimationFrame(() => {
-                              newAlbumTriggerRef.current?.focus?.();
-                            });
-                          }}
-                          className={`inline-flex min-h-11 items-center gap-1.5 rounded-[14px] border-2 border-[#C43670] bg-[#FBF4EB] px-3.5 py-2 text-xs font-bold text-[#6B1B3D] shadow-[0_2px_0_#C43670] hover:bg-[#FBC2D6] disabled:hover:bg-[#FBF4EB] ${PRESS_FX}`}
-                        >
-                          Cancel
-                        </button>
-                        <button
-                          type="submit"
-                          disabled={createAlbumStatus === 'creating'}
-                          className={`inline-flex min-h-11 items-center gap-2 rounded-[14px] border-2 border-[#C43670] bg-[#C43670] px-4 py-2 text-sm font-bold text-[#FBF4EB] shadow-[0_2px_0_#6B1B3D] hover:bg-[#F283AF] hover:text-[#6B1B3D] disabled:hover:bg-[#C43670] disabled:hover:text-[#FBF4EB] ${PRESS_FX}`}
-                        >
-                          <FolderPlus className="h-4 w-4" aria-hidden="true" />
-                          <span>
-                            {createAlbumStatus === 'creating' ? 'Creating...' : 'Create Album'}
-                          </span>
-                        </button>
-                      </div>
-                    </form>
-                  ) : null}
+                  </details>
 
                   {/* Calm Secondary Footer Row: Retake All / Retake / Take Another + Edit in Studio + View in Library */}
                   <div
@@ -5822,6 +5686,135 @@ export function PhotoBoothView({
                 <span>Camera stays on your device. Downloads strip GPS.</span>
               </p>
             </div>
+            {showFiltersPanel ? (
+              <aside
+                aria-label={
+                  showMemeReviewTabsInSidebar ? 'Meme Strip Inspector' : 'Photo Booth filters'
+                }
+                className="min-w-0 overflow-hidden rounded-[24px] border-2 border-[#C43670] bg-[#FBD9E5] lg:sticky lg:top-[calc(var(--app-header-height,82px)+12px)] lg:col-start-2 lg:row-start-2 lg:flex lg:max-h-[calc(100dvh-var(--app-header-height,82px)-24px)] lg:flex-col lg:self-start"
+              >
+                <details className="min-h-0 overflow-y-auto">
+                  <summary className="cursor-pointer rounded-xl bg-[#FBF4EB] px-4 py-3 text-sm font-bold focus-visible:outline-[#C43670]">
+                    {showMemeReviewTabsInSidebar ? 'Edit frame and filters' : 'Photo filters'}
+                  </summary>
+                  <div className="flex shrink-0 items-center justify-between gap-2 border-b-2 border-[#C43670]/30 bg-[#FBD9E5] px-3.5 py-2.5">
+                    {showMemeReviewTabsInSidebar ? (
+                      <div
+                        role="tablist"
+                        aria-label="Meme review inspector"
+                        onKeyDown={(event) =>
+                          handleTablistKeyDown(
+                            event,
+                            ['customize', 'filters'],
+                            memeReviewSidebarTab,
+                            setMemeReviewSidebarTab
+                          )
+                        }
+                        className="grid w-full grid-cols-2 gap-1.5 rounded-[16px] bg-[#FBF4EB] p-1"
+                      >
+                        <button
+                          id={`${sidebarTabsBaseId}-tab-customize`}
+                          data-tab-id="customize"
+                          type="button"
+                          role="tab"
+                          aria-selected={memeReviewSidebarTab === 'customize'}
+                          aria-controls={`${sidebarTabsBaseId}-panel`}
+                          tabIndex={memeReviewSidebarTab === 'customize' ? 0 : -1}
+                          onClick={() => setMemeReviewSidebarTab('customize')}
+                          className={`inline-flex min-h-11 items-center justify-center gap-1.5 rounded-[14px] border-2 px-2.5 py-1.5 text-xs font-extrabold text-[#6B1B3D] ${PRESS_FX} ${
+                            memeReviewSidebarTab === 'customize'
+                              ? 'border-[#C43670] bg-[#F3CC97] shadow-[0_2px_0_#C43670]'
+                              : 'border-transparent hover:bg-[#FBD9E5]'
+                          }`}
+                        >
+                          <Sparkles className="h-3.5 w-3.5 text-[#C43670]" aria-hidden="true" />
+                          <span>Frame &amp; Layout</span>
+                        </button>
+                        <button
+                          id={`${sidebarTabsBaseId}-tab-filters`}
+                          data-tab-id="filters"
+                          type="button"
+                          role="tab"
+                          aria-selected={memeReviewSidebarTab === 'filters'}
+                          aria-controls={`${sidebarTabsBaseId}-panel`}
+                          tabIndex={memeReviewSidebarTab === 'filters' ? 0 : -1}
+                          onClick={() => setMemeReviewSidebarTab('filters')}
+                          className={`inline-flex min-h-11 items-center justify-center gap-1.5 rounded-[14px] border-2 px-2.5 py-1.5 text-xs font-extrabold text-[#6B1B3D] ${PRESS_FX} ${
+                            memeReviewSidebarTab === 'filters'
+                              ? 'border-[#C43670] bg-[#F3CC97] shadow-[0_2px_0_#C43670]'
+                              : 'border-transparent hover:bg-[#FBD9E5]'
+                          }`}
+                        >
+                          <Sliders className="h-3.5 w-3.5 text-[#C43670]" aria-hidden="true" />
+                          <span>Filters</span>
+                        </button>
+                      </div>
+                    ) : (
+                      <div className="flex items-center gap-2 py-0.5">
+                        {showClassicSavedFilterSummary ? (
+                          <CheckCircle2 className="h-4 w-4 text-[#6B1B3D]" aria-hidden="true" />
+                        ) : (
+                          <Sliders className="h-4 w-4 text-[#6B1B3D]" aria-hidden="true" />
+                        )}
+                        <h2 className="text-base font-extrabold tracking-wide text-[#6B1B3D]">
+                          {showClassicSavedFilterSummary ? 'Saved Filter' : 'Adjust Filter'}
+                        </h2>
+                      </div>
+                    )}
+                  </div>
+
+                  <div
+                    data-review-inspector-scroll="true"
+                    className="lg:min-h-0 lg:flex-1 lg:overflow-y-auto"
+                  >
+                    {showMemeReviewCustomizeInSidebar ? (
+                      <div
+                        id={`${sidebarTabsBaseId}-panel`}
+                        role="tabpanel"
+                        aria-labelledby={`${sidebarTabsBaseId}-tab-customize`}
+                        className="p-3.5"
+                      >
+                        <MemeReviewControls
+                          shots={capturedMemeShots}
+                          playersMode={memePlayersMode}
+                          layout={resolveLayoutForShotCount(memeLayout, capturedMemeShots.length)}
+                          onLayoutChange={setMemeLayout}
+                          frameTheme={memeFrameTheme}
+                          onFrameThemeChange={setMemeFrameTheme}
+                          showCaptions={showMemeCaptions}
+                          onShowCaptionsChange={setShowMemeCaptions}
+                          onRetakeShot={handleStartSingleShotRetake}
+                          disabled={isPersistBusy}
+                        />
+                      </div>
+                    ) : showClassicSavedFilterSummary ? (
+                      <div data-saved-filter-summary="true" className="space-y-3 p-4">
+                        <div className="flex items-center gap-3">
+                          <span className="block h-12 w-16 shrink-0 overflow-hidden rounded-[16px] border-2 border-[#C43670] bg-[#1E1E20]">
+                            <FilterSwatchPreview
+                              presetId={presetId}
+                              intensity={intensity}
+                              previewUrl={captured?.swatchPreviewUrl ?? captured?.previewUrl ?? null}
+                            />
+                          </span>
+                          <div className="min-w-0">
+                            <p className="truncate text-xs font-extrabold text-[#6B1B3D]">
+                              Saved with {activeFilterSummary}
+                            </p>
+                            <p className="text-xs font-semibold text-[#6B1B3D]">
+                              Open Edit in Studio to resize or adjust this photo.
+                            </p>
+                          </div>
+                        </div>
+                      </div>
+                    ) : (
+                      filtersControlsContent
+                    )}
+                  </div>
+                </details>
+              </aside>
+            ) : null}
+
           </div>
           {isPreviewZoomOpen && captured ? (
             <div
