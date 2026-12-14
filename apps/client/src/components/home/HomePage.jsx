@@ -35,6 +35,7 @@ import { usePhotoUploadQueue } from '../gallery/use-photo-upload-queue';
 import {
   AlbumFolderIcon,
   BoothCameraIcon,
+  CapybaraMascot,
   CheckmarkSvg,
   FooterCapybaraCameraScene,
   FooterTreesLeft,
@@ -1354,6 +1355,11 @@ export function HomePage({
                       <span className="bs-ribbon-wave" aria-hidden="true" />
 
                       <div className="flex min-w-0 flex-wrap items-center gap-2">
+                        {isAlbumsView && !activeAlbumId ? (
+                          <span aria-hidden="true" className="pointer-events-none hidden w-9 shrink-0 min-[360px]:block sm:w-12">
+                            <CapybaraMascot className="block h-auto w-full" />
+                          </span>
+                        ) : null}
                         <span className="bs-font-display truncate text-lg font-bold text-[#6B1B3D] sm:text-xl">
                           {ribbonTitle}
                         </span>
@@ -1367,39 +1373,6 @@ export function HomePage({
                           </span>
                           <span className="sr-only sm:not-sr-only">{toolbarCountLabel}</span>
                         </span>
-                      </div>
-
-                      <div className="bs-deck-actions">
-                        <button
-                          ref={uploadTriggerRef}
-                          type="button"
-                          aria-label="Upload"
-                          title="Upload"
-                          aria-expanded={activeShelfPanel === 'upload'}
-                          aria-controls="gallery-shelf-panel"
-                          data-kind="upload"
-                          data-active={activeShelfPanel === 'upload' ? 'true' : 'false'}
-                          onClick={() => handleTogglePanel('upload')}
-                          className="bs-action-btn bs-press-pill bs-focus"
-                        >
-                          <Upload className="h-4 w-4 shrink-0" aria-hidden="true" />
-                          <span aria-hidden="true">upload</span>
-                          {activeShelfPanel !== 'upload' && uploadQueue.isUploading ? (
-                            <span
-                              aria-hidden="true"
-                              className="absolute -top-2 -right-2 inline-flex h-5 min-w-5 items-center justify-center rounded-full border-2 border-[#C43670] bg-[#F3CC97] px-1.5 text-xs font-extrabold leading-none tabular-nums text-[#6B1B3D]"
-                            >
-                              {uploadQueue.completedCount}/{uploadQueue.items.length}
-                            </span>
-                          ) : activeShelfPanel !== 'upload' && hasUnreadUploadOutcome && hasUploadProblem ? (
-                            <span
-                              aria-hidden="true"
-                              className="absolute -top-2 -right-2 inline-flex h-5 min-w-5 items-center justify-center rounded-full border-2 border-[#C43670] bg-[#F9C6D8] px-1 text-xs font-extrabold leading-none tabular-nums text-[#6B1B3D]"
-                            >
-                              {uploadQueue.failedCount > 0 ? uploadQueue.failedCount : '!'}
-                            </span>
-                          ) : null}
-                        </button>
                       </div>
                     </div>
                   )}
@@ -2146,6 +2119,7 @@ export function HomePage({
       ) : null}
 
       <PhotoLightbox
+        slideshowEnabled={activeView === 'library'}
         key={selectedPhoto ? 'lightbox-open' : 'lightbox-closed'}
         photo={selectedPhoto}
         photos={!isAlbumsView && !isBoothView ? visiblePhotos : []}

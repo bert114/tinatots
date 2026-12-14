@@ -2,7 +2,21 @@
 
 > Thin live-state pointer synced with [knowledge-base/08-current-state-and-roadmap.md](knowledge-base/08-current-state-and-roadmap.md) and [knowledge-base/decisions/ADR-LOG.md](knowledge-base/decisions/ADR-LOG.md). Start at [knowledge-base/INDEX.md](knowledge-base/INDEX.md) for full verified ground truth.
 
-## Current State (`2026-12-04`)
+## Current handoff — December 14, 2026
+
+- **Albums design** — Albums now use Welcome’s folder tabs, capybara and 4:3 cover frames. The accepted Impeccable Live variants join the Albums title and Blush toolbar and reveal the search field to the left of a fixed magnifying-glass button. Escape restores focus and reduced motion opens the field immediately. The New Album form sits in the page so it can scroll on phones.
+
+- **Library slideshow** — Approved and implemented Play/Pause/Replay for loaded Library photos, with five seconds after loading and a stop at the end. Playback pauses for user interaction, unavailable images and hidden tabs. Verification uses timing tests and generated-image browser previews. The design loop remains paused.
+- **Slideshow checks** — Full suite passed 217 tests, including 10 slideshow cases. Chromium previews passed at 1280×800 and 390×844 with keyboard activation, real-time advancement, pause, replay, Info and Escape. Screenshots and browser results are under `test-results/slideshow`. These are generated-image component previews without a live Clerk session. Lint has the existing focus-trap warning and the build retains its chunk-size advisory.
+
+- **Workflow preference** — Use Codex directly, including for UI changes. Keep the design loop and Gemini/Claude handoffs paused until explicitly requested. Continue normal testing and verification.
+- **Coding assistant** — Codex reads [AGENTS.md](AGENTS.md). Use the [project brief](agent_docs/project_brief.md), [stack guide](agent_docs/tech_stack.md), [testing guide](agent_docs/testing.md) and [review checklist](REVIEW-CHECKLIST.md) alongside the verified knowledge base.
+- **Progress** — Phases 1–7C and the Classic Booth accessory extension are implemented. The [accessory test record](context/classic-booth-accessories/CRITIQUE.md) distinguishes simulated camera coverage from physical camera startup.
+- **Decisions** — Keep optional tracking on-device, apply the selected accessory to one prominent face and preserve clean original comparison. Keep Meme Challenge separate. Use the [PRD](docs/PRD-PhotoStudio-MVP.md) for requirements and check the [historical Tech Design](docs/TechDesign-PhotoStudio-MVP.md) against live source.
+- **Next verification** — On available hardware, check Safari and a physical mobile camera. Confirm placement during real head turns, face loss and recovery, then compare the saved image with the preview. Record the device and browser in the test record.
+- **Next product milestone** — Phase 7D (`SHR-01`) covers expiring, revocable links with optional PIN protection. The table exists. Shared contracts, server routes and the public viewer remain planned. See the [roadmap](knowledge-base/08-current-state-and-roadmap.md).
+
+## Earlier project history
 
 - **Latest completed work:**
   - Unified the Blossom theme across the landing page, workspace, Clerk account screens, and Studio Editor. Shared tokens, responsive layouts, and neutral photo stages are documented in `knowledge-base/06-design-system-and-ui.md`.
@@ -13,10 +27,7 @@
   4. Built the unified, mechanically verified `knowledge-base/` Single Source of Truth + universal AI routers (`AGENTS.md`, `CLAUDE.md`, `GEMINI.md`, `.cursor/rules/photostudio.mdc`, `.github/copilot-instructions.md`, `knowledge-base/AI-BOOTSTRAP.md`) + `npm run kb:verify` CI gate.
   5. Completed full Photo Booth **Meme Challenge** UI/UX, responsive (`360px`–`1440px`), and P0/P1/P2 reliability overhaul (`PhotoBoothView.jsx`, `MemeReferenceStage.jsx`, `MemePickerPanel.jsx`, `MemeReviewControls.jsx`, `HomePage.jsx`, `meme-compositor.js`, `meme-presets.js`).
   6. Completed Cozy Kawaii Stationery overhauls across `HomePage`, `PhotoGrid`, `UploadDropzone`, `AlbumsView`, and `PhotoBoothView`.
-- **Current phase:** Phases 1–7C complete (`AUTH`, `IMG`, `SRCH`, `ALB`, `BOOTH` + Meme Challenge, `EDIT`/`DES`/`EMOJI`/`SIZE`/`COMP`, `EXP-01..02`, `SHR-02..03`) -> **Next: Phase 7D (`SHR-01` Expiring / PIN-Protected `ShareLink`s & public `/s/:token` viewer)**.
-- **Active blockers:**
-  - Automated Chrome DevTools browser inspection is blocked on the host until `chrome://inspect/#remote-debugging` (`DevToolsActivePort`) is enabled and a Clerk session is signed in.
-  - `.env` contains live Neon PostgreSQL, Clerk, and Cloudinary credentials (never commit or expose).
+- **Testing constraints** — Authenticated browser checks need a signed-in Clerk session. Keep live credentials in local configuration and out of commits, logs and screenshots.
 
 ## Completed Milestones Checklist
 
@@ -31,6 +42,8 @@
 - [x] Studio Editor (Canvas2D adjustments, layers, emojis, pixel resize, `<= Target KB` compression, Copy/Overwrite/Revert) (`EDIT`, `DES`, `EMOJI`, `SIZE`, `COMP`)
 - [x] Single EXIF-Stripped Download, Streaming `.zip` Batch Export & Web Share API (`EXP-01`–`EXP-02`, `SHR-02`–`SHR-03`)
 - [x] Unified `knowledge-base/` Single Source of Truth + `npm run kb:verify` CI gate
+- [x] Classic Booth local face tracking for Sunglasses and Cowboy Hat
+- [x] Codex setup with linked project guides and an implementation review checklist
 - [ ] Phase 7D: Expiring / PIN-Protected `ShareLink`s (`/api/shares`) & Public `/s/:token` Viewer (`SHR-01`)
 - [ ] Pre-beta launch checks (privacy policy text, budget cap, cross-browser QA)
 
@@ -47,3 +60,7 @@ Classic Booth accessories are implemented in local tracking and rendering module
 ## December 13, 2026 accessory follow-up
 
 Video tracking, capture mode isolation, capability fallback, accessory-only comparison, and rapid-switch resource cleanup are verified locally. The Gallery test query optimization fixes its default timeout. All 207 tests, lint, build, and KB verification pass. Full agent instructions remain in workflow/agent-instructions.md, reached through AGENTS.md. Chrome and Firefox camera fixtures pass. The integrated camera was started and stopped without saving images. Safari, physical mobile hardware, and visual fit during actual head turns remain open.
+
+## December 14, 2026 accessory fit
+
+Sunglasses and Cowboy Hat use placement anchors calibrated to the existing Blender GLBs. The same full-frame landmarks drive live and captured fitting, with crop and mirroring applied at composition. Synthetic pose tests cover turns, tilt and distance changes. See the [accessory test record](context/classic-booth-accessories/CRITIQUE.md) for browser coverage and remaining physical camera checks.

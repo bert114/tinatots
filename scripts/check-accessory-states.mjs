@@ -3,7 +3,7 @@ import assert from 'node:assert/strict';
 import fs from 'node:fs';
 import { chromium } from '../.impeccable/browser-tools/node_modules/playwright/index.mjs';
 
-const directory = 'context/classic-booth-accessories/screenshots/states';
+const directory = process.env.ACCESSORY_OUTPUT_DIR || 'context/classic-booth-accessories/screenshots/states';
 fs.mkdirSync(directory, { recursive: true });
 const browser = await chromium.launch({ executablePath: 'C:/Program Files/Google/Chrome/Application/chrome.exe', headless: true });
 try {
@@ -34,7 +34,7 @@ try {
   await page.route('**/accessories/sunglasses.glb', async route => {
     await heldLoad; await route.continue();
   });
-  await page.goto('http://127.0.0.1:5173/accessory-check.html');
+  await page.goto(new URL('/accessory-check.html', process.env.ACCESSORY_BASE_URL || 'http://127.0.0.1:5173').href);
   await page.getByRole('button', { name: 'Filters', exact: true }).click();
   const loading = page.waitForRequest('**/accessories/sunglasses.glb');
   await page.getByRole('button', { name: 'Sunglasses', exact: true }).click();

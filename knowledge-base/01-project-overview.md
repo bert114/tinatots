@@ -6,6 +6,8 @@
 
 ## 1. Product Vision & Target Users
 
+Library lightbox slideshow (`IMG-02`) is built. Play advances through loaded photos in the current order five seconds after each preview loads. Playback pauses for interaction or a hidden tab, stops at the last photo and offers Replay. Albums and Trash do not enable playback.
+
 - **One-Line Vision:** A secure, non-destructive PERN Responsive Web App / PWA combining SMS-2FA-protected cloud photo management, a live-filter Photo Booth (Classic + Meme Challenge), customizable albums, date/EXIF/metadata search, a layered Studio Editor (`<= Target KB` compression & pixel resizing), streaming `.zip` downloads, and privacy-safe EXIF-stripped sharing.
 - **Target Users:**
   - **Primary ("Maya"):** Everyday users capturing, organizing, and sharing personal/event photos without leaking EXIF GPS metadata.

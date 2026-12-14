@@ -38,6 +38,8 @@ import {
   sanitizeZipFilename,
 } from '../../lib/format';
 import { useDialogFocusTrap } from '../../lib/use-dialog-focus-trap';
+import { AlbumFolderIcon } from '../landing/StorybookIllustrations';
+import './albums.css';
 
 const FOCUS_RING =
   'focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#C43670]';
@@ -442,10 +444,10 @@ function AlbumSettingsForm({
     <form
       onSubmit={handleSubmit}
       aria-label="Edit album details"
-      className="space-y-4 rounded-[24px] border-2 border-[#C43670] bg-[#FBD9E5] p-4 sm:p-5"
+      className="album-form space-y-4 p-4 sm:p-5"
     >
       <div className="flex items-center justify-between gap-2">
-        <h3 className="text-base font-extrabold tracking-wide text-[#6B1B3D]">Edit Details</h3>
+        <h3 className="bs-font-display text-lg font-semibold text-[#6B1B3D]">Edit Details</h3>
         <button
           type="button"
           onClick={requestClose}
@@ -687,10 +689,10 @@ function AddPhotosModal({
         }
       }}
     >
-      <div className="flex max-h-[85vh] w-full max-w-[880px] flex-col overflow-hidden rounded-[24px] border-2 border-[#C43670] bg-[#FBD9E5] text-[#6B1B3D] shadow-[0_2px_0_#6B1B3D]">
-        <div className="flex items-center justify-between gap-3 border-b-2 border-[#C43670] px-5 py-3.5">
+      <div className="album-dialog flex w-full max-w-[880px] flex-col overflow-hidden text-[#6B1B3D]">
+        <div className="album-dialog-heading flex items-center justify-between gap-3 px-4 py-3 sm:px-5">
           <div className="min-w-0">
-            <h3 id={headingId} className="text-lg font-extrabold break-words text-[#6B1B3D]">
+            <h3 id={headingId} className="bs-font-display text-xl font-semibold break-words text-[#6B1B3D]">
               {title}
             </h3>
             <p className="text-xs font-semibold tabular-nums text-[#6B1B3D]">
@@ -980,9 +982,9 @@ function DeleteAlbumDialog({
         }
       }}
     >
-      <div className="w-full max-w-lg space-y-4 rounded-[24px] border-2 border-[#C43670] bg-[#FBD9E5] p-5 text-[#6B1B3D] shadow-[0_2px_0_#6B1B3D]">
+      <div className="album-dialog w-full max-w-lg space-y-4 overflow-y-auto p-4 text-[#6B1B3D] sm:p-5">
         <div className="space-y-1.5">
-          <h3 id={headingId} className="text-lg font-extrabold break-words text-[#6B1B3D]">
+          <h3 id={headingId} className="bs-font-display text-xl font-semibold break-words text-[#6B1B3D]">
             Delete &ldquo;{album.title}&rdquo;?
           </h3>
           <p id={descId} className="text-sm leading-relaxed font-semibold text-[#6B1B3D]">
@@ -1005,7 +1007,7 @@ function DeleteAlbumDialog({
         ) : null}
 
         <div className="space-y-3">
-          <div className="flex flex-wrap items-center gap-2">
+          <div className="grid gap-2 min-[380px]:grid-cols-2">
             <button
               ref={cancelBtnRef}
               type="button"
@@ -1046,6 +1048,94 @@ function DeleteAlbumDialog({
           ) : null}
         </div>
       </div>
+    </div>
+  );
+}
+
+
+
+function AlbumIndexControls({
+  hasAlbums,
+  indexSearch,
+  setIndexSearch,
+  indexSort,
+  setIndexSort,
+  isNewAlbumOpen,
+  onToggleNew,
+}) {
+  const [searchOpen, setSearchOpen] = useState(false);
+  const toggleRef = useRef(null);
+  const searchRef = useRef(null);
+  const searchId = useId();
+
+  useEffect(() => {
+    if (searchOpen) searchRef.current?.focus({ preventScroll: true });
+  }, [searchOpen]);
+
+  return (
+    <div className="album-index-controls" data-search-open={searchOpen}>
+      <h2 className="sr-only">Albums</h2>
+      {hasAlbums ? (
+        <div className="album-index-sort">
+          <StationerySortSelect
+            ariaLabel="Sort albums by"
+            value={indexSort}
+            options={ALBUM_INDEX_SORT_OPTIONS}
+            onChange={setIndexSort}
+            compactMobile
+          />
+        </div>
+      ) : null}
+      <button
+        type="button"
+        aria-expanded={isNewAlbumOpen}
+        onClick={onToggleNew}
+        className={`album-index-create inline-flex min-h-11 items-center gap-1.5 rounded-[16px] border-2 border-[#C43670] px-3 text-sm font-bold shadow-[0_2px_0_#6B1B3D] ${TACTILE_PRESS} ${FOCUS_RING} ${
+          isNewAlbumOpen
+            ? 'bg-[#F283AF] text-[#6B1B3D]'
+            : 'bg-[#C43670] text-[#FBF4EB] hover:bg-[#F283AF] hover:text-[#6B1B3D]'
+        }`}
+      >
+        <Plus className="h-4 w-4" aria-hidden="true" />
+        New Album
+      </button>
+      {hasAlbums ? (
+        <>
+          <div id={searchId} hidden={!searchOpen} className="album-search-inline min-w-0">
+            {searchOpen ? (
+              <input
+                ref={searchRef}
+                type="search"
+                aria-label="Search albums"
+                value={indexSearch}
+                onChange={(event) => setIndexSearch(event.target.value)}
+                onKeyDown={(event) => {
+                  if (event.key === 'Escape') {
+                    event.preventDefault();
+                    event.stopPropagation();
+                    setSearchOpen(false);
+                    toggleRef.current?.focus();
+                  }
+                }}
+                placeholder="Search albums..."
+                className={`min-h-11 w-full rounded-[12px] border-2 border-[#C43670] bg-[#FBF4EB] px-3 text-base text-[#6B1B3D] ${FOCUS_RING}`}
+              />
+            ) : null}
+          </div>
+          <button
+            ref={toggleRef}
+            type="button"
+            aria-label="Search albums"
+            title="Search albums"
+            aria-expanded={searchOpen}
+            aria-controls={searchId}
+            onClick={() => setSearchOpen((open) => !open)}
+            className={`inline-flex min-h-11 min-w-11 shrink-0 items-center justify-center rounded-[12px] border-2 border-[#C43670] text-[#6B1B3D] ${searchOpen || indexSearch ? 'bg-[#F9C6D8]' : 'bg-[#FBF4EB]'} ${FOCUS_RING}`}
+          >
+            <Search className="h-5 w-5" aria-hidden="true" />
+          </button>
+        </>
+      ) : null}
     </div>
   );
 }
@@ -1636,7 +1726,7 @@ export function AlbumsView({
               <div
                 role="menu"
                 aria-label="Add photos options"
-                className="absolute right-0 z-30 mt-2 w-56 space-y-1 rounded-[16px] border-2 border-[#C43670] bg-[#FBF4EB] p-1.5 shadow-[0_3px_0_#6B1B3D]"
+                className="absolute left-0 z-30 mt-2 w-56 space-y-1 rounded-[16px] border-2 border-[#C43670] bg-[#FBF4EB] p-1.5 shadow-[0_3px_0_#6B1B3D] sm:right-0 sm:left-auto"
               >
                 <button
                   type="button"
@@ -1695,8 +1785,8 @@ export function AlbumsView({
             </button>
           ) : null}
 
-          {isCompactSelection && photos.length > 0 && !isSelecting ? (
-            <div>
+          {photos.length > 0 && !isSelecting ? (
+            <div className="min-w-0">
               <StationerySortSelect
                 ariaLabel="Sort photos by"
                 value={album.sortPreference ?? 'date_taken_desc'}
@@ -1804,17 +1894,6 @@ export function AlbumsView({
           </div>
         </div>
       ) : null;
-
-    const renderCompactSortSelect = () => (
-      <StationerySortSelect
-        ariaLabel="Sort photos by"
-        prefixLabel="Sort"
-        value={album?.sortPreference ?? 'date_taken_desc'}
-        options={PHOTO_SORT_OPTIONS}
-        disabled={isUpdatingSort}
-        onChange={handleSortChange}
-      />
-    );
 
     const renderPhotoOverflowMenu = (photo, isCover, isRemoving = false, placement = 'inline', alignLeftOnMobile = false) => {
       const menuKey = `photo:${photo.id}`;
@@ -2315,14 +2394,13 @@ export function AlbumsView({
           renderLoadingOrError()
         ) : album ? (
           <>
-            <header className="min-w-0 space-y-1.5 py-1">
-              <h2 className="font-['Fredoka',sans-serif] text-[26px] leading-8 font-semibold break-words text-[#6B1B3D] sm:text-[28px] sm:leading-[34px]">
+            <header className="album-detail-heading min-w-0 space-y-1.5">
+              <h2 className="bs-font-display text-[26px] leading-8 font-semibold break-words text-[#6B1B3D] sm:text-[28px] sm:leading-[34px]">
                 {album.title}
               </h2>
               <p className="flex flex-wrap items-center gap-x-2 text-[13px] leading-[18px] font-semibold tabular-nums text-[#6B1B3D]">
                 <span>{photos.length} {photos.length === 1 ? 'photo' : 'photos'}</span>
-                <span aria-hidden="true">·</span>
-                <span>{dateStampLabel}</span>
+                <span className="album-date-stamp">{dateStampLabel}</span>
               </p>
               {album.description ? (
                 <div>
@@ -2349,15 +2427,9 @@ export function AlbumsView({
               renderEmptyAlbumCard()
             ) : (
               <>
-                {!isCompactSelection && !isSelecting ? (
-                  <div className="flex flex-wrap items-center justify-end gap-2">
-                    {renderCompactSortSelect()}
-                  </div>
-                ) : null}
-
                 {renderPinnedBatchBar()}
 
-                <div className="grid grid-cols-2 items-start gap-3 sm:gap-4 lg:grid-cols-3">
+                <div className="grid grid-cols-2 gap-3 sm:gap-4 lg:grid-cols-3">
                   {photos.map((photo, photoIndex) => {
                     const previewSrc = photo.thumbnailUrl ?? photo.viewUrl;
                     const isCover = photo.id === effectiveCoverPhotoId;
@@ -2371,12 +2443,12 @@ export function AlbumsView({
                       <article
                         key={photo.id}
                         aria-busy={isRemoving || undefined}
-                        className={`group relative flex min-w-0 flex-col rounded-[20px] border-2 border-[#C43670] p-1.5 transition-colors ${
+                        className={`album-print group relative flex min-w-0 flex-col p-1.5 transition-colors ${
                           isRemoving ? 'opacity-70' : ''
                         } ${
                           isSelecting && isSelected
                             ? 'bg-[#F3CC97] shadow-[0_2px_0_#6B1B3D]'
-                            : 'bg-[#FBF4EB]'
+                            : 'bg-[#FBD9E5]'
                         }`}
                       >
                         <div className="relative aspect-[4/3] w-full overflow-hidden rounded-[10px] bg-[#1E1E20] p-1.5">
@@ -2421,7 +2493,7 @@ export function AlbumsView({
                               aria-hidden="true"
                               className={`pointer-events-none absolute top-2 right-2 inline-flex h-7 w-7 items-center justify-center rounded-full border-2 border-[#C43670] ${
                                 isSelected
-                                  ? 'bg-[#F3CC97] text-[#6B1B3D]'
+                                  ? 'bg-[#C43670] text-[#FBF4EB]'
                                   : 'bg-[#FBF4EB] text-transparent'
                               }`}
                             >
@@ -2445,7 +2517,7 @@ export function AlbumsView({
                             </p>
                             {isCover || isEdited ? (
                               <p className="mt-1 flex flex-wrap gap-1 text-xs font-bold text-[#6B1B3D]">
-                                {isCover ? <span className="rounded-full bg-[#F3CC97] px-2 py-0.5">Cover</span> : null}
+                                {isCover ? <span className="album-date-stamp">Cover</span> : null}
                                 {isEdited ? <span className="rounded-full bg-[#FBD9E5] px-2 py-0.5">Edited</span> : null}
                               </p>
                             ) : null}
@@ -2468,57 +2540,19 @@ export function AlbumsView({
   const isNewAlbumOpen = newAlbumManualOpen ?? isEmptyIndex;
 
   return (
-    <div className="space-y-5">
-      {/* Index header + New Album trigger + Search/Sort controls */}
-      <div className="album-index-tools grid grid-cols-2 gap-2 sm:flex sm:items-center sm:justify-between sm:gap-4">
-        <h2 className="sr-only">Albums</h2>
-        {albums.length > 0 ? (
-          <div className="order-1 col-span-2 min-w-0 w-full sm:w-auto sm:flex-1">
-            <div className="relative min-w-0 flex-1 sm:max-w-[360px]">
-              <Search
-                className="pointer-events-none absolute top-1/2 left-3.5 h-4 w-4 -translate-y-1/2 text-[#6B1B3D]"
-                aria-hidden="true"
-              />
-              <input
-                type="search"
-                aria-label="Search albums"
-                value={indexSearch}
-                onChange={(event) => setIndexSearch(event.target.value)}
-                placeholder="Search albums..."
-                className={`min-h-11 w-full rounded-[12px] border-2 border-[#C43670] bg-[#FBF4EB] py-2 pr-3.5 pl-10 text-base font-semibold text-[#6B1B3D] placeholder:text-[#6B1B3D] sm:text-sm ${FOCUS_RING}`}
-              />
-            </div>
-          </div>
-        ) : null}
-          <button
-            type="button"
-            aria-expanded={isNewAlbumOpen}
-            onClick={() => {
-              createMutation.reset();
-              setNewAlbumManualOpen(!isNewAlbumOpen);
-            }}
-            className={`order-2 inline-flex min-h-11 items-center justify-center gap-1.5 rounded-[16px] border-2 border-[#C43670] px-3 py-2 text-sm font-bold shadow-[0_2px_0_#6B1B3D] sm:order-3 ${albums.length === 0 ? 'col-span-2 sm:col-span-1' : ''} ${TACTILE_PRESS} ${FOCUS_RING} ${
-              isNewAlbumOpen
-                ? 'bg-[#F283AF] text-[#6B1B3D]'
-                : 'bg-[#C43670] text-[#FBF4EB] hover:bg-[#F283AF] hover:text-[#6B1B3D]'
-            }`}
-          >
-            <Plus className="h-4 w-4" aria-hidden="true" />
-            <span>New Album</span>
-          </button>
-          {albums.length > 0 ? (
-            <div className="order-3 min-w-0 sm:order-2">
-              <StationerySortSelect
-                ariaLabel="Sort albums by"
-                value={indexSort}
-                options={ALBUM_INDEX_SORT_OPTIONS}
-                onChange={setIndexSort}
-                fullWidthOnMobile
-                compactMobile
-              />
-            </div>
-          ) : null}
-      </div>
+    <div className="space-y-4">
+      <AlbumIndexControls
+        hasAlbums={albums.length > 0}
+        indexSearch={indexSearch}
+        setIndexSearch={setIndexSearch}
+        indexSort={indexSort}
+        setIndexSort={setIndexSort}
+        isNewAlbumOpen={isNewAlbumOpen}
+        onToggleNew={() => {
+          createMutation.reset();
+          setNewAlbumManualOpen(!isNewAlbumOpen);
+        }}
+      />
 
       {indexNotice ? (
         <DismissibleStatus
@@ -2534,15 +2568,13 @@ export function AlbumsView({
         <form
           onSubmit={handleCreateAlbum}
           aria-label="Create album"
-          className={`${
-            isEmptyIndex ? 'mx-auto' : 'album-new-dock'
-          } max-w-[480px] space-y-4 rounded-[24px] border-2 border-[#C43670] bg-[#FBD9E5] p-4 sm:p-5`}
+          className={`album-form ${isEmptyIndex ? 'mx-auto' : 'sm:ml-auto'} w-full max-w-[480px] space-y-4 p-4 sm:p-5`}
         >
           {isEmptyIndex ? (
             <div className="flex flex-col items-center gap-2 border-b-2 border-[#C43670]/25 pb-4 text-center sm:flex-row sm:text-left">
               <StationeryAlbumIllustration variant="index" />
               <div className="space-y-1">
-                <h3 className="text-lg font-extrabold text-[#6B1B3D]">No albums yet</h3>
+                <h3 className="bs-font-display text-xl font-semibold text-[#6B1B3D]">No albums yet</h3>
                 <p className="max-w-md text-sm font-semibold text-[#6B1B3D]">
                   Create your first album below to group photos by trip, event, or custom date.
                 </p>
@@ -2554,7 +2586,7 @@ export function AlbumsView({
                 <span className="inline-flex h-7 w-7 items-center justify-center rounded-full border-2 border-[#C43670] bg-[#F3CC97]">
                   <FolderPlus className="h-3.5 w-3.5 text-[#6B1B3D]" aria-hidden="true" />
                 </span>
-                <h3 className="text-base font-extrabold text-[#6B1B3D]">New Album</h3>
+                <h3 className="bs-font-display text-xl font-semibold text-[#6B1B3D]">New Album</h3>
               </div>
               <button
                 type="button"
@@ -2724,47 +2756,50 @@ export function AlbumsView({
           </button>
         </div>
       ) : (
-        <div className="grid grid-cols-2 items-start gap-3 sm:gap-4 lg:grid-cols-3">
+        <div className="grid grid-cols-2 gap-3 sm:gap-4 lg:grid-cols-3">
           {filteredAndSortedAlbums.map((album) => (
             <button
               key={album.id}
               type="button"
               onClick={() => setSelectedAlbumId(album.id)}
-              className={`group flex min-w-0 flex-col overflow-hidden rounded-[20px] border-2 border-[#C43670] bg-[#FBF4EB] p-1.5 text-left shadow-[0_2px_0_#C43670] hover:bg-[#FBD9E5] ${TACTILE_PRESS} ${FOCUS_RING}`}
+              className={`album-folder group flex min-w-0 flex-col text-left ${TACTILE_PRESS} ${FOCUS_RING}`}
             >
-              <div className="relative aspect-video w-full overflow-hidden rounded-[10px] bg-[#1E1E20] p-1.5">
-                {album.coverThumbnailUrl ? (
-                  <img
-                    src={album.coverThumbnailUrl}
-                    alt={album.title}
-                    crossOrigin="anonymous"
-                    loading="lazy"
-                    className="h-full w-full rounded-[6px] object-cover transition duration-200 group-hover:scale-[1.03] motion-reduce:transform-none"
-                  />
-                ) : (
-                  <div className="flex h-full w-full items-center justify-center text-[#FBC2D6]">
-                    <Images className="h-9 w-9" aria-hidden="true" />
-                  </div>
-                )}
-              </div>
+              <span className="album-date-tab">
+                {album.customDate
+                  ? `Event: ${formatCalendarDate(album.customDate)}`
+                  : `Created: ${formatShortDate(album.createdAt)}`}
+              </span>
+              <div className="album-folder-paper flex w-full flex-1 flex-col">
+                <div className={`relative aspect-[4/3] w-full overflow-hidden rounded-[10px] p-1.5 ${album.coverThumbnailUrl ? 'bg-[#1E1E20]' : 'album-cover-placeholder'}`}>
+                  {album.coverThumbnailUrl ? (
+                    <img
+                      src={album.coverThumbnailUrl}
+                      alt={album.title}
+                      crossOrigin="anonymous"
+                      loading="lazy"
+                      className="h-full w-full rounded-[6px] object-cover transition duration-200 group-hover:scale-[1.03] motion-reduce:transform-none"
+                    />
+                  ) : (
+                    <div className="flex h-full w-full flex-col items-center justify-center gap-1">
+                      <AlbumFolderIcon className="h-10 w-10" />
+                      <span className="text-xs font-bold">No cover yet</span>
+                    </div>
+                  )}
+                </div>
 
-              <div className="flex w-full flex-1 flex-col gap-1 px-1.5 py-2 sm:px-2 sm:py-2.5">
-                <h3 title={album.title} className="line-clamp-2 text-[15px] leading-5 font-extrabold break-words text-[#6B1B3D] sm:text-base sm:leading-[22px]">
-                  {album.title}
-                </h3>
-                {album.description ? (
-                  <p title={album.description} className="hidden line-clamp-2 text-sm leading-5 font-medium break-words text-[#6B1B3D] sm:block">
-                    {album.description}
+                <div className="flex w-full flex-1 flex-col gap-1 px-1.5 py-2 sm:px-2 sm:py-2.5">
+                  <h3 title={album.title} className="bs-font-display line-clamp-2 text-[15px] leading-5 font-semibold break-words text-[#6B1B3D] sm:text-base sm:leading-[22px]">
+                    {album.title}
+                  </h3>
+                  {album.description ? (
+                    <p title={album.description} className="hidden line-clamp-2 text-sm leading-5 font-medium break-words text-[#6B1B3D] sm:block">
+                      {album.description}
+                    </p>
+                  ) : null}
+                  <p className="mt-auto pt-1 text-[13px] leading-[18px] font-semibold tabular-nums text-[#6B1B3D]">
+                    {album.photoCount} {album.photoCount === 1 ? 'photo' : 'photos'}
                   </p>
-                ) : null}
-                <p className="text-[13px] leading-[18px] font-semibold tabular-nums text-[#6B1B3D]">
-                  {album.photoCount} {album.photoCount === 1 ? 'photo' : 'photos'}
-                </p>
-                <p className="text-xs leading-4 font-semibold tabular-nums break-words text-[#6B1B3D]">
-                  {album.customDate
-                    ? `Event: ${formatCalendarDate(album.customDate)}`
-                    : `Created: ${formatShortDate(album.createdAt)}`}
-                </p>
+                </div>
               </div>
             </button>
           ))}

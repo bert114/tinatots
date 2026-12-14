@@ -234,7 +234,11 @@ describe('AlbumsView (Colorize, Distill, Shape, Harden, Adapt)', () => {
     expect(headings).toEqual(['Alps Winter', 'Zebra Safari']);
 
     // Search albums filters list and provides Clear search on empty match
-    const searchInput = screen.getByLabelText('Search albums');
+    const searchToggle = screen.getByRole('button', { name: 'Search albums' });
+    expect(screen.queryByRole('searchbox')).not.toBeInTheDocument();
+    fireEvent.click(searchToggle);
+    const searchInput = screen.getByRole('searchbox', { name: 'Search albums' });
+    expect(searchInput).toHaveFocus();
     fireEvent.change(searchInput, { target: { value: 'savanna' } });
     expect(screen.getByText('Zebra Safari')).toBeInTheDocument();
     expect(screen.queryByText('Alps Winter')).not.toBeInTheDocument();
@@ -243,6 +247,9 @@ describe('AlbumsView (Colorize, Distill, Shape, Harden, Adapt)', () => {
     expect(screen.getByText('No matching albums')).toBeInTheDocument();
     fireEvent.click(screen.getByRole('button', { name: 'Clear search' }));
     expect(screen.getByText('Alps Winter')).toBeInTheDocument();
+    fireEvent.keyDown(searchInput, { key: 'Escape' });
+    expect(screen.queryByRole('searchbox')).not.toBeInTheDocument();
+    expect(searchToggle).toHaveFocus();
   });
 
   it('auto-opens New Album when empty, allows optional photoIds selection, and renders inline Cozy Kawaii SVG illustration', async () => {
@@ -1211,7 +1218,8 @@ describe('AlbumsView (Colorize, Distill, Shape, Harden, Adapt)', () => {
       expect(screen.getByText('2 albums')).toBeInTheDocument();
     });
 
-    const searchInput = screen.getByLabelText('Search albums');
+    fireEvent.click(screen.getByRole('button', { name: 'Search albums' }));
+    const searchInput = screen.getByRole('searchbox', { name: 'Search albums' });
     fireEvent.change(searchInput, { target: { value: 'lagoons' } });
     await waitFor(() => {
       expect(screen.getByText('1 of 2 albums')).toBeInTheDocument();

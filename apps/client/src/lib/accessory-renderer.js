@@ -1,6 +1,7 @@
 import * as THREE from 'three';
 import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js';
 import { FaceLandmarker } from '@mediapipe/tasks-vision';
+import { getAccessoryMountPoint, getAccessoryPose, smoothAccessoryPose } from './accessory-pose';
 
 function disposeObject(root) {
   const textures = new Set();
@@ -31,8 +32,7 @@ export async function createAccessoryRenderer(canvas, id, signal) {
   // Blender assets face -Y with Z up. glTF converts them to +Z front, Y up.
   const box = new THREE.Box3().setFromObject(model);
   const size = box.getSize(new THREE.Vector3());
-  const center = box.getCenter(new THREE.Vector3());
-  model.position.sub(center);
+  model.position.sub(getAccessoryMountPoint(id, box));
   const mount = new THREE.Group(); mount.add(model); scene.add(mount);
   const faceGeometry = new THREE.BufferGeometry();
   const vertices = new Float32Array(478 * 3);
@@ -43,38 +43,31 @@ export async function createAccessoryRenderer(canvas, id, signal) {
   faceGeometry.setIndex(triangles);
   const occluder = new THREE.Mesh(faceGeometry, new THREE.MeshBasicMaterial({ colorWrite: false, side: THREE.DoubleSide }));
   occluder.renderOrder = -1; occluder.frustumCulled = false; scene.add(occluder);
-  const vec = p => new THREE.Vector3(p.x, -p.y, -p.z);
   let prior = null;
   return {
     draw(points, width, height, smooth = true) {
       if (canvas.width !== width || canvas.height !== height) {
         renderer.setSize(width, height, false);
         camera.right = width; camera.bottom = -height; camera.updateProjectionMatrix();
+        prior = null;
       }
-      mount.visible = Boolean(points);
-      occluder.visible = Boolean(points);
-      if (points) {
-        const pixel = i => vec({ x: points[i].x * width, y: points[i].y * height, z: points[i].z * width });
-        const left = pixel(33), right = pixel(263), nose = pixel(168);
-        const x = right.clone().sub(left).normalize();
-        const y = pixel(10).sub(pixel(152)).normalize();
-        const z = new THREE.Vector3().crossVectors(x, y).normalize();
-        y.crossVectors(z, x).normalize();
-        const rotation = new THREE.Quaternion().setFromRotationMatrix(new THREE.Matrix4().makeBasis(x, y, z));
-        const faceWidth = pixel(234).distanceTo(pixel(454));
-        points.forEach((p, i) => { vertices[i * 3] = p.x * width; vertices[i * 3 + 1] = -p.y * height; vertices[i * 3 + 2] = -p.z * width - faceWidth * .03; });
+      const pose = points ? getAccessoryPose(id, points, width, height, size.x) : null;
+      mount.visible = Boolean(pose);
+      occluder.visible = Boolean(pose);
+      if (pose) {
+        points.forEach((point, index) => {
+          vertices[index * 3] = point.x * width;
+          vertices[index * 3 + 1] = -point.y * height;
+          vertices[index * 3 + 2] = -point.z * width;
+        });
         faceGeometry.attributes.position.needsUpdate = true;
-        const scale = faceWidth * (id === 'cowboy-hat' ? 1.85 : 1.05) / size.x;
-        const position = id === 'cowboy-hat'
-          ? pixel(10).addScaledVector(y, faceWidth * .12 + size.y * scale / 2)
-          : nose.addScaledVector(y, -.03 * faceWidth).addScaledVector(z, -size.z * scale / 2 + .04 * faceWidth);
-        if (smooth && prior && prior.position.distanceTo(position) < faceWidth * .5) {
-          position.lerp(prior.position, .35); rotation.slerp(prior.rotation, .35);
-        }
-        mount.position.copy(position); mount.quaternion.copy(rotation); mount.scale.setScalar(scale);
-        prior = { position: position.clone(), rotation: rotation.clone() };
+        prior = smooth ? smoothAccessoryPose(pose, prior) : pose;
+        mount.position.copy(prior.position);
+        mount.quaternion.copy(prior.rotation);
+        mount.scale.setScalar(prior.scale);
       } else prior = null;
       renderer.render(scene, camera);
+      return Boolean(pose);
     },
     dispose() {
       disposeObject(scene);

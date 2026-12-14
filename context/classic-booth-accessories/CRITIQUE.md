@@ -53,3 +53,11 @@ Safari on Apple hardware, physical mobile devices, and visual fit during real he
 - scripts/probe-accessory-engines.mjs records lower-level browser capability diagnostics.
 - The runner dependencies live separately under .impeccable/browser-tools. They are installed with npm install --prefix .impeccable/browser-tools --no-save --package-lock=false playwright. Firefox and WebKit binaries can be installed with that package's Playwright CLI.
 - Root screenshot files show the latest Chrome simulated-camera run. The firefox/ directory preserves the Firefox screenshots. states/ holds the focused state checks.
+
+## December 14 placement follow-up
+
+The pose tests use synthetic landmarks rotated in 3D through 45° left and right and 25° up and down. They also cover roll, distance changes and smoothing. The capture tests pass the same full frame to the fitter for mirrored and unmirrored photos before applying the portrait crop.
+
+Chrome 158 and Firefox 162 passed the simulated camera export checks at desktop and mobile widths. The downloaded Cowboy Hat photo matched the mocked Share and Library uploads byte for byte. Chrome also passed the separate state runner for multiple faces, accessory switching, retry, unmirrored capture, keyboard comparison, retake and the fallback without WebGL 2. Before-and-after captures were reviewed against the existing fixture images. Both Blender model hashes matched their pre-change values.
+
+Run the same browser scripts with `ACCESSORY_BASE_URL` set to the active Vite URL and `ACCESSORY_OUTPUT_DIR` set to a new folder to preserve older screenshots. The browser portrait tests show roll and distance changes. Visual fit during real left and right turns and compatibility on physical mobile devices and Safari still need a person and the target hardware.

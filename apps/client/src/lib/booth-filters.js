@@ -320,8 +320,9 @@ export function computeCoverCropRect(sourceWidth, sourceHeight, targetAspectRati
 }
 
 /**
- * Captures the unfiltered, mirrored, WYSIWYG-cropped camera `<video>` frame onto `rawCanvas`
+ * Captures the unfiltered, mirrored, WYSIWYG-cropped camera frame onto `rawCanvas`
  * so filters and intensity can be switched non-destructively after capture.
+ * The source can be a live video or a canvas holding a frozen video frame.
  */
 export function captureRawBoothFrame({
   video,
@@ -333,8 +334,8 @@ export function captureRawBoothFrame({
     throw new Error('Camera preview is not ready yet. Wait a moment and try again.');
   }
 
-  const sourceWidth = Number(video.videoWidth);
-  const sourceHeight = Number(video.videoHeight);
+  const sourceWidth = Number(video.videoWidth ?? video.width);
+  const sourceHeight = Number(video.videoHeight ?? video.height);
   if (
     !Number.isFinite(sourceWidth) ||
     !Number.isFinite(sourceHeight) ||

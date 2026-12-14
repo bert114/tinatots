@@ -6,6 +6,8 @@
 
 ## 1. Current Status Snapshot
 
+- **December 14 Library slideshow:** Play/Pause/Replay is available for the loaded Library sequence. It advances every five seconds after image loading, stops at the end and pauses for interactions, image failures or tab hiding. The next product milestone remains Phase 7D.
+
 - **December 13 Classic Booth extension:** Off, Sunglasses, and Cowboy Hat controls now use optional local MediaPipe tracking and Three.js GLBs. Captured composites preserve accessories during color edits and export. Simulated camera checks cover desktop/mobile layouts and mocked share/upload payloads. Chrome and Firefox fixtures and physical-camera startup pass. Safari, mobile hardware, and physical head-turn fit remain unverified. Evidence is in `context/classic-booth-accessories/CRITIQUE.md`.
 
 - **Completed Core Phases:** Phases 1–7C (Auth/Clerk JIT Sync, Photo Vault + HEIC/Thumbnails + Search + 30-Day Trash & Auto-Purge, Customizable Albums, Live Camera Photo Booth + TikTok-style Meme Challenge, Non-Destructive Canvas2D Studio Editor + Resize + Target-KB Compressor, Single EXIF-Stripped Download, Streaming `.zip` Batch Export, Web Share API).

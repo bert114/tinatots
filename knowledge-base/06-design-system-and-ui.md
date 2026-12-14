@@ -63,3 +63,13 @@ The landing page, workspace, auth views, and editor share Blossom tokens from `a
 The existing Filters drawer includes an Accessories fieldset with Off, Sunglasses, and Cowboy Hat. One accessory is selected before capture. Status text announces loading, tracking loss, and errors. Retry and Off provide recovery. Review keeps the captured fit while color changes remain available. Compare Original hides both color and accessories.
 
 Hold to compare also appears when an accessory is selected with the Original color preset. Missing worker, bitmap, or OffscreenCanvas support produces an early unsupported-browser message while ordinary capture remains available.
+
+Sunglasses mount at the eye line and use the nose bridge for depth. The Cowboy Hat mounts above the forehead and sits back over the head. Live tracking smooths position, rotation and scale. Capture fits the accessory to the full frozen camera frame, then applies the same centered crop and mirror as the photo.
+
+## Library slideshow
+
+The lightbox shows Play, Pause or Replay when Library navigation contains at least two photos. Playback starts paused and waits five seconds after each image loads. It stops at the last loaded photo. Info, manual navigation, edits, exports, image errors and hidden tabs pause playback. Closing removes its timer. Mobile titles and action controls wrap onto separate rows. No extra pages are fetched for playback.
+
+## Albums
+
+Albums borrow the folder tabs and capybara from Welcome. The index joins the heading and its controls in one section above two columns on phones and tablets and three on desktop. The search field opens leftward from the magnifying-glass button and receives focus. On phones, the field uses the space occupied by Sort and New Album until search closes. Escape closes the field and returns focus to the button. Reduced motion opens the field immediately. Date tabs sit above 4:3 covers on neutral matte, with an illustrated placeholder for albums without a cover. Detail pages group photo sort with album actions and use matching frames at the same breakpoints. The New Album form opens in the page below its toolbar so it can scroll above mobile navigation. Add Photos and Delete Album retain their modal keyboard and focus behavior.

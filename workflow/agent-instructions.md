@@ -1,10 +1,14 @@
-> All paths in these instructions are relative to the repository root. This file preserves the complete instructions previously in AGENTS.md.
+> All paths in these instructions are relative to the repository root.
 
 # AGENTS.md — PhotoStudio
 
 ## Execution Modes (Read First)
 
-There are two design workflow execution modes.
+**Current preference until the user explicitly opts back in** — Use Codex in Standard
+Execution Mode for all tasks, including UI design and refinement. The design loop is paused.
+Skip Isolated Creative Direction Mode and the sections from Design Workflow through
+Workflow Resumption below. Do not require context packages, model handoffs or scheduled
+refinement cycles. Follow DESIGN.md and verify the affected behavior directly.
 
 ### Standard Execution Mode (Default)
 
@@ -175,10 +179,9 @@ Require user authorization before:
   meaningful milestones.
 - Report actual checks and concrete blockers honestly.
 
-## Design Workflow
+## Design Workflow (paused)
 
-For new UI designs, redesigns, and visual improvements,
-execute `workflow/design-loop.md`.
+Only when the user explicitly requests the design loop, follow `workflow/design-loop.md`.
 
 Reuse the global DESIGN.md and existing design system.
 
@@ -288,7 +291,7 @@ screenshot evidence.
 Stop when acceptance criteria pass, the refinement
 limit is reached, or a genuine blocker prevents progress.
 
-## Targeted Refinement Workflow
+## Targeted Refinement Workflow (paused)
 
 For small changes to an already completed design:
 
@@ -327,7 +330,7 @@ For small changes to an already completed design:
 - Do not repeat completed workflow stages unnecessarily.
 - Use fresh screenshot evidence for every refinement.
 
-## Workflow Resumption
+## Workflow Resumption (paused)
 
 When resuming a previously started design workflow:
 

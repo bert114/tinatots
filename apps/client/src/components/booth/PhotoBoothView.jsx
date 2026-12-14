@@ -2953,8 +2953,19 @@ export function PhotoBoothView({
       const targetAspectRatio =
         rect && rect.width > 0 && rect.height > 0 ? rect.width / rect.height : null;
 
+      // Snapshot inference and the photo must both use the same camera frame.
+      let frozenFrame = null;
+      if (accessory !== 'off' && (accessoryEffect.status === 'tracking' || accessoryEffect.status === 'searching')) {
+        try {
+          const frame = document.createElement('canvas');
+          captureRawBoothFrame({ video: videoRef.current, rawCanvas: frame, mirrored: false });
+          frozenFrame = frame;
+        } catch {
+          // Keep ordinary capture available if the optional snapshot surface fails.
+        }
+      }
       captureRawBoothFrame({
-        video: videoRef.current,
+        video: frozenFrame ?? videoRef.current,
         rawCanvas: rawCanvasRef.current,
         mirrored,
         targetAspectRatio,
@@ -2962,9 +2973,9 @@ export function PhotoBoothView({
 
       accessoryCompositeRef.current = null;
       let cleanPreview = null;
-      if (accessory !== 'off') {
+      if (frozenFrame) {
         try {
-          accessoryCompositeRef.current = await accessoryEffect.composite(rawCanvasRef.current, mirrored);
+          accessoryCompositeRef.current = await accessoryEffect.composite(frozenFrame, rawCanvasRef.current, mirrored);
           if (accessoryCompositeRef.current) cleanPreview = rawCanvasRef.current.toDataURL('image/jpeg', .92);
         } catch { accessoryCompositeRef.current = null; }
       }

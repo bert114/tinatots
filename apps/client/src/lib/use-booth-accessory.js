@@ -12,7 +12,7 @@ export function useBoothAccessory({ enabled, accessory, videoRef, viewfinderRef,
       setStatus('unsupported');
       return undefined;
     }
-    let stopped = false, renderer, animation, worker, busy = false, nextId = 0;
+    let stopped = false, renderer, animation, worker, busy = false, capturing = false, nextId = 0;
     const startup = new AbortController();
     let previous = null, lastFrame = -1;
     const pending = new Map();
@@ -34,20 +34,20 @@ export function useBoothAccessory({ enabled, accessory, videoRef, viewfinderRef,
       return (await request(snapshot ? 'snapshot' : 'detect', bitmap)).faces;
     };
     async function tick() {
-      if (stopped) return;
+      if (stopped || capturing) return;
       animation = requestAnimationFrame(tick);
       const video = videoRef.current;
       if (busy || !video?.videoWidth || video.currentTime === lastFrame) return;
       busy = true; lastFrame = video.currentTime;
       try {
         const faces = await detect(video);
-        if (stopped) return;
+        if (stopped || capturing) return;
         const rect = viewfinderRef.current?.getBoundingClientRect();
         previous = selectAccessoryFace(faces, previous, video.videoWidth, video.videoHeight, rect?.width / rect?.height);
         const scale = Math.min(1, 960 / video.videoWidth);
-        renderer.draw(previous?.points, Math.round(video.videoWidth * scale), Math.round(video.videoHeight * scale), !previous?.switched);
-        setStatus(previous ? 'tracking' : 'searching');
-      } catch { if (!stopped) { renderer.draw(null, 1, 1); setStatus('error'); cancelAnimationFrame(animation); } }
+        const rendered = renderer.draw(previous?.points, Math.round(video.videoWidth * scale), Math.round(video.videoHeight * scale), !previous?.switched);
+        setStatus(rendered ? 'tracking' : 'searching');
+      } catch { if (!stopped && !capturing) { renderer.draw(null, 1, 1); setStatus('error'); cancelAnimationFrame(animation); } }
       finally { busy = false; }
     }
     (async () => {
@@ -70,24 +70,32 @@ export function useBoothAccessory({ enabled, accessory, videoRef, viewfinderRef,
         await request('init');
         if (stopped) return;
         runtimeRef.current = {
-          async composite(raw, mirrored) {
-            // Pause preview inference, then validate the exact frozen capture.
+          async composite(frame, raw, mirrored) {
+            capturing = true;
             cancelAnimationFrame(animation);
             try {
-            const faces = await detect(raw, true);
-            if (stopped) return null;
-            const mirroredPrevious = previous ? { ...previous, x: 1 - previous.x } : null;
-            const face = selectAccessoryFace(faces, mirrored ? mirroredPrevious : previous);
-            const output = document.createElement('canvas');
-            output.width = raw.width; output.height = raw.height;
-            const context = output.getContext('2d'); context.drawImage(raw, 0, 0);
-            if (face) {
-              renderer.draw(mirrored ? face.points.map(p => ({ ...p, x: 1 - p.x })) : face.points, raw.width, raw.height, false);
-              if (mirrored) { context.translate(raw.width, 0); context.scale(-1, 1); }
-              context.drawImage(canvasRef.current, 0, 0);
-            }
-            return face ? output : null;
+              // Detect in the same coordinates as the live preview. Apply the crop and
+              // mirror only when combining the overlay with the already-cropped photo.
+              const faces = await detect(frame, true);
+              if (stopped) return null;
+              const target = previous ? { ...previous, challengerFrames: 0 } : null;
+              const face = selectAccessoryFace(faces, target, frame.width, frame.height, raw.width / raw.height);
+              if (!renderer.draw(face?.points, frame.width, frame.height, false)) return null;
+              const output = document.createElement('canvas');
+              output.width = raw.width;
+              output.height = raw.height;
+              const context = output.getContext('2d');
+              context.drawImage(raw, 0, 0);
+              if (mirrored) {
+                context.translate(raw.width, 0);
+                context.scale(-1, 1);
+              }
+              const sx = Math.floor((frame.width - raw.width) / 2);
+              const sy = Math.floor((frame.height - raw.height) / 2);
+              context.drawImage(canvasRef.current, sx, sy, raw.width, raw.height, 0, 0, raw.width, raw.height);
+              return output;
             } finally {
+              capturing = false;
               if (!stopped) animation = requestAnimationFrame(tick);
             }
           },
@@ -104,5 +112,5 @@ export function useBoothAccessory({ enabled, accessory, videoRef, viewfinderRef,
     };
   }, [enabled, accessory, videoRef, viewfinderRef, cameraKey, retry]);
   return { canvasRef, canvasKey: `${enabled}|${accessory}|${cameraKey}|${retry}`, status, retry: () => setRetry(value => value + 1),
-    composite: (raw, mirrored) => runtimeRef.current?.composite(raw, mirrored) ?? Promise.resolve(null) };
+    composite: (frame, raw, mirrored) => runtimeRef.current?.composite(frame, raw, mirrored) ?? Promise.resolve(null) };
 }

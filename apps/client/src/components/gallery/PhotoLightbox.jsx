@@ -5,6 +5,8 @@ import {
   Download,
   ImageOff,
   Info,
+  Pause,
+  Play,
   RotateCcw,
   Save,
   Share2,
@@ -318,6 +320,7 @@ export function PhotoLightbox({
   photos = [],
   activeIndex = -1,
   onNavigate,
+  slideshowEnabled = false,
   onOpenAlbums,
   isDeleting = false,
   deleteError = null,
@@ -362,6 +365,8 @@ export function PhotoLightbox({
   const infoAsideRef = useRef(null);
   const previewImgRef = useRef(null);
   const touchStartRef = useRef(null);
+  const slideshowButtonRef = useRef(null);
+  const [isPlaying, setIsPlaying] = useState(false);
   const [trackedPhotoId, setTrackedPhotoId] = useState(photo?.id ?? null);
   const [fallbackToThumb, setFallbackToThumb] = useState(false);
   const [imageLoadFailed, setImageLoadFailed] = useState(false);
@@ -401,6 +406,31 @@ export function PhotoLightbox({
   const canTraverse = Boolean(onNavigate && photos.length > 1 && activeIndex >= 0);
   const prevPhoto = canTraverse && activeIndex > 0 ? photos[activeIndex - 1] : null;
   const nextPhoto = canTraverse && activeIndex < photos.length - 1 ? photos[activeIndex + 1] : null;
+  const canSlideshow = slideshowEnabled && canTraverse && !photo?.isTrashed;
+  const slideshowBlocked = showInfo || hasUnsavedMetadata || isMutationPending ||
+    isDownloading || isSharing || imageLoadFailed || !canSlideshow;
+  const slideshowPlaying = isPlaying && !slideshowBlocked;
+
+  useEffect(() => {
+    if (!slideshowPlaying || isImageLoading || !nextPhoto || document.hidden) {
+      return undefined;
+    }
+    const timer = window.setTimeout(() => onNavigate(nextPhoto), 5000);
+    return () => window.clearTimeout(timer);
+  }, [slideshowPlaying, isImageLoading, nextPhoto, onNavigate, photo?.id]);
+
+  useEffect(() => {
+    const pauseWhenHidden = () => {
+      if (document.hidden) setIsPlaying(false);
+    };
+    document.addEventListener('visibilitychange', pauseWhenHidden);
+    return () => document.removeEventListener('visibilitychange', pauseWhenHidden);
+  }, []);
+
+  // Stop at the final image and whenever another operation interrupts playback.
+  useEffect(() => {
+    if (slideshowBlocked || !nextPhoto) setIsPlaying(false);
+  }, [slideshowBlocked, nextPhoto]);
 
   useEffect(() => {
     if (confirmPermanentDelete) {
@@ -455,6 +485,7 @@ export function PhotoLightbox({
 
   const navigateWithDirection = useCallback(
     (direction, targetPhoto) => {
+      setIsPlaying(false);
       if (!targetPhoto) {
         return;
       }
@@ -635,6 +666,14 @@ export function PhotoLightbox({
       aria-label={photo.filename}
       tabIndex={-1}
       onClick={handleRequestClose}
+      onClickCapture={(event) => {
+        if (!slideshowButtonRef.current?.contains(event.target)) setIsPlaying(false);
+      }}
+      onKeyDownCapture={(event) => {
+        if (event.key !== 'Tab' && !slideshowButtonRef.current?.contains(event.target)) {
+          setIsPlaying(false);
+        }
+      }}
       className="fixed inset-0 z-50 flex items-center justify-center bg-[#2A1620]/85 p-2.5 sm:p-4"
     >
       <div
@@ -650,7 +689,7 @@ export function PhotoLightbox({
 
         {/* Top bar: title/meta + <=4 primary actions */}
         <div className="flex flex-wrap items-center justify-between gap-1.5 border-b-[2.5px] border-[#C43670] bg-[#F3CC97] px-2.5 py-1.5 sm:gap-2.5 sm:px-4 sm:py-2.5">
-          <div className="min-w-0 flex-1">
+          <div className="min-w-0 basis-full sm:flex-1 sm:basis-auto">
             <div className="flex min-w-0 items-center gap-2">
               <h2 className="bs-font-display min-w-0 truncate text-sm font-bold text-[#6B1B3D] sm:text-base">
                 {photo.filename}
@@ -669,7 +708,7 @@ export function PhotoLightbox({
             </p>
           </div>
 
-          <div className="flex shrink-0 flex-wrap items-center gap-1.5 sm:gap-2">
+          <div className="flex w-full max-w-full shrink-0 flex-wrap items-center gap-1.5 sm:w-auto sm:gap-2">
             {!photo.isTrashed && onOpenEditor ? (
               <button
                 type="button"
@@ -681,6 +720,26 @@ export function PhotoLightbox({
               </button>
             ) : null}
 
+            {canSlideshow ? (
+              <button
+                ref={slideshowButtonRef}
+                type="button"
+                aria-label={slideshowPlaying ? 'Pause slideshow' : nextPhoto ? 'Play slideshow' : 'Replay slideshow'}
+                disabled={slideshowBlocked || isImageLoading}
+                onClick={() => {
+                  if (slideshowPlaying) {
+                    setIsPlaying(false);
+                  } else {
+                    if (!nextPhoto) onNavigate(photos[0]);
+                    setIsPlaying(true);
+                  }
+                }}
+                className="bs-press bs-focus inline-flex min-h-11 items-center gap-1.5 rounded-[16px] border-[2.5px] border-[#C43670] bg-[#FBF4EB] px-2.5 py-1.5 text-xs font-bold text-[#6B1B3D] hover:bg-[#FBD9E5] disabled:opacity-45 sm:px-3 sm:py-2"
+              >
+                {slideshowPlaying ? <Pause className="h-3.5 w-3.5" aria-hidden="true" /> : <Play className="h-3.5 w-3.5" aria-hidden="true" />}
+                <span>{slideshowPlaying ? 'Pause' : nextPhoto ? 'Play' : 'Replay'}</span>
+              </button>
+            ) : null}
             <button
               type="button"
               aria-expanded={showInfo}
@@ -884,6 +943,7 @@ export function PhotoLightbox({
                     crossOrigin="anonymous"
                     onLoad={() => setIsImageLoading(false)}
                     onError={() => {
+                      setIsPlaying(false);
                       if (!fallbackToThumb && photo.thumbnailUrl && photo.thumbnailUrl !== imageSrc) {
                         setFallbackToThumb(true);
                         setIsImageLoading(true);

@@ -1,6 +1,6 @@
 # 07 — Conventions, Gotchas, Security Checklist & Testing Playbook
 
-> Consolidates verified conventions, critical gotchas, security checks (replacing legacy `REVIEW-CHECKLIST.md`), and exact commands.
+> This chapter contains the detailed conventions, security checks and commands behind the [review checklist](../REVIEW-CHECKLIST.md) and [testing guide](../agent_docs/testing.md).
 
 ---
 

@@ -117,7 +117,8 @@ describe('PhotoBoothView hardening', () => {
       // Camera track paused warmly during unsaved review, focus transfers to primary Save CTA
       expect(mockTrack.enabled).toBe(false);
       expect(stopTrackSpy).not.toHaveBeenCalled();
-      expect(document.activeElement).toBe(screen.getByRole('button', { name: 'Save to Library' }));
+      const saveButton = screen.getByRole('button', { name: 'Save to Library' });
+      await waitFor(() => expect(saveButton).toHaveFocus());
       expect(onUnsavedCaptureChange).toHaveBeenLastCalledWith(true);
 
       // Download uses triggerBlobDownload (mounts, clicks, removes, revokes its own blob URL)
