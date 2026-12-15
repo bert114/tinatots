@@ -81,15 +81,16 @@ function floatingPill(active = false) {
  * keeps icon stacked over 12px text until xl: (1280px) in Meme Split (sm: in Classic)
  * so all controls fit cleanly at 360px, 768px, 1024px, 1280px, and 1440px without clipping.
  */
-function cameraControlPill(active = false, isSplitStage = false) {
+function cameraControlPill(active = false, isSplitStage = false, inTray = true) {
   const layoutClass = isSplitStage
     ? 'xl:flex-row xl:gap-1.5 xl:rounded-full xl:px-3 xl:py-1.5'
     : 'sm:flex-row sm:gap-1.5 sm:rounded-full sm:px-3 sm:py-1.5';
-  return `inline-flex min-h-11 min-w-11 flex-col items-center justify-center gap-0.5 rounded-xl border-2 px-1.5 py-1 text-xs leading-none font-bold text-[#6B1B3D] ${layoutClass} ${DARK_STAGE_PRESS_FX} ${
-    active
-      ? 'border-[#C43670] bg-[#F3CC97] shadow-[0_2px_0_#C43670] hover:bg-[#F283AF] disabled:hover:bg-[#F3CC97]'
-      : 'border-transparent bg-[#FBF4EB] hover:bg-[#FBD9E5] disabled:hover:bg-[#FBF4EB]'
-  }`;
+  const surfaceClass = active
+    ? 'border-[#C43670]/75 bg-[#F3CC97] hover:bg-[#F283AF] disabled:hover:bg-[#F3CC97]'
+    : inTray
+      ? 'border-transparent bg-transparent hover:bg-[#FBD9E5]/80 disabled:hover:bg-transparent'
+      : 'border-[#C43670]/60 bg-[#FBF4EB]/95 hover:bg-[#FBD9E5] disabled:hover:bg-[#FBF4EB]/95';
+  return `inline-flex min-h-11 min-w-11 flex-col items-center justify-center gap-0.5 rounded-xl border px-2 py-1 text-xs leading-none font-bold text-[#6B1B3D] ${layoutClass} ${DARK_STAGE_PRESS_FX} ${surfaceClass}`;
 }
 
 export function BoothFullscreenCaptureStage({
@@ -169,6 +170,8 @@ export function BoothFullscreenCaptureStage({
   const drawerHeadingId = useId();
   const timerHeadingId = useId();
   const stageRootRef = useRef(null);
+  const cameraPaneRef = useRef(null);
+  const cameraTopControlsRef = useRef(null);
   const timerCloseBtnRef = useRef(null);
   const localTimerDialogRef = useRef(null);
   const resolvedTimerDialogRef = timerContainerRef ?? localTimerDialogRef;
@@ -177,7 +180,8 @@ export function BoothFullscreenCaptureStage({
   );
 
   // Mark underlying HomePage siblings inert while fullscreen capture covers the viewport (WCAG 2.4.3 / 2.4.11).
-  useEffect(() => {
+  // Use layout effect so inert/aria-hidden restore synchronously on commit when exiting to Review.
+  useLayoutEffect(() => {
     const stageEl = stageRootRef.current;
     if (!stageEl) {
       return undefined;
@@ -409,8 +413,41 @@ export function BoothFullscreenCaptureStage({
     return () => window.removeEventListener('resize', updateAnchorX);
   }, [isFiltersDrawer, filtersTriggerRef, drawerContainerRef, filtersButtonLabel]);
 
+  useLayoutEffect(() => {
+    const paneEl = cameraPaneRef.current;
+    const controlsEl = cameraTopControlsRef.current;
+    if (!paneEl || !controlsEl) {
+      return undefined;
+    }
+
+    const syncTopInset = () => {
+      const nextHeight = Math.ceil(controlsEl.getBoundingClientRect().height);
+      if (nextHeight > 0) {
+        paneEl.style.setProperty('--camera-top-controls-inset', `${nextHeight}px`);
+      }
+    };
+
+    syncTopInset();
+    if (typeof ResizeObserver === 'function') {
+      const observer = new ResizeObserver(syncTopInset);
+      observer.observe(controlsEl);
+      window.addEventListener('resize', syncTopInset);
+      return () => {
+        observer.disconnect();
+        window.removeEventListener('resize', syncTopInset);
+        paneEl.style.removeProperty('--camera-top-controls-inset');
+      };
+    }
+    window.addEventListener('resize', syncTopInset);
+    return () => {
+      window.removeEventListener('resize', syncTopInset);
+      paneEl.style.removeProperty('--camera-top-controls-inset');
+    };
+  }, [showMemeSplitStage, cameraStatus, showCameraSwitchButton, filtersButtonLabel, stageStatusPill]);
+
   const cameraPaneTopControls = (
     <div
+      ref={cameraTopControlsRef}
       data-camera-top-controls="true"
       className={`pointer-events-none absolute inset-x-0 top-0 flex flex-wrap items-start justify-between gap-1.5 px-2 sm:px-3 xl:px-4 ${
         isFiltersDrawer ? 'z-[45]' : 'z-20'
@@ -437,7 +474,7 @@ export function BoothFullscreenCaptureStage({
             disabled={isBoothModeLocked}
             aria-label="Edit Setup"
             onClick={onEditSetup}
-            className={cameraControlPill(false, false)}
+            className={cameraControlPill(false, false, false)}
           >
             <ArrowLeft className="h-3.5 w-3.5 shrink-0 text-[#C43670]" aria-hidden="true" />
             <span>Setup</span>
@@ -451,7 +488,7 @@ export function BoothFullscreenCaptureStage({
             disabled={isBoothModeLocked}
             aria-label="Exit Photo Booth to Library"
             onClick={onExitBooth}
-            className={cameraControlPill(false, false)}
+            className={cameraControlPill(false, false, false)}
           >
             <LogOut className="h-3.5 w-3.5 shrink-0 text-[#C43670]" aria-hidden="true" />
             <span>Exit</span>
@@ -461,7 +498,7 @@ export function BoothFullscreenCaptureStage({
         {stageStatusPill ? (
           <span
             data-stage-status-pill="true"
-            className="inline-flex min-h-11 items-center rounded-full border-2 border-[#C43670] bg-[#FBF4EB] px-3 py-1.5 text-xs font-extrabold tabular-nums text-[#6B1B3D]"
+            className="inline-flex min-h-11 items-center rounded-full border border-[#C43670]/70 bg-[#FBF4EB]/95 px-3 py-1.5 text-xs font-extrabold tabular-nums text-[#6B1B3D]"
           >
             {stageStatusPill}
           </span>
@@ -477,7 +514,7 @@ export function BoothFullscreenCaptureStage({
             aria-label="Help: booth guide and keyboard shortcuts"
             title="Photo Booth Guide"
             onClick={(event) => onOpenHelp(event.currentTarget)}
-            className={`${cameraControlPill(isHelpOpen, false)} ml-auto md:ml-0`}
+            className={`${cameraControlPill(isHelpOpen, false, false)} ml-auto md:ml-0`}
           >
             <HelpCircle className="h-3.5 w-3.5 shrink-0 text-[#C43670]" aria-hidden="true" />
             <span className="hidden sm:inline">Help</span>
@@ -489,14 +526,14 @@ export function BoothFullscreenCaptureStage({
       {cameraStatus !== 'error' ? (
         <div
           data-camera-action-tray="true"
-          className={`pointer-events-auto flex max-w-full items-center gap-0.5 rounded-2xl bg-[#FBF4EB] p-0.5 ${
+          className={`pointer-events-auto flex max-w-full items-center gap-0.5 rounded-2xl border border-[#C43670]/60 bg-[#FBF4EB]/95 p-0.5 ${
             showMemeSplitStage
               ? !stageStatusPill
                 ? 'mx-auto flex-wrap justify-center md:mr-0 md:justify-end'
                 : 'flex-wrap justify-end'
               : `${
                   isCaptureHudActive || isFiltersDrawer || isTimerPopoverOpen ? 'max-md:hidden ' : ''
-                }fixed inset-x-2 bottom-[calc(max(0.5rem,env(safe-area-inset-bottom))+3.75rem)] z-30 mx-auto w-fit max-w-[calc(100vw-1rem)] justify-center border-2 border-[#C43670] shadow-[0_2px_0_#C43670] md:static md:inset-x-auto md:bottom-auto md:z-auto md:mx-0 md:w-auto md:max-w-full md:flex-wrap md:justify-end md:border-0 md:shadow-none`
+                }fixed inset-x-2 bottom-[calc(max(0.5rem,env(safe-area-inset-bottom))+3.75rem)] z-30 mx-auto w-fit max-w-[calc(100vw-1rem)] justify-center border-2 border-[#C43670] shadow-[0_2px_0_#C43670] md:static md:inset-x-auto md:bottom-auto md:z-auto md:mx-0 md:w-auto md:max-w-full md:flex-wrap md:justify-end md:border md:border-[#C43670]/60 md:shadow-none`
           }`}
         >
           <button
@@ -572,7 +609,7 @@ export function BoothFullscreenCaptureStage({
               <span
                 className={`truncate tabular-nums ${
                   isMemeMode
-                    ? 'max-w-[54px] xl:max-w-[96px]'
+                    ? 'max-w-[104px] sm:max-w-[136px] md:max-w-[120px] lg:max-w-[152px] xl:max-w-[180px]'
                     : 'max-w-[78px] sm:max-w-[144px] xl:max-w-[180px]'
                 }`}
               >
@@ -598,30 +635,13 @@ export function BoothFullscreenCaptureStage({
           ) : null}
 
           {showMemeSplitStage ? sessionSetupTriggerElement : null}
-
-          {showMemeSplitStage && typeof onOpenHelp === 'function' ? (
-            <button
-              type="button"
-              data-booth-help-trigger="true"
-              disabled={isCountdownActive || isStripRunning}
-              aria-haspopup="dialog"
-              aria-expanded={isHelpOpen}
-              aria-label="Help: booth guide and keyboard shortcuts"
-              title="Photo Booth Guide"
-              onClick={(event) => onOpenHelp(event.currentTarget)}
-              className={cameraControlPill(isHelpOpen, true)}
-            >
-              <HelpCircle className="h-3.5 w-3.5 shrink-0 text-[#C43670]" aria-hidden="true" />
-              <span className="hidden xl:inline">Help</span>
-            </button>
-          ) : null}
         </div>
       ) : null}
     </div>
   );
 
   const cameraPane = (
-    <div className="relative h-full w-full overflow-hidden bg-[#1E1E20]">
+    <div ref={cameraPaneRef} className="relative h-full w-full overflow-hidden bg-[#1E1E20]">
       {viewfinderElement}
       {cameraPaneTopControls}
     </div>
@@ -815,8 +835,8 @@ export function BoothFullscreenCaptureStage({
                     data-floating-pose-dock="true"
                     data-chosen-queue-strip="true"
                     role="group"
-                    aria-label="Chosen pics capture order"
-                    className="pointer-events-auto flex max-w-full items-center rounded-full border-2 border-[#C43670] bg-[#FBF4EB] p-0.5 md:p-1"
+                    aria-label="Selected pose order"
+                    className="pointer-events-auto flex max-w-full items-center rounded-full border border-[#C43670]/60 bg-[#FBF4EB]/95 p-0.5 md:p-1"
                   >
                     <div
                       data-queue-slots-track="true"
@@ -840,13 +860,13 @@ export function BoothFullscreenCaptureStage({
                               type="button"
                               data-queue-slot={idx + 1}
                               aria-pressed={isCurrent}
-                              aria-label={`Shot #${idx + 1}: ${item?.title || 'Chosen pic'}`}
+                              aria-label={`Shot #${idx + 1}: ${item?.title || 'Selected pose'}`}
                               onClick={() => onSelectQueueSlot(idx)}
                               className={`inline-flex min-h-11 min-w-11 shrink-0 items-center justify-center gap-1 rounded-full px-1.5 py-1.5 text-xs font-extrabold tabular-nums md:min-w-0 md:px-3 ${PRESS_FX} ${pillTone}`}
                             >
                               <span>#{idx + 1}</span>
                               <span className="hidden max-w-[96px] truncate md:inline lg:max-w-[110px]">
-                                {item?.title || 'Chosen pic'}
+                                {item?.title || 'Selected pose'}
                               </span>
                             </button>
                           );
@@ -864,7 +884,7 @@ export function BoothFullscreenCaptureStage({
                             ) : null}
                             <span>#{idx + 1}</span>
                             <span className="hidden max-w-[96px] truncate md:inline lg:max-w-[110px]">
-                              {item?.title || 'Chosen pic'}
+                              {item?.title || 'Selected pose'}
                             </span>
                           </span>
                         );
@@ -899,7 +919,7 @@ export function BoothFullscreenCaptureStage({
                     data-floating-pose-dock="true"
                     role="group"
                     aria-label="Quick pose switcher"
-                    className="pointer-events-auto hidden max-w-full items-center gap-1 overflow-x-auto rounded-full border-2 border-[#C43670] bg-[#FBF4EB] p-1 md:inline-flex"
+                    className="pointer-events-auto hidden max-w-full items-center gap-1 overflow-x-auto rounded-full border border-[#C43670]/60 bg-[#FBF4EB]/95 p-1 md:inline-flex"
                   >
                     {quickPosePills.map((pose) => {
                       const isCurrent = activeReferenceMeme?.id === pose.id;
@@ -989,7 +1009,7 @@ export function BoothFullscreenCaptureStage({
                         aria-label={isSpinningMeme ? 'Shuffling pose…' : 'Shuffle pose'}
                         title="Shuffle pose (R)"
                         onClick={onRandomMeme}
-                        className={`inline-flex min-h-11 items-center gap-1.5 rounded-full border-2 border-[#C43670] bg-[#FBF4EB] px-3.5 py-1.5 text-xs font-extrabold text-[#6B1B3D] shadow-[0_2px_0_#C43670] hover:bg-[#F3CC97] md:hidden ${DARK_STAGE_PRESS_FX}`}
+                        className={`inline-flex min-h-11 items-center gap-1.5 rounded-full border border-[#C43670]/65 bg-[#FBF4EB]/95 px-3.5 py-1.5 text-xs font-extrabold text-[#6B1B3D] hover:bg-[#F3CC97] md:hidden ${DARK_STAGE_PRESS_FX}`}
                       >
                         <Shuffle
                           className={`h-3.5 w-3.5 text-[#C43670] ${

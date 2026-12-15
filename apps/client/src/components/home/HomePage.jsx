@@ -153,7 +153,10 @@ export function HomePage({
     }
     const syncHeaderHeight = () => {
       const topBarHeight = Math.ceil(headerEl.getBoundingClientRect().height);
+      const isMobileBottomRail = window.innerWidth < 640;
       const isTabletStrip = window.innerWidth >= 640 && window.innerWidth < 1024;
+      const mobileRailHeight =
+        isMobileBottomRail && railEl ? Math.ceil(railEl.getBoundingClientRect().height) : 0;
       const tabletNavHeight =
         isTabletStrip && railEl ? Math.ceil(railEl.getBoundingClientRect().height) : 0;
       const totalStickyTop = topBarHeight + tabletNavHeight;
@@ -163,6 +166,11 @@ export function HomePage({
       } else {
         rootEl.style.removeProperty('--app-top-bar-height');
         rootEl.style.removeProperty('--app-header-height');
+      }
+      if (mobileRailHeight > 0) {
+        rootEl.style.setProperty('--mobile-rail-height', `${mobileRailHeight}px`);
+      } else {
+        rootEl.style.removeProperty('--mobile-rail-height');
       }
     };
     syncHeaderHeight();

@@ -57,6 +57,8 @@ import { formatBytes } from '../../lib/format';
 import {
   composeMemeChallengeToBlob,
   getDefaultLayoutForShotCount,
+  MEME_FRAME_THEME_CONFIGS,
+  MEME_LAYOUT_LABELS,
   resolveLayoutForShotCount,
 } from '../../lib/meme-compositor';
 import {
@@ -85,7 +87,7 @@ import { BoothFullscreenCaptureStage } from './BoothFullscreenCaptureStage';
 import { BoothHelpDialog } from './BoothHelpDialog';
 import { BoothSetupWizard } from './BoothSetupWizard';
 import { MemePickerPanel } from './MemePickerPanel';
-import { MemeReviewControls } from './MemeReviewControls';
+import { MemeRetakeShotsPanel, MemeReviewControls } from './MemeReviewControls';
 
 const SHUTTER_FLASH_MS = 150;
 const POST_CAPTURE_RENDER_DEBOUNCE_MS = 100;
@@ -371,12 +373,74 @@ const PRIMARY_BTN = `inline-flex min-h-11 items-center gap-2 rounded-[16px] bord
 
 const DESTRUCTIVE_BTN = `inline-flex min-h-11 items-center gap-1.5 rounded-[14px] border-2 border-[#C43670] bg-[#FBC2D6] px-3.5 py-2 text-xs font-extrabold text-[#6B1B3D] shadow-[0_2px_0_#C43670] hover:bg-[#F283AF] disabled:hover:bg-[#FBC2D6] ${PRESS_FX}`;
 
+function quietSecondaryBtn(
+  tone = 'border-[#9B5672]/35 bg-[#FBF4EB]/85 hover:border-[#C43670]/60 hover:bg-[#FBF4EB] disabled:hover:bg-[#FBF4EB]/85'
+) {
+  return `inline-flex min-h-11 items-center gap-1.5 rounded-[14px] border px-3 py-2 text-xs font-semibold text-[#6B1B3D] ${tone} ${PRESS_FX}`;
+}
+
+const QUIET_SECONDARY_BTN = quietSecondaryBtn();
+
+const GHOST_UTILITY_BTN = `inline-flex min-h-11 items-center gap-1.5 rounded-[12px] border border-transparent bg-transparent px-2.5 py-2 text-xs font-semibold text-[#6B1B3D] hover:bg-[#FBF4EB]/85 disabled:hover:bg-transparent ${PRESS_FX}`;
+
+/** Captures a small JPEG data URL thumbnail of a user's shot canvas for the Retake a shot panel. */
+function createShotThumbDataUrl(rawCanvas) {
+  if (!rawCanvas || typeof document === 'undefined') {
+    return null;
+  }
+  const srcW = Number(rawCanvas.width) || 0;
+  const srcH = Number(rawCanvas.height) || 0;
+  if (srcW <= 0 || srcH <= 0) {
+    return null;
+  }
+  try {
+    const maxDim = 144;
+    const scale = Math.min(1, maxDim / Math.max(srcW, srcH));
+    const thumb = document.createElement('canvas');
+    thumb.width = Math.max(1, Math.round(srcW * scale));
+    thumb.height = Math.max(1, Math.round(srcH * scale));
+    const ctx = thumb.getContext?.('2d');
+    if (!ctx || typeof ctx.drawImage !== 'function' || typeof thumb.toDataURL !== 'function') {
+      return null;
+    }
+    ctx.drawImage(rawCanvas, 0, 0, thumb.width, thumb.height);
+    const url = thumb.toDataURL('image/jpeg', 0.72);
+    return typeof url === 'string' && url.startsWith('data:image/') ? url : null;
+  } catch {
+    return null;
+  }
+}
+
 function isUploadedMemeId(id) {
   return typeof id === 'string' && id.startsWith('upload_');
 }
 
 function isLibraryMemeId(id) {
   return typeof id === 'string' && id.startsWith('library_');
+}
+
+function isPoseCompatibleWithPlayers(item, playersMode) {
+  if (!item) {
+    return false;
+  }
+  if (item.source !== 'system') {
+    return true;
+  }
+  return item.players === playersMode || item.players === 'both';
+}
+
+function getDefaultPackIdForPlayers(playersMode) {
+  return playersMode === 'duo' ? 'duo_photos' : 'solo_photos';
+}
+
+function isPackCompatibleWithPlayers(packId, playersMode) {
+  if (!packId) {
+    return false;
+  }
+  if (packId === 'all') {
+    return true;
+  }
+  return playersMode === 'duo' ? packId.startsWith('duo_') : packId.startsWith('solo_');
 }
 
 export function PhotoBoothView({
@@ -429,6 +493,7 @@ export function PhotoBoothView({
   const pendingUndoUploadRef = useRef(null);
   const setupEditSnapshotRef = useRef(null);
   const hasUserEditedQueueRef = useRef(false);
+  const hasUserEditedSetupRef = useRef(false);
   const videoRef = useRef(null);
   const rawCanvasRef = useRef(null);
   const accessoryCompositeRef = useRef(null);
@@ -477,9 +542,22 @@ export function PhotoBoothView({
   );
   const [boothMode, setBoothMode] = useState(initialMode === 'meme' ? 'meme' : 'classic');
   const [systemMemes, setSystemMemes] = useState(() => getDefaultSystemMemes());
-  const [memePlayersMode, setMemePlayersMode] = useState('solo');
-  const [showDuoGuide, setShowDuoGuide] = useState(true);
-  const [memeShotCount, setMemeShotCount] = useState(1);
+  const shouldRestoreMemeSetupDraft = initialMode === 'meme' && initialStage !== 'capture';
+  const initialDraftPlayersMode =
+    shouldRestoreMemeSetupDraft && initialSessionDraft?.playersMode
+      ? initialSessionDraft.playersMode
+      : 'solo';
+  const initialDraftShotCount =
+    shouldRestoreMemeSetupDraft && initialSessionDraft?.shotCount
+      ? initialSessionDraft.shotCount
+      : 1;
+  const [memePlayersMode, setMemePlayersMode] = useState(initialDraftPlayersMode);
+  const [showDuoGuide, setShowDuoGuide] = useState(() =>
+    shouldRestoreMemeSetupDraft && typeof initialSessionDraft?.showDuoGuide === 'boolean'
+      ? initialSessionDraft.showDuoGuide
+      : true
+  );
+  const [memeShotCount, setMemeShotCount] = useState(initialDraftShotCount);
   const [memeStripMode, setMemeStripMode] = useState('roulette');
   const [deckScope, setDeckScope] = useState(() =>
     initialDeckPrefs.deckScope === 'album' ? 'builtin' : initialDeckPrefs.deckScope
@@ -488,7 +566,12 @@ export function PhotoBoothView({
     initialDeckPrefs.deckScope === 'album' ? 'library' : initialDeckPrefs.deckScope
   );
   const [chosenMemeIds, setChosenMemeIds] = useState(() => initialDeckPrefs.chosenMemeIds);
-  const [selectedMemePackId, setSelectedMemePackId] = useState('solo_photos');
+  const [selectedMemePackId, setSelectedMemePackId] = useState(() =>
+    shouldRestoreMemeSetupDraft &&
+    isPackCompatibleWithPlayers(initialSessionDraft?.selectedPackId, initialDraftPlayersMode)
+      ? initialSessionDraft.selectedPackId
+      : getDefaultPackIdForPlayers(initialDraftPlayersMode)
+  );
   const [customMemes, setCustomMemes] = useState([]);
   const [uploadsHydrated, setUploadsHydrated] = useState(false);
   const [libraryMemes, setLibraryMemes] = useState([]);
@@ -497,10 +580,20 @@ export function PhotoBoothView({
   );
   const [selectedMemeAlbumTitle, setSelectedMemeAlbumTitle] = useState('');
   const [albumMemePhotos, setAlbumMemePhotos] = useState([]);
-  const [selectedMeme, setSelectedMeme] = useState(() =>
-    initialDeckPrefs.deckScope === 'builtin' ? SYSTEM_PHOTO_MEMES[0] : null
+  const [selectedMeme, setSelectedMeme] = useState(() => {
+    if (initialDeckPrefs.deckScope !== 'builtin') {
+      return null;
+    }
+    return (
+      SYSTEM_PHOTO_MEMES.find((item) => isPoseCompatibleWithPlayers(item, initialDraftPlayersMode)) ??
+      SYSTEM_PHOTO_MEMES[0]
+    );
+  });
+  const [wizardPicSource, setWizardPicSource] = useState(() =>
+    shouldRestoreMemeSetupDraft && initialSessionDraft?.picSource
+      ? initialSessionDraft.picSource
+      : initialSetupPrefs.picSource
   );
-  const [wizardPicSource, setWizardPicSource] = useState(() => initialSetupPrefs.picSource);
   const [plannedMemeQueue, setPlannedMemeQueue] = useState([]);
   const [focusedQueueSlot, setFocusedQueueSlot] = useState(0);
   const focusedQueueSlotRef = useRef(0);
@@ -517,6 +610,7 @@ export function PhotoBoothView({
     progressText: '',
   });
   const [memeReviewSidebarTab, setMemeReviewSidebarTab] = useState('customize');
+  const [mobileReviewSection, setMobileReviewSection] = useState(null);
   const [memeLayout, setMemeLayout] = useState('side_by_side');
   const [memeFrameTheme, setMemeFrameTheme] = useState('blush_stationery');
   const [showMemeCaptions, setShowMemeCaptions] = useState(true);
@@ -535,7 +629,14 @@ export function PhotoBoothView({
   const [selectedDeviceId, setSelectedDeviceId] = useState(null);
   const [activeDeviceId, setActiveDeviceId] = useState(null);
   const [videoInputs, setVideoInputs] = useState([]);
-  const [countdownSec, setCountdownSec] = useState(0);
+  const [countdownSec, setCountdownSec] = useState(() => {
+    if (shouldRestoreMemeSetupDraft && typeof initialSessionDraft?.countdownSec === 'number') {
+      return initialDraftShotCount > 1 && initialSessionDraft.countdownSec === 0
+        ? 3
+        : initialSessionDraft.countdownSec;
+    }
+    return shouldRestoreMemeSetupDraft && initialDraftShotCount > 1 ? 3 : 0;
+  });
   const [activeCountdown, setActiveCountdown] = useState(null);
   const [countdownAnnouncement, setCountdownAnnouncement] = useState('');
   const [isShutterFlashing, setIsShutterFlashing] = useState(false);
@@ -970,14 +1071,19 @@ export function PhotoBoothView({
         lookup.set(item.id, item);
       }
     }
-    const resolved = pendingDraftQueueIds.map((id) => lookup.get(id)).filter(Boolean);
+    const resolved = pendingDraftQueueIds
+      .map((id) => lookup.get(id))
+      .filter((item) => isPoseCompatibleWithPlayers(item, memePlayersMode))
+      .slice(0, memeShotCount);
     if (resolved.length > 0) {
       setPlannedMemeQueue((prev) => {
         const prevIds = prev.map((item) => item?.id).join(',');
         const nextIds = resolved.map((item) => item.id).join(',');
         return prevIds === nextIds ? prev : resolved;
       });
-      setSelectedMeme((prev) => prev ?? resolved[0]);
+      setSelectedMeme((prev) =>
+        prev && isPoseCompatibleWithPlayers(prev, memePlayersMode) ? prev : resolved[0]
+      );
     }
     const unresolvedIds = pendingDraftQueueIds.filter((id) => !lookup.has(id));
     const waitingOnManifest =
@@ -1007,6 +1113,8 @@ export function PhotoBoothView({
     }
   }, [
     pendingDraftQueueIds,
+    memePlayersMode,
+    memeShotCount,
     systemMemes,
     customMemes,
     libraryMemes,
@@ -1033,12 +1141,15 @@ export function PhotoBoothView({
       !showMemeCaptions;
     const initialDraftAlbumId = initialSessionDraft?.selectedAlbumId || '';
     const hasMutatedSetupDraft =
-      hasUserEditedQueueRef.current || selectedMemeAlbumId !== initialDraftAlbumId;
+      hasUserEditedQueueRef.current ||
+      hasUserEditedSetupRef.current ||
+      selectedMemeAlbumId !== initialDraftAlbumId;
     if (!hasEnteredCaptureOnce && !hasMutatedStyleState && !hasMutatedSetupDraft) {
       return;
     }
     const hasCustomDraftState =
       hasEnteredCaptureOnce ||
+      hasUserEditedSetupRef.current ||
       plannedMemeQueue.length > 0 ||
       hasMutatedStyleState ||
       Boolean(selectedMemeAlbumId);
@@ -1052,6 +1163,18 @@ export function PhotoBoothView({
     const preserveInitialStyles =
       !hasEnteredCaptureOnce && !hasMutatedStyleState && Boolean(initialSessionDraft);
     saveBoothSessionDraft({
+      playersMode:
+        boothMode === 'meme' ? memePlayersMode : initialSessionDraft?.playersMode ?? undefined,
+      showDuoGuide:
+        boothMode === 'meme' ? showDuoGuide : initialSessionDraft?.showDuoGuide ?? undefined,
+      shotCount:
+        boothMode === 'meme' ? memeShotCount : initialSessionDraft?.shotCount ?? undefined,
+      countdownSec:
+        boothMode === 'meme' ? countdownSec : initialSessionDraft?.countdownSec ?? undefined,
+      picSource:
+        boothMode === 'meme' ? wizardPicSource : initialSessionDraft?.picSource ?? undefined,
+      selectedPackId:
+        boothMode === 'meme' ? selectedMemePackId : initialSessionDraft?.selectedPackId ?? undefined,
       queuedMemeIds: preserveUnresolvedDraftIds
         ? pendingDraftQueueIds
         : plannedMemeQueue.map((item) => item?.id).filter(Boolean),
@@ -1065,6 +1188,13 @@ export function PhotoBoothView({
   }, [
     initialSessionDraft,
     hasEnteredCaptureOnce,
+    boothMode,
+    memePlayersMode,
+    showDuoGuide,
+    memeShotCount,
+    countdownSec,
+    wizardPicSource,
+    selectedMemePackId,
     pendingDraftQueueIds,
     plannedMemeQueue,
     presetId,
@@ -1667,7 +1797,10 @@ export function PhotoBoothView({
   }
 
   function handleQuickStartFromSetup() {
-    if (savedSetupPrefs.hasCompletedSetup) {
+    const canUseSavedSetup =
+      savedSetupPrefs.hasCompletedSetup &&
+      (boothMode !== 'meme' || savedSetupPrefs.mode === 'meme');
+    if (canUseSavedSetup) {
       const draft = loadBoothSessionDraft();
       const targetMode = savedSetupPrefs.mode;
       const targetPlayers = savedSetupPrefs.playersMode;
@@ -1678,7 +1811,9 @@ export function PhotoBoothView({
         targetMode === 'meme' && targetShotCount > 1 && savedSetupPrefs.countdownSec === 0
           ? 3
           : savedSetupPrefs.countdownSec;
-      let restoredQueue = plannedMemeQueue;
+      let restoredQueue = plannedMemeQueue.filter((item) =>
+        isPoseCompatibleWithPlayers(item, targetPlayers)
+      );
       let shouldDeferDraftHydration = false;
       if (draft) {
         if (
@@ -1712,7 +1847,9 @@ export function PhotoBoothView({
                 lookup.set(item.id, item);
               }
             }
-            restoredQueue = targetDraftIds.map((id) => lookup.get(id)).filter(Boolean);
+            restoredQueue = targetDraftIds
+              .map((id) => lookup.get(id))
+              .filter((item) => isPoseCompatibleWithPlayers(item, targetPlayers));
             const unresolvedDraftIds = targetDraftIds.filter((id) => !lookup.has(id));
             const needsAsyncManifest =
               !manifestHydrated &&
@@ -1950,6 +2087,7 @@ export function PhotoBoothView({
     const prevFocused = focusedQueueSlot;
 
     const defaultPackId = mode === 'duo' ? 'duo_photos' : 'solo_photos';
+    hasUserEditedSetupRef.current = true;
     setMemePlayersMode(mode);
     setSelectedMemePackId(defaultPackId);
 
@@ -1960,6 +2098,10 @@ export function PhotoBoothView({
         (item.source !== 'system' || item.players === mode || item.players === 'both')
     );
     const removedCount = prevQueue.filter(Boolean).length - preservedQueue.length;
+    if (removedCount > 0) {
+      hasUserEditedQueueRef.current = true;
+      setPendingDraftQueueIds([]);
+    }
     setPlannedMemeQueue(preservedQueue);
     setFocusedQueueSlot(0);
 
@@ -2024,6 +2166,7 @@ export function PhotoBoothView({
         ? prevQueue.slice(normalizedCount).filter(Boolean)
         : [];
 
+    hasUserEditedSetupRef.current = true;
     setMemeShotCount(normalizedCount);
     setMemeLayout(getDefaultLayoutForShotCount(normalizedCount));
     if (prevQueue.length > normalizedCount) {
@@ -2065,6 +2208,7 @@ export function PhotoBoothView({
       return;
     }
     clearRouletteSpinTimer();
+    hasUserEditedSetupRef.current = true;
     setSelectedMemePackId(nextPackId);
     if (deckScope === 'builtin') {
       const nextDeck = resolveActiveMemeDeck({
@@ -2105,7 +2249,7 @@ export function PhotoBoothView({
         next[idx] = rolled;
         return next;
       });
-      setCountdownAnnouncement(`Selected meme: ${rolled.title}`);
+      setCountdownAnnouncement(`Shuffled pose: ${rolled.title}`);
       return;
     }
 
@@ -2132,7 +2276,7 @@ export function PhotoBoothView({
           next[idx] = rolled;
           return next;
         });
-        setCountdownAnnouncement(`Selected meme: ${rolled.title}`);
+        setCountdownAnnouncement(`Shuffled pose: ${rolled.title}`);
         return;
       }
       const previewPick = pickRandomMeme(activeMemeDeck, lastPreviewId);
@@ -2522,7 +2666,7 @@ export function PhotoBoothView({
         onAlbumCreated?.(createdAlbum);
       }
 
-      const baseMsg = `Saved ${completedIds.length} ${completedIds.length === 1 ? 'meme' : 'memes'} to album "${albumTitle}".`;
+      const baseMsg = `Saved ${completedIds.length} ${completedIds.length === 1 ? 'photo' : 'photos'} to album "${albumTitle}".`;
       setSaveUploadsAlbumState({
         status: 'saved',
         message: warnings.length > 0 ? `${baseMsg} ${warnings.join(' ')}` : baseMsg,
@@ -2533,7 +2677,7 @@ export function PhotoBoothView({
       if (isMountedRef.current) {
         const partialNote =
           completedIds.length > 0
-            ? `Uploaded ${completedIds.length} of ${totalPlanned || completedIds.length} memes to Library before failing: `
+            ? `Uploaded ${completedIds.length} of ${totalPlanned || completedIds.length} photos to Library before failing: `
             : '';
         setSaveUploadsAlbumState({
           status: 'error',
@@ -2583,8 +2727,13 @@ export function PhotoBoothView({
 
   async function finalizeMemeCapture(shots, { triggerFlash = false } = {}) {
     const resolvedLayout = resolveLayoutForShotCount(memeLayout, shots.length);
+    const enrichedShots = shots.map((shot) =>
+      shot?.capturedThumbUrl
+        ? shot
+        : { ...shot, capturedThumbUrl: createShotThumbDataUrl(shot?.rawCanvas) }
+    );
     const composed = await composeMemeChallengeToBlob({
-      shots,
+      shots: enrichedShots,
       layout: resolvedLayout,
       frameTheme: memeFrameTheme,
       playersMode: memePlayersMode,
@@ -2607,11 +2756,11 @@ export function PhotoBoothView({
     }
 
     let swatchPreviewUrl = null;
-    if (shots[0]?.rawCanvas && typeof URL.createObjectURL === 'function') {
+    if (enrichedShots[0]?.rawCanvas && typeof URL.createObjectURL === 'function') {
       try {
         const swatchCanvas = document.createElement('canvas');
         const rawSwatch = await renderFilteredCanvasToBlob({
-          sourceCanvas: shots[0].rawCanvas,
+          sourceCanvas: enrichedShots[0].rawCanvas,
           outputCanvas: swatchCanvas,
           presetId: 'original',
           intensity: 100,
@@ -2633,9 +2782,10 @@ export function PhotoBoothView({
     setMemeStripSession(null);
     setConfirmingStripCancel(false);
     setRetakingShotIndex(null);
-    setCapturedMemeShots(shots);
+    setCapturedMemeShots(enrichedShots);
     setMemeLayout(resolvedLayout);
     setMemeReviewSidebarTab('customize');
+    setMobileReviewSection(null);
     setSavedPhoto(null);
     setSavedMemeSignature(null);
     setSavedAlbumIds([]);
@@ -3509,6 +3659,97 @@ export function PhotoBoothView({
     retakingShotIndex,
   ]);
 
+  const reviewShortcutActionsRef = useRef({});
+  reviewShortcutActionsRef.current = {
+    onZoom: () => {
+      if (captured) {
+        setIsPreviewZoomOpen(true);
+      }
+    },
+    onSave: () => {
+      if (!isPersistBusy && (!savedPhoto || hasUnsavedMemeEditsAfterSave)) {
+        void handleSaveToVault();
+      }
+    },
+    onDownload: () => {
+      if (!isPersistBusy && !exportBusy) {
+        void handleDownload();
+      }
+    },
+    onRetakeShot: (shotIndex) => {
+      if (
+        captured?.isMemeChallenge &&
+        Array.isArray(capturedMemeShots) &&
+        capturedMemeShots.length > 1 &&
+        !isPersistBusy &&
+        shotIndex >= 0 &&
+        shotIndex < capturedMemeShots.length
+      ) {
+        handleStartSingleShotRetake(shotIndex);
+      }
+    },
+  };
+
+  useEffect(() => {
+    if (!isReviewing || !captured) {
+      return undefined;
+    }
+
+    function handleReviewKeyDown(event) {
+      if (event.defaultPrevented || event.repeat || event.ctrlKey || event.metaKey || event.altKey) {
+        return;
+      }
+      if (isPreviewZoomOpen || isBoothHelpOpen || confirmingRetake || isCreatingAlbum) {
+        return;
+      }
+      if (
+        document.querySelector(
+          '[role="dialog"][aria-modal="true"]:not([data-fullscreen-capture-stage="true"]), [role="alertdialog"][aria-modal="true"]'
+        )
+      ) {
+        return;
+      }
+      if (isTextEntryKeyTarget(event.target) || event.target?.tagName === 'SELECT') {
+        return;
+      }
+
+      const key = String(event.key || '').toLowerCase();
+      if (key === 'z') {
+        event.preventDefault();
+        reviewShortcutActionsRef.current.onZoom?.();
+      } else if (key === 's') {
+        event.preventDefault();
+        reviewShortcutActionsRef.current.onSave?.();
+      } else if (key === 'd') {
+        event.preventDefault();
+        reviewShortcutActionsRef.current.onDownload?.();
+      } else if (key === '1' || key === '2' || key === '3' || key === '4') {
+        if (
+          captured?.isMemeChallenge &&
+          Array.isArray(capturedMemeShots) &&
+          capturedMemeShots.length > 1 &&
+          Number(key) <= capturedMemeShots.length
+        ) {
+          event.preventDefault();
+          reviewShortcutActionsRef.current.onRetakeShot?.(Number(key) - 1);
+        }
+      }
+    }
+
+    window.addEventListener('keydown', handleReviewKeyDown);
+    return () => {
+      window.removeEventListener('keydown', handleReviewKeyDown);
+    };
+  }, [
+    isReviewing,
+    captured,
+    capturedMemeShots,
+    isPreviewZoomOpen,
+    isBoothHelpOpen,
+    confirmingRetake,
+    isCreatingAlbum,
+  ]);
+
   function resetCaptureAndResumeCamera() {
     clearCountdownTimer();
     clearMemeIntermissionTimer();
@@ -4119,9 +4360,20 @@ export function PhotoBoothView({
   const showMemeSplitStage = isMemeMode && !isReviewing && cameraStatus !== 'error';
   const showDuoOverlayGuide =
     showMemeSplitStage && memePlayersMode === 'duo' && showDuoGuide && cameraStatus === 'ready';
+  const hasPinnedMemeQueue = plannedMemeQueue.filter(Boolean).length > 0;
   const sessionSetupSummary = `${memePlayersMode === 'duo' ? 'Duo' : 'Solo'} · ${
     memeShotCount === 1 ? '1 Shot' : `${memeShotCount}-Strip`
-  }${memeShotCount > 1 ? ` · ${memeStripMode === 'roulette' ? 'Different poses' : 'Same pose'}` : ''}`;
+  }${
+    memeShotCount > 1
+      ? ` · ${
+          memeStripMode === 'roulette'
+            ? hasPinnedMemeQueue
+              ? 'In order'
+              : 'Shuffle each shot'
+            : 'Same pose'
+        }`
+      : ''
+  }`;
 
   const shutterAriaLabel = isCountdownActive
     ? `Capturing in ${activeCountdown}...`
@@ -4157,6 +4409,82 @@ export function PhotoBoothView({
   const showMemeReviewCustomizeInSidebar =
     showMemeReviewTabsInSidebar && memeReviewSidebarTab === 'customize';
   const showClassicSavedFilterSummary = Boolean(savedPhoto && !captured?.isMemeChallenge);
+  const isMemeReview = Boolean(captured?.isMemeChallenge);
+  const resolvedMemeLayout =
+    isMemeReview && Array.isArray(capturedMemeShots)
+      ? resolveLayoutForShotCount(memeLayout, capturedMemeShots.length)
+      : memeLayout;
+  const activeMemeLayoutLabel = MEME_LAYOUT_LABELS[resolvedMemeLayout] || 'Strip';
+  const activeMemeFrameLabel =
+    MEME_FRAME_THEME_CONFIGS[memeFrameTheme]?.label || 'Blush Stationery';
+  const isMobileAlbumExpanded = mobileReviewSection === 'album' || isCreatingAlbum;
+  const memeReviewHeadingText =
+    savedPhoto && !hasUnsavedMemeEditsAfterSave
+      ? 'Saved to Your Library!'
+      : (captured?.shotCount || 1) > 1
+        ? 'Your Meme Strip Is Ready!'
+        : 'Your Meme Photo Is Ready!';
+  const memeReviewSubheadingText = `${memePlayersMode === 'duo' ? 'Duo' : 'Solo'} · ${
+    (captured?.shotCount || 1) > 1 ? `${captured?.shotCount}-Shot Strip` : '1 Shot'
+  }`;
+  function toggleMobileReviewSection(sectionId) {
+    setMobileReviewSection((prev) => {
+      const next = prev === sectionId ? null : sectionId;
+      if (next === 'customize' || next === 'filters') {
+        setMemeReviewSidebarTab(next);
+      }
+      return next;
+    });
+  }
+
+  const reviewNoticeElement = boothNotice ? (
+    <div
+      data-booth-notice="true"
+      role={boothNotice.tone === 'error' ? 'alert' : 'status'}
+      className={`flex items-center justify-between gap-2 rounded-[16px] border-2 border-[#C43670] py-1.5 pr-1.5 pl-3.5 text-xs font-semibold text-[#6B1B3D] ${
+        boothNotice.tone === 'error'
+          ? 'bg-[#FBC2D6]'
+          : boothNotice.tone === 'success'
+            ? 'bg-[#F3CC97]'
+            : 'bg-[#FBF4EB]'
+      }`}
+    >
+      <div className="flex min-w-0 items-center gap-2">
+        {boothNotice.tone === 'error' ? (
+          <AlertCircle className="h-4 w-4 shrink-0 text-[#6B1B3D]" aria-hidden="true" />
+        ) : boothNotice.kind === 'download' ? (
+          <Download className="h-4 w-4 shrink-0 text-[#C43670]" aria-hidden="true" />
+        ) : boothNotice.kind === 'share' ? (
+          <Share2 className="h-4 w-4 shrink-0 text-[#C43670]" aria-hidden="true" />
+        ) : boothNotice.kind === 'album' ? (
+          <FolderPlus className="h-4 w-4 shrink-0 text-[#C43670]" aria-hidden="true" />
+        ) : (
+          <CheckCircle2 className="h-4 w-4 shrink-0 text-[#6B1B3D]" aria-hidden="true" />
+        )}
+        <span className="min-w-0 break-words">{boothNotice.text}</span>
+      </div>
+      <div className="flex shrink-0 items-center gap-1">
+        {typeof boothNotice.onUndo === 'function' ? (
+          <button
+            type="button"
+            onClick={() => boothNotice.onUndo()}
+            className={`inline-flex min-h-11 items-center gap-1 rounded-[16px] border border-[#C43670] bg-[#F3CC97] px-3 py-1.5 text-xs font-extrabold text-[#6B1B3D] hover:bg-[#FBC2D6] ${PRESS_FX}`}
+          >
+            <Undo2 className="h-3.5 w-3.5" aria-hidden="true" />
+            <span>{boothNotice.undoLabel || 'Undo'}</span>
+          </button>
+        ) : null}
+        <button
+          type="button"
+          aria-label="Dismiss notification"
+          onClick={() => setBoothNotice(null)}
+          className="inline-flex min-h-11 min-w-11 shrink-0 items-center justify-center rounded-[14px] text-[#6B1B3D] transition-colors hover:bg-[#F283AF]/40 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#C43670]"
+        >
+          <X className="h-4 w-4" aria-hidden="true" />
+        </button>
+      </div>
+    </div>
+  ) : null;
   const isCaptureHudActive = Boolean(
     !isReviewing &&
     (isCountdownActive ||
@@ -4331,11 +4659,17 @@ export function PhotoBoothView({
           data-duo-framing-guide="true"
           className="pointer-events-none absolute inset-0 z-10"
         >
-          <div className="absolute inset-y-4 left-1/2 w-0 -translate-x-1/2 border-l-2 border-dashed border-[#F3CC97]/90" />
-          <span className="absolute top-16 left-3 rounded-full border-2 border-[#C43670] bg-[#FBD9E5] px-2.5 py-0.5 text-xs font-extrabold text-[#6B1B3D] md:top-18">
+          <div className="absolute top-[calc(var(--camera-top-controls-inset,4.75rem)+0.25rem)] bottom-4 left-1/2 w-0 -translate-x-1/2 border-l-2 border-dashed border-[#F3CC97]/85" />
+          <span
+            data-duo-badge="p1"
+            className="absolute top-[calc(var(--camera-top-controls-inset,4.75rem)+0.5rem)] left-3 rounded-full border border-[#C43670]/80 bg-[#FBD9E5]/95 px-2.5 py-0.5 text-xs font-extrabold text-[#6B1B3D]"
+          >
             P1
           </span>
-          <span className="absolute top-16 right-3 rounded-full border-2 border-[#C43670] bg-[#F3CC97] px-2.5 py-0.5 text-xs font-extrabold text-[#6B1B3D] md:top-18">
+          <span
+            data-duo-badge="p2"
+            className="absolute top-[calc(var(--camera-top-controls-inset,4.75rem)+0.5rem)] right-3 rounded-full border border-[#C43670]/80 bg-[#F3CC97]/95 px-2.5 py-0.5 text-xs font-extrabold text-[#6B1B3D]"
+          >
             P2
           </span>
         </div>
@@ -4364,31 +4698,39 @@ export function PhotoBoothView({
     <div
       data-review-preview-frame="true"
       aria-busy={isPreviewBusy}
-      className={`relative flex w-full items-center justify-center overflow-hidden rounded-[24px] border-2 border-[#C43670] bg-[#1E1E20] p-1.5 sm:p-2 lg:p-3 ${
+      className={`relative flex w-full items-center justify-center overflow-hidden ${
         captured?.isMemeChallenge
-          ? 'max-h-[48dvh] min-h-[180px] [@media(max-height:640px)]:max-h-[38dvh] lg:max-h-[64dvh] lg:min-h-[280px]'
-          : 'max-h-[48dvh] min-h-[180px] [@media(max-height:640px)]:max-h-[38dvh] lg:max-h-[calc(100dvh-336px)] lg:min-h-[240px]'
+          ? 'max-h-[34dvh] min-h-[140px] bg-transparent px-0.5 pt-0.5 pb-1.5 [@media(max-height:640px)]:max-h-[28dvh] lg:h-[calc(100dvh-var(--app-header-height,82px)-76px)] lg:max-h-[820px] lg:min-h-[460px]'
+          : 'max-h-[48dvh] min-h-[180px] rounded-[24px] border-2 border-[#C43670] bg-[#1E1E20] p-1.5 sm:p-2 lg:max-h-[calc(100dvh-336px)] lg:min-h-[240px] lg:p-3 [@media(max-height:640px)]:max-h-[38dvh]'
       }`}
     >
       {captured ? (
-        <img
-          src={
-            captured.isMemeChallenge && isComparingOriginal && hasFreshUnfilteredMemePreview
-              ? unfilteredMemePreviewUrl
-              : isComparingOriginal && captured.cleanPreview ? captured.cleanPreview : captured.previewUrl
-          }
-          alt={
-            captured.isMemeChallenge
-              ? 'Meme Challenge capture preview'
-              : 'Photo Booth capture preview'
-          }
-          style={{ filter: captured.isMemeChallenge ? 'none' : displayedCssFilter }}
+        <div
           className={
             captured.isMemeChallenge
-              ? 'max-h-[45dvh] w-full rounded-[16px] bg-[#1E1E20] object-contain object-center [@media(max-height:640px)]:max-h-[35dvh] lg:max-h-[58dvh]'
-              : 'h-auto max-h-[45dvh] w-auto max-w-full rounded-[16px] bg-[#1E1E20] object-contain object-center [@media(max-height:640px)]:max-h-[35dvh] lg:max-h-[calc(100dvh-364px)]'
+              ? 'booth-review-reveal flex h-full w-full min-h-0 min-w-0 items-center justify-center'
+              : 'contents'
           }
-        />
+        >
+          <img
+            src={
+              captured.isMemeChallenge && isComparingOriginal && hasFreshUnfilteredMemePreview
+                ? unfilteredMemePreviewUrl
+                : isComparingOriginal && captured.cleanPreview ? captured.cleanPreview : captured.previewUrl
+            }
+            alt={
+              captured.isMemeChallenge
+                ? 'Meme Challenge capture preview'
+                : 'Photo Booth capture preview'
+            }
+            style={{ filter: captured.isMemeChallenge ? 'none' : displayedCssFilter }}
+            className={
+              captured.isMemeChallenge
+                ? 'h-auto max-h-[31dvh] w-auto max-w-full rounded-[6px] border-[1.5px] border-[#C43670]/35 object-contain object-center shadow-[0_4px_0_rgba(155,86,114,0.28)] [@media(max-height:640px)]:max-h-[25dvh] lg:max-h-full'
+                : 'h-auto max-h-[45dvh] w-auto max-w-full rounded-[16px] bg-[#1E1E20] object-contain object-center [@media(max-height:640px)]:max-h-[35dvh] lg:max-h-[calc(100dvh-364px)]'
+            }
+          />
+        </div>
       ) : null}
 
       {showReviewFilterPill ? (
@@ -4411,7 +4753,7 @@ export function PhotoBoothView({
         </span>
       ) : null}
 
-      {captured ? (
+      {captured && !captured.isMemeChallenge ? (
         <button
           ref={previewZoomTriggerRef}
           type="button"
@@ -4421,7 +4763,7 @@ export function PhotoBoothView({
           aria-controls="booth-review-zoom-dialog"
           aria-label="Zoom — view full-size preview"
           onClick={() => setIsPreviewZoomOpen(true)}
-          className="absolute right-2.5 bottom-2.5 z-10 inline-flex min-h-11 min-w-11 items-center justify-center gap-1.5 rounded-full border-2 border-[#C43670] bg-[#FBF4EB] px-3 py-1.5 text-xs font-extrabold text-[#6B1B3D] shadow-[0_2px_0_#C43670] transition-[transform,box-shadow,background-color,color] duration-150 ease-[cubic-bezier(0.16,1,0.3,1)] hover:bg-[#F3CC97] active:translate-y-[2px] active:shadow-none motion-reduce:transition-none motion-reduce:active:translate-y-0 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#FBF4EB] focus-visible:ring-2 focus-visible:ring-[#C43670]"
+          className="absolute right-2.5 bottom-2.5 z-10 inline-flex min-h-11 min-w-11 items-center justify-center gap-1.5 rounded-full border border-[#C43670]/75 bg-[#FBF4EB]/95 px-3 py-1.5 text-xs font-extrabold text-[#6B1B3D] transition-[transform,background-color,color] duration-150 ease-[cubic-bezier(0.16,1,0.3,1)] hover:bg-[#F3CC97] active:translate-y-[1px] motion-reduce:transition-none motion-reduce:active:translate-y-0 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#FBF4EB] focus-visible:ring-2 focus-visible:ring-[#C43670]"
         >
           <Maximize2 className="h-3.5 w-3.5 text-[#C43670]" aria-hidden="true" />
           <span>Zoom</span>
@@ -4439,21 +4781,21 @@ export function PhotoBoothView({
       aria-expanded={isSessionSetupOpen}
       aria-controls="meme-session-setup-popover"
       aria-haspopup="dialog"
-      aria-label={`Options — Session setup: ${sessionSetupSummary}`}
-      title={`Session options (${sessionSetupSummary})`}
+      aria-label={`More — Session setup: ${sessionSetupSummary}`}
+      title={`More options & help (${sessionSetupSummary})`}
       onClick={() => {
         setActiveCaptureDrawer(null);
         setIsTimerPopoverOpen(false);
         setIsSessionSetupOpen((prev) => !prev);
       }}
-      className={`inline-flex min-h-11 min-w-11 flex-col items-center justify-center gap-0.5 rounded-[16px] border-2 border-[#C43670] px-2 py-1 text-xs leading-none font-extrabold text-[#6B1B3D] shadow-[0_2px_0_#C43670] xl:flex-row xl:gap-1.5 xl:rounded-full xl:px-3 xl:py-1.5 ${PRESS_FX} focus-visible:outline-[#FBF4EB] focus-visible:ring-2 focus-visible:ring-[#C43670] ${
+      className={`inline-flex min-h-11 min-w-11 flex-col items-center justify-center gap-0.5 rounded-xl border px-2 py-1 text-xs leading-none font-bold text-[#6B1B3D] xl:flex-row xl:gap-1.5 xl:rounded-full xl:px-3 xl:py-1.5 ${PRESS_FX} focus-visible:outline-[#FBF4EB] focus-visible:ring-2 focus-visible:ring-[#C43670] ${
         isSessionSetupOpen
-          ? 'bg-[#F3CC97] hover:bg-[#F283AF]'
-          : 'bg-[#FBF4EB] hover:bg-[#FBD9E5] disabled:hover:bg-[#FBF4EB]'
+          ? 'border-[#C43670]/75 bg-[#F3CC97] hover:bg-[#F283AF] disabled:hover:bg-[#F3CC97]'
+          : 'border-transparent bg-transparent hover:bg-[#FBD9E5]/80 disabled:hover:bg-transparent'
       }`}
     >
       <Settings2 className="h-3.5 w-3.5 shrink-0 text-[#C43670]" aria-hidden="true" />
-      <span>Options</span>
+      <span>More</span>
       <ChevronDown
         className={`hidden h-3 w-3 shrink-0 text-[#C43670] transition-transform duration-150 xl:inline ${
           isSessionSetupOpen ? 'rotate-180' : ''
@@ -4480,7 +4822,7 @@ export function PhotoBoothView({
         aria-labelledby={sessionSetupHeadingId}
         className="fixed inset-x-0 top-0 z-50 max-h-[50dvh] space-y-3 overflow-y-auto rounded-b-[24px] border-2 border-[#C43670] bg-[#FBD9E5] px-4 pt-[max(0.75rem,env(safe-area-inset-top))] pb-4 shadow-[0_2px_0_#C43670] md:inset-x-auto md:top-16 md:right-4 md:max-h-[70dvh] md:w-[340px] md:rounded-[20px] md:pt-4"
       >
-        <div className="flex items-center justify-between gap-2 border-b-2 border-[#C43670]/25 pb-2">
+        <div className="flex items-center justify-between gap-2 border-b border-[#C43670]/25 pb-2">
           <div className="min-w-0">
             <h2 id={sessionSetupHeadingId} className="text-sm font-extrabold text-[#6B1B3D]">
               Session Options
@@ -4494,7 +4836,7 @@ export function PhotoBoothView({
             type="button"
             aria-label="Done, close session options"
             onClick={() => setIsSessionSetupOpen(false)}
-            className={`inline-flex min-h-11 shrink-0 items-center gap-1 rounded-full border-2 border-[#C43670] bg-[#FBF4EB] px-3 py-1.5 text-xs font-extrabold text-[#6B1B3D] shadow-[0_2px_0_#C43670] hover:bg-[#F3CC97] ${PRESS_FX}`}
+            className={`inline-flex min-h-11 shrink-0 items-center gap-1 rounded-full border border-[#C43670]/70 bg-[#FBF4EB] px-3 py-1.5 text-xs font-extrabold text-[#6B1B3D] hover:bg-[#F3CC97] ${PRESS_FX}`}
           >
             <X className="h-3.5 w-3.5" aria-hidden="true" />
             <span>Done</span>
@@ -4505,7 +4847,7 @@ export function PhotoBoothView({
           <div
             data-booth-notice="true"
             role={boothNotice.tone === 'error' ? 'alert' : 'status'}
-            className={`flex flex-wrap items-center justify-between gap-2 rounded-[14px] border-2 border-[#C43670] py-1.5 pr-1.5 pl-3 text-xs font-semibold text-[#6B1B3D] ${
+            className={`flex flex-wrap items-center justify-between gap-2 rounded-[14px] border border-[#C43670]/70 py-1.5 pr-1.5 pl-3 text-xs font-semibold text-[#6B1B3D] ${
               boothNotice.tone === 'error' ? 'bg-[#FBC2D6]' : 'bg-[#F3CC97]'
             }`}
           >
@@ -4515,7 +4857,7 @@ export function PhotoBoothView({
                 <button
                   type="button"
                   onClick={() => boothNotice.onUndo()}
-                  className={`inline-flex min-h-11 items-center gap-1 rounded-full border-2 border-[#C43670] bg-[#FBF4EB] px-3 py-1 text-xs font-extrabold text-[#6B1B3D] shadow-[0_2px_0_#C43670] hover:bg-[#FBD9E5] ${PRESS_FX}`}
+                  className={`inline-flex min-h-11 items-center gap-1 rounded-full border border-[#C43670]/70 bg-[#FBF4EB] px-3 py-1 text-xs font-extrabold text-[#6B1B3D] hover:bg-[#FBD9E5] ${PRESS_FX}`}
                 >
                   <Undo2 className="h-3.5 w-3.5 text-[#C43670]" aria-hidden="true" />
                   <span>{boothNotice.undoLabel || 'Undo'}</span>
@@ -4548,10 +4890,10 @@ export function PhotoBoothView({
                   disabled={areMemeSetupControlsLocked}
                   aria-pressed={active}
                   onClick={() => handleMemePlayersModeChange(id)}
-                  className={`inline-flex min-h-11 items-center justify-center gap-1.5 rounded-[14px] border-2 px-2.5 py-1.5 text-xs font-bold text-[#6B1B3D] ${PRESS_FX} ${
+                  className={`inline-flex min-h-11 items-center justify-center gap-1.5 rounded-[14px] border px-2.5 py-1.5 text-xs font-bold text-[#6B1B3D] ${PRESS_FX} ${
                     active
-                      ? 'border-[#C43670] bg-[#F3CC97] shadow-[0_2px_0_#C43670]'
-                      : 'border-[#9B5672] bg-[#FBF4EB] hover:border-[#C43670] hover:bg-[#FBC2D6] disabled:hover:bg-[#FBF4EB]'
+                      ? 'border-[#C43670] bg-[#F3CC97]'
+                      : 'border-[#9B5672]/55 bg-[#FBF4EB] hover:border-[#C43670] hover:bg-[#FBC2D6] disabled:hover:bg-[#FBF4EB]'
                   }`}
                 >
                   <Icon className="h-3.5 w-3.5 text-[#C43670]" aria-hidden="true" />
@@ -4570,10 +4912,10 @@ export function PhotoBoothView({
               disabled={areMemeSetupControlsLocked}
               aria-pressed={showDuoGuide}
               onClick={() => setShowDuoGuide((prev) => !prev)}
-              className={`inline-flex min-h-11 w-full items-center justify-between gap-2 rounded-[14px] border-2 px-3 py-1.5 text-xs font-bold text-[#6B1B3D] ${PRESS_FX} ${
+              className={`inline-flex min-h-11 w-full items-center justify-between gap-2 rounded-[14px] border px-3 py-1.5 text-xs font-bold text-[#6B1B3D] ${PRESS_FX} ${
                 showDuoGuide
-                  ? 'border-[#C43670] bg-[#F3CC97] shadow-[0_2px_0_#C43670]'
-                  : 'border-[#9B5672] bg-[#FBF4EB] hover:border-[#C43670] hover:bg-[#FBC2D6] disabled:hover:bg-[#FBF4EB]'
+                  ? 'border-[#C43670] bg-[#F3CC97]'
+                  : 'border-[#9B5672]/55 bg-[#FBF4EB] hover:border-[#C43670] hover:bg-[#FBC2D6] disabled:hover:bg-[#FBF4EB]'
               }`}
             >
               <span className="inline-flex items-center gap-1.5">
@@ -4590,7 +4932,7 @@ export function PhotoBoothView({
           ) : null}
         </div>
 
-        <div className="space-y-1.5 border-t-2 border-[#C43670]/25 pt-2.5">
+        <div className="space-y-1.5 border-t border-[#C43670]/25 pt-2.5">
           <p className="text-xs font-extrabold text-[#6B1B3D]">Shots</p>
           <div role="group" aria-label="Shot count" className="grid grid-cols-3 gap-1.5">
             {MEME_CHALLENGE_SHOT_COUNTS.map((count) => {
@@ -4602,10 +4944,10 @@ export function PhotoBoothView({
                   disabled={areMemeSetupControlsLocked}
                   aria-pressed={active}
                   onClick={() => handleMemeShotCountChange(count)}
-                  className={`inline-flex min-h-11 items-center justify-center gap-1 rounded-[14px] border-2 px-2.5 py-1.5 text-xs font-bold tabular-nums text-[#6B1B3D] ${PRESS_FX} ${
+                  className={`inline-flex min-h-11 items-center justify-center gap-1 rounded-[14px] border px-2.5 py-1.5 text-xs font-bold tabular-nums text-[#6B1B3D] ${PRESS_FX} ${
                     active
-                      ? 'border-[#C43670] bg-[#F3CC97] shadow-[0_2px_0_#C43670]'
-                      : 'border-[#9B5672] bg-[#FBF4EB] hover:border-[#C43670] hover:bg-[#FBC2D6] disabled:hover:bg-[#FBF4EB]'
+                      ? 'border-[#C43670] bg-[#F3CC97]'
+                      : 'border-[#9B5672]/55 bg-[#FBF4EB] hover:border-[#C43670] hover:bg-[#FBC2D6] disabled:hover:bg-[#FBF4EB]'
                   }`}
                 >
                   {active ? (
@@ -4619,21 +4961,20 @@ export function PhotoBoothView({
         </div>
 
         {memeShotCount > 1 ? (
-          <div className="space-y-1.5 border-t-2 border-[#C43670]/25 pt-2.5">
+          <div className="space-y-1.5 border-t border-[#C43670]/25 pt-2.5">
             <p className="text-xs font-extrabold text-[#6B1B3D]">Strip Order</p>
             <div
               role="group"
-              aria-label="Multi-shot meme selection"
+              aria-label="Strip pose order"
               className="grid grid-cols-1 gap-1.5 sm:grid-cols-2"
             >
               {MEME_CHALLENGE_STRIP_MODES.map((mode) => {
                 const active = memeStripMode === mode;
-                const hasPinnedQueue = plannedMemeQueue.filter(Boolean).length > 0;
                 const label =
                   mode === 'roulette'
-                    ? hasPinnedQueue
-                      ? 'Chosen order (pinned)'
-                      : 'Different poses (Roulette)'
+                    ? hasPinnedMemeQueue
+                      ? 'In order'
+                      : 'Shuffle each shot'
                     : 'Same pose';
                 return (
                   <button
@@ -4642,10 +4983,10 @@ export function PhotoBoothView({
                     disabled={areMemeSetupControlsLocked}
                     aria-pressed={active}
                     onClick={() => setMemeStripMode(mode)}
-                    className={`inline-flex min-h-11 items-center justify-center gap-1.5 rounded-[14px] border-2 px-2.5 py-1.5 text-xs font-bold text-[#6B1B3D] ${PRESS_FX} ${
+                    className={`inline-flex min-h-11 items-center justify-center gap-1.5 rounded-[14px] border px-2.5 py-1.5 text-xs font-bold text-[#6B1B3D] ${PRESS_FX} ${
                       active
-                        ? 'border-[#C43670] bg-[#F3CC97] shadow-[0_2px_0_#C43670]'
-                        : 'border-[#9B5672] bg-[#FBF4EB] hover:border-[#C43670] hover:bg-[#FBC2D6] disabled:hover:bg-[#FBF4EB]'
+                        ? 'border-[#C43670] bg-[#F3CC97]'
+                        : 'border-[#9B5672]/55 bg-[#FBF4EB] hover:border-[#C43670] hover:bg-[#FBC2D6] disabled:hover:bg-[#FBF4EB]'
                     }`}
                   >
                     {mode === 'roulette' ? (
@@ -4662,12 +5003,34 @@ export function PhotoBoothView({
               })}
             </div>
             <p className="text-xs font-semibold text-[#6B1B3D]">
-              {plannedMemeQueue.filter(Boolean).length > 0
-                ? 'Your picked poses run in exact order; any unpicked slots shuffle. Same pose repeats one pose for the whole strip.'
-                : 'Different poses switches each shot. Same pose repeats one pose for the whole strip.'}
+              {hasPinnedMemeQueue
+                ? 'Your chosen poses run in order, and any empty slots shuffle. Same pose repeats one pose for the whole strip.'
+                : 'Shuffle each shot picks a new pose for every shot. Same pose repeats one pose for the whole strip.'}
             </p>
           </div>
         ) : null}
+
+        <div className="border-t border-[#C43670]/25 pt-2.5">
+          <button
+            type="button"
+            data-booth-help-trigger="true"
+            disabled={isCountdownActive || isStripRunning}
+            aria-haspopup="dialog"
+            aria-expanded={isBoothHelpOpen}
+            aria-label="Help: booth guide and keyboard shortcuts"
+            onClick={() => {
+              setIsSessionSetupOpen(false);
+              openBoothHelp(sessionSetupTriggerRef.current);
+            }}
+            className={`inline-flex min-h-11 w-full items-center justify-between gap-2 rounded-[14px] border border-[#9B5672]/55 bg-[#FBF4EB] px-3 py-2 text-xs font-bold text-[#6B1B3D] hover:border-[#C43670] hover:bg-[#FBC2D6] ${PRESS_FX}`}
+          >
+            <span className="inline-flex items-center gap-2">
+              <HelpCircle className="h-4 w-4 shrink-0 text-[#C43670]" aria-hidden="true" />
+              <span>Booth Guide &amp; Shortcuts</span>
+            </span>
+            <span className="text-xs font-semibold text-[#9B5672]">Open</span>
+          </button>
+        </div>
       </div>
     </>
   ) : null;
@@ -5104,11 +5467,19 @@ export function PhotoBoothView({
               type="button"
               aria-pressed={isActiveGroup}
               onClick={() => setActiveMobileFilterGroupId(group.id)}
-              className={`inline-flex min-h-11 shrink-0 items-center justify-center gap-1 whitespace-nowrap rounded-full border-2 px-3 py-1.5 text-xs font-bold text-[#6B1B3D] ${PRESS_FX} ${
-                isActiveGroup
-                  ? 'border-[#C43670] bg-[#F3CC97] shadow-[0_2px_0_#C43670]'
-                  : 'border-[#9B5672] bg-[#FBF4EB] hover:border-[#C43670] hover:bg-[#FBC2D6]'
-              }`}
+              className={
+                isMemeReview
+                  ? `inline-flex min-h-11 shrink-0 items-center justify-center gap-1 whitespace-nowrap rounded-full border px-3 py-1.5 text-xs font-semibold text-[#6B1B3D] ${PRESS_FX} ${
+                      isActiveGroup
+                        ? 'border-[#C43670] bg-[#FBD9E5]/60 font-bold'
+                        : 'border-[#9B5672]/30 bg-[#FBF4EB] hover:border-[#C43670]/55 hover:bg-[#FBD9E5]/40'
+                    }`
+                  : `inline-flex min-h-11 shrink-0 items-center justify-center gap-1 whitespace-nowrap rounded-full border-2 px-3 py-1.5 text-xs font-bold text-[#6B1B3D] ${PRESS_FX} ${
+                      isActiveGroup
+                        ? 'border-[#C43670] bg-[#F3CC97] shadow-[0_2px_0_#C43670]'
+                        : 'border-[#9B5672] bg-[#FBF4EB] hover:border-[#C43670] hover:bg-[#FBC2D6]'
+                    }`
+              }
             >
               {isActiveGroup ? (
                 <Check className="h-3.5 w-3.5 shrink-0 stroke-[3] text-[#C43670]" aria-hidden="true" />
@@ -5129,7 +5500,13 @@ export function PhotoBoothView({
               activeMobileFilterGroupId === group.id ? 'block' : 'hidden'
             } space-y-1.5 lg:block`}
           >
-            <h3 className="hidden text-xs font-extrabold tracking-wide text-[#6B1B3D] uppercase lg:block">
+            <h3
+              className={
+                isMemeReview
+                  ? 'hidden text-xs font-semibold text-[#9B5672] lg:block'
+                  : 'hidden text-xs font-extrabold tracking-wide text-[#6B1B3D] uppercase lg:block'
+              }
+            >
               {group.label}
             </h3>
             <div
@@ -5147,13 +5524,25 @@ export function PhotoBoothView({
                     disabled={areFilterControlsLocked}
                     aria-pressed={isSelected}
                     onClick={() => handleSelectPreset(preset.id)}
-                    className={`flex min-h-11 min-w-0 flex-col overflow-hidden rounded-[16px] border-2 text-left text-xs font-bold text-[#6B1B3D] ${PRESS_FX} ${
-                      isSelected
-                        ? 'border-[#C43670] bg-[#F3CC97] shadow-[0_2px_0_#C43670]'
-                        : 'border-[#9B5672] bg-[#FBF4EB] hover:border-[#C43670] hover:bg-[#FBC2D6] disabled:hover:bg-[#FBF4EB]'
-                    }`}
+                    className={
+                      isMemeReview
+                        ? `flex min-h-11 min-w-0 flex-col overflow-hidden rounded-[12px] text-left text-xs text-[#6B1B3D] ${PRESS_FX} ${
+                            isSelected
+                              ? 'border-[1.5px] border-[#C43670] bg-[#FBF4EB] font-bold shadow-[0_1px_0_rgba(196,54,112,0.3)]'
+                              : 'border border-[#9B5672]/22 bg-[#FBF4EB]/65 font-medium hover:border-[#9B5672]/50 hover:bg-[#FBF4EB] disabled:hover:bg-[#FBF4EB]/65'
+                          }`
+                        : `flex min-h-11 min-w-0 flex-col overflow-hidden rounded-[16px] border-2 text-left text-xs font-bold text-[#6B1B3D] ${PRESS_FX} ${
+                            isSelected
+                              ? 'border-[#C43670] bg-[#F3CC97] shadow-[0_2px_0_#C43670]'
+                              : 'border-[#9B5672] bg-[#FBF4EB] hover:border-[#C43670] hover:bg-[#FBC2D6] disabled:hover:bg-[#FBF4EB]'
+                          }`
+                    }
                   >
-                    <span className="relative block h-14 w-full border-b-2 border-[#C43670]/40 bg-[#1E1E20] sm:h-12">
+                    <span
+                      className={`relative block h-14 w-full bg-[#1E1E20] sm:h-12 ${
+                        isMemeReview ? 'border-b border-[#9B5672]/20' : 'border-b-2 border-[#C43670]/40'
+                      }`}
+                    >
                       <FilterSwatchPreview
                         presetId={preset.id}
                         intensity={isSelected ? intensity : swatchPreviewIntensity}
@@ -5163,13 +5552,19 @@ export function PhotoBoothView({
                         <span
                           data-selected-check="true"
                           aria-hidden="true"
-                          className="absolute top-1 right-1 inline-flex h-5 w-5 items-center justify-center rounded-full border-2 border-[#C43670] bg-[#FBF4EB] text-[#6B1B3D]"
+                          className={`absolute top-1 right-1 inline-flex h-5 w-5 items-center justify-center rounded-full bg-[#FBF4EB] text-[#6B1B3D] ${
+                            isMemeReview ? 'border border-[#C43670]' : 'border-2 border-[#C43670]'
+                          }`}
                         >
                           <Check className="h-3 w-3 stroke-[3]" />
                         </span>
                       ) : null}
                     </span>
-                    <span className="block w-full px-2 py-1.5 text-center text-xs leading-tight font-bold text-[#6B1B3D] lg:text-left">
+                    <span
+                      className={`block w-full px-2 py-1.5 text-center text-xs leading-tight text-[#6B1B3D] lg:text-left ${
+                        isMemeReview ? (isSelected ? 'font-bold' : 'font-medium') : 'font-bold'
+                      }`}
+                    >
                       {preset.label}
                     </span>
                   </button>
@@ -5186,7 +5581,9 @@ export function PhotoBoothView({
         (presetId !== 'original' || (!isMemeMode && (accessory !== 'off' || captured?.cleanPreview)))) ? (
         <div
           data-filter-intensity-section="true"
-          className="space-y-2 border-t-2 border-[#C43670]/25 pt-3"
+          className={`space-y-2 pt-3 ${
+            isMemeReview ? 'border-t border-[#9B5672]/20' : 'border-t-2 border-[#C43670]/25'
+          }`}
         >
           {presetId !== 'original' ? (
             <>
@@ -5234,7 +5631,7 @@ export function PhotoBoothView({
     </div>
   );
 
-  const quickStartLabel = formatQuickStartLabel(savedSetupPrefs);
+  const quickStartLabel = formatQuickStartLabel(savedSetupPrefs, boothMode);
 
   return (
     <div className="space-y-3 text-[#6B1B3D] lg:space-y-4">
@@ -5286,11 +5683,20 @@ export function PhotoBoothView({
             onDismissSetupNotice={handleDismissBoothNotice}
             onSelectMode={handleSwitchBoothMode}
             onSelectPlayersMode={handleMemePlayersModeChange}
-            onSelectDuoGuide={(nextGuide) => setShowDuoGuide(Boolean(nextGuide))}
+            onSelectDuoGuide={(nextGuide) => {
+              hasUserEditedSetupRef.current = true;
+              setShowDuoGuide(Boolean(nextGuide));
+            }}
             onSelectShotCount={handleMemeShotCountChange}
-            onSelectPicSource={handleWizardSelectPicSource}
+            onSelectPicSource={(nextSource) => {
+              hasUserEditedSetupRef.current = true;
+              handleWizardSelectPicSource(nextSource);
+            }}
             onSelectPickedPics={handleWizardSelectPickedPics}
-            onSelectCountdown={(nextSec) => setCountdownSec(nextSec)}
+            onSelectCountdown={(nextSec) => {
+              hasUserEditedSetupRef.current = true;
+              setCountdownSec(nextSec);
+            }}
             onCompleteSetup={handleCompleteGuidedSetup}
             onQuickStart={handleQuickStartFromSetup}
             onResumeCamera={hasEnteredCaptureOnce ? handleResumeCameraFromSetup : undefined}
@@ -5400,21 +5806,54 @@ export function PhotoBoothView({
             data-review-layout="true"
             className={`grid grid-cols-1 gap-3 sm:gap-4 ${
               showFiltersPanel
-                ? 'lg:grid-cols-[minmax(0,1fr)_minmax(350px,420px)] lg:grid-rows-[auto_1fr] lg:items-start lg:gap-5'
+                ? isMemeReview
+                  ? 'lg:grid-cols-[minmax(0,1fr)_minmax(360px,420px)] lg:items-start lg:gap-6'
+                  : 'lg:grid-cols-[minmax(0,1fr)_minmax(350px,420px)] lg:grid-rows-[auto_1fr] lg:items-start lg:gap-5'
                 : 'mx-auto max-w-4xl'
             }`}
           >
-            {/* Sticky Composite Preview + Hold to Compare Bar + Elevated Notice Banner */}
+            {/* Sticky Composite Preview + Quiet Stage Specs + Hold to Compare Bar */}
             <div
               data-review-preview-sticky="true"
-              className="sticky top-[var(--app-header-height,66px)] z-[15] min-w-0 space-y-2 bg-[#FBF4EB] pt-2 pb-1 sm:top-[var(--app-header-height,82px)] [@media(max-height:540px)]:static [@media(max-height:540px)]:pt-0 lg:static lg:z-auto lg:col-start-1 lg:row-span-2 lg:row-start-1 lg:space-y-3 lg:bg-transparent lg:pt-0 lg:pb-0"
+              className={`sticky top-[var(--app-header-height,66px)] z-[15] min-w-0 bg-[#FBF4EB] pb-1 sm:top-[var(--app-header-height,82px)] [@media(max-height:540px)]:static [@media(max-height:540px)]:pt-0 lg:bg-transparent lg:pt-0 lg:pb-0 ${
+                isMemeReview
+                  ? 'space-y-1.5 pt-1.5 lg:sticky lg:top-[calc(var(--app-header-height,82px)+12px)] lg:z-10 lg:col-start-1 lg:space-y-2'
+                  : 'space-y-2 pt-2 lg:static lg:z-auto lg:col-start-1 lg:row-span-2 lg:row-start-1 lg:space-y-3'
+              }`}
             >
               {reviewViewfinderElement}
 
-              {captured && showFiltersPanel ? (
+              {isMemeReview && captured ? (
+                <div
+                  data-review-stage-meta="true"
+                  className="flex flex-wrap items-center justify-between gap-2 px-0.5 text-xs font-medium tabular-nums text-[#9B5672]"
+                >
+                  <span data-capture-specs="true">{captureSpecsLabel}</span>
+                  <button
+                    ref={previewZoomTriggerRef}
+                    type="button"
+                    data-review-zoom-trigger="true"
+                    aria-haspopup="dialog"
+                    aria-expanded={isPreviewZoomOpen}
+                    aria-controls="booth-review-zoom-dialog"
+                    aria-label="Zoom — view full-size preview"
+                    onClick={() => setIsPreviewZoomOpen(true)}
+                    className={`inline-flex min-h-11 items-center gap-1.5 rounded-full px-2.5 text-xs font-semibold text-[#9B5672] hover:bg-[#FBD9E5]/65 hover:text-[#6B1B3D] ${PRESS_FX}`}
+                  >
+                    <Maximize2 className="h-3.5 w-3.5" aria-hidden="true" />
+                    <span>Zoom</span>
+                  </button>
+                </div>
+              ) : null}
+
+              {captured && showFiltersPanel && (!captured.isMemeChallenge || canCompareInReview) ? (
                 <div
                   data-review-compare-bar="true"
-                  className="flex flex-wrap items-center justify-between gap-2 rounded-[18px] border-2 border-[#C43670] bg-[#FBD9E5] px-3 py-2 text-xs"
+                  className={
+                    isMemeReview
+                      ? 'flex flex-wrap items-center justify-between gap-2 rounded-[14px] border border-[#9B5672]/30 bg-[#FBD9E5]/55 px-3 py-1.5 text-xs'
+                      : 'flex flex-wrap items-center justify-between gap-2 rounded-[16px] border border-[#C43670]/70 bg-[#FBD9E5] px-3 py-2 text-xs'
+                  }
                 >
                   <span className="min-w-0 font-bold text-[#6B1B3D]">
                     {isComparingOriginal
@@ -5432,222 +5871,406 @@ export function PhotoBoothView({
                 </div>
               ) : null}
 
-              {boothNotice ? (
-                <div
-                  data-booth-notice="true"
-                  role={boothNotice.tone === 'error' ? 'alert' : 'status'}
-                  className={`flex items-center justify-between gap-2 rounded-[16px] border-2 border-[#C43670] py-1.5 pr-1.5 pl-3.5 text-xs font-semibold text-[#6B1B3D] ${
-                    boothNotice.tone === 'error'
-                      ? 'bg-[#FBC2D6]'
-                      : boothNotice.tone === 'success'
-                        ? 'bg-[#F3CC97]'
-                        : 'bg-[#FBF4EB]'
-                  }`}
-                >
-                  <div className="flex min-w-0 items-center gap-2">
-                    {boothNotice.tone === 'error' ? (
-                      <AlertCircle className="h-4 w-4 shrink-0 text-[#6B1B3D]" aria-hidden="true" />
-                    ) : boothNotice.kind === 'download' ? (
-                      <Download className="h-4 w-4 shrink-0 text-[#C43670]" aria-hidden="true" />
-                    ) : boothNotice.kind === 'share' ? (
-                      <Share2 className="h-4 w-4 shrink-0 text-[#C43670]" aria-hidden="true" />
-                    ) : boothNotice.kind === 'album' ? (
-                      <FolderPlus className="h-4 w-4 shrink-0 text-[#C43670]" aria-hidden="true" />
-                    ) : (
-                      <CheckCircle2 className="h-4 w-4 shrink-0 text-[#6B1B3D]" aria-hidden="true" />
-                    )}
-                    <span className="min-w-0 break-words">{boothNotice.text}</span>
-                  </div>
-                  <div className="flex shrink-0 items-center gap-1">
-                    {typeof boothNotice.onUndo === 'function' ? (
-                      <button
-                        type="button"
-                        onClick={() => boothNotice.onUndo()}
-                        className={`inline-flex min-h-11 items-center gap-1 rounded-[14px] border-2 border-[#C43670] bg-[#F3CC97] px-3 py-1.5 text-xs font-extrabold text-[#6B1B3D] shadow-[0_2px_0_#C43670] hover:bg-[#FBC2D6] ${PRESS_FX}`}
-                      >
-                        <Undo2 className="h-3.5 w-3.5" aria-hidden="true" />
-                        <span>{boothNotice.undoLabel || 'Undo'}</span>
-                      </button>
-                    ) : null}
-                    <button
-                      type="button"
-                      aria-label="Dismiss notification"
-                      onClick={() => setBoothNotice(null)}
-                      className="inline-flex min-h-11 min-w-11 shrink-0 items-center justify-center rounded-[14px] text-[#6B1B3D] transition-colors hover:bg-[#F283AF]/40 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#C43670]"
-                    >
-                      <X className="h-4 w-4" aria-hidden="true" />
-                    </button>
-                  </div>
-                </div>
-              ) : null}
+              {!isMemeReview ? reviewNoticeElement : null}
             </div>
 
-            {/* Distilled Action & Album Deck (<= 3 peer items per row) */}
+            {/* Right Review Column Wrapper (Meme Review keeps all right-column cards stacked next to the sticky preview) */}
             <div
-              data-booth-controls-deck="true"
-              className="min-w-0 space-y-2.5 sm:space-y-3 lg:col-start-2 lg:row-start-1"
+              data-review-sidebar={isMemeReview ? 'true' : undefined}
+              className={
+                isMemeReview ? 'min-w-0 space-y-4 lg:col-start-2' : 'contents'
+              }
             >
-              {captured ? (
-                <div className="space-y-3 rounded-[24px] border-2 border-[#C43670] bg-[#FBD9E5] p-3.5">
-                  <div className="flex flex-wrap items-center justify-between gap-2 border-b-2 border-[#C43670]/25 pb-2.5 text-xs">
-                    <div className="flex min-w-0 flex-wrap items-center gap-2">
-                      <span
-                        data-capture-specs="true"
-                        className="font-extrabold tabular-nums text-[#6B1B3D]"
-                      >
-                        {captureSpecsLabel}
-                      </span>
-                      {savedPhoto ? (
-                        <span className="inline-flex items-center gap-1 font-bold text-[#6B1B3D]">
-                          <CheckCircle2 className="h-3.5 w-3.5 text-[#6B1B3D]" aria-hidden="true" />
-                          <span>
-                            {hasUnsavedMemeEditsAfterSave
-                              ? 'Saved. You have new edits to download or save as a copy.'
-                              : 'Saved to library'}
-                          </span>
-                        </span>
-                      ) : null}
-                    </div>
-                    <button
-                      type="button"
-                      data-booth-help-trigger="true"
-                      aria-haspopup="dialog"
-                      aria-expanded={isBoothHelpOpen}
-                      aria-label="Help: booth guide and keyboard shortcuts"
-                      title="Photo Booth Guide"
-                      onClick={(event) => openBoothHelp(event.currentTarget)}
-                      className={`inline-flex min-h-11 shrink-0 items-center gap-1 rounded-full border-2 border-[#C43670] bg-[#FBF4EB] px-3 text-xs font-extrabold text-[#6B1B3D] shadow-[0_2px_0_#C43670] hover:bg-[#F3CC97] ${PRESS_FX}`}
+              {/* Action & Album Deck */}
+              <div
+                data-booth-controls-deck="true"
+                className={
+                  isMemeReview
+                    ? 'min-w-0 space-y-2'
+                    : 'min-w-0 space-y-2.5 sm:space-y-3 lg:col-start-2 lg:row-start-1'
+                }
+              >
+                {captured ? (
+                  <div
+                    data-review-primary-card={isMemeReview ? 'true' : undefined}
+                    className={
+                      isMemeReview
+                        ? 'space-y-3 rounded-[22px] border-2 border-[#C43670] bg-[#FBD9E5] p-4 shadow-[0_4px_0_#C43670]'
+                        : 'space-y-3 rounded-[24px] border-2 border-[#C43670] bg-[#FBD9E5] p-3.5'
+                    }
+                  >
+                    <div
+                      className={`flex flex-wrap items-center justify-between gap-2 text-xs ${
+                        isMemeReview ? 'pb-1' : 'border-b border-[#C43670]/25 pb-2.5'
+                      }`}
                     >
-                      <HelpCircle className="h-4 w-4 text-[#C43670]" aria-hidden="true" />
-                      <span>Help</span>
-                    </button>
-                  </div>
-
-                  {/* Primary Save & Visible Album Row (no collapsed disclosure) */}
-                  <div data-review-primary-row="true" className="space-y-2.5">
-                    <div className="flex flex-wrap items-end gap-2">
-                      <div
-                        data-review-album-controls="true"
-                        className="flex min-w-0 flex-1 flex-wrap items-end gap-2"
-                      >
-                        {availableAlbums.length > 0 ? (
-                          <div className="min-w-[140px] flex-1 space-y-1">
-                            <label
-                              htmlFor={albumSelectId}
-                              className="block text-xs font-extrabold text-[#6B1B3D]"
-                            >
-                              Album
-                            </label>
-                            <select
-                              id={albumSelectId}
-                              disabled={isPersistBusy || albumAssignStatus === 'assigning'}
-                              value={selectedAlbumId}
-                              onChange={(event) => {
-                                setSelectedAlbumId(event.target.value);
-                                setAlbumAssignStatus('idle');
-                              }}
-                              className="min-h-11 w-full truncate rounded-[16px] border-2 border-[#C43670] bg-[#FBF4EB] px-3 py-2 text-base font-semibold text-[#6B1B3D] shadow-[0_2px_0_#C43670] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#C43670] disabled:cursor-not-allowed disabled:opacity-55 sm:text-xs"
-                            >
-                              <option value="">Library Only</option>
-                              {availableAlbums.map((album) => (
-                                <option key={album.id} value={album.id}>
-                                  {album.title}
-                                </option>
-                              ))}
-                            </select>
+                      {isMemeReview ? (
+                        <div className="min-w-0 space-y-0.5">
+                          <h2
+                            data-review-reveal-heading="true"
+                            className="bs-font-display text-base leading-tight font-bold tracking-tight text-[#6B1B3D] sm:text-lg"
+                          >
+                            {memeReviewHeadingText}
+                          </h2>
+                          <div className="flex flex-wrap items-center gap-x-2 gap-y-0.5 text-xs font-medium tabular-nums text-[#6B1B3D]">
+                            <span>{memeReviewSubheadingText}</span>
+                            {savedPhoto ? (
+                              <span className="inline-flex items-center gap-1 font-semibold text-[#6B1B3D]">
+                                <CheckCircle2 className="h-3.5 w-3.5 text-[#C43670]" aria-hidden="true" />
+                                <span>
+                                  {hasUnsavedMemeEditsAfterSave
+                                    ? 'Saved · New edits ready to save as a copy'
+                                    : 'Saved to library'}
+                                </span>
+                              </span>
+                            ) : null}
                           </div>
-                        ) : (
-                          <span className="inline-flex min-h-11 items-center rounded-[16px] border-2 border-[#C43670]/45 bg-[#FBF4EB] px-3 text-xs font-bold text-[#6B1B3D]">
-                            Album: Library Only
+                        </div>
+                      ) : (
+                        <div className="flex min-w-0 flex-wrap items-center gap-2">
+                          <span
+                            data-capture-specs="true"
+                            className="font-extrabold tabular-nums text-[#6B1B3D]"
+                          >
+                            {captureSpecsLabel}
                           </span>
-                        )}
-
-                        <button
-                          ref={newAlbumTriggerRef}
-                          type="button"
-                          disabled={isPersistBusy || createAlbumStatus === 'creating'}
-                          aria-expanded={isCreatingAlbum}
-                          onClick={() => {
-                            setCreateAlbumError('');
-                            setIsCreatingAlbum((prev) => !prev);
-                          }}
+                          {savedPhoto ? (
+                            <span className="inline-flex items-center gap-1 font-bold text-[#6B1B3D]">
+                              <CheckCircle2 className="h-3.5 w-3.5 text-[#6B1B3D]" aria-hidden="true" />
+                              <span>
+                                {hasUnsavedMemeEditsAfterSave
+                                  ? 'Saved. You have new edits to download or save as a copy.'
+                                  : 'Saved to library'}
+                              </span>
+                            </span>
+                          ) : null}
+                        </div>
+                      )}
+                      <button
+                        type="button"
+                        data-booth-help-trigger="true"
+                        aria-haspopup="dialog"
+                        aria-expanded={isBoothHelpOpen}
+                        aria-label="Help: booth guide"
+                        title="Photo Booth Guide"
+                        onClick={(event) => openBoothHelp(event.currentTarget)}
+                        className={
+                          isMemeReview
+                            ? GHOST_UTILITY_BTN
+                            : `inline-flex min-h-11 shrink-0 items-center gap-1 rounded-full border-2 border-[#C43670] bg-[#FBF4EB] px-3 text-xs font-extrabold text-[#6B1B3D] shadow-[0_2px_0_#C43670] hover:bg-[#F3CC97] ${PRESS_FX}`
+                        }
+                      >
+                        <HelpCircle
                           className={
-                            isCreatingAlbum
-                              ? secondaryBtn(
-                                  'bg-[#F3CC97] hover:bg-[#FBC2D6] disabled:hover:bg-[#F3CC97]'
-                                )
-                              : SECONDARY_BTN
+                            isMemeReview
+                              ? 'h-4 w-4 text-[#6B1B3D]'
+                              : 'h-4 w-4 text-[#C43670]'
+                          }
+                          aria-hidden="true"
+                        />
+                        <span>Help</span>
+                      </button>
+                    </div>
+
+                  {/* Primary Save & Album Row (mobile Meme Review elevates Save + Retake and collapses Album; desktop preserves inline layout) */}
+                  <div
+                    data-review-primary-row="true"
+                    className={isMemeReview ? 'flex flex-col gap-2.5' : 'space-y-2.5'}
+                  >
+                    <div
+                      className={
+                        isMemeReview
+                          ? 'flex flex-col gap-2.5'
+                          : 'flex flex-wrap items-end gap-2'
+                      }
+                    >
+                      <div
+                        className={
+                          isMemeReview
+                            ? 'order-2 space-y-2 lg:order-2'
+                            : 'min-w-0 flex-1'
+                        }
+                      >
+                        {isMemeReview ? (
+                          <button
+                            type="button"
+                            data-mobile-review-disclosure="album"
+                            aria-label="Album options"
+                            aria-expanded={isMobileAlbumExpanded}
+                            aria-controls={`${sidebarTabsBaseId}-mobile-album`}
+                            onClick={() => {
+                              if (isCreatingAlbum) {
+                                setIsCreatingAlbum(false);
+                                setCreateAlbumError('');
+                                setMobileReviewSection(null);
+                              } else {
+                                toggleMobileReviewSection('album');
+                              }
+                            }}
+                            className={`flex min-h-11 w-full items-center justify-between gap-2 rounded-[12px] border border-[#9B5672]/30 px-3 py-2 text-left text-xs font-semibold text-[#6B1B3D] lg:hidden ${PRESS_FX} ${
+                              isMobileAlbumExpanded
+                                ? 'bg-[#FBD9E5]/70 hover:bg-[#FBD9E5]'
+                                : 'bg-[#FBF4EB]/85 hover:bg-[#FBF4EB]'
+                            }`}
+                          >
+                            <span className="inline-flex min-w-0 items-center gap-1.5">
+                              <FolderPlus
+                                className="h-4 w-4 shrink-0 text-[#6B1B3D]"
+                                aria-hidden="true"
+                              />
+                              <span>Album</span>
+                            </span>
+                            <span className="inline-flex min-w-0 items-center gap-1.5">
+                              <span className="max-w-[140px] truncate text-xs font-medium text-[#6B1B3D]">
+                                {selectedAlbumObj ? selectedAlbumObj.title : 'Library Only'}
+                              </span>
+                              <ChevronDown
+                                className={`h-4 w-4 shrink-0 text-[#6B1B3D] transition-transform duration-150 ${
+                                  isMobileAlbumExpanded ? 'rotate-180' : ''
+                                }`}
+                                aria-hidden="true"
+                              />
+                            </span>
+                          </button>
+                        ) : null}
+
+                        <div
+                          id={isMemeReview ? `${sidebarTabsBaseId}-mobile-album` : undefined}
+                          className={
+                            isMemeReview
+                              ? isMobileAlbumExpanded
+                                ? 'space-y-2.5 pt-1 lg:pt-0'
+                                : 'hidden space-y-2.5 lg:block'
+                              : undefined
                           }
                         >
-                          <FolderPlus className="h-3.5 w-3.5 text-[#6B1B3D]" aria-hidden="true" />
-                          <span>New Album</span>
-                          <ChevronDown
-                            className={`h-3.5 w-3.5 text-[#C43670] transition-transform duration-150 ${
-                              isCreatingAlbum ? 'rotate-180' : ''
-                            }`}
-                            aria-hidden="true"
-                          />
-                        </button>
+                          <div
+                            data-review-album-controls="true"
+                            className="flex min-w-0 flex-1 flex-wrap items-end gap-2"
+                          >
+                            {availableAlbums.length > 0 ? (
+                              <div className="min-w-[140px] flex-1 space-y-1">
+                                <label
+                                  htmlFor={albumSelectId}
+                                  className={
+                                    isMemeReview
+                                      ? 'block text-xs font-semibold text-[#6B1B3D]'
+                                      : 'block text-xs font-extrabold text-[#6B1B3D]'
+                                  }
+                                >
+                                  Album
+                                </label>
+                                <select
+                                  id={albumSelectId}
+                                  disabled={isPersistBusy || albumAssignStatus === 'assigning'}
+                                  value={selectedAlbumId}
+                                  onChange={(event) => {
+                                    setSelectedAlbumId(event.target.value);
+                                    setAlbumAssignStatus('idle');
+                                  }}
+                                  className={
+                                    isMemeReview
+                                      ? 'min-h-11 w-full truncate rounded-[12px] border border-[#9B5672]/35 bg-[#FBF4EB] px-3 py-2 text-base font-medium text-[#6B1B3D] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#C43670] disabled:cursor-not-allowed disabled:opacity-55 sm:text-xs'
+                                      : 'min-h-11 w-full truncate rounded-[16px] border-2 border-[#C43670] bg-[#FBF4EB] px-3 py-2 text-base font-semibold text-[#6B1B3D] shadow-[0_2px_0_#C43670] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#C43670] disabled:cursor-not-allowed disabled:opacity-55 sm:text-xs'
+                                  }
+                                >
+                                  <option value="">Library Only</option>
+                                  {availableAlbums.map((album) => (
+                                    <option key={album.id} value={album.id}>
+                                      {album.title}
+                                    </option>
+                                  ))}
+                                </select>
+                              </div>
+                            ) : (
+                              <span
+                                className={
+                                  isMemeReview
+                                    ? 'inline-flex min-h-11 items-center rounded-[12px] border border-[#9B5672]/30 bg-[#FBF4EB]/85 px-3 text-xs font-medium text-[#6B1B3D]'
+                                    : 'inline-flex min-h-11 items-center rounded-[16px] border-2 border-[#C43670]/45 bg-[#FBF4EB] px-3 text-xs font-bold text-[#6B1B3D]'
+                                }
+                              >
+                                Album: Library Only
+                              </span>
+                            )}
+
+                            <button
+                              ref={newAlbumTriggerRef}
+                              type="button"
+                              disabled={isPersistBusy || createAlbumStatus === 'creating'}
+                              aria-expanded={isCreatingAlbum}
+                              onClick={() => {
+                                setCreateAlbumError('');
+                                setIsCreatingAlbum((prev) => !prev);
+                              }}
+                              className={
+                                isMemeReview
+                                  ? isCreatingAlbum
+                                    ? quietSecondaryBtn(
+                                        'border-[#C43670]/55 bg-[#F3CC97] hover:bg-[#FBC2D6] disabled:hover:bg-[#F3CC97]'
+                                      )
+                                    : GHOST_UTILITY_BTN
+                                  : isCreatingAlbum
+                                    ? secondaryBtn(
+                                        'bg-[#F3CC97] hover:bg-[#FBC2D6] disabled:hover:bg-[#F3CC97]'
+                                      )
+                                    : SECONDARY_BTN
+                              }
+                            >
+                              <FolderPlus className="h-3.5 w-3.5 text-[#6B1B3D]" aria-hidden="true" />
+                              <span>New Album</span>
+                              <ChevronDown
+                                className={`h-3.5 w-3.5 transition-transform duration-150 ${
+                                  isMemeReview ? 'text-[#6B1B3D]' : 'text-[#C43670]'
+                                } ${
+                                  isCreatingAlbum ? 'rotate-180' : ''
+                                }`}
+                                aria-hidden="true"
+                              />
+                            </button>
+                          </div>
+
+                          {isMemeReview &&
+                          availableAlbums.length > 0 &&
+                          (canAssignSavedPhotoToAlbum || isSelectedAlbumAlreadyAdded) ? (
+                            <div className="flex flex-wrap items-center gap-2">
+                              {canAssignSavedPhotoToAlbum ? (
+                                <button
+                                  type="button"
+                                  disabled={isPersistBusy || albumAssignStatus === 'assigning'}
+                                  onClick={() => void handleAssignSavedPhotoToAlbum()}
+                                  className={SECONDARY_BTN}
+                                >
+                                  <FolderPlus
+                                    className="h-3.5 w-3.5 text-[#6B1B3D]"
+                                    aria-hidden="true"
+                                  />
+                                  <span>
+                                    {hasUnsavedMemeEditsAfterSave
+                                      ? saveStatus === 'saving'
+                                        ? 'Saving Copy…'
+                                        : 'Save Copy to Album'
+                                      : albumAssignStatus === 'assigning'
+                                        ? 'Adding...'
+                                        : 'Add to Album'}
+                                  </span>
+                                </button>
+                              ) : (
+                                <span className="inline-flex min-h-11 items-center gap-1 rounded-[16px] border-2 border-[#C43670] bg-[#F3CC97] px-3 py-2 text-xs font-bold text-[#6B1B3D]">
+                                  <CheckCircle2
+                                    className="h-3.5 w-3.5 text-[#6B1B3D]"
+                                    aria-hidden="true"
+                                  />
+                                  <span>In Album</span>
+                                </span>
+                              )}
+                            </div>
+                          ) : null}
+                        </div>
                       </div>
 
-                      {!savedPhoto ? (
-                        <button
-                          ref={reviewPrimaryBtnRef}
-                          type="button"
-                          disabled={isPersistBusy}
-                          onClick={() => void handleSaveToVault()}
-                          className={`${PRIMARY_BTN} max-w-full flex-1 justify-center sm:flex-initial`}
-                        >
-                          <Save className="h-4 w-4 shrink-0" aria-hidden="true" />
-                          <span className="truncate">
-                            {saveStatus === 'saving' && !editorLaunchPending
-                              ? 'Saving...'
-                              : selectedAlbumObj
-                                ? `Save to Library · ${selectedAlbumObj.title}`
-                                : 'Save to Library'}
-                          </span>
-                        </button>
-                      ) : hasUnsavedMemeEditsAfterSave ? (
-                        <button
-                          ref={reviewPrimaryBtnRef}
-                          type="button"
-                          disabled={isPersistBusy}
-                          onClick={() => void handleSaveToVault()}
-                          className={`${PRIMARY_BTN} max-w-full flex-1 justify-center sm:flex-initial`}
-                        >
-                          <Save className="h-4 w-4 shrink-0" aria-hidden="true" />
-                          <span className="truncate">
-                            {saveStatus === 'saving' && !editorLaunchPending
-                              ? 'Saving...'
-                              : selectedAlbumObj
-                                ? `Save New Copy · ${selectedAlbumObj.title}`
-                                : 'Save New Copy'}
-                          </span>
-                        </button>
-                      ) : typeof onViewInLibrary === 'function' ? (
-                        <button
-                          ref={reviewPrimaryBtnRef}
-                          type="button"
-                          onClick={() => onViewInLibrary(savedPhoto)}
-                          className={`${PRIMARY_BTN} flex-1 justify-center sm:flex-initial`}
-                        >
-                          <Images className="h-4 w-4 shrink-0" aria-hidden="true" />
-                          <span>View in Library</span>
-                        </button>
-                      ) : typeof onOpenInEditor === 'function' ? (
-                        <button
-                          ref={reviewPrimaryBtnRef}
-                          type="button"
-                          onClick={() => void handleEditInStudio()}
-                          className={`${PRIMARY_BTN} flex-1 justify-center sm:flex-initial`}
-                        >
-                          <Sliders className="h-4 w-4 shrink-0" aria-hidden="true" />
-                          <span>Edit in Studio</span>
-                        </button>
-                      ) : null}
+                      <div
+                        className={
+                          isMemeReview
+                            ? 'order-1 flex flex-wrap items-center gap-2 lg:order-1'
+                            : 'contents'
+                        }
+                      >
+                        {!savedPhoto ? (
+                          <button
+                            ref={reviewPrimaryBtnRef}
+                            type="button"
+                            disabled={isPersistBusy}
+                            onClick={() => void handleSaveToVault()}
+                            className={`${PRIMARY_BTN} max-w-full flex-1 justify-center ${
+                              isMemeReview ? 'shadow-[0_3px_0_#6B1B3D]' : 'sm:flex-initial'
+                            }`}
+                          >
+                            <Save className="h-4 w-4 shrink-0" aria-hidden="true" />
+                            <span className="truncate">
+                              {saveStatus === 'saving' && !editorLaunchPending
+                                ? 'Saving...'
+                                : selectedAlbumObj
+                                  ? `Save to Library · ${selectedAlbumObj.title}`
+                                  : 'Save to Library'}
+                            </span>
+                          </button>
+                        ) : hasUnsavedMemeEditsAfterSave ? (
+                          <button
+                            ref={reviewPrimaryBtnRef}
+                            type="button"
+                            disabled={isPersistBusy}
+                            onClick={() => void handleSaveToVault()}
+                            className={`${PRIMARY_BTN} max-w-full flex-1 justify-center ${
+                              isMemeReview ? 'shadow-[0_3px_0_#6B1B3D]' : 'sm:flex-initial'
+                            }`}
+                          >
+                            <Save className="h-4 w-4 shrink-0" aria-hidden="true" />
+                            <span className="truncate">
+                              {saveStatus === 'saving' && !editorLaunchPending
+                                ? 'Saving...'
+                                : selectedAlbumObj
+                                  ? `Save New Copy · ${selectedAlbumObj.title}`
+                                  : 'Save New Copy'}
+                            </span>
+                          </button>
+                        ) : typeof onViewInLibrary === 'function' ? (
+                          <button
+                            ref={reviewPrimaryBtnRef}
+                            type="button"
+                            onClick={() => onViewInLibrary(savedPhoto)}
+                            className={`${PRIMARY_BTN} flex-1 justify-center ${
+                              isMemeReview ? 'shadow-[0_3px_0_#6B1B3D]' : 'sm:flex-initial'
+                            }`}
+                          >
+                            <Images className="h-4 w-4 shrink-0" aria-hidden="true" />
+                            <span>View in Library</span>
+                          </button>
+                        ) : typeof onOpenInEditor === 'function' ? (
+                          <button
+                            ref={reviewPrimaryBtnRef}
+                            type="button"
+                            onClick={() => void handleEditInStudio()}
+                            className={`${PRIMARY_BTN} flex-1 justify-center ${
+                              isMemeReview ? 'shadow-[0_3px_0_#6B1B3D]' : 'sm:flex-initial'
+                            }`}
+                          >
+                            <Sliders className="h-4 w-4 shrink-0" aria-hidden="true" />
+                            <span>Edit in Studio</span>
+                          </button>
+                        ) : null}
+
+                        {isMemeReview ? (
+                          <button
+                            ref={retakeBtnRef}
+                            type="button"
+                            disabled={isPersistBusy}
+                            onClick={handleRetakeClick}
+                            className={`${QUIET_SECONDARY_BTN} shrink-0`}
+                          >
+                            {savedPhoto ? (
+                              <>
+                                <Camera className="h-3.5 w-3.5 text-[#6B1B3D]" aria-hidden="true" />
+                                <span>Take Another</span>
+                              </>
+                            ) : (
+                              <>
+                                <RotateCcw
+                                  className="h-3.5 w-3.5 text-[#6B1B3D]"
+                                  aria-hidden="true"
+                                />
+                                <span>
+                                  {(captured.shotCount || 1) > 1 ? 'Retake All' : 'Retake'}
+                                </span>
+                              </>
+                            )}
+                          </button>
+                        ) : null}
+                      </div>
                     </div>
 
-                    {availableAlbums.length > 0 &&
+                    {!isMemeReview &&
+                    availableAlbums.length > 0 &&
                     (canAssignSavedPhotoToAlbum || isSelectedAlbumAlreadyAdded) ? (
                       <div className="flex flex-wrap items-center gap-2">
                         {canAssignSavedPhotoToAlbum ? (
@@ -5795,56 +6418,74 @@ export function PhotoBoothView({
                   {/* Export & Secondary Actions Row */}
                   <div
                     data-review-secondary-row="true"
-                    className="flex flex-wrap items-center justify-between gap-2 border-t-2 border-[#C43670]/20 pt-2.5"
+                    className={`flex flex-wrap items-center justify-between gap-2 pt-2 ${
+                      isMemeReview
+                        ? 'border-t border-[#9B5672]/20'
+                        : 'border-t-2 border-[#C43670]/20 pt-2.5'
+                    }`}
                   >
                     <div className="flex flex-wrap items-center gap-2">
-                      <button
-                        ref={retakeBtnRef}
-                        type="button"
-                        disabled={isPersistBusy}
-                        onClick={handleRetakeClick}
-                        className={SECONDARY_BTN}
-                      >
-                        {savedPhoto ? (
-                          <>
-                            <Camera className="h-3.5 w-3.5 text-[#6B1B3D]" aria-hidden="true" />
-                            <span>Take Another</span>
-                          </>
-                        ) : (
-                          <>
-                            <RotateCcw className="h-3.5 w-3.5 text-[#6B1B3D]" aria-hidden="true" />
-                            <span>
-                              {captured.isMemeChallenge && (captured.shotCount || 1) > 1
-                                ? 'Retake All'
-                                : 'Retake'}
-                            </span>
-                          </>
-                        )}
-                      </button>
+                      {!isMemeReview ? (
+                        <button
+                          ref={retakeBtnRef}
+                          type="button"
+                          disabled={isPersistBusy}
+                          onClick={handleRetakeClick}
+                          className={SECONDARY_BTN}
+                        >
+                          {savedPhoto ? (
+                            <>
+                              <Camera className="h-3.5 w-3.5 text-[#6B1B3D]" aria-hidden="true" />
+                              <span>Take Another</span>
+                            </>
+                          ) : (
+                            <>
+                              <RotateCcw className="h-3.5 w-3.5 text-[#6B1B3D]" aria-hidden="true" />
+                              <span>Retake</span>
+                            </>
+                          )}
+                        </button>
+                      ) : null}
 
                       <div
                         role="group"
                         aria-label="Export photo"
-                        className="inline-flex items-center rounded-[16px] border-2 border-[#C43670] bg-[#FBF4EB] p-0.5 shadow-[0_2px_0_#C43670]"
+                        className={
+                          isMemeReview
+                            ? 'inline-flex items-center gap-0.5'
+                            : 'inline-flex items-center rounded-[16px] border-2 border-[#C43670] bg-[#FBF4EB] p-0.5 shadow-[0_2px_0_#C43670]'
+                        }
                       >
                         <button
                           type="button"
                           disabled={isPersistBusy || Boolean(exportBusy)}
                           onClick={() => void handleDownload()}
-                          className="inline-flex min-h-11 items-center gap-1.5 rounded-[14px] px-3 py-2 text-xs font-bold text-[#6B1B3D] transition-colors hover:bg-[#FBD9E5] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#C43670] disabled:cursor-not-allowed disabled:opacity-55"
+                          className={
+                            isMemeReview
+                              ? GHOST_UTILITY_BTN
+                              : 'inline-flex min-h-11 items-center gap-1.5 rounded-[14px] px-3 py-2 text-xs font-bold text-[#6B1B3D] transition-colors hover:bg-[#FBD9E5] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#C43670] disabled:cursor-not-allowed disabled:opacity-55'
+                          }
                         >
                           <Download className="h-3.5 w-3.5 text-[#6B1B3D]" aria-hidden="true" />
                           <span>{exportBusy === 'download' ? 'Preparing…' : 'Download'}</span>
                         </button>
                         <span
                           aria-hidden="true"
-                          className="h-5 w-0.5 shrink-0 rounded-full bg-[#C43670]/30"
+                          className={
+                            isMemeReview
+                              ? 'h-4 w-px shrink-0 bg-[#9B5672]/25'
+                              : 'h-5 w-0.5 shrink-0 rounded-full bg-[#C43670]/30'
+                          }
                         />
                         <button
                           type="button"
                           disabled={isPersistBusy || Boolean(exportBusy)}
                           onClick={() => void handleShare()}
-                          className="inline-flex min-h-11 items-center gap-1.5 rounded-[14px] px-3 py-2 text-xs font-bold text-[#6B1B3D] transition-colors hover:bg-[#FBD9E5] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#C43670] disabled:cursor-not-allowed disabled:opacity-55"
+                          className={
+                            isMemeReview
+                              ? GHOST_UTILITY_BTN
+                              : 'inline-flex min-h-11 items-center gap-1.5 rounded-[14px] px-3 py-2 text-xs font-bold text-[#6B1B3D] transition-colors hover:bg-[#FBD9E5] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#C43670] disabled:cursor-not-allowed disabled:opacity-55'
+                          }
                         >
                           <Share2 className="h-3.5 w-3.5 text-[#6B1B3D]" aria-hidden="true" />
                           <span>{exportBusy === 'share' ? 'Sharing…' : 'Share'}</span>
@@ -5857,7 +6498,7 @@ export function PhotoBoothView({
                         <button
                           type="button"
                           onClick={() => onViewInLibrary(savedPhoto)}
-                          className={SECONDARY_BTN}
+                          className={isMemeReview ? GHOST_UTILITY_BTN : SECONDARY_BTN}
                         >
                           <Images className="h-3.5 w-3.5 text-[#6B1B3D]" aria-hidden="true" />
                           <span>View in Library</span>
@@ -5872,7 +6513,7 @@ export function PhotoBoothView({
                           type="button"
                           disabled={isPersistBusy}
                           onClick={() => void handleEditInStudio()}
-                          className={SECONDARY_BTN}
+                          className={isMemeReview ? GHOST_UTILITY_BTN : SECONDARY_BTN}
                         >
                           <Sliders className="h-3.5 w-3.5 text-[#6B1B3D]" aria-hidden="true" />
                           <span>
@@ -5934,22 +6575,113 @@ export function PhotoBoothView({
                 </div>
               ) : null}
 
-              <p
-                data-privacy-cue="true"
-                className="flex items-center justify-center gap-1.5 px-1 text-center text-xs font-semibold text-[#6B1B3D] sm:justify-start"
-              >
-                <ShieldCheck className="h-3.5 w-3.5 shrink-0 text-[#C43670]" aria-hidden="true" />
-                <span>Camera stays on your device. Downloads strip GPS.</span>
-              </p>
+              {isMemeReview && captured ? (
+                <p
+                  data-privacy-cue="true"
+                  className="flex items-center gap-1.5 px-1 text-xs font-medium text-[#9B5672]"
+                >
+                  <ShieldCheck className="h-3.5 w-3.5 shrink-0 text-[#9B5672]" aria-hidden="true" />
+                  <span>GPS location is stripped when you download or share.</span>
+                </p>
+              ) : null}
+
+              {!isMemeReview ? (
+                <p
+                  data-privacy-cue="true"
+                  className="flex items-center justify-center gap-1.5 px-1 text-center text-xs font-semibold text-[#6B1B3D] sm:justify-start"
+                >
+                  <ShieldCheck className="h-3.5 w-3.5 shrink-0 text-[#C43670]" aria-hidden="true" />
+                  <span>Camera stays on your device. Downloads strip GPS.</span>
+                </p>
+              ) : null}
             </div>
+
+            {isMemeReview ? reviewNoticeElement : null}
+
+            {/* Dedicated Multi-Shot Retake Section (recessed pocket below raised primary card) */}
+            {isMemeReview &&
+            Array.isArray(capturedMemeShots) &&
+            capturedMemeShots.length > 1 ? (
+              <section
+                data-review-shots-panel="true"
+                aria-label="Retake individual shots"
+                className="overflow-hidden rounded-[18px] border border-[#9B5672]/25 bg-[#FBD9E5]/25 shadow-[inset_0_2px_0_rgba(155,86,114,0.16)]"
+              >
+                <button
+                  type="button"
+                  data-mobile-review-disclosure="shots"
+                  aria-label="Retake a shot options"
+                  aria-expanded={mobileReviewSection === 'shots'}
+                  aria-controls={`${sidebarTabsBaseId}-mobile-shots`}
+                  onClick={() => toggleMobileReviewSection('shots')}
+                  className={`flex min-h-11 w-full items-center justify-between gap-2 px-3.5 py-2.5 text-left text-xs font-bold text-[#6B1B3D] transition-colors lg:hidden ${
+                    mobileReviewSection === 'shots'
+                      ? 'bg-[#FBD9E5]/45'
+                      : 'bg-transparent hover:bg-[#FBD9E5]/45'
+                  } focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-[#C43670]`}
+                >
+                  <span className="inline-flex min-w-0 items-center gap-1.5">
+                    <RotateCcw className="h-4 w-4 shrink-0 text-[#6B1B3D]" aria-hidden="true" />
+                    <span>Retake a shot</span>
+                  </span>
+                  <span className="inline-flex min-w-0 items-center gap-1.5">
+                    <span className="text-xs font-medium tabular-nums text-[#9B5672]">
+                      {capturedMemeShots.length} shots
+                    </span>
+                    <ChevronDown
+                      className={`h-4 w-4 shrink-0 text-[#6B1B3D] transition-transform duration-150 ${
+                        mobileReviewSection === 'shots' ? 'rotate-180' : ''
+                      }`}
+                      aria-hidden="true"
+                    />
+                  </span>
+                </button>
+
+                <div className="hidden items-center justify-between gap-2 px-3.5 pt-3 pb-1.5 lg:flex">
+                  <h3 className="text-xs font-semibold text-[#9B5672]">
+                    Retake a shot
+                  </h3>
+                  <span className="text-xs font-medium tabular-nums text-[#9B5672]">
+                    {capturedMemeShots.length} shots
+                  </span>
+                </div>
+
+                <div
+                  id={`${sidebarTabsBaseId}-mobile-shots`}
+                  className={`${
+                    mobileReviewSection === 'shots'
+                      ? 'block border-t border-[#9B5672]/20 p-2.5'
+                      : 'hidden'
+                  } lg:block lg:border-t-0 lg:px-2 lg:pb-2.5`}
+                >
+                  <MemeRetakeShotsPanel
+                    shots={capturedMemeShots}
+                    onRetakeShot={handleStartSingleShotRetake}
+                    disabled={isPersistBusy}
+                  />
+                </div>
+              </section>
+            ) : null}
+
             {showFiltersPanel ? (
               <aside
+                data-review-recessed-panel={isMemeReview ? 'true' : undefined}
                 aria-label={
                   showMemeReviewTabsInSidebar ? 'Meme Strip Inspector' : 'Photo Booth filters'
                 }
-                className="flex min-w-0 flex-col overflow-hidden rounded-[24px] border-2 border-[#C43670] bg-[#FBD9E5] lg:sticky lg:top-[calc(var(--app-header-height,82px)+12px)] lg:col-start-2 lg:row-start-2 lg:max-h-[calc(100dvh-var(--app-header-height,82px)-24px)] lg:self-start"
+                className={
+                  isMemeReview
+                    ? 'flex min-w-0 flex-col overflow-hidden rounded-[18px] border border-[#9B5672]/25 bg-[#FBD9E5]/25 shadow-[inset_0_2px_0_rgba(155,86,114,0.16)]'
+                    : 'flex min-w-0 flex-col overflow-hidden rounded-[24px] border-2 border-[#C43670] bg-[#FBD9E5] lg:sticky lg:top-[calc(var(--app-header-height,82px)+12px)] lg:col-start-2 lg:row-start-2 lg:max-h-[calc(100dvh-var(--app-header-height,82px)-24px)] lg:self-start'
+                }
               >
-                <div className="flex shrink-0 items-center justify-between gap-2 border-b-2 border-[#C43670]/30 bg-[#FBD9E5] px-3.5 py-2.5">
+                <div
+                  className={
+                    showMemeReviewTabsInSidebar
+                      ? 'hidden shrink-0 items-center justify-between gap-2 bg-transparent px-3.5 pt-1 lg:flex'
+                      : 'flex shrink-0 items-center justify-between gap-2 border-b-2 border-[#C43670]/30 bg-[#FBD9E5] px-3.5 py-2.5'
+                  }
+                >
                   {showMemeReviewTabsInSidebar ? (
                     <div
                       role="tablist"
@@ -5962,7 +6694,7 @@ export function PhotoBoothView({
                           setMemeReviewSidebarTab
                         )
                       }
-                      className="grid w-full grid-cols-2 gap-1.5 rounded-[16px] bg-[#FBF4EB] p-1"
+                      className="flex w-full items-center gap-5 border-b border-[#9B5672]/20 px-0"
                     >
                       <button
                         id={`${sidebarTabsBaseId}-tab-customize`}
@@ -5973,13 +6705,18 @@ export function PhotoBoothView({
                         aria-controls={`${sidebarTabsBaseId}-panel`}
                         tabIndex={memeReviewSidebarTab === 'customize' ? 0 : -1}
                         onClick={() => setMemeReviewSidebarTab('customize')}
-                        className={`inline-flex min-h-11 items-center justify-center gap-1.5 rounded-[14px] border-2 px-2.5 py-1.5 text-xs font-extrabold text-[#6B1B3D] ${PRESS_FX} ${
+                        className={`inline-flex min-h-11 items-center justify-center gap-1.5 -mb-px border-b-2 px-0.5 pb-2 text-xs transition-colors focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#C43670] ${
                           memeReviewSidebarTab === 'customize'
-                            ? 'border-[#C43670] bg-[#F3CC97] shadow-[0_2px_0_#C43670]'
-                            : 'border-transparent hover:bg-[#FBD9E5]'
+                            ? 'border-[#C43670] font-bold text-[#6B1B3D]'
+                            : 'border-transparent font-semibold text-[#9B5672] hover:text-[#6B1B3D]'
                         }`}
                       >
-                        <Sparkles className="h-3.5 w-3.5 text-[#C43670]" aria-hidden="true" />
+                        <Sparkles
+                          className={`h-3.5 w-3.5 ${
+                            memeReviewSidebarTab === 'customize' ? 'text-[#C43670]' : 'text-[#9B5672]'
+                          }`}
+                          aria-hidden="true"
+                        />
                         <span>Frame &amp; Layout</span>
                       </button>
                       <button
@@ -5991,13 +6728,18 @@ export function PhotoBoothView({
                         aria-controls={`${sidebarTabsBaseId}-panel`}
                         tabIndex={memeReviewSidebarTab === 'filters' ? 0 : -1}
                         onClick={() => setMemeReviewSidebarTab('filters')}
-                        className={`inline-flex min-h-11 items-center justify-center gap-1.5 rounded-[14px] border-2 px-2.5 py-1.5 text-xs font-extrabold text-[#6B1B3D] ${PRESS_FX} ${
+                        className={`inline-flex min-h-11 items-center justify-center gap-1.5 -mb-px border-b-2 px-0.5 pb-2 text-xs transition-colors focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#C43670] ${
                           memeReviewSidebarTab === 'filters'
-                            ? 'border-[#C43670] bg-[#F3CC97] shadow-[0_2px_0_#C43670]'
-                            : 'border-transparent hover:bg-[#FBD9E5]'
+                            ? 'border-[#C43670] font-bold text-[#6B1B3D]'
+                            : 'border-transparent font-semibold text-[#9B5672] hover:text-[#6B1B3D]'
                         }`}
                       >
-                        <Sliders className="h-3.5 w-3.5 text-[#C43670]" aria-hidden="true" />
+                        <Sliders
+                          className={`h-3.5 w-3.5 ${
+                            memeReviewSidebarTab === 'filters' ? 'text-[#C43670]' : 'text-[#9B5672]'
+                          }`}
+                          aria-hidden="true"
+                        />
                         <span>Filters</span>
                       </button>
                     </div>
@@ -6024,27 +6766,156 @@ export function PhotoBoothView({
 
                 <div
                   data-review-inspector-scroll="true"
-                  className="lg:min-h-0 lg:flex-1 lg:overflow-y-auto"
+                  className={
+                    isMemeReview
+                      ? undefined
+                      : 'lg:min-h-0 lg:flex-1 lg:overflow-y-auto'
+                  }
                 >
-                  {showMemeReviewCustomizeInSidebar ? (
-                    <div
-                      id={`${sidebarTabsBaseId}-panel`}
-                      role="tabpanel"
-                      aria-labelledby={`${sidebarTabsBaseId}-tab-customize`}
-                      className="p-3.5"
-                    >
-                      <MemeReviewControls
-                        shots={capturedMemeShots}
-                        playersMode={memePlayersMode}
-                        layout={resolveLayoutForShotCount(memeLayout, capturedMemeShots.length)}
-                        onLayoutChange={setMemeLayout}
-                        frameTheme={memeFrameTheme}
-                        onFrameThemeChange={setMemeFrameTheme}
-                        showCaptions={showMemeCaptions}
-                        onShowCaptionsChange={setShowMemeCaptions}
-                        onRetakeShot={handleStartSingleShotRetake}
-                        disabled={isPersistBusy}
-                      />
+                  {showMemeReviewTabsInSidebar ? (
+                    <div className="divide-y divide-[#9B5672]/20 lg:divide-y-0">
+                      <div>
+                        <button
+                          type="button"
+                          data-mobile-review-disclosure="customize"
+                          aria-label="Frame & Layout options"
+                          aria-expanded={mobileReviewSection === 'customize'}
+                          aria-controls={`${sidebarTabsBaseId}-mobile-customize`}
+                          onClick={() => toggleMobileReviewSection('customize')}
+                          className={`flex min-h-11 w-full items-center justify-between gap-2 px-3.5 py-2.5 text-left text-xs font-bold text-[#6B1B3D] transition-colors lg:hidden ${
+                            mobileReviewSection === 'customize'
+                              ? 'bg-[#FBD9E5]/45'
+                              : 'bg-transparent hover:bg-[#FBD9E5]/45'
+                          } focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-[#C43670]`}
+                        >
+                          <span className="inline-flex min-w-0 items-center gap-1.5">
+                            <Sparkles
+                              className="h-4 w-4 shrink-0 text-[#6B1B3D]"
+                              aria-hidden="true"
+                            />
+                            <span>Frame &amp; Layout</span>
+                          </span>
+                          <span className="inline-flex min-w-0 items-center gap-1.5">
+                            <span className="max-w-[145px] truncate text-xs font-medium text-[#9B5672]">
+                              {activeMemeLayoutLabel} · {activeMemeFrameLabel}
+                            </span>
+                            <ChevronDown
+                              className={`h-4 w-4 shrink-0 text-[#6B1B3D] transition-transform duration-150 ${
+                                mobileReviewSection === 'customize' ? 'rotate-180' : ''
+                              }`}
+                              aria-hidden="true"
+                            />
+                          </span>
+                        </button>
+
+                        {mobileReviewSection === 'customize' || showMemeReviewCustomizeInSidebar ? (
+                          <div
+                            id={`${sidebarTabsBaseId}-mobile-customize`}
+                            className={`${
+                              mobileReviewSection === 'customize'
+                                ? 'block border-t border-[#9B5672]/20'
+                                : 'hidden'
+                            } ${
+                              showMemeReviewCustomizeInSidebar
+                                ? 'lg:block lg:border-t-0'
+                                : 'lg:hidden'
+                            }`}
+                          >
+                            <div
+                              id={
+                                showMemeReviewCustomizeInSidebar
+                                  ? `${sidebarTabsBaseId}-panel`
+                                  : undefined
+                              }
+                              role={showMemeReviewCustomizeInSidebar ? 'tabpanel' : undefined}
+                              aria-labelledby={
+                                showMemeReviewCustomizeInSidebar
+                                  ? `${sidebarTabsBaseId}-tab-customize`
+                                  : undefined
+                              }
+                              className="p-3.5"
+                            >
+                              <MemeReviewControls
+                                shots={capturedMemeShots}
+                                playersMode={memePlayersMode}
+                                layout={resolvedMemeLayout}
+                                onLayoutChange={setMemeLayout}
+                                frameTheme={memeFrameTheme}
+                                onFrameThemeChange={setMemeFrameTheme}
+                                showCaptions={showMemeCaptions}
+                                onShowCaptionsChange={setShowMemeCaptions}
+                                disabled={isPersistBusy}
+                              />
+                            </div>
+                          </div>
+                        ) : null}
+                      </div>
+
+                      <div>
+                        <button
+                          type="button"
+                          data-mobile-review-disclosure="filters"
+                          aria-label="Filter options"
+                          aria-expanded={mobileReviewSection === 'filters'}
+                          aria-controls={`${sidebarTabsBaseId}-mobile-filters`}
+                          onClick={() => toggleMobileReviewSection('filters')}
+                          className={`flex min-h-11 w-full items-center justify-between gap-2 px-3.5 py-2.5 text-left text-xs font-bold text-[#6B1B3D] transition-colors lg:hidden ${
+                            mobileReviewSection === 'filters'
+                              ? 'bg-[#FBD9E5]/45'
+                              : 'bg-transparent hover:bg-[#FBD9E5]/45'
+                          } focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-[#C43670]`}
+                        >
+                          <span className="inline-flex min-w-0 items-center gap-1.5">
+                            <Sliders
+                              className="h-4 w-4 shrink-0 text-[#6B1B3D]"
+                              aria-hidden="true"
+                            />
+                            <span>Filters</span>
+                          </span>
+                          <span className="inline-flex min-w-0 items-center gap-1.5">
+                            <span className="max-w-[140px] truncate text-xs font-medium tabular-nums text-[#9B5672]">
+                              {activeFilterSummary}
+                            </span>
+                            <ChevronDown
+                              className={`h-4 w-4 shrink-0 text-[#6B1B3D] transition-transform duration-150 ${
+                                mobileReviewSection === 'filters' ? 'rotate-180' : ''
+                              }`}
+                              aria-hidden="true"
+                            />
+                          </span>
+                        </button>
+
+                        {mobileReviewSection === 'filters' || !showMemeReviewCustomizeInSidebar ? (
+                          <div
+                            id={`${sidebarTabsBaseId}-mobile-filters`}
+                            className={`${
+                              mobileReviewSection === 'filters'
+                                ? 'block border-t border-[#9B5672]/20'
+                                : 'hidden'
+                            } ${
+                              !showMemeReviewCustomizeInSidebar
+                                ? 'lg:block lg:border-t-0'
+                                : 'lg:hidden'
+                            }`}
+                          >
+                            <div
+                              id={
+                                !showMemeReviewCustomizeInSidebar
+                                  ? `${sidebarTabsBaseId}-panel`
+                                  : undefined
+                              }
+                              role={!showMemeReviewCustomizeInSidebar ? 'tabpanel' : undefined}
+                              aria-labelledby={
+                                !showMemeReviewCustomizeInSidebar
+                                  ? `${sidebarTabsBaseId}-tab-filters`
+                                  : undefined
+                              }
+                            >
+                              {filtersControlsContent}
+                            </div>
+                          </div>
+                        ) : null}
+                      </div>
                     </div>
                   ) : showClassicSavedFilterSummary ? (
                     <div data-saved-filter-summary="true" className="space-y-3 p-4">
@@ -6072,7 +6943,7 @@ export function PhotoBoothView({
                 </div>
               </aside>
             ) : null}
-
+            </div>
           </div>
           {isPreviewZoomOpen && captured ? (
             <div
@@ -6143,6 +7014,7 @@ export function PhotoBoothView({
           isOpen={isBoothHelpOpen}
           stage={isReviewing ? 'review' : 'capture'}
           mode={isMemeMode ? 'meme' : 'classic'}
+          shotCount={captured?.shotCount || 1}
           returnFocusRef={boothHelpReturnFocusRef}
           onClose={() => setIsBoothHelpOpen(false)}
         />

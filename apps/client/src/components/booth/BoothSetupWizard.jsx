@@ -195,6 +195,8 @@ export function BoothSetupWizard({
   onResumeCamera,
 }) {
   const headingId = useId();
+  const wizardSectionRef = useRef(null);
+  const posesFooterRef = useRef(null);
   const stepHeadingRef = useRef(null);
   const helpTriggerRef = useRef(null);
   const effectiveDeckScopeRef = useRef(picSource);
@@ -280,17 +282,23 @@ export function BoothSetupWizard({
   }
 
   function handleContinueFromPoses() {
-    if (!isPosesReady) {
+    const scope = effectiveDeckScopeRef.current || picSource;
+    if (isPosesReady) {
+      onSelectPickedPics?.(filledPics, scope);
+      setStepId('timer');
       return;
     }
-    onSelectPickedPics?.(filledPics, effectiveDeckScopeRef.current || picSource);
+    const completed = pickAutoPosesForSetup(scope, filledPics);
+    onSelectPickedPics?.(completed, scope);
     setStepId('timer');
   }
 
-  function pickAutoPosesForSetup(scope) {
+  function pickAutoPosesForSetup(scope, existingPicks = []) {
     const fallbackBuiltin =
       Array.isArray(systemMemes) && systemMemes.length > 0 ? systemMemes : getDefaultSystemMemes();
-    const playerFilteredBuiltin = fallbackBuiltin.filter((item) => item.players === playersMode);
+    const playerFilteredBuiltin = fallbackBuiltin.filter(
+      (item) => item.players === playersMode || item.players === 'both'
+    );
     const packFilteredBuiltin =
       selectedPackId && selectedPackId !== 'all'
         ? playerFilteredBuiltin.filter((item) => item.packId === selectedPackId)
@@ -324,17 +332,25 @@ export function BoothSetupWizard({
       }
     }
 
-    if (candidatePool.length === 0) {
-      return [];
+    const picked = Array.isArray(existingPicks) ? existingPicks.filter(Boolean).slice(0, shotCount) : [];
+    if (picked.length >= shotCount) {
+      return picked;
     }
-    const shuffled = [...candidatePool];
+
+    if (candidatePool.length === 0) {
+      return picked;
+    }
+
+    const pickedIds = new Set(picked.map((item) => item?.id).filter(Boolean));
+    const freshCandidates = candidatePool.filter((item) => !pickedIds.has(item?.id));
+    const fillPool = freshCandidates.length > 0 ? freshCandidates : candidatePool;
+    const shuffled = [...fillPool];
     for (let i = shuffled.length - 1; i > 0; i -= 1) {
       const j = Math.floor(Math.random() * (i + 1));
       const tmp = shuffled[i];
       shuffled[i] = shuffled[j];
       shuffled[j] = tmp;
     }
-    const picked = [];
     let cursor = 0;
     while (picked.length < shotCount && shuffled.length > 0) {
       picked.push(shuffled[cursor % shuffled.length]);
@@ -345,7 +361,7 @@ export function BoothSetupWizard({
 
   function handleContinueWithAutoPick() {
     const scope = effectiveDeckScopeRef.current || picSource;
-    const autoPicked = pickAutoPosesForSetup(scope);
+    const autoPicked = pickAutoPosesForSetup(scope, filledPics);
     onSelectPickedPics?.(autoPicked, scope);
     setStepId('timer');
   }
@@ -373,8 +389,42 @@ export function BoothSetupWizard({
   const activeSourceLabel =
     SOURCE_LABELS[effectiveDeckScopeRef.current || picSource] || 'Built-in';
 
+  useEffect(() => {
+    const wizardEl = wizardSectionRef.current;
+    const footerEl = posesFooterRef.current;
+    if (!wizardEl || resolvedStepId !== 'poses' || !footerEl) {
+      wizardEl?.style.removeProperty('--setup-poses-footer-height');
+      return undefined;
+    }
+
+    const syncFooterHeight = () => {
+      const nextHeight = Math.ceil(footerEl.getBoundingClientRect().height);
+      if (nextHeight > 0) {
+        wizardEl.style.setProperty('--setup-poses-footer-height', `${nextHeight}px`);
+      }
+    };
+
+    syncFooterHeight();
+    if (typeof ResizeObserver === 'function') {
+      const observer = new ResizeObserver(syncFooterHeight);
+      observer.observe(footerEl);
+      window.addEventListener('resize', syncFooterHeight);
+      return () => {
+        observer.disconnect();
+        window.removeEventListener('resize', syncFooterHeight);
+        wizardEl.style.removeProperty('--setup-poses-footer-height');
+      };
+    }
+    window.addEventListener('resize', syncFooterHeight);
+    return () => {
+      window.removeEventListener('resize', syncFooterHeight);
+      wizardEl.style.removeProperty('--setup-poses-footer-height');
+    };
+  }, [resolvedStepId, slotFullFooterNotice, filledPics.length, shotCount]);
+
   return (
     <section
+      ref={wizardSectionRef}
       data-booth-setup-wizard="true"
       data-setup-step={resolvedStepId}
       aria-labelledby={headingId}
@@ -405,8 +455,9 @@ export function BoothSetupWizard({
 
         <div className="flex flex-wrap items-center gap-2 sm:shrink-0 sm:flex-nowrap">
           <div
+            data-setup-progress-pill="true"
             className={
-              resolvedStepId === 'mode'
+              totalSteps <= 1
                 ? 'sr-only'
                 : 'flex items-center gap-2 rounded-full border-2 border-[#C43670] bg-[#FBF4EB] px-3 py-1'
             }
@@ -459,7 +510,7 @@ export function BoothSetupWizard({
             data-booth-help-trigger="true"
             aria-haspopup="dialog"
             aria-expanded={isHelpOpen}
-            aria-label="Help: booth guide and keyboard shortcuts"
+            aria-label="Help: booth guide"
             onClick={() => setIsHelpOpen(true)}
             className={`inline-flex min-h-11 items-center gap-1 rounded-full border-2 border-[#C43670] bg-[#FBF4EB] px-3 text-xs font-extrabold text-[#6B1B3D] hover:bg-[#F3CC97] ${PRESS_FX}`}
           >
@@ -474,7 +525,7 @@ export function BoothSetupWizard({
         className={
           resolvedStepId === 'mode'
             ? ''
-            : 'space-y-5 px-4 pt-5 pb-6 sm:px-6 sm:pt-6 sm:pb-7'
+            : 'space-y-5 px-3.5 pt-4 pb-5 sm:px-6 sm:pt-6 sm:pb-7'
         }
       >
         {setupNotice && typeof setupNotice.onUndo !== 'function' ? (
@@ -490,7 +541,7 @@ export function BoothSetupWizard({
                 <AlertCircle className="h-4 w-4 shrink-0 text-[#6B1B3D]" aria-hidden="true" />
                 <span className="min-w-0 break-words">{setupNotice.text}</span>
               </div>
-              <div className="flex shrink-0 items-center gap-1">
+              <div className="ml-auto flex shrink-0 items-center gap-1">
                 {typeof onDismissSetupNotice === 'function' ? (
                   <button
                     type="button"
@@ -708,15 +759,15 @@ export function BoothSetupWizard({
           </>
         ) : resolvedStepId === 'poses' ? (
           <div className="space-y-4">
-            {/* Compact Inline Shots Segmented Control (stacks cleanly on 360px so buttons never wrap tightly) */}
-            <div className="flex flex-wrap items-center gap-2 border-b border-[#C43670]/25 pb-3">
+            {/* Compact Inline Shots Segmented Control (stacks cleanly on 320px–360px so buttons never clip) */}
+            <div className="flex flex-col gap-1.5 border-b border-[#C43670]/25 pb-3 sm:flex-row sm:items-center sm:gap-2">
               <span className="px-1 text-xs font-extrabold tracking-wide text-[#6B1B3D]">
                 Shots
               </span>
               <div
                 role="group"
                 aria-label="Shot count options"
-                className="grid min-w-0 flex-1 grid-cols-3 gap-1 sm:max-w-sm"
+                className="grid w-full min-w-0 grid-cols-3 gap-1 sm:max-w-sm sm:flex-1"
               >
                 {MEME_CHALLENGE_SHOT_COUNTS.map((count) => {
                   const meta = SHOT_META[count] ?? SHOT_META[1];
@@ -729,7 +780,7 @@ export function BoothSetupWizard({
                       data-setup-option={`shots:${count}`}
                       aria-pressed={isSelected}
                       onClick={() => handleSelectShotsInPlace(count)}
-                      className={`inline-flex min-h-11 items-center justify-center gap-1.5 rounded-full border-2 px-2 py-1.5 text-xs font-extrabold whitespace-nowrap tabular-nums text-[#6B1B3D] ${PRESS_FX} ${
+                      className={`inline-flex min-h-11 min-w-0 items-center justify-center gap-1 rounded-full border-2 px-1.5 py-1.5 text-xs font-extrabold whitespace-nowrap tabular-nums text-[#6B1B3D] sm:gap-1.5 sm:px-2 ${PRESS_FX} ${
                         isSelected
                           ? 'border-[#C43670] bg-[#F3CC97] shadow-[0_2px_0_#C43670]'
                           : 'border-[#9B5672] bg-[#FBF4EB] hover:border-[#C43670] hover:bg-[#FBC2D6]'
@@ -890,7 +941,7 @@ export function BoothSetupWizard({
                         {formatBoothShotCountLabel(shotCount)} ·{' '}
                         {filledPics.length > 0
                           ? `${filledPics.length} chosen in order`
-                          : `Auto-shuffles from ${activeSourceLabel}`}
+                          : `Shuffles from ${activeSourceLabel}`}
                       </p>
                     </div>
                     <button
@@ -945,11 +996,9 @@ export function BoothSetupWizard({
 
       {setupNotice && typeof setupNotice.onUndo === 'function' ? (
         <div
-          className={`pointer-events-none fixed inset-x-3 z-30 flex justify-center ${
-            resolvedStepId === 'poses'
-              ? 'bottom-[max(5.5rem,calc(4.75rem+env(safe-area-inset-bottom)))] md:bottom-[max(1.25rem,env(safe-area-inset-bottom))]'
-              : 'bottom-[max(1rem,env(safe-area-inset-bottom))]'
-          }`}
+          data-setup-undo-toast-shell="true"
+          data-above-poses-footer={resolvedStepId === 'poses' ? 'true' : 'false'}
+          className="bs-booth-undo-toast"
         >
           <div
             data-setup-notice="true"
@@ -969,7 +1018,7 @@ export function BoothSetupWizard({
               <AlertCircle className="h-4 w-4 shrink-0 text-[#6B1B3D]" aria-hidden="true" />
               <span className="min-w-0 break-words">{setupNotice.text}</span>
             </div>
-            <div className="flex shrink-0 items-center gap-1">
+            <div className="ml-auto flex shrink-0 items-center gap-1">
               <button
                 type="button"
                 onClick={() => setupNotice.onUndo()}
@@ -995,10 +1044,12 @@ export function BoothSetupWizard({
 
       {/* Footer Bar — anchored Champagne rail (Accepted Variant 4) */}
       <div
-        className={`border-t-2 border-[#C43670] bg-[#FBF4EB] px-5 py-3.5 sm:px-6 ${
+        ref={resolvedStepId === 'poses' ? posesFooterRef : undefined}
+        data-setup-poses-footer={resolvedStepId === 'poses' ? 'true' : undefined}
+        className={`border-t-2 border-[#C43670] bg-[#FBF4EB] ${
           resolvedStepId === 'poses'
-            ? 'sticky bottom-0 z-10 md:static [@media(max-height:540px)]:static'
-            : ''
+            ? 'bs-booth-setup-footer--sticky px-3 py-2.5 sm:px-6 sm:py-3.5'
+            : 'px-5 py-3.5 sm:px-6'
         }`}
       >
         {resolvedStepId === 'poses' && slotFullFooterNotice ? (
@@ -1012,22 +1063,42 @@ export function BoothSetupWizard({
           </p>
         ) : null}
 
-        <div className="flex flex-wrap items-center justify-between gap-2.5">
+        {resolvedStepId === 'poses' ? (
+          <div
+            data-setup-sticky-count="true"
+            className="mb-2 flex items-center justify-between gap-2 md:hidden"
+          >
+            <span className="inline-flex items-center rounded-full border-2 border-[#C43670] bg-[#FBD9E5] px-2.5 py-0.5 text-xs font-extrabold tabular-nums text-[#6B1B3D]">
+              {filledPics.length}/{shotCount} picked
+            </span>
+            {filledPics.length > 0 && !isPosesReady ? (
+              <span className="text-xs font-extrabold tabular-nums text-[#C43670]">
+                Pick {shotCount - filledPics.length} more
+              </span>
+            ) : isPosesReady ? (
+              <span className="inline-flex items-center gap-1 text-xs font-extrabold text-[#6B1B3D]">
+                <Check className="h-3.5 w-3.5 stroke-[3] text-[#C43670]" aria-hidden="true" />
+                <span>Ready</span>
+              </span>
+            ) : null}
+          </div>
+        ) : null}
+
+        <div
+          className={`flex items-center justify-between gap-2 ${
+            resolvedStepId === 'poses' ? 'flex-nowrap sm:flex-wrap sm:gap-2.5' : 'flex-wrap gap-2.5'
+          }`}
+        >
           {resolvedStepIndex > 0 ? (
-            <div className="flex items-center gap-2">
+            <div className="flex shrink-0 items-center gap-2">
               <button
                 type="button"
                 onClick={handleBack}
-                className={`inline-flex min-h-11 items-center gap-1.5 rounded-full border-2 border-[#C43670] bg-[#FBF4EB] px-4 py-2 text-xs font-extrabold text-[#6B1B3D] shadow-[0_2px_0_#C43670] hover:bg-[#F3CC97] ${PRESS_FX}`}
+                className={`inline-flex min-h-11 shrink-0 items-center gap-1.5 rounded-full border-2 border-[#C43670] bg-[#FBF4EB] px-3 py-2 text-xs font-extrabold text-[#6B1B3D] shadow-[0_2px_0_#C43670] hover:bg-[#F3CC97] sm:px-4 ${PRESS_FX}`}
               >
-                <ArrowLeft className="h-3.5 w-3.5 text-[#C43670]" aria-hidden="true" />
+                <ArrowLeft className="h-3.5 w-3.5 shrink-0 text-[#C43670]" aria-hidden="true" />
                 <span>Back</span>
               </button>
-              {resolvedStepId === 'poses' ? (
-                <span className="text-xs font-extrabold tabular-nums text-[#6B1B3D] md:hidden">
-                  {filledPics.length}/{shotCount} picked
-                </span>
-              ) : null}
             </div>
           ) : !isEditingExistingSession &&
             (mode === 'meme' || quickStartLabel !== 'Open camera now') ? (
@@ -1042,7 +1113,11 @@ export function BoothSetupWizard({
             </button>
           ) : null}
 
-          <div className="ml-auto flex flex-wrap items-center justify-end gap-2">
+          <div
+            className={`ml-auto flex items-center justify-end gap-2 ${
+              resolvedStepId === 'poses' ? 'min-w-0 flex-1 sm:flex-none' : 'flex-wrap'
+            }`}
+          >
             {resolvedStepId === 'timer' || (resolvedStepId === 'mode' && mode === 'classic') ? (
               <button
                 type="button"
@@ -1054,27 +1129,35 @@ export function BoothSetupWizard({
                 <span>Open Camera</span>
               </button>
             ) : resolvedStepId === 'poses' ? (
-              <div className="flex flex-wrap items-center justify-end gap-2">
+              <div className="flex w-full min-w-0 items-center justify-end gap-2 sm:w-auto">
                 {filledPics.length > 0 && !isPosesReady ? (
-                  <span className="text-xs font-bold tabular-nums text-[#6B1B3D]">
+                  <span className="hidden text-xs font-bold tabular-nums text-[#6B1B3D] md:inline">
                     Pick {shotCount - filledPics.length} more
                   </span>
                 ) : null}
                 <button
                   type="button"
                   data-setup-continue-pics="true"
-                  data-setup-autopick-continue={filledPics.length === 0 ? 'true' : undefined}
-                  disabled={filledPics.length > 0 && !isPosesReady}
+                  data-setup-autopick-continue={!isPosesReady ? 'true' : undefined}
                   onClick={
-                    filledPics.length === 0 ? handleContinueWithAutoPick : handleContinueFromPoses
+                    isPosesReady ? handleContinueFromPoses : handleContinueWithAutoPick
                   }
-                  className={`inline-flex min-h-11 items-center gap-2 rounded-full border-2 border-[#C43670] bg-[#C43670] px-5 py-2 text-sm font-extrabold text-[#FBF4EB] shadow-[0_2px_0_#6B1B3D] hover:bg-[#F283AF] hover:text-[#6B1B3D] disabled:shadow-none disabled:hover:bg-[#C43670] disabled:hover:text-[#FBF4EB] ${PRESS_FX}`}
+                  className={`inline-flex min-h-11 w-full min-w-0 items-center justify-center gap-1.5 rounded-full border-2 border-[#C43670] bg-[#C43670] px-3 py-2 text-xs font-extrabold whitespace-nowrap text-[#FBF4EB] shadow-[0_2px_0_#6B1B3D] hover:bg-[#F283AF] hover:text-[#6B1B3D] disabled:shadow-none disabled:hover:bg-[#C43670] disabled:hover:text-[#FBF4EB] sm:w-auto sm:gap-2 sm:px-5 sm:text-sm ${PRESS_FX}`}
                 >
-                  {filledPics.length === 0 ? (
-                    <Shuffle className="h-4 w-4 shrink-0" aria-hidden="true" />
+                  {!isPosesReady ? (
+                    <Shuffle
+                      className="hidden h-3.5 w-3.5 shrink-0 min-[360px]:block sm:h-4 sm:w-4"
+                      aria-hidden="true"
+                    />
                   ) : null}
-                  <span>{filledPics.length === 0 ? 'Auto-pick & Continue' : 'Continue'}</span>
-                  <ArrowRight className="h-4 w-4 shrink-0" aria-hidden="true" />
+                  <span>
+                    {filledPics.length === 0
+                      ? 'Shuffle & Continue'
+                      : !isPosesReady
+                        ? `Shuffle ${shotCount - filledPics.length} & Continue`
+                        : 'Continue'}
+                  </span>
+                  <ArrowRight className="h-3.5 w-3.5 shrink-0 sm:h-4 sm:w-4" aria-hidden="true" />
                 </button>
               </div>
             ) : (

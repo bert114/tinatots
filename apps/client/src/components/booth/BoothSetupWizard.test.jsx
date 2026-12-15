@@ -295,10 +295,10 @@ describe('PhotoBoothView 3-step guided pre-capture setup wizard', () => {
     );
     expect(screen.getByRole('progressbar')).toHaveAttribute('aria-valuenow', '67');
     expect(container.querySelector('[data-setup-quick-start="true"]')).toBeNull();
-    expect(screen.getByRole('heading', { name: 'Pick a photo to copy' })).toBeInTheDocument();
+    expect(screen.getByRole('heading', { name: 'Pick a pose to copy' })).toBeInTheDocument();
 
     // Canonical tab order: Built-in | Library | Uploads | My Mix + complete ARIA tablist wiring
-    const tablist = screen.getByRole('tablist', { name: 'Picture source' });
+    const tablist = screen.getByRole('tablist', { name: 'Pose source' });
     const tabs = Array.from(tablist.querySelectorAll('[role="tab"]'));
     expect(tabs.map((t) => t.getAttribute('data-tab-id'))).toEqual([
       'builtin',
@@ -352,7 +352,7 @@ describe('PhotoBoothView 3-step guided pre-capture setup wizard', () => {
     // Primary Continue button is always visible: shows Auto-pick & Continue when 0 picked, switches to Continue once picked
     const continueBtn = container.querySelector('[data-setup-continue-pics="true"]');
     expect(continueBtn).not.toBeDisabled();
-    expect(continueBtn).toHaveTextContent('Auto-pick & Continue');
+    expect(continueBtn).toHaveTextContent('Shuffle & Continue');
     fireEvent.click(container.querySelector('[data-setup-pic-tile="photo_solo_mind_blown"]'));
     expect(continueBtn).not.toBeDisabled();
     expect(continueBtn).toHaveTextContent('Continue');
@@ -431,7 +431,7 @@ describe('PhotoBoothView 3-step guided pre-capture setup wizard', () => {
 
     // Step 2: Inline 3-Strip segmented control + Library -> Albums <select>
     fireEvent.click(container.querySelector('[data-setup-option="shots:3"]'));
-    expect(screen.getByRole('heading', { name: 'Pick 3 photos in order' })).toBeInTheDocument();
+    expect(screen.getByRole('heading', { name: 'Pick 3 poses in order' })).toBeInTheDocument();
     fireEvent.click(container.querySelector('[data-setup-source-tab="library"]'));
     expect(getUserMediaMock).not.toHaveBeenCalled();
 
@@ -442,7 +442,7 @@ describe('PhotoBoothView 3-step guided pre-capture setup wizard', () => {
 
     const continueBtn = container.querySelector('[data-setup-continue-pics="true"]');
     expect(continueBtn).not.toBeDisabled();
-    expect(continueBtn).toHaveTextContent('Auto-pick & Continue');
+    expect(continueBtn).toHaveTextContent('Shuffle & Continue');
 
     // CORS anonymous set on all album images
     const albumImgs = container.querySelectorAll('[data-setup-pic-grid="true"] img');
@@ -452,13 +452,14 @@ describe('PhotoBoothView 3-step guided pre-capture setup wizard', () => {
       expect(img.className).toContain('object-contain');
     });
 
-    // Pick #1 = jump pose (partial -> Continue disabled until 3/3), then #2 and #3
+    // Pick #1 = jump pose (partial -> primary button stays enabled to fill remaining 2 slots), then #2 and #3
     fireEvent.click(container.querySelector('[data-setup-pic-tile="library_p_alb_1"]'));
-    expect(continueBtn).toHaveTextContent('Continue');
-    expect(continueBtn).toBeDisabled();
+    expect(continueBtn).not.toBeDisabled();
+    expect(continueBtn).toHaveTextContent('Shuffle 2 & Continue');
     fireEvent.click(container.querySelector('[data-setup-pic-tile="library_p_alb_3"]'));
     fireEvent.click(container.querySelector('[data-setup-pic-tile="library_p_alb_2"]'));
     expect(continueBtn).not.toBeDisabled();
+    expect(continueBtn).toHaveTextContent('Continue');
     expect(container.querySelector('[data-setup-selection-count="true"]')).toHaveTextContent(
       'Selected: 3/3'
     );
@@ -475,7 +476,8 @@ describe('PhotoBoothView 3-step guided pre-capture setup wizard', () => {
     fireEvent.click(container.querySelector('[data-setup-pic-tile="library_p_alb_4"]'));
     expect(container.querySelector('[data-tray-slot="3"]')).toHaveTextContent('peace squad');
     fireEvent.click(container.querySelector('[data-tray-remove="3"]'));
-    expect(continueBtn).toBeDisabled();
+    expect(continueBtn).not.toBeDisabled();
+    expect(continueBtn).toHaveTextContent('Shuffle 1 & Continue');
     fireEvent.click(container.querySelector('[data-setup-pic-tile="library_p_alb_2"]'));
 
     // Reorder tray: move slot #2 (sunglasses cool) left -> becomes #1
@@ -738,9 +740,9 @@ describe('PhotoBoothView 3-step guided pre-capture setup wizard', () => {
       expect(screen.queryByRole('dialog', { name: /Photo Booth guide/i })).not.toBeInTheDocument();
     });
 
-    // Step 2: primary CTA shows Auto-pick & Continue when 0 picked and auto-picks required poses
+    // Step 2: primary CTA shows Shuffle & Continue when 0 picked and auto-picks required poses
     fireEvent.click(container.querySelector('[data-setup-next="true"]'));
-    const autoPickBtn = screen.getByRole('button', { name: /Auto-pick & Continue/i });
+    const autoPickBtn = screen.getByRole('button', { name: /Shuffle & Continue/i });
     expect(autoPickBtn).toBeInTheDocument();
     fireEvent.click(container.querySelector('[data-setup-option="shots:3"]'));
     fireEvent.click(autoPickBtn);
@@ -779,5 +781,290 @@ describe('PhotoBoothView 3-step guided pre-capture setup wizard', () => {
       expect(getUserMediaMock).toHaveBeenCalledTimes(1);
     });
     expect(await screen.findByAltText('Reference meme: vault pose')).toBeInTheDocument();
+  });
+
+  it('keeps Step 2 sticky footer count, Back, Continue, and Undo toast clearance hooks wired across selection states', () => {
+    mockWorkingCameraAndCanvas();
+    const { container } = renderBooth({ initialMode: 'meme' });
+
+    // Advance to Step 2 (poses) and switch to 3-Strip
+    fireEvent.click(container.querySelector('[data-setup-next="true"]'));
+    fireEvent.click(container.querySelector('[data-setup-option="shots:3"]'));
+
+    const posesFooter = container.querySelector('[data-setup-poses-footer="true"]');
+    expect(posesFooter).not.toBeNull();
+    expect(posesFooter.className).toContain('bs-booth-setup-footer--sticky');
+
+    const stickyCount = container.querySelector('[data-setup-sticky-count="true"]');
+    expect(stickyCount).toHaveTextContent('0/3 picked');
+    expect(screen.getByRole('button', { name: 'Back' })).toBeInTheDocument();
+    expect(container.querySelector('[data-setup-continue-pics="true"]')).toHaveTextContent(
+      'Shuffle & Continue'
+    );
+
+    // Partial selection updates mobile count + remaining cue
+    fireEvent.click(container.querySelector('[data-setup-pic-tile="photo_solo_mind_blown"]'));
+    expect(stickyCount).toHaveTextContent('1/3 picked');
+    expect(stickyCount).toHaveTextContent('Pick 2 more');
+
+    // Full 3/3 selection marks Ready and unlocks Continue
+    fireEvent.click(container.querySelector('[data-setup-autofill-random="true"]'));
+    expect(stickyCount).toHaveTextContent('3/3 picked');
+    expect(stickyCount).toHaveTextContent('Ready');
+    expect(container.querySelector('[data-setup-continue-pics="true"]')).not.toBeDisabled();
+
+    // Trimming 3-Strip -> 1 Shot surfaces Undo toast positioned above the sticky poses footer
+    fireEvent.click(container.querySelector('[data-setup-option="shots:1"]'));
+    const undoShell = container.querySelector('[data-setup-undo-toast-shell="true"]');
+    expect(undoShell).not.toBeNull();
+    expect(undoShell.className).toContain('bs-booth-undo-toast');
+    expect(undoShell).toHaveAttribute('data-above-poses-footer', 'true');
+  });
+
+  it('auto-fills remaining slots from partial pose selection without losing picked poses', () => {
+    mockWorkingCameraAndCanvas();
+    const { container } = renderBooth({ initialMode: 'meme' });
+
+    fireEvent.click(container.querySelector('[data-setup-next="true"]'));
+    fireEvent.click(container.querySelector('[data-setup-option="shots:3"]'));
+
+    // Pick 1 of 3 poses -> primary CTA stays enabled as "Shuffle 2 & Continue"
+    fireEvent.click(container.querySelector('[data-setup-pic-tile="photo_solo_mind_blown"]'));
+    const continueBtn = container.querySelector('[data-setup-continue-pics="true"]');
+    expect(continueBtn).not.toBeDisabled();
+    expect(continueBtn).toHaveTextContent('Shuffle 2 & Continue');
+
+    // Clicking Shuffle 2 & Continue preserves Shot #1, fills #2 and #3, and advances to Timer & ready
+    fireEvent.click(continueBtn);
+    expect(container.querySelector('[data-booth-setup-wizard="true"]')).toHaveAttribute(
+      'data-setup-step',
+      'timer'
+    );
+    const summarySlots = container.querySelectorAll('[data-summary-pose-slot]');
+    expect(summarySlots).toHaveLength(3);
+    expect(screen.getByAltText('Shot #1: Mind Blown')).toBeInTheDocument();
+  });
+
+  it('persists Duo mode, Duo guide, shot count, and picked poses across reload, and blocks stale Duo poses in Solo mode', async () => {
+    mockWorkingCameraAndCanvas();
+    const first = renderBooth({ initialMode: 'meme' });
+
+    // Configure Duo + guide Off + 3-Strip + pick 2 Duo poses mid-setup (before ever entering capture)
+    fireEvent.click(first.container.querySelector('[data-setup-option="players:duo"]'));
+    fireEvent.click(first.container.querySelector('[data-setup-option="duo_guide:toggle"]'));
+    fireEvent.click(first.container.querySelector('[data-setup-next="true"]'));
+    fireEvent.click(first.container.querySelector('[data-setup-option="shots:3"]'));
+    const duoTiles = Array.from(first.container.querySelectorAll('[data-setup-pic-tile]'));
+    expect(duoTiles.length).toBeGreaterThanOrEqual(2);
+    const duoId1 = duoTiles[0].getAttribute('data-setup-pic-tile');
+    const duoId2 = duoTiles[1].getAttribute('data-setup-pic-tile');
+    fireEvent.click(duoTiles[0]);
+    fireEvent.click(duoTiles[1]);
+    expect(first.container.querySelector('[data-setup-selection-count="true"]')).toHaveTextContent(
+      'Selected: 2/3'
+    );
+    first.unmount();
+
+    // Simulate page refresh -> Duo, guide Off, 3-Strip, and both Duo poses restore cleanly
+    const reloaded = renderBooth({ initialMode: 'meme' });
+    expect(reloaded.container.querySelector('[data-setup-option="players:duo"]')).toHaveAttribute(
+      'aria-pressed',
+      'true'
+    );
+    expect(
+      reloaded.container.querySelector('[data-setup-option="duo_guide:toggle"]')
+    ).toHaveAttribute('aria-pressed', 'false');
+    fireEvent.click(reloaded.container.querySelector('[data-setup-next="true"]'));
+    expect(reloaded.container.querySelector('[data-setup-option="shots:3"]')).toHaveAttribute(
+      'aria-pressed',
+      'true'
+    );
+    await waitFor(() => {
+      expect(
+        reloaded.container.querySelector('[data-setup-selection-count="true"]')
+      ).toHaveTextContent('Selected: 2/3');
+    });
+    expect(reloaded.container.querySelector(`[data-setup-pic-tile="${duoId1}"]`)).toHaveAttribute(
+      'aria-pressed',
+      'true'
+    );
+    expect(reloaded.container.querySelector(`[data-setup-pic-tile="${duoId2}"]`)).toHaveAttribute(
+      'aria-pressed',
+      'true'
+    );
+    reloaded.unmount();
+
+    // Legacy/mismatched draft with Duo pose IDs while playersMode is Solo must NEVER leak Duo poses into Solo
+    localStorage.setItem(
+      'photostudio:booth-session-draft:v1',
+      JSON.stringify({
+        playersMode: 'solo',
+        shotCount: 3,
+        queuedMemeIds: [duoId1, duoId2],
+      })
+    );
+    const soloCheck = renderBooth({ initialMode: 'meme' });
+    expect(soloCheck.container.querySelector('[data-setup-option="players:solo"]')).toHaveAttribute(
+      'aria-pressed',
+      'true'
+    );
+    fireEvent.click(soloCheck.container.querySelector('[data-setup-next="true"]'));
+    expect(
+      soloCheck.container.querySelector('[data-setup-selection-count="true"]')
+    ).toHaveTextContent('Selected: 0/3');
+  });
+
+  it('keeps Quick Start inside Meme Challenge when saved setup is Classic Booth', async () => {
+    const { getUserMediaMock } = mockWorkingCameraAndCanvas();
+    saveBoothSetupPreferences({
+      mode: 'classic',
+      playersMode: 'solo',
+      showDuoGuide: true,
+      shotCount: 1,
+      picSource: 'builtin',
+      countdownSec: 5,
+      hasCompletedSetup: true,
+    });
+
+    const onModeChange = vi.fn();
+    const { container } = renderBooth({ initialMode: 'meme', onModeChange });
+
+    // On /booth?mode=meme, Classic saved setup must NOT advertise "Use last setup: Classic (5s)"
+    const quickStartBtn = container.querySelector('[data-setup-quick-start="true"]');
+    expect(quickStartBtn).toHaveTextContent('Open camera now');
+    expect(quickStartBtn).not.toHaveTextContent(/Classic/i);
+
+    // Selecting Duo and clicking Quick Start launches Meme Challenge Duo (never bounces to Classic)
+    fireEvent.click(container.querySelector('[data-setup-option="players:duo"]'));
+    fireEvent.click(quickStartBtn);
+
+    const captureBtn = await screen.findByRole('button', { name: 'Capture Meme Shot' });
+    await waitFor(() => expect(captureBtn).not.toBeDisabled());
+    expect(getUserMediaMock).toHaveBeenCalledTimes(1);
+    expect(container.querySelector('[data-fullscreen-capture-stage="true"]')).toHaveAttribute(
+      'data-booth-mode',
+      'meme'
+    );
+    expect(container.querySelector('[data-meme-setup-trigger="true"]')).toHaveAttribute(
+      'aria-label',
+      expect.stringContaining('Duo')
+    );
+    expect(onModeChange).not.toHaveBeenCalledWith('classic');
+  });
+
+  it('shows visible Step 1 of 3 progress, visible My Mix heart guidance, and mode-aware Setup Help without Capture shortcuts', () => {
+    mockWorkingCameraAndCanvas();
+    const { container } = renderBooth({ initialMode: 'meme' });
+
+    // Step 1 of 3 progress pill is visibly rendered (not sr-only) in Meme Challenge
+    const progressPill = container.querySelector('[data-setup-progress-pill="true"]');
+    expect(progressPill).not.toBeNull();
+    expect(progressPill.className).not.toContain('sr-only');
+    expect(progressPill).toHaveTextContent('Step 1 of 3');
+
+    // Switching to Classic Booth (single step) keeps Step 1 of 1 screen-reader only
+    fireEvent.click(container.querySelector('[data-setup-option="mode:classic"]'));
+    expect(progressPill.className).toContain('sr-only');
+    expect(progressPill).toHaveTextContent('Step 1 of 1');
+
+    // Classic Setup Help shows Classic instructions and omits Capture shortcuts
+    fireEvent.click(screen.getByRole('button', { name: /Help/i }));
+    const classicHelp = screen.getByRole('dialog', { name: 'Photo Booth Guide' });
+    expect(classicHelp).toHaveAttribute('data-booth-help-mode', 'classic');
+    expect(classicHelp).toHaveTextContent(/Cowboy Hat or Sunglasses/i);
+    expect(classicHelp.querySelector('[data-capture-shortcuts="true"]')).toBeNull();
+    fireEvent.click(screen.getByRole('button', { name: 'Done, close guide' }));
+
+    // Switch back to Meme Challenge -> Setup Help shows Meme Challenge guidance (not Classic props) and omits Capture shortcuts
+    fireEvent.click(container.querySelector('[data-setup-option="mode:meme"]'));
+    expect(progressPill.className).not.toContain('sr-only');
+    expect(progressPill).toHaveTextContent('Step 1 of 3');
+
+    fireEvent.click(screen.getByRole('button', { name: /Help/i }));
+    const memeHelp = screen.getByRole('dialog', { name: 'Photo Booth Guide' });
+    expect(memeHelp).toHaveAttribute('data-booth-help-mode', 'meme');
+    expect(memeHelp).toHaveTextContent(/Meme Challenge/i);
+    expect(memeHelp).toHaveTextContent(/P1 \| P2/i);
+    expect(memeHelp).toHaveTextContent(/My Mix/i);
+    expect(memeHelp).not.toHaveTextContent(/Cowboy Hat/i);
+    expect(memeHelp.querySelector('[data-capture-shortcuts="true"]')).toBeNull();
+    fireEvent.click(screen.getByRole('button', { name: 'Done, close guide' }));
+
+    // Step 2 shows visible Step 2 of 3 progress and visible My Mix heart guidance on the default Built-in tab
+    fireEvent.click(container.querySelector('[data-setup-next="true"]'));
+    expect(progressPill).toHaveTextContent('Step 2 of 3');
+    expect(screen.getByRole('heading', { name: 'Pick a pose to copy' })).toBeInTheDocument();
+    const myMixHint = container.querySelector('[data-setup-tab-help="true"]');
+    expect(myMixHint).not.toBeNull();
+    expect(myMixHint.className).not.toContain('sr-only');
+    expect(myMixHint).toHaveTextContent(/Tap the heart on any pose to save it to My Mix/i);
+  });
+
+  it('completes a 4-Strip Duo setup with 5s timer, survives page refresh, and launches fullscreen capture with 4 pose slots', async () => {
+    const { getUserMediaMock } = mockWorkingCameraAndCanvas();
+    const first = renderBooth({ initialMode: 'meme' });
+
+    // Step 1: Duo -> Step 2: 4-Strip -> pick 2 poses -> Shuffle 2 & Continue -> Step 3: 5s timer
+    fireEvent.click(first.container.querySelector('[data-setup-option="players:duo"]'));
+    fireEvent.click(first.container.querySelector('[data-setup-next="true"]'));
+    fireEvent.click(first.container.querySelector('[data-setup-option="shots:4"]'));
+    expect(screen.getByRole('heading', { name: 'Pick 4 poses in order' })).toBeInTheDocument();
+
+    const tiles = Array.from(first.container.querySelectorAll('[data-setup-pic-tile]'));
+    expect(tiles.length).toBeGreaterThanOrEqual(4);
+    const firstTileId = tiles[0].getAttribute('data-setup-pic-tile');
+    const secondTileId = tiles[1].getAttribute('data-setup-pic-tile');
+    fireEvent.click(tiles[0]);
+    fireEvent.click(tiles[1]);
+
+    const continueBtn = first.container.querySelector('[data-setup-continue-pics="true"]');
+    expect(continueBtn).toHaveTextContent('Shuffle 2 & Continue');
+    fireEvent.click(continueBtn);
+
+    expect(first.container.querySelector('[data-setup-step-counter="true"]')).toHaveTextContent(
+      'Step 3 of 3'
+    );
+    expect(first.container.querySelector('[data-setup-option="timer:0"]')).toBeDisabled();
+    fireEvent.click(first.container.querySelector('[data-setup-option="timer:5"]'));
+    expect(first.container.querySelector('[data-setup-summary-timer="true"]')).toHaveTextContent(
+      'Timer: 5s'
+    );
+    expect(first.container.querySelectorAll('[data-summary-pose-slot]')).toHaveLength(4);
+    first.unmount();
+
+    // Simulate page refresh on /booth?mode=meme -> Duo, 4-Strip, all 4 poses, and 5s timer survive
+    const reloaded = renderBooth({ initialMode: 'meme' });
+    expect(reloaded.container.querySelector('[data-setup-option="players:duo"]')).toHaveAttribute(
+      'aria-pressed',
+      'true'
+    );
+    fireEvent.click(reloaded.container.querySelector('[data-setup-next="true"]'));
+    expect(reloaded.container.querySelector('[data-setup-option="shots:4"]')).toHaveAttribute(
+      'aria-pressed',
+      'true'
+    );
+    expect(reloaded.container.querySelector('[data-setup-selection-count="true"]')).toHaveTextContent(
+      'Selected: 4/4'
+    );
+    expect(
+      reloaded.container.querySelector(`[data-setup-pic-tile="${firstTileId}"]`)
+    ).toHaveAttribute('aria-pressed', 'true');
+    expect(
+      reloaded.container.querySelector(`[data-setup-pic-tile="${secondTileId}"]`)
+    ).toHaveAttribute('aria-pressed', 'true');
+
+    fireEvent.click(reloaded.container.querySelector('[data-setup-continue-pics="true"]'));
+    expect(reloaded.container.querySelector('[data-setup-option="timer:5"]')).toHaveAttribute(
+      'aria-pressed',
+      'true'
+    );
+
+    // Open Camera -> 4-Shot Strip shutter, 4 queue slots (#1..#4), and 5s timer active
+    fireEvent.click(reloaded.container.querySelector('[data-setup-open-camera="true"]'));
+    const shutterBtn = await screen.findByRole('button', { name: 'Start 4-Shot Strip' });
+    await waitFor(() => expect(shutterBtn).not.toBeDisabled());
+    expect(getUserMediaMock).toHaveBeenCalledTimes(1);
+    expect(reloaded.container.querySelector('[data-timer-pill="true"]')).toHaveTextContent('5s');
+    expect(reloaded.container.querySelectorAll('[data-queue-slot]')).toHaveLength(4);
   });
 });

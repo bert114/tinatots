@@ -12,6 +12,10 @@
 @layer components {
   .blossom-shell {
     --rail-width: 0px;
+    --bs-mobile-rail-offset: var(
+      --mobile-rail-height,
+      calc(64px + max(6px, env(safe-area-inset-bottom)))
+    );
     --planner-max-width: 1120px;
     --bs-shadow-card: 0 2px 0 var(--color-border-ink);
     --bs-shadow-card-hover: 0 3px 0 var(--color-border-ink);
@@ -267,7 +271,7 @@
   }
 
   .bs-canvas[data-has-footer='false'][data-selection-open='false'] {
-    padding-bottom: calc(68px + env(safe-area-inset-bottom));
+    padding-bottom: var(--bs-mobile-rail-offset);
   }
 
   .bs-planner-inner {
@@ -295,12 +299,34 @@
     border-radius: 24px;
     background: var(--color-surface-card);
     box-shadow: 0 3px 0 var(--color-border-ink);
-    overflow: hidden;
+    overflow: clip;
   }
 
   .bs-booth-board-header {
     background: var(--color-surface-blush);
     border-bottom: 2px solid var(--color-border-ink);
+  }
+
+  .bs-booth-setup-footer--sticky {
+    position: sticky;
+    bottom: max(0px, calc(var(--bs-mobile-rail-offset) - 1px));
+    z-index: 20;
+  }
+
+  .bs-booth-undo-toast {
+    position: fixed;
+    inset-inline: 12px;
+    bottom: calc(var(--bs-mobile-rail-offset) + 0.75rem);
+    z-index: 30;
+    display: flex;
+    justify-content: center;
+    pointer-events: none;
+  }
+
+  .bs-booth-undo-toast[data-above-poses-footer='true'] {
+    bottom: calc(
+      var(--bs-mobile-rail-offset) + var(--setup-poses-footer-height, 6.25rem) + 2.25rem
+    );
   }
 
   .bs-booth-studio-mat {
@@ -1037,6 +1063,23 @@
 
   /* Tablet (640px - 1023px): Sticky horizontal segmented strip below Sunset header */
   @media (min-width: 640px) {
+    .blossom-shell {
+      --bs-mobile-rail-offset: 0px;
+    }
+
+    .bs-booth-setup-footer--sticky {
+      bottom: 0;
+      padding-bottom: max(0.875rem, env(safe-area-inset-bottom));
+    }
+
+    .bs-booth-undo-toast {
+      bottom: max(1rem, env(safe-area-inset-bottom));
+    }
+
+    .bs-booth-undo-toast[data-above-poses-footer='true'] {
+      bottom: calc(var(--setup-poses-footer-height, 6.25rem) + 2.25rem);
+    }
+
     .bs-header-inner {
       min-height: 56px;
       padding: 6px 20px;
@@ -1141,6 +1184,18 @@
 
   /* Tablet+ Batch Selection Bar (768px+): Sticky inline elevated card */
   @media (min-width: 768px) {
+    .bs-booth-setup-footer--sticky {
+      position: static;
+      bottom: auto;
+      z-index: auto;
+      padding-bottom: 0.875rem;
+    }
+
+    .bs-booth-undo-toast,
+    .bs-booth-undo-toast[data-above-poses-footer='true'] {
+      bottom: max(1.25rem, env(safe-area-inset-bottom));
+    }
+
     .bs-main-with-batch {
       padding-bottom: 24px;
     }
@@ -1311,6 +1366,23 @@
     .bs-deck-quota,
     .bs-meter-card {
       width: 296px;
+    }
+  }
+
+  @media (max-height: 540px) {
+    .bs-booth-setup-footer--sticky {
+      position: static;
+      bottom: auto;
+      z-index: auto;
+      padding-bottom: 0.875rem;
+    }
+
+    .bs-booth-undo-toast,
+    .bs-booth-undo-toast[data-above-poses-footer='true'] {
+      bottom: max(
+        calc(var(--bs-mobile-rail-offset) + 0.75rem),
+        env(safe-area-inset-bottom)
+      );
     }
   }
 

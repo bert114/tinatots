@@ -112,11 +112,16 @@ export function formatBoothShotCountLabel(shotCount) {
 
 /**
  * Builds the concise Quick Start / Skip setup button label.
- * Returning users see their saved setup summary; first-time users see a clear Skip shortcut.
+ * Returning users see their saved setup summary; first-time users (or Meme Challenge
+ * users whose last saved setup was Classic Booth) see a clear Skip shortcut that keeps
+ * them in the active mode.
  */
-export function formatQuickStartLabel(prefs) {
+export function formatQuickStartLabel(prefs, activeMode = null) {
   const normalized = normalizeBoothSetupPreferences(prefs);
   if (!normalized.hasCompletedSetup) {
+    return 'Open camera now';
+  }
+  if (activeMode === 'meme' && normalized.mode !== 'meme') {
     return 'Open camera now';
   }
 
@@ -132,7 +137,7 @@ export function formatQuickStartLabel(prefs) {
 
 const SESSION_DRAFT_STORAGE_KEY = 'photostudio:booth-session-draft:v1';
 
-/** Loads persisted session extras (queued pose IDs, style prefs) for reload resilience & Use last setup. */
+/** Loads persisted session extras (setup choices, queued pose IDs, style prefs) for reload resilience & Use last setup. */
 export function loadBoothSessionDraft(storageImpl = globalThis.localStorage) {
   try {
     if (!storageImpl || typeof storageImpl.getItem !== 'function') {
@@ -146,7 +151,31 @@ export function loadBoothSessionDraft(storageImpl = globalThis.localStorage) {
     if (!parsed || typeof parsed !== 'object') {
       return null;
     }
+    const parsedPlayersMode = VALID_PLAYERS.has(parsed.playersMode) ? parsed.playersMode : null;
+    const parsedShowDuoGuide =
+      typeof parsed.showDuoGuide === 'boolean' ? parsed.showDuoGuide : null;
+    const parsedShotNum = Number(parsed.shotCount);
+    const parsedShotCount = VALID_SHOT_COUNTS.has(parsedShotNum) ? parsedShotNum : null;
+    const parsedCountdownNum = Number(parsed.countdownSec);
+    const parsedCountdownSec =
+      parsed.countdownSec !== null &&
+      parsed.countdownSec !== undefined &&
+      VALID_TIMERS.has(parsedCountdownNum)
+        ? parsedCountdownNum
+        : null;
+    const rawSource = parsed.picSource === 'album' ? 'library' : parsed.picSource;
+    const parsedPicSource = VALID_PIC_SOURCES.has(rawSource) ? rawSource : null;
+    const parsedPackId =
+      typeof parsed.selectedPackId === 'string' && parsed.selectedPackId.trim().length > 0
+        ? parsed.selectedPackId.trim()
+        : null;
     return {
+      playersMode: parsedPlayersMode,
+      showDuoGuide: parsedShowDuoGuide,
+      shotCount: parsedShotCount,
+      countdownSec: parsedCountdownSec,
+      picSource: parsedPicSource,
+      selectedPackId: parsedPackId,
       queuedMemeIds: Array.isArray(parsed.queuedMemeIds)
         ? parsed.queuedMemeIds.filter((id) => typeof id === 'string' && id.trim().length > 0).slice(0, 4)
         : [],
@@ -164,7 +193,7 @@ export function loadBoothSessionDraft(storageImpl = globalThis.localStorage) {
   }
 }
 
-/** Saves optional booth session draft (queued pose IDs & style preferences) safely to localStorage. */
+/** Saves optional booth session draft (setup choices, queued pose IDs & style preferences) safely to localStorage. */
 export function saveBoothSessionDraft(draft = {}, storageImpl = globalThis.localStorage) {
   try {
     if (!storageImpl || typeof storageImpl.setItem !== 'function') {
@@ -183,6 +212,31 @@ export function saveBoothSessionDraft(draft = {}, storageImpl = globalThis.local
       showCaptions: typeof draft.showCaptions === 'boolean' ? draft.showCaptions : true,
       selectedAlbumId: typeof draft.selectedAlbumId === 'string' ? draft.selectedAlbumId : '',
     };
+    if (VALID_PLAYERS.has(draft.playersMode)) {
+      payload.playersMode = draft.playersMode;
+    }
+    if (typeof draft.showDuoGuide === 'boolean') {
+      payload.showDuoGuide = draft.showDuoGuide;
+    }
+    const shotNum = Number(draft.shotCount);
+    if (VALID_SHOT_COUNTS.has(shotNum)) {
+      payload.shotCount = shotNum;
+    }
+    const countdownNum = Number(draft.countdownSec);
+    if (
+      draft.countdownSec !== null &&
+      draft.countdownSec !== undefined &&
+      VALID_TIMERS.has(countdownNum)
+    ) {
+      payload.countdownSec = countdownNum;
+    }
+    const rawSource = draft.picSource === 'album' ? 'library' : draft.picSource;
+    if (VALID_PIC_SOURCES.has(rawSource)) {
+      payload.picSource = rawSource;
+    }
+    if (typeof draft.selectedPackId === 'string' && draft.selectedPackId.trim().length > 0) {
+      payload.selectedPackId = draft.selectedPackId.trim();
+    }
     storageImpl.setItem(SESSION_DRAFT_STORAGE_KEY, JSON.stringify(payload));
     return true;
   } catch {

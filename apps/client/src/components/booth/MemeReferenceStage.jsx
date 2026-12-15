@@ -95,7 +95,7 @@ export function MemeReferenceStage({
               disabled={controlsLocked}
               aria-label="Edit Setup"
               onClick={onEditSetup}
-              className={`inline-flex min-h-11 shrink-0 items-center justify-center gap-1 rounded-full border-2 border-[#C43670] bg-[#FBF4EB] px-2.5 py-1.5 text-xs font-extrabold text-[#6B1B3D] shadow-[0_2px_0_#C43670] hover:bg-[#FBD9E5] sm:px-3 ${PRESS_FX}`}
+              className={`inline-flex min-h-11 shrink-0 items-center justify-center gap-1 rounded-full border border-[#C43670]/60 bg-[#FBF4EB]/95 px-2.5 py-1.5 text-xs font-bold text-[#6B1B3D] hover:bg-[#FBD9E5] sm:px-3 ${PRESS_FX}`}
             >
               <ArrowLeft className="h-3.5 w-3.5 shrink-0 text-[#C43670]" aria-hidden="true" />
               <span>Setup</span>
@@ -111,8 +111,8 @@ export function MemeReferenceStage({
             aria-controls="meme-deck-drawer"
             aria-label={`Pose: ${poseTitle}. Open deck to change`}
             onClick={(event) => onOpenDeck?.(event.currentTarget)}
-            className={`inline-flex min-h-11 min-w-0 flex-1 items-center justify-center gap-1.5 rounded-full border-2 border-[#C43670] px-2.5 py-1.5 text-xs font-extrabold text-[#6B1B3D] shadow-[0_2px_0_#C43670] sm:max-w-[300px] sm:px-3 ${PRESS_FX} ${
-              isDeckOpen ? 'bg-[#F3CC97]' : 'bg-[#FBF4EB] hover:bg-[#FBD9E5]'
+            className={`inline-flex min-h-11 min-w-0 flex-1 items-center justify-center gap-1.5 rounded-full border-2 border-[#C43670] px-2.5 py-1.5 text-xs font-extrabold text-[#6B1B3D] sm:max-w-[300px] sm:px-3 ${PRESS_FX} ${
+              isDeckOpen ? 'bg-[#F3CC97]' : 'bg-[#FBF4EB]/95 hover:bg-[#FBD9E5]'
             }`}
           >
             <span
@@ -120,8 +120,7 @@ export function MemeReferenceStage({
               className="hidden h-2 w-2 shrink-0 rounded-full bg-[#C43670] md:inline-block"
             />
             <span className="truncate">
-              <span className="md:hidden">Pose: </span>
-              <span className="hidden md:inline">Reference: </span>
+              <span>Pose: </span>
               <span className="font-extrabold">{poseTitle}</span>
             </span>
             <ArrowLeftRight
@@ -137,7 +136,7 @@ export function MemeReferenceStage({
               disabled={controlsLocked}
               aria-label="Exit Photo Booth to Library"
               onClick={onExitBooth}
-              className={`inline-flex min-h-11 shrink-0 items-center justify-center gap-1 rounded-full border-2 border-[#C43670] bg-[#FBF4EB] px-2.5 py-1.5 text-xs font-extrabold text-[#6B1B3D] shadow-[0_2px_0_#C43670] hover:bg-[#FBD9E5] sm:px-3 ${PRESS_FX}`}
+              className={`inline-flex min-h-11 shrink-0 items-center justify-center gap-1 rounded-full border border-[#C43670]/60 bg-[#FBF4EB]/95 px-2.5 py-1.5 text-xs font-bold text-[#6B1B3D] hover:bg-[#FBD9E5] sm:px-3 ${PRESS_FX}`}
             >
               <LogOut className="h-3.5 w-3.5 shrink-0 text-[#C43670]" aria-hidden="true" />
               <span>Exit</span>
@@ -154,14 +153,14 @@ export function MemeReferenceStage({
               className="inline-flex items-center gap-1 rounded-full border-2 border-[#C43670] bg-[#F3CC97] px-3 py-1 text-xs font-extrabold text-[#6B1B3D]"
             >
               <Sparkles className="h-3.5 w-3.5 text-[#C43670]" aria-hidden="true" />
-              <span>Rolling…</span>
+              <span>Shuffling…</span>
             </span>
           </div>
         ) : showDuoHints || showPoseTip ? (
           <div className="flex justify-center">
             <p
               data-pose-tip="true"
-              className="max-w-full rounded-full border-2 border-[#C43670] bg-[#FBF4EB] px-3.5 py-1 text-center text-xs leading-snug font-bold text-[#6B1B3D] line-clamp-2"
+              className="max-w-full rounded-full border border-[#C43670]/45 bg-[#FBF4EB]/92 px-3 py-0.5 text-center text-xs leading-snug font-semibold text-[#6B1B3D] line-clamp-2"
             >
               {showDuoHints ? (
                 <>
@@ -189,7 +188,8 @@ export function MemeReferenceStage({
           >
             <Sparkles className="h-5 w-5 text-[#C43670]" aria-hidden="true" />
             <p className="text-sm font-extrabold text-[#6B1B3D]">
-              Loading {deckScopeLabel} photos…
+              Loading {deckScopeLabel}{' '}
+              {deckScope === 'builtin' || deckScope === 'custom' ? 'poses' : 'photos'}…
             </p>
             <p className="text-xs font-semibold text-[#6B1B3D]">
               Fetching your saved pose deck.
@@ -243,7 +243,8 @@ export function MemeReferenceStage({
           <div className="flex max-w-xs flex-col items-center gap-2.5 rounded-[20px] border-2 border-[#C43670] bg-[#FBF4EB] p-5 text-center">
             <StationeryEmptySparkle />
             <p className="text-sm font-extrabold text-[#6B1B3D]">
-              No photos in {deckScopeLabel} yet
+              No {deckScope === 'builtin' || deckScope === 'custom' ? 'poses' : 'photos'} in{' '}
+              {deckScopeLabel} yet
             </p>
             <p className="text-xs leading-relaxed font-semibold text-[#6B1B3D]">
               {deckScope === 'album'

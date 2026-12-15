@@ -76,6 +76,9 @@ function mockCameraCanvasAndImages({ width = 1280, height = 720 } = {}) {
   vi.spyOn(HTMLCanvasElement.prototype, 'toBlob').mockImplementation((cb, type) => {
     cb(new Blob(['valid-meme-jpeg-bytes'], { type: type || 'image/jpeg' }));
   });
+  vi.spyOn(HTMLCanvasElement.prototype, 'toDataURL').mockReturnValue(
+    'data:image/jpeg;base64,capturedshotthumb'
+  );
 
   class InstantImage {
     constructor() {
@@ -237,10 +240,12 @@ describe('Photo Booth Meme Challenge', () => {
       expect(drawer.contains(document.activeElement)).toBe(true);
       expect(document.activeElement).not.toBe(doneBtn);
 
-      // "All" pack pill meets >=44px width touch target and centering
-      const allPackPill = screen.getByRole('button', { name: 'All' });
-      expect(allPackPill.className).toContain('min-w-11');
-      expect(allPackPill.className).toContain('justify-center');
+      // Built-in Collection combobox matches Setup pose picker and includes "All collections"
+      const collectionSelect = screen.getByRole('combobox', { name: 'Collection' });
+      expect(collectionSelect).toBeInTheDocument();
+      expect(collectionSelect.querySelector('option[value="all"]')).toHaveTextContent(
+        'All collections'
+      );
 
       // Escape closes Meme Deck drawer and restores focus to Pose pill trigger
       fireEvent.keyDown(window, { key: 'Escape' });
@@ -405,7 +410,7 @@ describe('Photo Booth Meme Challenge', () => {
       // Browsing an Album inside the Library tab is non-destructive until clicking "Use this set"
       fireEvent.click(screen.getByRole('tab', { name: 'Library' }));
       fireEvent.click(screen.getByRole('button', { name: /Albums \(1\)/i }));
-      fireEvent.click(screen.getByRole('button', { name: /Trip Memes/i }));
+      fireEvent.change(screen.getByLabelText('Album'), { target: { value: 'album_memes_1' } });
       await screen.findByText('funny face 1');
       expect(container.querySelector('[data-deck-scope-badge="true"]')).toHaveTextContent(
         'My Mix · 2'
@@ -551,7 +556,7 @@ describe('Photo Booth Meme Challenge', () => {
 
       await waitFor(() => {
         expect(
-          screen.getByText('Saved 2 memes to album "Friday Meme Deck".')
+          screen.getByText('Saved 2 photos to album "Friday Meme Deck".')
         ).toBeInTheDocument();
       });
       expect(createdAlbumPayload).toEqual({
@@ -648,10 +653,10 @@ describe('Photo Booth Meme Challenge', () => {
     expect(preview).toBeInTheDocument();
     expect(container.querySelector('[data-capture-specs="true"]')).toHaveTextContent('1280 × 840');
 
-    // Active Badges & Captions: On toggle uses standardized #F3CC97 (never invisible #FBD9E5 on #FBD9E5 card)
-    const labelsToggle = screen.getByRole('button', { name: 'Badges & Captions: On' });
-    expect(labelsToggle.className).toContain('bg-[#F3CC97]');
-    expect(labelsToggle.className).not.toContain('bg-[#FBD9E5]');
+    // Active Badges & Captions switch exposes role="switch", aria-checked="true", and Raspberry Rose active track
+    const labelsToggle = screen.getByRole('switch', { name: 'Badges & Captions' });
+    expect(labelsToggle).toHaveAttribute('aria-checked', 'true');
+    expect(labelsToggle.innerHTML).toContain('bg-[#C43670]');
     // Unfiltered Review hides the "Original" pill so the composite stays unobstructed
     expect(container.querySelector('[data-active-filter-pill="true"]')).toBeNull();
 
@@ -723,7 +728,7 @@ describe('Photo Booth Meme Challenge', () => {
       fireEvent.click(screen.getByRole('button', { name: 'Duo (2)' }));
       expect(container.querySelector('[data-duo-framing-guide="true"]')).not.toBeNull();
 
-      // Switch to 3-Strip inside hoisted setup popover -> timer jumps to 3s, Off disables, Different poses uses #F3CC97
+      // Switch to 3-Strip inside hoisted setup popover -> timer jumps to 3s, Off disables, Shuffle each shot uses #F3CC97
       const setupDialog = container.querySelector('#meme-session-setup-popover');
       expect(setupDialog).toHaveAttribute('aria-modal', 'true');
       expect(setupDialog.className).toContain('top-0');
@@ -731,11 +736,11 @@ describe('Photo Booth Meme Challenge', () => {
       fireEvent.click(screen.getByRole('button', { name: '3-Strip' }));
       expect(setupTrigger).toHaveAttribute(
         'aria-label',
-        expect.stringContaining('Duo · 3-Strip · Different poses')
+        expect.stringContaining('Duo · 3-Strip · Shuffle each shot')
       );
-      const rouletteBtn = screen.getByRole('button', { name: 'Different poses (Roulette)' });
-      expect(rouletteBtn.className).toContain('bg-[#F3CC97]');
-      expect(rouletteBtn.className).not.toContain('bg-[#F283AF]');
+      const shuffleEachShotBtn = screen.getByRole('button', { name: 'Shuffle each shot' });
+      expect(shuffleEachShotBtn.className).toContain('bg-[#F3CC97]');
+      expect(shuffleEachShotBtn.className).not.toContain('bg-[#F283AF]');
       fireEvent.click(screen.getByRole('button', { name: 'Done, close session options' }));
       fireEvent.click(container.querySelector('[data-timer-pill="true"]'));
       expect(screen.getByRole('button', { name: 'Off' })).toBeDisabled();
@@ -835,9 +840,14 @@ describe('Photo Booth Meme Challenge', () => {
       });
 
       expect(screen.getByAltText('Meme Challenge capture preview')).toBeInTheDocument();
-      // Multi-shot review clearly labels full-strip discard as Retake All
+      // Multi-shot review keeps Retake All in primary row, separates Retake a shot panel from Frame & Layout/Filters, and opens Zoom with Z
       expect(screen.getByRole('button', { name: 'Retake All' })).toBeInTheDocument();
+      const shotsPanel = container.querySelector('[data-review-shots-panel="true"]');
+      expect(shotsPanel).not.toBeNull();
+      // Switching to Filters tab keeps Retake a shot #2 visible and accessible
+      fireEvent.click(screen.getByRole('tab', { name: 'Filters' }));
       const retake2Btn = screen.getByRole('button', { name: new RegExp(`Retake #2.*${shot2Alt}`, 'i') });
+      expect(retake2Btn).toBeInTheDocument();
       expect(retake2Btn.querySelector('img').className).toContain('object-contain');
       fireEvent.click(retake2Btn);
       expect(container.querySelector('[data-retaking-shot-badge="true"]')).toHaveTextContent(
@@ -1464,7 +1474,7 @@ describe('Photo Booth Meme Challenge', () => {
 
     expect(screen.getByText('Choose an album above to browse its photos.')).toBeInTheDocument();
 
-    const albumSelect = screen.getByLabelText('Choose album');
+    const albumSelect = screen.getByLabelText('Album');
     fireEvent.change(albumSelect, { target: { value: 'alb_full' } });
     await waitFor(() => {
       expect(screen.getByText('Previewing 7 photos')).toBeInTheDocument();
@@ -1607,9 +1617,372 @@ describe('Photo Booth Meme Challenge', () => {
       'aria-pressed',
       'true'
     );
-    expect(screen.getByRole('button', { name: /Badges & Captions/i })).toHaveAttribute(
-      'aria-pressed',
+    expect(screen.getByRole('switch', { name: /Badges & Captions/i })).toHaveAttribute(
+      'aria-checked',
       'false'
     );
+  });
+
+  it('uses compact mobile Review preview, hides Compare when unavailable, keeps Save + Retake upfront, and organizes Album, Frame & Layout, and Filters into expandable mobile sections while preserving desktop tabs', async () => {
+    mockCameraCanvasAndImages();
+    const { container } = renderBooth({
+      initialMode: 'meme',
+      initialStage: 'capture',
+      albums: [
+        {
+          id: 'alb_rev_1',
+          title: 'Grad Night',
+          description: null,
+          customDate: null,
+          coverPhotoId: null,
+          coverThumbnailUrl: null,
+          sortPreference: 'date_taken_desc',
+          photoCount: 2,
+          createdAt: '2026-12-01T10:00:00.000Z',
+          updatedAt: '2026-12-01T10:00:00.000Z',
+        },
+      ],
+    });
+
+    const captureBtn = await screen.findByRole('button', { name: 'Capture Meme Shot' });
+    await waitFor(() => expect(captureBtn).not.toBeDisabled());
+    fireEvent.click(captureBtn);
+
+    const previewImg = await screen.findByAltText('Meme Challenge capture preview');
+    const previewFrame = container.querySelector('[data-review-preview-frame="true"]');
+
+    // 1. Compact mobile preview caps + unboxed desktop full-height sticky preview without crop
+    const previewStickyCol = container.querySelector('[data-review-preview-sticky="true"]');
+    const stageMetaRow = container.querySelector('[data-review-stage-meta="true"]');
+    const zoomTrigger = container.querySelector('[data-review-zoom-trigger="true"]');
+    expect(previewStickyCol.className).toContain('lg:sticky');
+    expect(previewFrame.className).toContain('max-h-[34dvh]');
+    expect(previewFrame.className).toContain('lg:h-[calc(100dvh-var(--app-header-height,82px)-76px)]');
+    expect(previewFrame.className).toContain('bg-transparent');
+    expect(previewFrame.className).not.toContain('bg-[#1E1E20]');
+    expect(previewFrame.contains(zoomTrigger)).toBe(false);
+    expect(stageMetaRow.contains(zoomTrigger)).toBe(true);
+    expect(previewImg.className).toContain('max-h-[31dvh]');
+    expect(previewImg.className).toContain('lg:max-h-full');
+    expect(previewImg.className).toContain('h-auto');
+    expect(previewImg.className).toContain('w-auto');
+    expect(previewImg.className).toContain('object-contain');
+    // Friendly completion heading replaces raw specs as main heading and quiets Inspector tabs
+    expect(screen.getByRole('heading', { name: 'Your Meme Photo Is Ready!' })).toBeInTheDocument();
+    expect(previewStickyCol.contains(container.querySelector('[data-capture-specs="true"]'))).toBe(true);
+    const customizeTab = screen.getByRole('tab', { name: 'Frame & Layout' });
+    expect(customizeTab.className).not.toContain('bg-[#F3CC97]');
+    expect(screen.getByRole('button', { name: 'Side-by-Side' }).className).not.toContain('bg-[#F3CC97]');
+
+    // 2. Compare bar hidden when filter is Original (comparison unavailable)
+    expect(container.querySelector('[data-review-compare-bar="true"]')).toBeNull();
+
+    // 3. Save to Library and Retake sit together in the primary row with raised vs recessed depth contrast
+    const primaryCard = container.querySelector('[data-review-primary-card="true"]');
+    const recessedInspector = container.querySelector('[data-review-recessed-panel="true"]');
+    expect(primaryCard.className).toContain('shadow-[0_4px_0_#C43670]');
+    expect(recessedInspector.className).toContain('shadow-[inset_0_2px_0_rgba(155,86,114,0.16)]');
+    const primaryRow = container.querySelector('[data-review-primary-row="true"]');
+    expect(primaryRow.contains(screen.getByRole('button', { name: 'Save to Library' }))).toBe(true);
+    expect(primaryRow.contains(screen.getByRole('button', { name: 'Retake' }))).toBe(true);
+
+    // 4. Mobile expandable disclosures start collapsed and operate as a single-open accordion
+    const albumToggle = container.querySelector('[data-mobile-review-disclosure="album"]');
+    const customizeToggle = container.querySelector('[data-mobile-review-disclosure="customize"]');
+    const filtersToggle = container.querySelector('[data-mobile-review-disclosure="filters"]');
+    expect(albumToggle).toHaveAttribute('aria-expanded', 'false');
+    expect(customizeToggle).toHaveAttribute('aria-expanded', 'false');
+    expect(filtersToggle).toHaveAttribute('aria-expanded', 'false');
+    expect(albumToggle).toHaveTextContent('Library Only');
+    expect(filtersToggle).toHaveTextContent('Original');
+
+    // Expand Album, pick Grad Night -> header pill updates and Save CTA reflects album
+    fireEvent.click(albumToggle);
+    expect(albumToggle).toHaveAttribute('aria-expanded', 'true');
+    fireEvent.change(screen.getByLabelText('Album'), { target: { value: 'alb_rev_1' } });
+    expect(albumToggle).toHaveTextContent('Grad Night');
+    expect(screen.getByRole('button', { name: /Save to Library · Grad Night/i })).toBeInTheDocument();
+
+    // Expanding Frame & Layout closes Album; expanding Filters closes Frame & Layout
+    fireEvent.click(customizeToggle);
+    expect(customizeToggle).toHaveAttribute('aria-expanded', 'true');
+    expect(albumToggle).toHaveAttribute('aria-expanded', 'false');
+
+    fireEvent.click(filtersToggle);
+    expect(filtersToggle).toHaveAttribute('aria-expanded', 'true');
+    expect(customizeToggle).toHaveAttribute('aria-expanded', 'false');
+
+    // Applying Vintage reveals Compare bar with enabled Hold to compare and updates Filters summary pill
+    fireEvent.click(screen.getByRole('button', { name: 'Vintage' }));
+    const compareBar = container.querySelector('[data-review-compare-bar="true"]');
+    expect(compareBar).not.toBeNull();
+    expect(compareBar.querySelector('[data-compare-original="true"]')).not.toBeDisabled();
+    expect(filtersToggle).toHaveTextContent(/Vintage · 100%/i);
+
+    // Desktop tablist remains preserved alongside mobile disclosures
+    expect(screen.getByRole('tablist', { name: 'Meme review inspector' })).toBeInTheDocument();
+  });
+
+  it('simplifies Meme Capture toolbar, groups Options and Help under More with consistent styling, expands filter name width, and offsets Duo P1/P2 badges below toolbar', async () => {
+    mockCameraCanvasAndImages();
+    const { container } = renderBooth({ initialMode: 'meme', initialStage: 'capture' });
+
+    const captureBtn = await screen.findByRole('button', { name: 'Capture Meme Shot' });
+    await waitFor(() => expect(captureBtn).not.toBeDisabled());
+
+    const actionTray = container.querySelector('[data-camera-action-tray="true"]');
+    expect(actionTray).not.toBeNull();
+
+    // Standalone icon-only Help is removed from the top camera tray
+    expect(actionTray.querySelector('[data-booth-help-trigger="true"]')).toBeNull();
+
+    // Timer, Mirror, Filters, Flip, and uniformly styled More trigger sit in the tray without heavy sticker shadows
+    const moreBtn = actionTray.querySelector('[data-meme-setup-trigger="true"]');
+    expect(moreBtn).not.toBeNull();
+    expect(moreBtn).toHaveTextContent('More');
+    expect(moreBtn.className).toContain('rounded-xl');
+    expect(moreBtn.className).not.toContain('shadow-[0_2px_0_#C43670]');
+    expect(moreBtn.className).not.toContain('border-2');
+
+    // Active filter name avoids cramped 54px truncation
+    const filtersTrigger = actionTray.querySelector('[data-filters-drawer-trigger="true"]');
+    const filterLabelSpan = filtersTrigger.querySelector('span');
+    expect(filterLabelSpan.className).not.toContain('max-w-[54px]');
+    expect(filterLabelSpan.className).toContain('max-w-[104px]');
+
+    // Opening More reveals Session Options including Duo toggle and labeled Booth Guide & Shortcuts
+    fireEvent.click(moreBtn);
+    expect(screen.getByRole('heading', { name: 'Session Options' })).toBeInTheDocument();
+    fireEvent.click(screen.getByRole('button', { name: 'Duo (2)' }));
+
+    // Duo P1/P2 badges offset dynamically below --camera-top-controls-inset (never hardcoded top-16)
+    const p1Badge = container.querySelector('[data-duo-badge="p1"]');
+    const p2Badge = container.querySelector('[data-duo-badge="p2"]');
+    expect(p1Badge.className).toContain('--camera-top-controls-inset');
+    expect(p2Badge.className).toContain('--camera-top-controls-inset');
+    expect(p1Badge.className).not.toContain('top-16');
+
+    // Clicking Booth Guide & Shortcuts opens Photo Booth Guide with Capture shortcuts + kbd keycaps and restores focus to More on close
+    fireEvent.click(screen.getByRole('button', { name: /Help: booth guide/i }));
+    const helpDialog = screen.getByRole('dialog', { name: 'Photo Booth Guide' });
+    expect(helpDialog).toHaveAttribute('data-booth-help-stage', 'capture');
+    expect(helpDialog).toHaveAttribute('data-booth-help-mode', 'meme');
+    const shortcutsBlock = helpDialog.querySelector('[data-capture-shortcuts="true"]');
+    expect(shortcutsBlock).not.toBeNull();
+    expect(shortcutsBlock.className).toContain('[@media(hover:hover)_and_(pointer:fine)]:block');
+    expect(shortcutsBlock).toHaveTextContent(/Shuffle pose/i);
+    expect(shortcutsBlock).toHaveTextContent(/Choose pose/i);
+    expect(shortcutsBlock.querySelectorAll('kbd').length).toBeGreaterThanOrEqual(6);
+    fireEvent.click(screen.getByRole('button', { name: 'Done, close guide' }));
+    await waitFor(() => {
+      expect(screen.queryByRole('dialog', { name: 'Photo Booth Guide' })).not.toBeInTheDocument();
+    });
+    expect(document.activeElement).toBe(moreBtn);
+  });
+
+  it('aligns Capture pose picker controls with Setup (Collection select, Previous/Next pagination, My Mix hint, tile metadata) and omits Capture shortcuts in Review Help', async () => {
+    mockCameraCanvasAndImages();
+    const { container } = renderBooth({ initialMode: 'meme', initialStage: 'capture' });
+
+    const captureBtn = await screen.findByRole('button', { name: 'Capture Meme Shot' });
+    await waitFor(() => expect(captureBtn).not.toBeDisabled());
+
+    // Open Choose Pose drawer -> shares Pose source tablist, visible My Mix heart hint, Collection select, tile badges + metadata, and Previous/Next pagination
+    fireEvent.click(container.querySelector('[data-pose-picker-trigger="true"]'));
+    expect(screen.getByRole('tablist', { name: 'Pose source' })).toBeInTheDocument();
+    const myMixHint = container.querySelector('[data-picker-tab-help="true"]');
+    expect(myMixHint).toHaveTextContent(/Tap the heart on any pose to save it to My Mix/i);
+
+    const collectionSelect = screen.getByRole('combobox', { name: 'Collection' });
+    fireEvent.change(collectionSelect, { target: { value: 'all' } });
+    const pagination = container.querySelector('[data-picker-pagination="true"]');
+    expect(pagination).not.toBeNull();
+    expect(screen.getByRole('button', { name: 'Previous page' })).toHaveTextContent('Previous');
+    expect(screen.getByRole('button', { name: 'Next page' })).toHaveTextContent('Next');
+
+    // Selected and unselected tiles share unified badges and metadata subtitles
+    expect(container.querySelector('[data-pose-selected-badge="true"]')).not.toBeNull();
+    expect(container.querySelector('[data-pose-unselected-badge="true"]')).not.toBeNull();
+    expect(container.querySelector('[data-pose-tile="true"]')).toHaveTextContent(/Photo Reactions/i);
+
+    fireEvent.click(screen.getByRole('button', { name: 'Done' }));
+
+    // Capture -> Review Help omits Capture shortcuts and renders Review shortcuts
+    fireEvent.click(captureBtn);
+    await screen.findByAltText('Meme Challenge capture preview');
+    fireEvent.click(container.querySelector('[data-booth-help-trigger="true"]'));
+    const reviewHelp = screen.getByRole('dialog', { name: 'Photo Booth Guide' });
+    expect(reviewHelp).toHaveAttribute('data-booth-help-stage', 'review');
+    expect(reviewHelp).toHaveAttribute('data-booth-help-mode', 'meme');
+    expect(reviewHelp.querySelector('[data-capture-shortcuts="true"]')).toBeNull();
+    const reviewShortcuts = reviewHelp.querySelector('[data-review-shortcuts="true"]');
+    expect(reviewShortcuts).not.toBeNull();
+    expect(reviewShortcuts).toHaveTextContent(/Zoom/i);
+    expect(reviewShortcuts).toHaveTextContent(/Save/i);
+    expect(reviewShortcuts).toHaveTextContent(/Download/i);
+  });
+
+  it('uses captured photo thumbnails in separated Retake a shot panel and supports Z/S/D/1-3 Review shortcuts', async () => {
+    vi.useFakeTimers();
+    const originalCreateObjectUrl = URL.createObjectURL;
+    const originalRevokeObjectUrl = URL.revokeObjectURL;
+    const anchorClickSpy = vi.spyOn(HTMLAnchorElement.prototype, 'click').mockImplementation(() => {});
+    let urlSeq = 0;
+    URL.createObjectURL = vi.fn(() => `blob:http://localhost/review-polish-${++urlSeq}`);
+    URL.revokeObjectURL = vi.fn();
+
+    try {
+      mockCameraCanvasAndImages();
+      let savedRequests = 0;
+      const savedDto = {
+        id: 'photo_saved_rev',
+        filename: 'photostudio-meme-solo-3strip-2026-12-15-0000.jpg',
+        mimeType: 'image/jpeg',
+        sizeBytes: 2048,
+        editedBytes: 0,
+        width: 1080,
+        height: 1786,
+        capturedAt: '2026-12-15T00:00:00.000Z',
+        caption: null,
+        tags: [],
+        isTrashed: false,
+        trashedAt: null,
+        createdAt: '2026-12-15T00:00:00.000Z',
+        updatedAt: '2026-12-15T00:00:00.000Z',
+        thumbnailUrl: 'https://cdn.example.com/rev-thumb.webp',
+        viewUrl: 'https://cdn.example.com/rev.jpg',
+      };
+      axios.defaults.adapter = vi.fn(async (config) => {
+        const uri = axios.getUri(config);
+        const method = config.method?.toUpperCase() || 'GET';
+        const parsed = new URL(uri, 'http://localhost');
+        if (parsed.pathname === '/api/photos/presign-batch' && method === 'POST') {
+          const body = JSON.parse(config.data);
+          return adapterResponse(
+            config,
+            {
+              items: [
+                {
+                  photoId: savedDto.id,
+                  filename: body.files[0].filename,
+                  mimeType: 'image/jpeg',
+                  sizeBytes: body.files[0].sizeBytes,
+                  objectKey: `originals/user_maya/${savedDto.id}.jpg`,
+                  uploadUrl: 'https://upload.example.com/rev',
+                  method: 'POST',
+                  headers: {},
+                  fields: { api_key: '123', timestamp: '1', public_id: 'rev1', signature: 'sig' },
+                  expiresAt: '2026-12-15T01:00:00.000Z',
+                },
+              ],
+            },
+            201
+          );
+        }
+        if (uri === 'https://upload.example.com/rev' && method === 'POST') {
+          return adapterResponse(config, null, 200);
+        }
+        if (parsed.pathname === `/api/photos/${savedDto.id}/complete` && method === 'POST') {
+          savedRequests += 1;
+          return adapterResponse(config, {
+            photo: savedDto,
+            user: {
+              id: 'user_maya',
+              email: 'maya@example.com',
+              username: 'maya',
+              storageUsedBytes: 2048,
+              storageQuotaBytes: DEFAULT_QUOTA_BYTES,
+              createdAt: '2026-11-17T04:00:00.000Z',
+            },
+          });
+        }
+        if (parsed.pathname === '/api/photos') {
+          return adapterResponse(config, { photos: [] });
+        }
+        return adapterResponse(config, {}, 404);
+      });
+
+      const { container } = renderBooth({ initialMode: 'meme', initialStage: 'capture' });
+      await act(async () => {
+        await vi.advanceTimersByTimeAsync(0);
+      });
+      const captureBtn = screen.getByRole('button', { name: 'Capture Meme Shot' });
+      expect(captureBtn).not.toBeDisabled();
+
+      // Switch to 3-Strip via More -> Session Options
+      fireEvent.click(container.querySelector('[data-meme-setup-trigger="true"]'));
+      fireEvent.click(screen.getByRole('button', { name: '3-Strip' }));
+      fireEvent.click(screen.getByRole('button', { name: 'Done, close session options' }));
+
+      // Run 3-Shot strip capture (advance countdown + intermission cleanly under fake timers)
+      fireEvent.click(screen.getByRole('button', { name: 'Start 3-Shot Strip' }));
+      await act(async () => {
+        await vi.advanceTimersByTimeAsync(3000);
+      });
+      await act(async () => {
+        await vi.advanceTimersByTimeAsync(MEME_INTERMISSION_MS + 3000);
+      });
+      await act(async () => {
+        await vi.advanceTimersByTimeAsync(MEME_INTERMISSION_MS + 3000);
+      });
+      await act(async () => {
+        await vi.advanceTimersByTimeAsync(0);
+      });
+
+      expect(screen.getByAltText('Meme Challenge capture preview')).toBeInTheDocument();
+      expect(screen.getByRole('heading', { name: 'Your Meme Strip Is Ready!' })).toBeInTheDocument();
+
+      // Captured shot thumbnails appear in Retake a shot (never replaced by meme actor thumbnails)
+      const retake1Btn = container.querySelector('[data-retake-shot-btn="1"]');
+      expect(retake1Btn).toHaveAttribute('data-shot-thumb-kind', 'captured');
+      expect(retake1Btn.querySelector('img')).toHaveAttribute(
+        'src',
+        'data:image/jpeg;base64,capturedshotthumb'
+      );
+
+      // Mobile Retake a shot disclosure expands & collapses cleanly
+      const shotsToggle = container.querySelector('[data-mobile-review-disclosure="shots"]');
+      expect(shotsToggle).toHaveAttribute('aria-expanded', 'false');
+      fireEvent.click(shotsToggle);
+      expect(shotsToggle).toHaveAttribute('aria-expanded', 'true');
+
+      // Z opens Zoom; Escape closes Zoom
+      fireEvent.keyDown(window, { key: 'z' });
+      expect(screen.getByRole('dialog', { name: 'Full-Size Preview' })).toBeInTheDocument();
+      fireEvent.keyDown(window, { key: 'Escape' });
+      expect(screen.queryByRole('dialog', { name: 'Full-Size Preview' })).not.toBeInTheDocument();
+
+      // Typing z inside New Album Title input does NOT trigger Zoom shortcut
+      fireEvent.click(screen.getByRole('button', { name: 'New Album' }));
+      const titleInput = screen.getByLabelText('Album Title');
+      fireEvent.keyDown(titleInput, { key: 'z' });
+      expect(screen.queryByRole('dialog', { name: 'Full-Size Preview' })).not.toBeInTheDocument();
+      fireEvent.click(screen.getByRole('button', { name: 'Close new album form' }));
+
+      // D downloads; notice sits inside right sidebar (adjacent to actions)
+      fireEvent.keyDown(window, { key: 'd' });
+      expect(anchorClickSpy).toHaveBeenCalledTimes(1);
+      const sidebar = container.querySelector('[data-review-sidebar="true"]');
+      expect(sidebar.contains(container.querySelector('[data-booth-notice="true"]'))).toBe(true);
+
+      // S saves to Library and updates completion heading
+      fireEvent.keyDown(window, { key: 's' });
+      await act(async () => {
+        await vi.advanceTimersByTimeAsync(0);
+      });
+      expect(savedRequests).toBe(1);
+      expect(screen.getByRole('heading', { name: 'Saved to Your Library!' })).toBeInTheDocument();
+
+      // Numeric key "2" enters single-shot retake for Shot #2
+      fireEvent.keyDown(window, { key: '2' });
+      expect(container.querySelector('[data-retaking-shot-badge="true"]')).toHaveTextContent(
+        'Retaking Shot #2'
+      );
+    } finally {
+      vi.useRealTimers();
+      anchorClickSpy.mockRestore();
+      URL.createObjectURL = originalCreateObjectUrl;
+      URL.revokeObjectURL = originalRevokeObjectUrl;
+    }
   });
 });

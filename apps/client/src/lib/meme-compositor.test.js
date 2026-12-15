@@ -200,6 +200,52 @@ describe('meme-compositor', () => {
       playersMode: 'duo',
       outputCanvas: canvas,
     });
-    expect(seenFonts.some((font) => font.includes('13px'))).toBe(true);
+    expect(seenFonts.some((font) => font.includes('18px'))).toBe(true);
+  });
+
+  it('draws readable MEME/US column headers above Row 1 on multi-shot vertical strips with larger caption typography', async () => {
+    const stripGeo = computeMemeLayoutGeometry({ shotCount: 3, layout: 'vertical_strip' });
+    expect(stripGeo.columnHeaderRects).toBeDefined();
+    expect(stripGeo.columnHeaderRects.meme.y + stripGeo.columnHeaderRects.meme.h).toBeLessThan(
+      stripGeo.slots[0].memeRect.y
+    );
+    expect(stripGeo.slots[0].memeRect.h).toBeGreaterThanOrEqual(430);
+
+    const { canvas, ctx } = createMockCanvas();
+    const drawnTexts = [];
+    const seenFonts = [];
+    Object.defineProperty(ctx, 'font', {
+      configurable: true,
+      get() {
+        return seenFonts[seenFonts.length - 1] ?? '';
+      },
+      set(val) {
+        seenFonts.push(val);
+      },
+    });
+    ctx.fillText = vi.fn((text, x, y) => {
+      drawnTexts.push({ text: String(text), x, y });
+    });
+
+    const memeImage = { naturalWidth: 640, naturalHeight: 640 };
+    const rawCanvas = { width: 640, height: 480 };
+    await composeMemeChallengeToBlob({
+      shots: [
+        { meme: { title: 'Pose A' }, memeImage, rawCanvas },
+        { meme: { title: 'Pose B' }, memeImage, rawCanvas },
+        { meme: { title: 'Pose C' }, memeImage, rawCanvas },
+      ],
+      layout: 'vertical_strip',
+      frameTheme: 'blush_stationery',
+      playersMode: 'duo',
+      outputCanvas: canvas,
+    });
+
+    expect(drawnTexts.some((t) => t.text === 'MEME' && t.y < stripGeo.slots[0].memeRect.y)).toBe(true);
+    expect(drawnTexts.some((t) => t.text === 'US' && t.y < stripGeo.slots[0].photoRect.y)).toBe(true);
+    expect(drawnTexts.some((t) => t.text === '#1')).toBe(true);
+    expect(seenFonts.some((font) => font.includes('22px'))).toBe(true);
+    expect(seenFonts.some((font) => font.includes('28px'))).toBe(true);
+    expect(seenFonts.some((font) => font.includes('13px'))).toBe(false);
   });
 });

@@ -121,15 +121,15 @@ export function computeMemeLayoutGeometry({ shotCount = 1, layout = 'side_by_sid
       layout: 'vertical_strip',
       width: 1080,
       height: 1920,
-      headerHeight: 148,
-      footerHeight: 108,
+      headerHeight: 124,
+      footerHeight: 92,
       slotRadius: 20,
       slots: [
         {
           index: 0,
-          memeRect: { x: 72, y: 172, w: 936, h: 774 },
-          photoRect: { x: 72, y: 1008, w: 936, h: 774 },
-          captionRect: { x: 72, y: 954, w: 936, h: 46 },
+          memeRect: { x: 72, y: 150, w: 936, h: 794 },
+          photoRect: { x: 72, y: 1010, w: 936, h: 794 },
+          captionRect: { x: 72, y: 954, w: 936, h: 48 },
         },
       ],
     };
@@ -207,17 +207,24 @@ export function computeMemeLayoutGeometry({ shotCount = 1, layout = 'side_by_sid
 
   // Default: Multi-shot classic vertical photo booth strip (3 or 4 paired rows)
   const width = 1080;
-  const headerHeight = 144;
-  const footerHeight = 114;
-  const padX = 56;
-  const gapX = 32;
+  const headerHeight = 112;
+  const footerHeight = 84;
+  const padX = 48;
+  const gapX = 24;
   const slotW = (width - padX * 2 - gapX) / 2;
-  const slotH = 420;
-  const captionH = 44;
-  const rowGap = 28;
+  const slotH = 436;
+  const colHeaderY = headerHeight + 18;
+  const colHeaderH = 44;
+  const captionH = 48;
+  const rowGap = 22;
   const rowStep = slotH + captionH + rowGap;
-  const startY = headerHeight + 24;
-  const height = startY + count * rowStep - rowGap + 24 + footerHeight;
+  const startY = colHeaderY + colHeaderH + 14;
+  const height = startY + count * rowStep - rowGap + 18 + footerHeight;
+
+  const columnHeaderRects = {
+    meme: { x: padX, y: colHeaderY, w: slotW, h: colHeaderH },
+    photo: { x: padX + slotW + gapX, y: colHeaderY, w: slotW, h: colHeaderH },
+  };
 
   const slots = Array.from({ length: count }, (_, index) => {
     const y = startY + index * rowStep;
@@ -225,11 +232,19 @@ export function computeMemeLayoutGeometry({ shotCount = 1, layout = 'side_by_sid
       index,
       memeRect: { x: padX, y, w: slotW, h: slotH },
       photoRect: { x: padX + slotW + gapX, y, w: slotW, h: slotH },
-      captionRect: { x: padX, y: y + slotH + 6, w: width - padX * 2, h: captionH - 6 },
+      captionRect: { x: padX, y: y + slotH + 8, w: width - padX * 2, h: captionH - 8 },
     };
   });
 
-  return { layout: 'vertical_strip', width, height, headerHeight, footerHeight, slots };
+  return {
+    layout: 'vertical_strip',
+    width,
+    height,
+    headerHeight,
+    footerHeight,
+    columnHeaderRects,
+    slots,
+  };
 }
 
 /** Computes aspect-fit (contain) draw rectangle inside a destination box so meme text is never clipped. */
@@ -339,14 +354,17 @@ function fillRoundedBox(ctx, x, y, w, h, radius, fillStyle, strokeStyle = null, 
   }
 }
 
-function drawBadgePill(ctx, { x, y, text, bg, ink, border, compact = false }) {
+function drawBadgePill(
+  ctx,
+  { x, y, text, bg, ink, border, compact = false, centeredInW = null, minWidth = null }
+) {
   if (typeof ctx.fillText !== 'function') {
     return;
   }
-  const fontSize = compact ? 13 : 18;
-  const pillH = compact ? 24 : 32;
-  const minW = compact ? 58 : 76;
-  const padX = compact ? 18 : 26;
+  const fontSize = compact ? 18 : 22;
+  const pillH = compact ? 32 : 38;
+  const minW = minWidth ?? (compact ? 68 : 86);
+  const padX = compact ? 22 : 28;
   const radius = Math.round(pillH / 2);
   ctx.save?.();
   try {
@@ -354,13 +372,15 @@ function drawBadgePill(ctx, { x, y, text, bg, ink, border, compact = false }) {
     const measured =
       typeof ctx.measureText === 'function'
         ? ctx.measureText(text).width
-        : text.length * (compact ? 8 : 11);
+        : text.length * (compact ? 11 : 13);
     const pillW = Math.max(minW, Math.round(measured + padX));
-    fillRoundedBox(ctx, x, y, pillW, pillH, radius, bg, border, compact ? 2 : 3);
+    const drawX =
+      typeof centeredInW === 'number' ? Math.round(x + (centeredInW - pillW) / 2) : x;
+    fillRoundedBox(ctx, drawX, y, pillW, pillH, radius, bg, border, compact ? 2.5 : 3);
     ctx.fillStyle = ink;
     ctx.textAlign = 'center';
     ctx.textBaseline = 'middle';
-    ctx.fillText(text, x + pillW / 2, y + pillH / 2 + 0.5);
+    ctx.fillText(text, drawX + pillW / 2, y + pillH / 2 + 0.5);
   } finally {
     ctx.restore?.();
   }
@@ -665,10 +685,10 @@ export async function composeMemeChallengeToBlob({
     } else if (frameTheme === 'blush_stationery') {
       const headerCy = geometry.headerHeight / 2;
       const footerCy = footerY + geometry.footerHeight / 2;
-      drawFourPointSparkle(ctx, 48, headerCy, 14, theme.badgeMemeBg, theme.border);
-      drawFourPointSparkle(ctx, geometry.width - 48, headerCy, 14, theme.badgeMemeBg, theme.border);
-      drawFourPointSparkle(ctx, 48, footerCy, 11, theme.badgeMemeBg, theme.border);
-      drawFourPointSparkle(ctx, geometry.width - 48, footerCy, 11, theme.badgeMemeBg, theme.border);
+      drawFourPointSparkle(ctx, 48, headerCy, 12, theme.badgeMemeBg, theme.border);
+      drawFourPointSparkle(ctx, geometry.width - 48, headerCy, 12, theme.badgeMemeBg, theme.border);
+      drawFourPointSparkle(ctx, 48, footerCy, 10, theme.badgeMemeBg, theme.border);
+      drawFourPointSparkle(ctx, geometry.width - 48, footerCy, 10, theme.badgeMemeBg, theme.border);
     }
 
     // Header title
@@ -676,11 +696,36 @@ export async function composeMemeChallengeToBlob({
       playersMode === 'duo'
         ? 'PhotoStudio · Duo Meme Challenge'
         : 'PhotoStudio · Meme Challenge';
-    drawClampedText(ctx, headerTitle, geometry.width / 2, geometry.headerHeight / 2 - 2, geometry.width - 140, {
+    drawClampedText(ctx, headerTitle, geometry.width / 2, geometry.headerHeight / 2, geometry.width - 140, {
       align: 'center',
-      font: `900 ${geometry.width >= 1400 ? 34 : 30}px ${CANVAS_FONT_FAMILY}`,
+      font: `900 ${geometry.width >= 1400 ? 40 : 36}px ${CANVAS_FONT_FAMILY}`,
       color: theme.ink,
     });
+
+    if (showCaptions && geometry.columnHeaderRects) {
+      const { meme: memeColRect, photo: photoColRect } = geometry.columnHeaderRects;
+      const pillY = Math.round(memeColRect.y + (memeColRect.h - 38) / 2);
+      drawBadgePill(ctx, {
+        x: memeColRect.x,
+        y: pillY,
+        centeredInW: memeColRect.w,
+        minWidth: 112,
+        text: 'MEME',
+        bg: theme.badgeMemeBg,
+        ink: theme.badgeMemeInk,
+        border: theme.border,
+      });
+      drawBadgePill(ctx, {
+        x: photoColRect.x,
+        y: pillY,
+        centeredInW: photoColRect.w,
+        minWidth: 112,
+        text: photoBadgeLabel,
+        bg: theme.badgePhotoBg,
+        ink: theme.badgePhotoInk,
+        border: theme.border,
+      });
+    }
 
     let filterAppliedVia = 'none';
     const slotRadius = geometry.slotRadius ?? 20;
@@ -721,27 +766,40 @@ export async function composeMemeChallengeToBlob({
       }
 
       if (showCaptions) {
-        const prefix = shots.length > 1 ? `#${slot.index + 1} ` : '';
-        const isCompactSlot = slot.memeRect.w < 430 || slot.memeRect.h < 430;
-        const badgeInset = isCompactSlot ? 8 : 12;
-        drawBadgePill(ctx, {
-          x: slot.memeRect.x + badgeInset,
-          y: slot.memeRect.y + badgeInset,
-          text: `${prefix}MEME`,
-          bg: theme.badgeMemeBg,
-          ink: theme.badgeMemeInk,
-          border: theme.border,
-          compact: isCompactSlot,
-        });
-        drawBadgePill(ctx, {
-          x: slot.photoRect.x + badgeInset,
-          y: slot.photoRect.y + badgeInset,
-          text: `${prefix}${photoBadgeLabel}`,
-          bg: theme.badgePhotoBg,
-          ink: theme.badgePhotoInk,
-          border: theme.border,
-          compact: isCompactSlot,
-        });
+        if (geometry.columnHeaderRects) {
+          drawBadgePill(ctx, {
+            x: slot.memeRect.x + 12,
+            y: slot.memeRect.y + 12,
+            minWidth: 56,
+            text: `#${slot.index + 1}`,
+            bg: theme.badgeMemeBg,
+            ink: theme.badgeMemeInk,
+            border: theme.border,
+          });
+        } else {
+          const prefix = shots.length > 1 ? `#${slot.index + 1} ` : '';
+          const isCompactSlot = slot.memeRect.w < 360 || slot.memeRect.h < 360;
+          const badgeInset = isCompactSlot ? 10 : 12;
+          const pillH = isCompactSlot ? 32 : 38;
+          drawBadgePill(ctx, {
+            x: slot.memeRect.x + badgeInset,
+            y: slot.memeRect.y + badgeInset,
+            text: `${prefix}MEME`,
+            bg: theme.badgeMemeBg,
+            ink: theme.badgeMemeInk,
+            border: theme.border,
+            compact: isCompactSlot,
+          });
+          drawBadgePill(ctx, {
+            x: slot.photoRect.x + badgeInset,
+            y: slot.photoRect.y + slot.photoRect.h - pillH - badgeInset,
+            text: `${prefix}${photoBadgeLabel}`,
+            bg: theme.badgePhotoBg,
+            ink: theme.badgePhotoInk,
+            border: theme.border,
+            compact: isCompactSlot,
+          });
+        }
 
         const captionTitle = shot.meme?.title || `Pose #${slot.index + 1}`;
         const captionText = shots.length > 1 ? `#${slot.index + 1} · ${captionTitle}` : captionTitle;
@@ -753,7 +811,7 @@ export async function composeMemeChallengeToBlob({
           slot.captionRect.w - 16,
           {
             align: 'center',
-            font: `800 ${geometry.layout === 'side_by_side' && shots.length >= 4 ? 22 : 25}px ${CANVAS_FONT_FAMILY}`,
+            font: `800 ${geometry.layout === 'side_by_side' && shots.length >= 4 ? 24 : 28}px ${CANVAS_FONT_FAMILY}`,
             color: theme.ink,
           }
         );
@@ -772,7 +830,7 @@ export async function composeMemeChallengeToBlob({
       geometry.width - 120,
       {
         align: 'center',
-        font: `800 22px ${CANVAS_FONT_FAMILY}`,
+        font: `800 24px ${CANVAS_FONT_FAMILY}`,
         color: theme.mutedInk,
       }
     );

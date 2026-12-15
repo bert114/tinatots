@@ -5,18 +5,13 @@ import {
   ArrowRight,
   CheckCircle2,
   ChevronDown,
-  ChevronLeft,
-  ChevronRight,
   FolderHeart,
   FolderPlus,
-  Heart,
   ImageOff,
   Images,
-  Plus,
   Search,
   Shuffle,
   Sparkles,
-  Trash2,
   Upload,
   X,
 } from 'lucide-react';
@@ -31,75 +26,23 @@ import {
   MEME_UPLOAD_ALLOWED_MIMES,
   pickRandomMeme,
 } from '../../lib/meme-presets';
+import {
+  getPoseItemMetaLabel,
+  PICKER_FOCUS_RING as FOCUS_RING,
+  PICKER_INSET_FOCUS_RING as INSET_FOCUS_RING,
+  PICKER_PRESS_FX as PRESS_FX,
+  POSE_SOURCE_TABS as SOURCE_TABS,
+} from '../../lib/pose-picker-config';
+import {
+  PosePickerCollectionSelect,
+  PosePickerPagination,
+  PosePickerTabHelp,
+  PosePickerTile,
+  StationeryEmptyAccent,
+} from './PosePickerPrimitives';
 
 const ITEMS_PER_PAGE = 6;
 const MAX_ALBUM_SAVE_FILES = 25;
-
-const FOCUS_RING =
-  'focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#C43670]';
-
-const INSET_FOCUS_RING =
-  'focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-[#C43670]';
-
-const PRESS_FX = `transition-[transform,box-shadow,background-color,color,border-color] duration-150 ease-[cubic-bezier(0.16,1,0.3,1)] active:translate-y-[2px] active:shadow-none motion-reduce:transition-none motion-reduce:active:translate-y-0 ${FOCUS_RING} disabled:cursor-not-allowed disabled:opacity-55 disabled:active:translate-y-0`;
-
-/** Canonical tab order shared with MemePickerPanel: Built-in | Library | Uploads | My Mix. */
-const SOURCE_TABS = [
-  { id: 'builtin', label: 'Built-in', Icon: Sparkles },
-  { id: 'library', label: 'Library', Icon: Images },
-  { id: 'uploads', label: 'Uploads', Icon: Upload },
-  { id: 'custom', label: 'My Mix', Icon: Heart },
-];
-
-const SOURCE_HELP_COPY = {
-  builtin:
-    'Ready-made solo & duo poses to copy beside your camera. Tap the heart on any photo to save it to My Mix.',
-  library:
-    'Photos and albums already saved in your PhotoStudio vault. Tap the heart to pin favorites to My Mix.',
-  uploads:
-    'Photos saved locally in this browser (no cloud quota used until you choose Save set as album).',
-  custom:
-    'Your hearted favorites from any tab — tap the heart on any photo to add or remove it here.',
-};
-
-function StationeryEmptyAccent() {
-  return (
-    <svg
-      width="48"
-      height="38"
-      viewBox="0 0 48 38"
-      fill="none"
-      aria-hidden="true"
-      className="mx-auto mb-1"
-    >
-      <rect
-        x="4"
-        y="7"
-        width="38"
-        height="26"
-        rx="9"
-        fill="#FBF4EB"
-        stroke="#C43670"
-        strokeWidth="2"
-      />
-      <circle cx="17" cy="19" r="4" fill="#F3CC97" stroke="#C43670" strokeWidth="1.8" />
-      <path
-        d="M11 29L19 21L26 26L31 22L37 29"
-        stroke="#6B1B3D"
-        strokeWidth="2"
-        strokeLinecap="round"
-        strokeLinejoin="round"
-      />
-      <path
-        d="M41 3L42.3 7L46 8.3L42.3 9.6L41 13.5L39.7 9.6L36 8.3L39.7 7L41 3Z"
-        fill="#F3CC97"
-        stroke="#C43670"
-        strokeWidth="1.4"
-        strokeLinejoin="round"
-      />
-    </svg>
-  );
-}
 
 export function BoothSetupPicPicker({
   headingId,
@@ -400,13 +343,7 @@ export function BoothSetupPicPicker({
   }
 
   function getItemMetaLabel(item) {
-    if (item?.source === 'upload') {
-      return 'Device upload';
-    }
-    if (item?.source === 'library') {
-      return librarySubView === 'albums' ? 'Album photo' : 'Library photo';
-    }
-    return packLabelById.get(item?.packId) || 'Built-in';
+    return getPoseItemMetaLabel(item, packLabelById, librarySubView);
   }
 
   function handleItemTap(meme) {
@@ -621,15 +558,18 @@ export function BoothSetupPicPicker({
   const sourceIds = SOURCE_TABS.map((t) => t.id);
   const panelId = `${tabsBaseId}-panel`;
 
+  const isPhotoTab = picSource === 'library' || picSource === 'uploads';
+  const searchNoun = isPhotoTab ? 'photos' : 'poses';
+
   const statusLine = isReadyToContinue
     ? isMultiShot
       ? 'Change the order below or choose your timer.'
       : 'Choose your timer when you’re ready.'
     : filledCount === 0
       ? isMultiShot
-        ? `Tap ${shotCount} photos below in the order you want.`
-        : 'Tap a photo below to select it for your shot.'
-      : `Pick ${remainingCount} more ${remainingCount === 1 ? 'photo' : 'photos'} below.`;
+        ? `Tap ${shotCount} poses below in the order you want.`
+        : 'Tap a pose below to select it for your shot.'
+      : `Pick ${remainingCount} more ${remainingCount === 1 ? 'pose' : 'poses'} below.`;
 
   return (
     <div data-setup-pic-picker="true" data-pic-source={picSource} className="space-y-4">
@@ -646,7 +586,7 @@ export function BoothSetupPicPicker({
             tabIndex={-1}
             className="text-xl font-extrabold tracking-tight text-[#C43670] focus:outline-none sm:text-2xl"
           >
-            {isMultiShot ? `Pick ${shotCount} photos in order` : 'Pick a photo to copy'}
+            {isMultiShot ? `Pick ${shotCount} poses in order` : 'Pick a pose to copy'}
           </h2>
           <div className={filledCount ? "flex flex-wrap items-center gap-x-2 gap-y-1 text-sm font-semibold text-[#6B1B3D]" : "sr-only"}>
             <span data-setup-selection-count="true" className="font-extrabold tabular-nums">
@@ -706,7 +646,7 @@ export function BoothSetupPicPicker({
           {replacingSlotIndex !== null ? (
             <div className="flex flex-wrap items-center gap-2">
               <span className="text-xs font-extrabold text-[#6B1B3D]">
-                Replacing #{replacingSlotIndex + 1} — tap a photo below
+                Replacing #{replacingSlotIndex + 1} — tap a pose below
               </span>
               <button
                 type="button"
@@ -832,7 +772,7 @@ export function BoothSetupPicPicker({
                       #{idx + 1}
                     </span>
                     <span className="text-xs font-semibold text-[#6B1B3D]">
-                      Empty slot — tap a photo below
+                      Empty slot — tap a pose below
                     </span>
                   </div>
                 )}
@@ -856,7 +796,7 @@ export function BoothSetupPicPicker({
       {/* Full-Width 4-Tab Pill Source Switcher — Canonical Order & Complete Roving ARIA Tablist */}
       <div
         role="tablist"
-        aria-label="Picture source"
+        aria-label="Pose source"
         onKeyDown={(event) =>
           handleTablistKeyDown(event, sourceIds, picSource, (nextId) => onChangeSource?.(nextId))
         }
@@ -905,36 +845,20 @@ export function BoothSetupPicPicker({
         aria-labelledby={`${tabsBaseId}-tab-${picSource}`}
         className="space-y-3"
       >
-        <p data-setup-tab-help="true" className={picSource === "builtin" ? "sr-only" : "text-xs font-semibold text-[#6B1B3D]"}>
-          {SOURCE_HELP_COPY[picSource] || SOURCE_HELP_COPY.builtin}
-        </p>
+        <PosePickerTabHelp sourceId={picSource} dataAttr="setup" />
 
         {/* Compact Filter + Search Bar for Built-in Poses */}
         {picSource === 'builtin' && (packs.length > 0 || browsedItems.length > ITEMS_PER_PAGE) ? (
           <div className="flex flex-wrap items-center gap-2.5">
-            {packs.length > 0 ? (
-              <div className="flex items-center gap-2 text-xs font-extrabold text-[#6B1B3D]">
-                <label htmlFor={`${tabsBaseId}-collection`} className="shrink-0">
-                  Collection
-                </label>
-                <select
-                  id={`${tabsBaseId}-collection`}
-                  value={selectedPackId}
-                  onChange={(event) => onSelectedPackIdChange?.(event.target.value)}
-                  className={`min-h-11 min-w-0 rounded-[14px] border-2 border-[#C43670] bg-[#FBF4EB] px-3 py-1.5 text-base font-bold text-[#6B1B3D] shadow-[0_2px_0_#C43670] sm:text-xs ${FOCUS_RING}`}
-                >
-                  {packs.map((pack) => (
-                    <option key={pack.id} value={pack.id}>
-                      {pack.label}
-                    </option>
-                  ))}
-                  <option value="all">All collections</option>
-                </select>
-              </div>
-            ) : null}
+            <PosePickerCollectionSelect
+              id={`${tabsBaseId}-collection`}
+              packs={packs}
+              selectedPackId={selectedPackId}
+              onChange={(nextPackId) => onSelectedPackIdChange?.(nextPackId)}
+            />
 
             {browsedItems.length > ITEMS_PER_PAGE ? (
-              <div className="relative min-w-[180px] flex-1">
+              <div className="relative w-full min-w-0 sm:min-w-[180px] sm:flex-1">
                 <label htmlFor={searchInputId} className="sr-only">
                   Search poses in this tab
                 </label>
@@ -1302,7 +1226,7 @@ export function BoothSetupPicPicker({
         {picSource !== 'builtin' && browsedItems.length > ITEMS_PER_PAGE ? (
           <div className="relative">
             <label htmlFor={searchInputId} className="sr-only">
-              Search poses in this tab
+              Search {searchNoun} in this tab
             </label>
             <Search
               className="pointer-events-none absolute top-1/2 left-3 h-4 w-4 -translate-y-1/2 text-[#C43670]"
@@ -1312,14 +1236,14 @@ export function BoothSetupPicPicker({
               id={searchInputId}
               type="search"
               value={searchQuery}
-              placeholder={`Search ${browsedItems.length} poses…`}
+              placeholder={`Search ${browsedItems.length} ${searchNoun}…`}
               onChange={(event) => setSearchQuery(event.target.value)}
               className={`min-h-11 w-full rounded-full border-2 border-[#9B5672] bg-[#FBF4EB] py-1.5 pr-4 pl-9 text-base font-semibold text-[#6B1B3D] placeholder:text-[#9B5672] focus:border-[#C43670] sm:text-xs ${FOCUS_RING}`}
             />
           </div>
         ) : null}
 
-        {/* Paginated 6-Up Square Photo Preview Grid */}
+        {/* Paginated 6-Up Square Pose Preview Grid */}
         {isLibraryLoading ? (
           <p role="status" className="py-10 text-center text-sm font-bold text-[#6B1B3D]">
             Loading your photos…
@@ -1354,14 +1278,14 @@ export function BoothSetupPicPicker({
                       : 'This album is empty'
                     : 'No photos in your Library yet'
                   : picSource === 'uploads'
-                    ? 'No device photos added yet'
+                    ? 'No uploaded photos yet'
                     : picSource === 'custom'
                       ? 'My Mix is empty'
-                      : 'No poses in this pack'}
+                      : 'No poses in this collection'}
               </p>
               <p className="mx-auto max-w-sm text-xs font-semibold text-[#6B1B3D]">
                 {picSource === 'custom'
-                  ? 'Tap the heart on any photo across Built-in, Library, or Uploads to collect favorites here.'
+                  ? 'Tap the heart on any pose or photo across Built-in, Library, or Uploads to save favorites here.'
                   : picSource === 'uploads'
                     ? 'Tap Upload photos above, or switch to Built-in poses.'
                     : 'Try Built-in poses or upload photos from your device.'}
@@ -1381,7 +1305,8 @@ export function BoothSetupPicPicker({
         ) : filteredItems.length === 0 ? (
           <div className="space-y-2 rounded-[16px] bg-[#FBD9E5]/80 px-4 py-6 text-center">
             <p className="text-sm font-extrabold text-[#6B1B3D]">
-              No poses match &ldquo;{searchQuery.trim()}&rdquo;
+              No {picSource === 'custom' ? 'favorites' : searchNoun} match &ldquo;
+              {searchQuery.trim()}&rdquo;
             </p>
             <button
               type="button"
@@ -1401,170 +1326,50 @@ export function BoothSetupPicPicker({
                 const slotNumber = getSelectedNumber(item.id);
                 const isPicked = slotNumber !== null;
                 const isInMix = chosenSet.has(item.id);
-                const hasHeart = typeof onToggleChosenMeme === 'function';
                 const canRemoveUpload =
                   picSource === 'uploads' &&
                   item.source === 'upload' &&
                   typeof onRemoveCustomMeme === 'function';
-                const imgSrc = item.thumbnailUrl || item.imageUrl || '';
-                const isBroken = Boolean(imgSrc && brokenImages.has(imgSrc));
+                const tileAriaLabel =
+                  replacingSlotIndex !== null
+                    ? `Use ${item.title} for shot #${replacingSlotIndex + 1}`
+                    : isPicked
+                      ? isMultiShot
+                        ? `${item.title}, shot #${slotNumber}. Tap to unselect`
+                        : `${item.title}, selected. Tap to unselect`
+                      : item.title;
 
                 return (
-                  <div
+                  <PosePickerTile
                     key={item.id}
-                    className={`group relative flex flex-col rounded-[14px] border-2 text-left text-[#6B1B3D] transition-colors ${
-                      isPicked
-                        ? 'border-[#C43670] bg-[#F3CC97] shadow-[0_2px_0_#C43670]'
-                        : 'border-[#9B5672] bg-[#FBF4EB] hover:border-[#C43670] hover:bg-[#FBD9E5]/60'
-                    }`}
-                  >
-                    <button
-                      type="button"
-                      data-setup-pic-tile={item.id}
-                      data-shot-number={slotNumber ?? undefined}
-                      aria-pressed={isPicked}
-                      aria-label={
-                        replacingSlotIndex !== null
-                          ? `Use ${item.title} for shot #${replacingSlotIndex + 1}`
-                          : isPicked
-                            ? isMultiShot
-                              ? `${item.title}, shot #${slotNumber}. Tap to unselect`
-                              : `${item.title}, selected. Tap to unselect`
-                            : item.title
-                      }
-                      onClick={() => handleItemTap(item)}
-                      className={`flex min-h-11 w-full flex-col rounded-[12px] text-left ${INSET_FOCUS_RING}`}
-                    >
-                      <span className="relative flex aspect-square w-full items-center justify-center overflow-hidden rounded-t-[12px] bg-[#1E1E20]">
-                        {imgSrc && !isBroken ? (
-                          <img
-                            src={imgSrc}
-                            alt=""
-                            aria-hidden="true"
-                            loading="lazy"
-                            crossOrigin={item.requiresCors ? 'anonymous' : undefined}
-                            onError={() => markImageBroken(imgSrc)}
-                            className="h-full w-full object-contain"
-                          />
-                        ) : (
-                          <span className="flex flex-col items-center gap-1 px-2 text-center text-xs font-bold text-[#FBF4EB]">
-                            <ImageOff className="h-5 w-5 text-[#F3CC97]" aria-hidden="true" />
-                            <span>Preview unavailable</span>
-                          </span>
-                        )}
-                        {isPicked ? (
-                          <span
-                            data-shot-badge={slotNumber}
-                            aria-hidden="true"
-                            className="absolute top-2 left-2 inline-flex h-7 min-w-7 items-center justify-center rounded-full border-2 border-[#FBF4EB] bg-[#C43670] px-1.5 text-xs leading-none font-extrabold tabular-nums text-[#FBF4EB]"
-                          >
-                            {slotNumber}
-                          </span>
-                        ) : (
-                          <span
-                            aria-hidden="true"
-                            className="absolute top-2 left-2 inline-flex h-6 w-6 items-center justify-center rounded-full border-2 border-[#C43670] bg-[#FBF4EB] text-[#C43670]"
-                          >
-                            <Plus className="h-3.5 w-3.5" />
-                          </span>
-                        )}
-                      </span>
-                      <span
-                        className={`block w-full min-w-0 py-2 pl-2.5 ${
-                          hasHeart ? 'pr-12' : 'pr-2.5'
-                        }`}
-                      >
-                        <span className="block truncate text-xs font-extrabold text-[#6B1B3D]">
-                          {item.title}
-                        </span>
-                        <span
-                          className={`block truncate text-xs font-semibold ${
-                            isPicked
-                              ? 'text-[#6B1B3D]'
-                              : 'text-[#9B5672] group-hover:text-[#6B1B3D]'
-                          }`}
-                        >
-                          {getItemMetaLabel(item)}
-                        </span>
-                      </span>
-                    </button>
-
-                    {canRemoveUpload ? (
-                      <button
-                        type="button"
-                        aria-label={`Remove ${item.title}`}
-                        onClick={() => onRemoveCustomMeme(item.id)}
-                        className={`absolute top-1.5 right-1.5 z-10 inline-flex min-h-11 min-w-11 items-center justify-center rounded-full border-2 border-[#C43670] bg-[#FBF4EB] text-[#6B1B3D] hover:bg-[#FBC2D6] ${PRESS_FX}`}
-                      >
-                        <Trash2 className="h-4 w-4" aria-hidden="true" />
-                      </button>
-                    ) : null}
-
-                    {hasHeart ? (
-                      <button
-                        type="button"
-                        data-setup-mix-toggle={item.id}
-                        aria-pressed={isInMix}
-                        aria-label={`${isInMix ? 'Remove' : 'Add'} ${item.title} ${
-                          isInMix ? 'from' : 'to'
-                        } My Mix`}
-                        title={isInMix ? 'Remove from My Mix' : 'Save to My Mix'}
-                        onClick={() => onToggleChosenMeme(item)}
-                        className={`absolute right-0.5 bottom-0.5 z-10 inline-flex min-h-11 min-w-11 items-center justify-center rounded-[12px] text-[#6B1B3D] transition-colors active:translate-y-[2px] motion-reduce:transition-none motion-reduce:active:translate-y-0 ${INSET_FOCUS_RING} ${
-                          isInMix
-                            ? isPicked
-                              ? 'bg-[#FBF4EB]'
-                              : 'bg-[#F3CC97]'
-                            : 'hover:bg-[#FBD9E5]'
-                        }`}
-                      >
-                        <Heart
-                          className={`h-4 w-4 text-[#C43670] ${isInMix ? 'fill-[#C43670]' : ''}`}
-                          aria-hidden="true"
-                        />
-                      </button>
-                    ) : null}
-                  </div>
+                    item={item}
+                    thumbUrl={item.thumbnailUrl || item.imageUrl}
+                    metaLabel={getItemMetaLabel(item)}
+                    isSelected={isPicked}
+                    slotNumber={slotNumber}
+                    showSlotNumber={isMultiShot}
+                    isInMix={isInMix}
+                    ariaLabel={tileAriaLabel}
+                    crossOrigin={item.requiresCors ? 'anonymous' : undefined}
+                    lazy
+                    tileTestId={item.id}
+                    mixToggleTestId={item.id}
+                    onSelect={handleItemTap}
+                    onToggleMix={
+                      typeof onToggleChosenMeme === 'function' ? onToggleChosenMeme : undefined
+                    }
+                    onRemove={canRemoveUpload ? onRemoveCustomMeme : undefined}
+                  />
                 );
               })}
             </div>
 
-            {totalPages > 1 ? (
-              <nav
-                aria-label="Photo list pagination"
-                data-setup-pagination="true"
-                className="flex items-center justify-between gap-2 pt-1"
-              >
-                <button
-                  type="button"
-                  disabled={safePage <= 1}
-                  aria-label="Previous page"
-                  onClick={() => setCurrentPage(Math.max(1, safePage - 1))}
-                  className={`inline-flex min-h-11 items-center gap-1 rounded-full border-2 border-[#C43670] bg-[#FBF4EB] px-3.5 py-1.5 text-xs font-extrabold text-[#6B1B3D] shadow-[0_2px_0_#C43670] hover:bg-[#F3CC97] disabled:shadow-none ${PRESS_FX}`}
-                >
-                  <ChevronLeft className="h-3.5 w-3.5 text-[#C43670]" aria-hidden="true" />
-                  <span>Previous</span>
-                </button>
-
-                <span
-                  data-setup-page-indicator="true"
-                  className="text-xs font-extrabold tabular-nums text-[#6B1B3D]"
-                >
-                  Page {safePage} of {totalPages}
-                </span>
-
-                <button
-                  type="button"
-                  disabled={safePage >= totalPages}
-                  aria-label="Next page"
-                  onClick={() => setCurrentPage(Math.min(totalPages, safePage + 1))}
-                  className={`inline-flex min-h-11 items-center gap-1 rounded-full border-2 border-[#C43670] bg-[#FBF4EB] px-3.5 py-1.5 text-xs font-extrabold text-[#6B1B3D] shadow-[0_2px_0_#C43670] hover:bg-[#F3CC97] disabled:shadow-none ${PRESS_FX}`}
-                >
-                  <span>Next</span>
-                  <ChevronRight className="h-3.5 w-3.5 text-[#C43670]" aria-hidden="true" />
-                </button>
-              </nav>
-            ) : null}
+            <PosePickerPagination
+              safePage={safePage}
+              totalPages={totalPages}
+              onPageChange={setCurrentPage}
+              variant="setup"
+            />
           </div>
         )}
       </div>
