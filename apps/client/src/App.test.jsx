@@ -1,5 +1,5 @@
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
-import { render, screen, waitFor } from '@testing-library/react';
+import { fireEvent, render, screen, waitFor } from '@testing-library/react';
 import axios, { AxiosError } from 'axios';
 import { MemoryRouter } from 'react-router';
 import { afterEach, describe, expect, it, vi } from 'vitest';
@@ -136,5 +136,52 @@ describe('PhotoStudio Clerk Routing & Centralized Axios Homepage', () => {
       expect(screen.getByRole('tab', { name: 'Trash' })).toHaveAttribute('aria-selected', 'true');
       expect(screen.getByRole('tabpanel')).toHaveAttribute('aria-labelledby', 'tab-trash');
     });
+  });
+
+  it('collapses left navigation rail to icon-only by default with page tooltips and persistent expand toggle', async () => {
+    window.localStorage.removeItem('photostudio:nav-rail-collapsed');
+    mockUseAuth.mockReturnValue({
+      isLoaded: true,
+      isSignedIn: true,
+      userId: 'user_2clerk123',
+      getToken: vi.fn().mockResolvedValue('clerk-jwt-token'),
+    });
+
+    axios.defaults.adapter = vi.fn(async (config) => ({
+      data: { photos: [], total: 0, albums: [] },
+      status: 200,
+      statusText: 'OK',
+      headers: {},
+      config,
+    }));
+
+    const { container } = renderApp(['/booth']);
+
+    const nav = await waitFor(() => container.querySelector('nav.bs-rail'));
+    expect(nav).toHaveAttribute('data-rail-collapsed', 'true');
+    expect(container.querySelector('.blossom-shell')).toHaveAttribute('data-rail-collapsed', 'true');
+
+    // Collapsed tabs expose custom stationery tooltips with page names and suppress native OS title popups
+    for (const [id, label] of [
+      ['library', 'Library'],
+      ['albums', 'Albums'],
+      ['booth', 'Photo Booth'],
+      ['trash', 'Trash'],
+    ]) {
+      const tab = screen.getByRole('tab', { name: label });
+      expect(tab).not.toHaveAttribute('title');
+      expect(tab.querySelector(`[data-rail-tooltip="${id}"]`)).toHaveTextContent(label);
+    }
+
+    const toggleBtn = container.querySelector('[data-rail-collapse-toggle="true"]');
+    expect(toggleBtn).toHaveAttribute('aria-expanded', 'false');
+    expect(toggleBtn).toHaveAttribute('aria-label', 'Expand navigation');
+
+    fireEvent.click(toggleBtn);
+    expect(nav).toHaveAttribute('data-rail-collapsed', 'false');
+    expect(toggleBtn).toHaveAttribute('aria-expanded', 'true');
+    expect(toggleBtn).toHaveAttribute('aria-label', 'Collapse navigation');
+    expect(screen.getByRole('tab', { name: 'Library' })).toHaveAttribute('title', 'Library');
+    expect(window.localStorage.getItem('photostudio:nav-rail-collapsed')).toBe('false');
   });
 });

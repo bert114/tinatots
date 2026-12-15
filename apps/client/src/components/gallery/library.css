@@ -189,6 +189,7 @@
   }
 
   .bs-rail-tab {
+    position: relative;
     display: inline-flex;
     flex-direction: column;
     align-items: center;
@@ -259,6 +260,11 @@
       background: var(--color-bg-canvas);
       box-shadow: var(--bs-shadow-card);
     }
+  }
+
+  .bs-rail-footer,
+  .bs-rail-tooltip {
+    display: none;
   }
 
   /* Main right/lower canvas */
@@ -1256,10 +1262,14 @@
     }
   }
 
-  /* Desktop (>=1024px): Full-height Sunset Left Binder Rail (196px) + single-row Command Deck */
+  /* Desktop (>=1024px): Full-height Sunset Left Binder Rail (collapsed 72px icon rail / 196px expanded) */
   @media (min-width: 1024px) {
     .blossom-shell {
       --rail-width: 196px;
+    }
+
+    .blossom-shell[data-rail-collapsed='true'] {
+      --rail-width: 72px;
     }
 
     .bs-header-inner {
@@ -1273,8 +1283,9 @@
 
     .bs-rail,
     .bs-rail[data-hidden-mobile='true'] {
-      position: static;
+      position: relative;
       top: auto;
+      z-index: 30;
       display: block;
       flex: 0 0 var(--rail-width);
       width: var(--rail-width);
@@ -1283,19 +1294,16 @@
       border-bottom: 0;
       background: var(--color-bg-rail);
       padding: 0;
+      transition:
+        width 180ms cubic-bezier(0.16, 1, 0.3, 1),
+        flex-basis 180ms cubic-bezier(0.16, 1, 0.3, 1);
     }
 
     .bs-rail-sticky {
       position: sticky;
       top: var(--app-top-bar-height, 56px);
-      max-height: calc(100dvh - var(--app-top-bar-height, 56px));
-      overflow-y: auto;
-      scrollbar-width: none;
+      overflow: visible;
       padding: 16px 12px 24px;
-    }
-
-    .bs-rail-sticky::-webkit-scrollbar {
-      display: none;
     }
 
     .bs-rail-tabs {
@@ -1329,6 +1337,132 @@
     .bs-rail-label {
       font-size: 0.9375rem;
       text-align: left;
+    }
+
+    .bs-rail-footer {
+      display: flex;
+      flex-direction: column;
+      margin-top: 12px;
+      padding-top: 12px;
+      border-top: 1.5px solid rgba(196, 54, 112, 0.28);
+    }
+
+    .bs-rail-collapse-btn {
+      position: relative;
+      display: inline-flex;
+      align-items: center;
+      justify-content: flex-start;
+      gap: 10px;
+      width: 100%;
+      min-width: 44px;
+      min-height: 44px;
+      padding: 6px 10px;
+      border: 1.5px solid transparent;
+      border-radius: 14px;
+      background: transparent;
+      color: var(--color-ink-body);
+      cursor: pointer;
+      transition:
+        background-color 140ms ease,
+        border-color 140ms ease,
+        transform 120ms ease;
+    }
+
+    .bs-rail-collapse-btn:hover {
+      border-color: rgba(196, 54, 112, 0.45);
+      background: rgba(251, 244, 235, 0.72);
+    }
+
+    .bs-rail-collapse-btn:active {
+      transform: translateY(1px);
+    }
+
+    .bs-rail-collapse-icon {
+      display: grid;
+      place-items: center;
+      width: 28px;
+      height: 28px;
+      flex-shrink: 0;
+      color: var(--color-ink-body);
+    }
+
+    .bs-rail[data-rail-collapsed='true'] .bs-rail-sticky {
+      padding: 14px 10px 20px;
+    }
+
+    .bs-rail[data-rail-collapsed='true'] .bs-rail-tabs,
+    .bs-rail[data-rail-collapsed='true'] .bs-rail-footer {
+      align-items: center;
+    }
+
+    .bs-rail[data-rail-collapsed='true'] .bs-rail-tab,
+    .bs-rail[data-rail-collapsed='true'] .bs-rail-collapse-btn {
+      width: 48px;
+      height: 48px;
+      min-height: 48px;
+      padding: 0;
+      justify-content: center;
+    }
+
+    .bs-rail[data-rail-collapsed='true'] .bs-rail-label {
+      display: none;
+    }
+
+    .bs-rail[data-rail-collapsed='true'] .bs-rail-tooltip {
+      display: inline-flex;
+      align-items: center;
+      position: absolute;
+      left: calc(100% + 12px);
+      top: 50%;
+      z-index: 40;
+      padding: 6px 11px;
+      border: 1.5px solid var(--color-border-ink);
+      border-radius: 10px;
+      background: var(--color-ink-body);
+      color: var(--color-bg-canvas);
+      font-size: 0.75rem;
+      font-weight: 800;
+      line-height: 1.1;
+      letter-spacing: 0.01em;
+      white-space: nowrap;
+      box-shadow: 0 2px 0 rgba(107, 27, 61, 0.28);
+      pointer-events: none;
+      opacity: 0;
+      visibility: hidden;
+      transform: translateY(-50%) translateX(-4px);
+      transition:
+        opacity 130ms ease,
+        transform 150ms cubic-bezier(0.16, 1, 0.3, 1),
+        visibility 130ms ease;
+    }
+
+    .bs-rail[data-rail-collapsed='true'] .bs-rail-tooltip::before {
+      content: '';
+      position: absolute;
+      left: -5px;
+      top: 50%;
+      width: 8px;
+      height: 8px;
+      background: var(--color-ink-body);
+      border-left: 1.5px solid var(--color-border-ink);
+      border-bottom: 1.5px solid var(--color-border-ink);
+      transform: translateY(-50%) rotate(45deg);
+    }
+
+    @media (hover: hover) {
+      .bs-rail[data-rail-collapsed='true'] .bs-rail-tab:hover .bs-rail-tooltip,
+      .bs-rail[data-rail-collapsed='true'] .bs-rail-collapse-btn:hover .bs-rail-tooltip {
+        opacity: 1;
+        visibility: visible;
+        transform: translateY(-50%) translateX(0);
+      }
+    }
+
+    .bs-rail[data-rail-collapsed='true'] .bs-rail-tab:focus-visible .bs-rail-tooltip,
+    .bs-rail[data-rail-collapsed='true'] .bs-rail-collapse-btn:focus-visible .bs-rail-tooltip {
+      opacity: 1;
+      visibility: visible;
+      transform: translateY(-50%) translateX(0);
     }
 
     .bs-main {
@@ -1498,7 +1632,9 @@
   .blossom-shell .bs-press,
   .blossom-shell .bs-press-pill,
   .blossom-shell .bs-btn-primary-shadow,
+  .blossom-shell .bs-rail,
   .blossom-shell .bs-rail-tab,
+  .blossom-shell .bs-rail-collapse-btn,
   .blossom-shell .bs-photo-card,
   .blossom-shell .bs-photo-meta,
   .blossom-shell .bs-quota-fill,
@@ -1510,9 +1646,16 @@
     transform: none !important;
   }
 
+  .blossom-shell .bs-rail-tooltip {
+    animation: none !important;
+    transition: none !important;
+    transform: translateY(-50%) !important;
+  }
+
   .bs-photo-card:hover,
   .bs-photo-card:active,
   .bs-rail-tab:active,
+  .bs-rail-collapse-btn:active,
   .bs-press:hover,
   .bs-press:active,
   .bs-press-pill:hover,

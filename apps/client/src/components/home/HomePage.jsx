@@ -6,6 +6,8 @@ import {
   CheckSquare,
   Download,
   FolderPlus,
+  PanelLeftClose,
+  PanelLeftOpen,
   RotateCcw,
   SlidersHorizontal,
   Trash2,
@@ -71,6 +73,23 @@ function resolveViewFromPathname(pathname) {
   return 'library';
 }
 
+const RAIL_COLLAPSED_STORAGE_KEY = 'photostudio:nav-rail-collapsed';
+
+function readSavedRailCollapsed() {
+  if (typeof window === 'undefined') {
+    return true;
+  }
+  try {
+    const raw = window.localStorage.getItem(RAIL_COLLAPSED_STORAGE_KEY);
+    if (raw === null) {
+      return true;
+    }
+    return raw !== 'false';
+  } catch {
+    return true;
+  }
+}
+
 function formatCompactCountBadge(label) {
   const text = String(label ?? '');
   const fractionMatch = text.match(/(\d+)\s+of\s+(\d+)/i);
@@ -108,6 +127,19 @@ export function HomePage({
   const panelCloseTimerRef = useRef(null);
   const activeView = view ?? resolveViewFromPathname(location.pathname);
   const activeAlbumId = activeView === 'albums' && routeAlbumId ? routeAlbumId : null;
+  const [isRailCollapsed, setIsRailCollapsed] = useState(() => readSavedRailCollapsed());
+
+  function handleToggleRailCollapsed() {
+    setIsRailCollapsed((prev) => {
+      const next = !prev;
+      try {
+        window.localStorage.setItem(RAIL_COLLAPSED_STORAGE_KEY, String(next));
+      } catch {
+        // Ignore storage errors in restricted environments
+      }
+      return next;
+    });
+  }
   const [activeAlbumMeta, setActiveAlbumMeta] = useState(null);
   const [albumIndexSummary, setAlbumIndexSummary] = useState(null);
   const [openPanel, setOpenPanel] = useState(null);
@@ -1126,6 +1158,7 @@ export function HomePage({
   return (
     <div
       ref={shellRootRef}
+      data-rail-collapsed={isRailCollapsed ? 'true' : 'false'}
       className="blossom-shell selection:bg-[#F283AF]/40 selection:text-[#6B1B3D]"
     >
       <header ref={headerRef} className="bs-header">
@@ -1159,6 +1192,7 @@ export function HomePage({
           ref={railRef}
           className="bs-rail"
           aria-label="Workspace navigation"
+          data-rail-collapsed={isRailCollapsed ? 'true' : 'false'}
           data-hidden-mobile={isSelectionBarOpen ? 'true' : 'false'}
         >
           <div className="bs-rail-sticky">
@@ -1180,7 +1214,7 @@ export function HomePage({
                     type="button"
                     role="tab"
                     aria-label={tab.label}
-                    title={tab.label}
+                    title={isRailCollapsed ? undefined : tab.label}
                     aria-selected={isSelectedTab}
                     aria-controls={`panel-${tab.id}`}
                     tabIndex={isSelectedTab ? 0 : -1}
@@ -1195,9 +1229,46 @@ export function HomePage({
                     <span className="bs-rail-label" aria-hidden="true">
                       {tab.railLabel}
                     </span>
+                    <span
+                      className="bs-rail-tooltip"
+                      role="tooltip"
+                      data-rail-tooltip={tab.id}
+                    >
+                      {tab.label}
+                    </span>
                   </button>
                 );
               })}
+            </div>
+
+            <div className="bs-rail-footer">
+              <button
+                type="button"
+                data-rail-collapse-toggle="true"
+                aria-expanded={!isRailCollapsed}
+                aria-label={isRailCollapsed ? 'Expand navigation' : 'Collapse navigation'}
+                title={isRailCollapsed ? undefined : 'Collapse navigation'}
+                onClick={handleToggleRailCollapsed}
+                className="bs-rail-collapse-btn bs-focus"
+              >
+                <span className="bs-rail-collapse-icon" aria-hidden="true">
+                  {isRailCollapsed ? (
+                    <PanelLeftOpen className="h-4 w-4" />
+                  ) : (
+                    <PanelLeftClose className="h-4 w-4" />
+                  )}
+                </span>
+                <span className="bs-rail-label" aria-hidden="true">
+                  collapse
+                </span>
+                <span
+                  className="bs-rail-tooltip"
+                  role="tooltip"
+                  data-rail-tooltip="toggle"
+                >
+                  {isRailCollapsed ? 'Expand navigation' : 'Collapse navigation'}
+                </span>
+              </button>
             </div>
           </div>
         </nav>
