@@ -5,7 +5,7 @@ const PRESS_FX =
 
 export function BoothPropOptions({ accessory, onChange, disabled = false, setup = false }) {
   return (
-    <div role="group" aria-label="Classic Booth props" className="grid grid-cols-3 gap-2">
+    <div role="group" aria-label="Classic Booth props" className={setup ? "grid grid-cols-3 gap-2 sm:gap-4" : "grid grid-cols-3 gap-2"}>
       {[
         { id: 'off', label: 'Off' },
         { id: 'sunglasses', label: 'Sunglasses' },
@@ -19,7 +19,7 @@ export function BoothPropOptions({ accessory, onChange, disabled = false, setup 
             disabled={disabled}
             aria-pressed={isSelected}
             onClick={() => onChange(id)}
-            className={`relative flex min-h-16 flex-col items-center justify-center gap-1 rounded-[14px] border-2 px-0.5 py-2 text-center sm:px-2 text-xs leading-tight font-extrabold text-[#6B1B3D] ${PRESS_FX} ${
+            className={`relative flex flex-col items-center justify-center gap-1 rounded-[14px] border-2 px-0.5 py-2 text-center sm:px-2 ${setup ? 'min-h-28 text-xs sm:min-h-44 sm:text-base [&>svg]:size-10 sm:[&>svg]:size-16' : 'min-h-16 text-xs'} leading-tight font-extrabold text-[#6B1B3D] ${PRESS_FX} ${
               isSelected
                 ? 'border-[#C43670] bg-[#F3CC97] shadow-[0_2px_0_#C43670]'
                 : 'border-[#9B5672] bg-[#FBF4EB] hover:border-[#C43670] hover:bg-[#FBD9E5]'

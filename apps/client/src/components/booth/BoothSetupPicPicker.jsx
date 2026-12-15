@@ -45,8 +45,6 @@ const ITEMS_PER_PAGE = 6;
 const MAX_ALBUM_SAVE_FILES = 25;
 
 export function BoothSetupPicPicker({
-  headingId,
-  headingRef,
   picSource = 'builtin',
   playersMode = 'solo',
   shotCount = 1,
@@ -562,14 +560,10 @@ export function BoothSetupPicPicker({
   const searchNoun = isPhotoTab ? 'photos' : 'poses';
 
   const statusLine = isReadyToContinue
-    ? isMultiShot
-      ? 'Change the order below or choose your timer.'
-      : 'Choose your timer when you’re ready.'
-    : filledCount === 0
-      ? isMultiShot
-        ? `Tap ${shotCount} poses below in the order you want.`
-        : 'Tap a pose below to select it for your shot.'
-      : `Pick ${remainingCount} more ${remainingCount === 1 ? 'pose' : 'poses'} below.`;
+    ? 'Ready for the timer'
+    : filledCount > 0
+      ? `Pick ${remainingCount} more`
+      : '';
 
   return (
     <div data-setup-pic-picker="true" data-pic-source={picSource} className="space-y-4">
@@ -577,25 +571,14 @@ export function BoothSetupPicPicker({
         {trayAnnouncement}
       </div>
 
-      {/* Heading + Live Selection Status + Random Fill */}
-      <div className="flex items-start justify-between gap-2">
+      {/* Selection status and shuffle */}
+      <div className="flex items-center justify-between gap-2">
         <div className="min-w-0 space-y-1">
-          <h2
-            id={headingId}
-            ref={headingRef}
-            tabIndex={-1}
-            className="text-xl font-extrabold tracking-tight text-[#C43670] focus:outline-none sm:text-2xl"
-          >
-            {isMultiShot ? `Pick ${shotCount} poses in order` : 'Pick a pose to copy'}
-          </h2>
-          <div className={filledCount ? "flex flex-wrap items-center gap-x-2 gap-y-1 text-sm font-semibold text-[#6B1B3D]" : "sr-only"}>
+          <div className="flex flex-wrap items-center gap-x-2 gap-y-1 text-sm font-semibold text-[#6B1B3D]">
             <span data-setup-selection-count="true" className="font-extrabold tabular-nums">
               Selected: {filledCount}/{shotCount}
             </span>
-            <span aria-hidden="true" className="text-[#9B5672]">
-              ·
-            </span>
-            <span className="text-[#9B5672]">{statusLine}</span>
+            {statusLine ? <span className="hidden sm:inline">{statusLine}</span> : null}
             {filledCount > 0 ? (
               <button
                 type="button"

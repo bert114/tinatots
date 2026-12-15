@@ -1020,9 +1020,8 @@ describe('HomePage Upload, Quota & Photo Gallery flow (Axios)', () => {
       expect(screen.getByRole('heading', { name: 'Pick a booth mode' })).toBeInTheDocument();
       expect(screen.queryByText('Camera permission blocked')).not.toBeInTheDocument();
       fireEvent.click(screen.getByRole('button', { name: /Classic Booth/i }));
-      expect(screen.getByRole('heading', { name: 'Countdown timer' })).toBeInTheDocument();
-      fireEvent.click(screen.getByRole('button', { name: 'Off' }));
-      fireEvent.click(screen.getByRole('button', { name: 'Open Camera' }));
+      expect(screen.getByRole('button', { name: 'Choose prop' })).toBeInTheDocument();
+      fireEvent.click(screen.getByRole('button', { name: 'Open camera now' }));
 
       // 1. Permission error fallback shows plain-language unblock instructions + transparent Leave Booth fallback
       await waitFor(() => {

@@ -1,5 +1,7 @@
 # Product Requirements Document: PhotoStudio MVP
 
+> **Next major version** — [PhotoStudio 2.0 — Together Booth](PRD-PhotoStudio-v2.0.md) proposes a shared live photo frame for two people on separate devices. The approved MVP requirements below remain unchanged.
+
 ## Executive Summary
 
 **Product:** PhotoStudio  

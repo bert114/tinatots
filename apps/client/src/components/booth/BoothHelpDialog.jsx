@@ -181,8 +181,8 @@ export function BoothHelpDialog({
         ) : (
           <ul className="space-y-2 text-xs leading-relaxed font-semibold text-[#6B1B3D]">
             <li>
-              <strong className="font-extrabold">Classic Booth</strong> lets you pick Sunglasses,
-              Cowboy Hat or No prop before you tap <strong>Open Camera</strong>. Use Filters &amp;
+              <strong className="font-extrabold">Classic Booth</strong> starts with props off. Pick
+              Cowboy Hat or Sunglasses before you tap <strong>Open Camera</strong>. Use Filters &amp;
               Props in the camera to change your choice or add a color filter.
             </li>
             <li>

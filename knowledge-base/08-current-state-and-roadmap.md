@@ -42,3 +42,13 @@ The PostgreSQL `share_links` table is already provisioned in `apps/server/src/db
   - Formal Philippine Data Privacy Act (RA 10173) / GDPR privacy policy text and automated account deletion scope.
   - Optional cleanup of legacy unused `@aws-sdk/client-s3` & `@aws-sdk/s3-request-presigner` from `apps/server/package.json`.
   - Cross-browser launch smoke tests (optional Playwright setup).
+
+---
+
+## 4. PhotoStudio 2.0 — Together Booth (planned)
+
+The [PhotoStudio 2.0 PRD](../docs/PRD-PhotoStudio-v2.0.md) describes a private photo session for two people on separate devices. Both see themselves in one live scene with their real backgrounds removed. Phase 7D remains the next milestone. Joining a live room and viewing a saved photo use separate invitations.
+
+1. **Validate the experience** — Test hand alignment across the center of the frame, on-device background removal, capture timing, mobile performance and relay costs on separate networks.
+2. **First release (`TOG-01`–`TOG-12`)** — Plan for private invitations, optional voice, a shared scene, synchronized photos and strips, mutual approval, independent saves and recovery from interruptions.
+3. **Later work** — Add guided poses and matching effects (`TOG-13`–`TOG-14`). Explore shared collections (`TOG-15`) separately.

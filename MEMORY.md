@@ -4,9 +4,10 @@
 
 ## Current handoff — December 15, 2026
 
-- **Meme Challenge** — The built-in set now has seven Solo and four Duo cat photos. Setup and the landing page reuse these images. The separate landing portraits and Classic Booth previews are unchanged. The client bundles `apps/client/public/memes/manifest.json` for startup and fallback, then requests the live catalog.
+- **Booth photos and props** — Meme Challenge uses seven Solo and four Duo cat photos. The client bundles `apps/client/public/memes/manifest.json` for startup and fallback, then requests the live catalog. Landing examples reuse these images while the separate landing portraits remain unchanged. Classic Booth previews show two cats without effects. Choose one optional prop in Classic setup or change it in the camera's Filters & Props drawer.
+- **Mascot** — The camera-holding capybara appears in the public and signed-in headers and on both Clerk access screens. It stays outside the camera and photo output.
 
-- **Photo Booth guidance** — Setup highlights the next choice. The camera shutter names the action, and review puts saving ahead of optional album, frame, and filter controls.
+- **Photo Booth guidance** — The connected stepper guides Classic Booth through Mode, Props and Timer. Meme Challenge separates Mode, Players, Shots, Poses and Timer. Both keep quick start and let users revisit completed steps without opening the camera. The camera shutter names the action, and review puts saving ahead of optional album, frame, and filter controls.
 
 - **Impeccable product context** — [PRODUCT.md](apps/client/PRODUCT.md) records the approved audiences, current Library and Classic Booth behavior, and the planned Phase 7D share links. Keep visual details in [DESIGN.md](DESIGN.md).
 - **Booth surface context** — The [Photo Booth surface brief](apps/client/.impeccable/surfaces/src-components-booth-photoboothview-jsx.md) records the current setup, capture, and review flow for Classic Booth and Meme Challenge, together with camera privacy and verification constraints.
@@ -22,6 +23,7 @@
 - **Decisions** — Keep optional tracking on-device, apply the selected accessory to one prominent face and preserve clean original comparison. Keep Meme Challenge separate. Use the [PRD](docs/PRD-PhotoStudio-MVP.md) for requirements and check the [historical Tech Design](docs/TechDesign-PhotoStudio-MVP.md) against live source.
 - **Next verification** — On available hardware, check Safari and a physical mobile camera. Confirm placement during real head turns, face loss and recovery, then compare the saved image with the preview. Record the device and browser in the test record.
 - **Next product milestone** — Phase 7D (`SHR-01`) covers expiring, revocable links with optional PIN protection. The table exists. Shared contracts, server routes and the public viewer remain planned. See the [roadmap](knowledge-base/08-current-state-and-roadmap.md).
+- **PhotoStudio 2.0 planning** — The [Together Booth PRD](docs/PRD-PhotoStudio-v2.0.md) specifies two people on separate devices posing live in one scene with both backgrounds removed. This is a documentation milestone only. Together Booth remains unimplemented and separate from single-camera Meme Challenge Duo.
 
 ## Earlier project history
 

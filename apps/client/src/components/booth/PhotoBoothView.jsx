@@ -1930,7 +1930,7 @@ export function PhotoBoothView({
     setIsBoothHelpOpen(false);
     setBoothNotice(null);
     setWizardPicSource(deckScope === 'album' ? 'library' : deckScope);
-    setSetupInitialStepId(boothMode === 'meme' ? 'timer' : 'mode');
+    setSetupInitialStepId('timer');
     stopActiveStream();
     setCameraStatus('idle');
     setBoothStage('setup');
