@@ -2,7 +2,9 @@
 
 > Thin live-state pointer synced with [knowledge-base/08-current-state-and-roadmap.md](knowledge-base/08-current-state-and-roadmap.md) and [knowledge-base/decisions/ADR-LOG.md](knowledge-base/decisions/ADR-LOG.md). Start at [knowledge-base/INDEX.md](knowledge-base/INDEX.md) for full verified ground truth.
 
-## Current handoff — December 14, 2026
+## Current handoff — December 15, 2026
+
+- **Meme Challenge** — The built-in set now has seven Solo and four Duo cat photos. Setup and the landing page reuse these images. The separate landing portraits and Classic Booth previews are unchanged. The client bundles `apps/client/public/memes/manifest.json` for startup and fallback, then requests the live catalog.
 
 - **Photo Booth guidance** — Setup highlights the next choice. The camera shutter names the action, and review puts saving ahead of optional album, frame, and filter controls.
 

@@ -610,10 +610,12 @@ export function BoothFullscreenCaptureStage({
                 className={`truncate tabular-nums ${
                   isMemeMode
                     ? 'max-w-[104px] sm:max-w-[136px] md:max-w-[120px] lg:max-w-[152px] xl:max-w-[180px]'
-                    : 'max-w-[78px] sm:max-w-[144px] xl:max-w-[180px]'
+                    : 'max-w-[96px] sm:max-w-[180px]'
                 }`}
               >
-                {filtersButtonLabel}
+                {!isMemeMode && hasActiveFilterOrProp ? (
+                  <>Filters <span className="sr-only sm:not-sr-only">· {filtersButtonLabel}</span></>
+                ) : filtersButtonLabel}
               </span>
             </button>
           ) : null}

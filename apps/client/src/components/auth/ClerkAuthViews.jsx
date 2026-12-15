@@ -1,5 +1,5 @@
 import { SignIn, SignUp, useAuth } from '@clerk/react';
-import { ReadingBunnyScene } from '../landing/StorybookIllustrations';
+import { MeterCapybaraCamera } from '../landing/StorybookIllustrations';
 import { Link, Navigate } from 'react-router';
 
 function ClerkAuthFrame({ children }) {
@@ -16,7 +16,7 @@ function ClerkAuthFrame({ children }) {
           <img src="/favicon.svg" alt="" width="44" height="44" />
           PhotoStudio
         </Link>
-        <ReadingBunnyScene className="auth-illustration" />
+        <MeterCapybaraCamera className="auth-illustration" />
         <p className="font-bold">Your private photo vault</p>
       </div>
       <section aria-label="Account access" className="auth-form">

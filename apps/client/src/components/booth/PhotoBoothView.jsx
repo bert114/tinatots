@@ -85,6 +85,7 @@ import { useDialogFocusTrap } from '../../lib/use-dialog-focus-trap';
 import { sharePhotoBlob } from '../../lib/web-share';
 import { BoothFullscreenCaptureStage } from './BoothFullscreenCaptureStage';
 import { BoothHelpDialog } from './BoothHelpDialog';
+import { BoothPropOptions } from './BoothPropOptions';
 import { BoothSetupWizard } from './BoothSetupWizard';
 import { MemePickerPanel } from './MemePickerPanel';
 import { MemeRetakeShotsPanel, MemeReviewControls } from './MemeReviewControls';
@@ -434,13 +435,7 @@ function getDefaultPackIdForPlayers(playersMode) {
 }
 
 function isPackCompatibleWithPlayers(packId, playersMode) {
-  if (!packId) {
-    return false;
-  }
-  if (packId === 'all') {
-    return true;
-  }
-  return playersMode === 'duo' ? packId.startsWith('duo_') : packId.startsWith('solo_');
+  return packId === 'all' || packId === getDefaultPackIdForPlayers(playersMode);
 }
 
 export function PhotoBoothView({
@@ -1917,6 +1912,7 @@ export function PhotoBoothView({
     clearRouletteSpinTimer({ commitTarget: true });
     setupEditSnapshotRef.current = {
       boothMode,
+      accessory,
       memePlayersMode,
       showDuoGuide,
       memeShotCount,
@@ -1963,6 +1959,7 @@ export function PhotoBoothView({
     if (snap) {
       setupEditSnapshotRef.current = null;
       setBoothMode(snap.boothMode);
+      setAccessory(snap.accessory);
       setMemePlayersMode(snap.memePlayersMode);
       setShowDuoGuide(snap.showDuoGuide);
       setMemeShotCount(snap.memeShotCount);
@@ -4543,17 +4540,22 @@ export function PhotoBoothView({
           <canvas key={accessoryEffect.canvasKey} ref={accessoryEffect.canvasRef} aria-hidden="true"
             className="pointer-events-none absolute inset-0 h-full w-full object-cover object-center"
             style={{ filter: displayedCssFilter, transform: mirrored ? 'scaleX(-1)' : 'none', visibility: isComparingOriginal || accessoryEffect.status !== 'tracking' ? 'hidden' : 'visible' }} />
-          <span role="status" className="absolute bottom-24 left-3 rounded-full bg-[#FBF4EB] px-3 py-2 text-xs font-bold text-[#6B1B3D]">
-            {accessoryEffect.status === 'loading'
-              ? 'Loading accessory...'
-              : accessoryEffect.status === 'tracking'
-                ? 'Accessory ready'
-                : accessoryEffect.status === 'unsupported'
-                  ? 'Accessories are unavailable in this browser. You can still take photos.'
-                  : accessoryEffect.status === 'error'
-                    ? 'Accessory unavailable. Retry in Filters & Props.'
-                    : 'Move your face into view.'}
-          </span>
+          {cameraStatus === 'ready' ? (
+            <span
+              role="status"
+              className="pointer-events-none absolute bottom-[calc(8rem+env(safe-area-inset-bottom))] left-3 max-w-[calc(100%-1.5rem)] rounded-full bg-[#FBF4EB] px-3 py-2 text-xs font-bold text-[#6B1B3D] md:bottom-24"
+            >
+              {accessoryEffect.status === 'loading'
+                ? 'Loading accessory...'
+                : accessoryEffect.status === 'tracking'
+                  ? 'Accessory ready'
+                  : accessoryEffect.status === 'unsupported'
+                    ? 'Accessories are unavailable in this browser. You can still take photos.'
+                    : accessoryEffect.status === 'error'
+                      ? 'Accessory unavailable. Retry in Filters & Props.'
+                      : 'Move your face into view.'}
+            </span>
+          ) : null}
         </>
       ) : null}
       {cameraStatus === 'loading' ? (
@@ -5330,87 +5332,11 @@ export function PhotoBoothView({
             </span>
           </div>
 
-          <div className="grid grid-cols-3 gap-2">
-            {[
-              { id: 'off', label: 'Off' },
-              { id: 'sunglasses', label: 'Sunglasses' },
-              { id: 'cowboy-hat', label: 'Cowboy Hat' },
-            ].map(({ id, label }) => {
-              const isSelected = accessory === id;
-              return (
-                <button
-                  key={id}
-                  type="button"
-                  disabled={areFilterControlsLocked}
-                  aria-pressed={isSelected}
-                  onClick={() => setAccessory(id)}
-                  className={`relative flex min-h-16 flex-col items-center justify-center gap-1 rounded-[14px] border-2 px-2 py-2 text-center text-xs leading-tight font-extrabold text-[#6B1B3D] ${PRESS_FX} ${
-                    isSelected
-                      ? 'border-[#C43670] bg-[#F3CC97] shadow-[0_2px_0_#C43670]'
-                      : 'border-[#9B5672] bg-[#FBF4EB] hover:border-[#C43670] hover:bg-[#FBD9E5]'
-                  }`}
-                >
-                  {isSelected ? (
-                    <span
-                      aria-hidden="true"
-                      className="absolute top-1 right-1 inline-flex h-4 w-4 items-center justify-center rounded-full border border-[#C43670] bg-[#FBF4EB] text-[#C43670]"
-                    >
-                      <Check className="h-2.5 w-2.5 stroke-[3]" />
-                    </span>
-                  ) : null}
-                  {id === 'off' ? (
-                    <svg
-                      className="h-5 w-5 text-[#C43670]"
-                      viewBox="0 0 24 24"
-                      fill="none"
-                      stroke="currentColor"
-                      strokeWidth="2"
-                      strokeLinecap="round"
-                      strokeLinejoin="round"
-                      aria-hidden="true"
-                    >
-                      <circle cx="12" cy="12" r="8.5" />
-                      <path d="M6.5 17.5 17.5 6.5" />
-                    </svg>
-                  ) : id === 'sunglasses' ? (
-                    <svg
-                      className="h-5 w-5 text-[#C43670]"
-                      viewBox="0 0 24 24"
-                      fill="none"
-                      stroke="currentColor"
-                      strokeWidth="2"
-                      strokeLinecap="round"
-                      strokeLinejoin="round"
-                      aria-hidden="true"
-                    >
-                      <path d="M2.5 11.5h19" />
-                      <rect x="3.5" y="10.5" width="6.5" height="5" rx="2" fill="#FBD9E5" />
-                      <rect x="14" y="10.5" width="6.5" height="5" rx="2" fill="#FBD9E5" />
-                      <path d="M10 12.5h4" />
-                    </svg>
-                  ) : (
-                    <svg
-                      className="h-5 w-5 text-[#C43670]"
-                      viewBox="0 0 24 24"
-                      fill="none"
-                      stroke="currentColor"
-                      strokeWidth="2"
-                      strokeLinecap="round"
-                      strokeLinejoin="round"
-                      aria-hidden="true"
-                    >
-                      <path
-                        d="M6.5 15.5 8 8.5c1.2-.8 2.8.8 4 .8s2.8-1.6 4-.8l1.5 7"
-                        fill="#FBD9E5"
-                      />
-                      <path d="M2.5 15.5c3.5 2 15.5 2 19 0" />
-                    </svg>
-                  )}
-                  <span>{label}</span>
-                </button>
-              );
-            })}
-          </div>
+          <BoothPropOptions
+            accessory={accessory}
+            onChange={setAccessory}
+            disabled={areFilterControlsLocked}
+          />
 
           {accessory !== 'off' ? (
             <div className="flex flex-wrap items-center justify-between gap-2 rounded-[12px] bg-[#FBD9E5] px-2.5 py-1.5 text-xs font-bold text-[#6B1B3D]">
@@ -5652,6 +5578,8 @@ export function PhotoBoothView({
           </div>
           <BoothSetupWizard
             mode={boothMode}
+            accessory={accessory}
+            onAccessoryChange={setAccessory}
             playersMode={memePlayersMode}
             showDuoGuide={showDuoGuide}
             shotCount={memeShotCount}

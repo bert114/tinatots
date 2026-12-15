@@ -23,9 +23,9 @@ import {
   formatBoothTimerLabel,
   getBoothSetupSteps,
 } from '../../lib/booth-setup-storage';
-import { buildCssFilterString } from '../../lib/booth-filters';
 import { getDefaultSystemMemes } from '../../lib/meme-presets';
 import { BoothHelpDialog } from './BoothHelpDialog';
+import { BoothPropOptions } from './BoothPropOptions';
 import { BoothSetupPicPicker } from './BoothSetupPicPicker';
 
 const PRESS_FX =
@@ -45,14 +45,10 @@ const SOURCE_LABELS = {
   custom: 'My Mix',
 };
 
-
-
-const CLASSIC_PREVIEW_WARM_FILTER = buildCssFilterString('warm', 65);
-
 const MEME_STRIP_PREVIEWS = [
-  { id: 'mind_blown', src: '/memes/solo-mind-blown.jpg' },
-  { id: 'pointing', src: '/memes/duo-pointing-standoff.jpg' },
-  { id: 'deadpan', src: '/memes/duo-sunshine-deadpan.jpg' },
+  { id: 'mind_blown', src: '/memes/solo-cat-mind-blown.png' },
+  { id: 'personal_space', src: '/memes/duo-cat-personal-space.png' },
+  { id: 'side_eye', src: '/memes/duo-cat-the-side-eye.png' },
 ];
 
 function ClassicBoothStudioPreview() {
@@ -61,21 +57,16 @@ function ClassicBoothStudioPreview() {
       data-mode-preview="classic"
       className="bs-booth-studio-mat grid grid-cols-2 gap-1.5 overflow-hidden rounded-[14px] border-2 border-[#C43670] bg-[#1E1E20] p-1.5"
     >
-      <div className="min-h-0 overflow-hidden rounded-[9px] bg-[#1E1E20]">
-        <img
-          src="/booth/classic-cowboy-hat.jpg"
-          alt="Classic Booth portrait with Cowboy Hat prop"
-          className="h-full w-full object-cover object-[center_16%]"
-        />
-      </div>
-      <div className="min-h-0 overflow-hidden rounded-[9px] bg-[#1E1E20]">
-        <img
-          src="/booth/classic-sunglasses.jpg"
-          alt="Classic Booth portrait with Sunglasses prop and warm filter"
-          style={{ filter: CLASSIC_PREVIEW_WARM_FILTER }}
-          className="h-full w-full object-cover object-[center_20%]"
-        />
-      </div>
+      <img
+        src="/memes/solo-cat-midnight-scream.png"
+        alt="Black cat with a surprised expression"
+        className="h-full min-h-0 w-full rounded-[9px] object-cover"
+      />
+      <img
+        src="/memes/solo-cat-awkward-smile.png"
+        alt="White cat with a tiny smile"
+        className="h-full min-h-0 w-full rounded-[9px] object-cover"
+      />
     </div>
   );
 }
@@ -88,7 +79,7 @@ function MemeChallengeStudioPreview() {
     >
       <div className="min-h-0 overflow-hidden rounded-[9px] bg-[#1E1E20]">
         <img
-          src="/memes/duo-half-heart.jpg"
+          src="/memes/duo-cat-camera-inspectors.png"
           alt="Meme Challenge pose matching sample"
           className="h-full w-full object-cover object-[center_20%]"
         />
@@ -154,6 +145,8 @@ function getStepAnnouncement(stepId, stepNumber, totalSteps, mode, shotCount) {
 
 export function BoothSetupWizard({
   mode = 'classic',
+  accessory = 'off',
+  onAccessoryChange,
   playersMode = 'solo',
   showDuoGuide = true,
   shotCount = 1,
@@ -637,43 +630,49 @@ export function BoothSetupWizard({
             </div>
 
             {mode === 'classic' ? (
-              <div
-                data-setup-inline-timer="true"
-                className="flex flex-col gap-2.5 border-t-2 border-[#C43670] bg-[#FBF4EB] px-4 py-3.5 sm:flex-row sm:items-center sm:justify-between sm:px-5"
-              >
-                <h3 className="text-sm font-extrabold text-[#6B1B3D]">Countdown timer</h3>
-
-                <div
-                  role="group"
-                  aria-label="Countdown timer options"
-                  className="grid grid-cols-4 gap-2 sm:min-w-[280px]"
-                >
-                  {BOOTH_COUNTDOWN_SECONDS.map((sec) => {
-                    const isSelected = effectiveCountdownSec === sec;
-                    const numeral = formatBoothTimerLabel(sec);
-
-                    return (
-                      <button
-                        key={sec}
-                        type="button"
-                        data-setup-option={`timer:${sec}`}
-                        aria-pressed={isSelected}
-                        onClick={() => handleSelectTimerInPlace(sec)}
-                        className={`inline-flex min-h-11 items-center justify-center gap-1 rounded-[12px] border-2 px-3 text-sm font-extrabold tabular-nums text-[#6B1B3D] ${PRESS_FX} ${
-                          isSelected
-                            ? 'border-[#C43670] bg-[#F3CC97] shadow-[0_2px_0_#C43670]'
-                            : 'border-[#9B5672] bg-[#FBF4EB] hover:border-[#C43670] hover:bg-[#FBD9E5]/60'
-                        }`}
-                      >
-                        {isSelected ? (
-                          <Check className="h-3.5 w-3.5 shrink-0 stroke-[3] text-[#C43670]" aria-hidden="true" />
-                        ) : null}
-                        <span>{numeral}</span>
-                      </button>
-                    );
-                  })}
+              <>
+                <div className="flex flex-col gap-2.5 border-t-2 border-[#C43670] bg-[#FBF4EB] px-4 py-3.5 sm:flex-row sm:items-center sm:justify-between sm:px-5">
+                  <h3 className="text-sm font-extrabold text-[#6B1B3D]">Props</h3>
+                  <BoothPropOptions setup accessory={accessory} onChange={onAccessoryChange} />
                 </div>
-              </div>
+                <div
+                  data-setup-inline-timer="true"
+                  className="flex flex-col gap-2.5 border-t-2 border-[#C43670] bg-[#FBF4EB] px-4 py-3.5 sm:flex-row sm:items-center sm:justify-between sm:px-5"
+                >
+                  <h3 className="text-sm font-extrabold text-[#6B1B3D]">Countdown timer</h3>
+
+                  <div
+                    role="group"
+                    aria-label="Countdown timer options"
+                    className="grid grid-cols-4 gap-2 sm:min-w-[280px]"
+                  >
+                    {BOOTH_COUNTDOWN_SECONDS.map((sec) => {
+                      const isSelected = effectiveCountdownSec === sec;
+                      const numeral = formatBoothTimerLabel(sec);
+
+                      return (
+                        <button
+                          key={sec}
+                          type="button"
+                          data-setup-option={`timer:${sec}`}
+                          aria-pressed={isSelected}
+                          onClick={() => handleSelectTimerInPlace(sec)}
+                          className={`inline-flex min-h-11 items-center justify-center gap-1 rounded-[12px] border-2 px-3 text-sm font-extrabold tabular-nums text-[#6B1B3D] ${PRESS_FX} ${
+                            isSelected
+                              ? 'border-[#C43670] bg-[#F3CC97] shadow-[0_2px_0_#C43670]'
+                              : 'border-[#9B5672] bg-[#FBF4EB] hover:border-[#C43670] hover:bg-[#FBD9E5]/60'
+                          }`}
+                        >
+                          {isSelected ? (
+                            <Check className="h-3.5 w-3.5 shrink-0 stroke-[3] text-[#C43670]" aria-hidden="true" />
+                          ) : null}
+                          <span>{numeral}</span>
+                        </button>
+                      );
+                    })}
+                  </div>
+                </div>
+              </>
             ) : (
               <div
                 data-setup-inline-players="true"

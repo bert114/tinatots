@@ -196,7 +196,8 @@ describe('Photo Booth Meme Challenge', () => {
       expect(splitStage.className).toContain('grid-rows-2');
       expect(splitStage.className).toContain('md:grid-cols-2');
       expect(splitStage.className).toContain('md:grid-rows-1');
-      const refImg = screen.getByAltText(/Reference meme: Suspicious Side-Eye/i);
+      const refImg = screen.getByAltText(/Reference meme: Tearful Thumbs Up/i);
+      expect(refImg).toHaveAttribute('src', '/memes/solo-cat-tearful-thumbs-up.png');
       expect(refImg.className).toContain('object-contain');
       expect(screen.getByLabelText('Live camera preview').className).toContain('object-cover');
       // Solo poseTip hint surfaces cleanly on MemeReferenceStage
@@ -232,7 +233,7 @@ describe('Photo Booth Meme Challenge', () => {
         'custom',
       ]);
       expect(container.querySelector('[data-deck-scope-badge="true"]')).toHaveTextContent(
-        'Built-in · 6'
+        'Built-in · 7'
       );
       const doneBtn = screen.getByRole('button', { name: 'Done' });
       expect(document.activeElement).toBe(doneBtn);
@@ -240,12 +241,7 @@ describe('Photo Booth Meme Challenge', () => {
       expect(drawer.contains(document.activeElement)).toBe(true);
       expect(document.activeElement).not.toBe(doneBtn);
 
-      // Built-in Collection combobox matches Setup pose picker and includes "All collections"
-      const collectionSelect = screen.getByRole('combobox', { name: 'Collection' });
-      expect(collectionSelect).toBeInTheDocument();
-      expect(collectionSelect.querySelector('option[value="all"]')).toHaveTextContent(
-        'All collections'
-      );
+      expect(screen.queryByRole('combobox', { name: 'Collection' })).toBeNull();
 
       // Escape closes Meme Deck drawer and restores focus to Pose pill trigger
       fireEvent.keyDown(window, { key: 'Escape' });
@@ -276,9 +272,9 @@ describe('Photo Booth Meme Challenge', () => {
       fireEvent.click(setupTrigger);
       expect(screen.getByRole('dialog', { name: 'Session Options' })).toBeInTheDocument();
 
-      // Switch to Duo -> Duo Photo Reactions pack loads + Duo P1/P2 role cues & framing guide
+      // Switch to Duo -> Duo Cat Reactions pack loads + Duo P1/P2 role cues & framing guide
       fireEvent.click(screen.getByRole('button', { name: 'Duo (2)' }));
-      expect(screen.getByAltText(/Reference meme: Pointing Standoff/i)).toBeInTheDocument();
+      expect(screen.getByAltText(/Reference meme: The Side-Eye/i)).toBeInTheDocument();
       expect(container.querySelector('[data-pose-tip="true"]')).toHaveTextContent(/P1.*P2/i);
       expect(container.querySelector('[data-duo-framing-guide="true"]')).not.toBeNull();
       expect(setupTrigger).toHaveAttribute('aria-label', expect.stringContaining('Duo · 1 Shot'));
@@ -302,7 +298,7 @@ describe('Photo Booth Meme Challenge', () => {
       const uploadsTab = screen.getByRole('tab', { name: 'Uploads' });
       fireEvent.click(uploadsTab);
       expect(uploadsTab).toHaveAttribute('aria-selected', 'true');
-      expect(screen.getByAltText(/Reference meme: Pointing Standoff/i)).toBeInTheDocument();
+      expect(screen.getByAltText(/Reference meme: The Side-Eye/i)).toBeInTheDocument();
 
       // Upload dropzone flattens nested border-2
       const dropzone = container.querySelector('[data-upload-dropzone="true"]');
@@ -1574,7 +1570,7 @@ describe('Photo Booth Meme Challenge', () => {
       })
     );
     const savedDraft = {
-      queuedMemeIds: ['photo_solo_side_eye'],
+      queuedMemeIds: ['solo_cat_tearful_thumbs_up'],
       presetId: 'vintage',
       intensity: 65,
       frameTheme: 'midnight_film',
@@ -1794,21 +1790,19 @@ describe('Photo Booth Meme Challenge', () => {
     expect(document.activeElement).toBe(moreBtn);
   });
 
-  it('aligns Capture pose picker controls with Setup (Collection select, Previous/Next pagination, My Mix hint, tile metadata) and omits Capture shortcuts in Review Help', async () => {
+  it('aligns Capture pose picker controls with Setup (Previous/Next pagination, My Mix hint, tile metadata) and omits Capture shortcuts in Review Help', async () => {
     mockCameraCanvasAndImages();
     const { container } = renderBooth({ initialMode: 'meme', initialStage: 'capture' });
 
     const captureBtn = await screen.findByRole('button', { name: 'Capture Meme Shot' });
     await waitFor(() => expect(captureBtn).not.toBeDisabled());
 
-    // Open Choose Pose drawer -> shares Pose source tablist, visible My Mix heart hint, Collection select, tile badges + metadata, and Previous/Next pagination
+    // Open Choose Pose drawer -> shares Pose source tablist, visible My Mix heart hint, tile badges + metadata, and Previous/Next pagination
     fireEvent.click(container.querySelector('[data-pose-picker-trigger="true"]'));
     expect(screen.getByRole('tablist', { name: 'Pose source' })).toBeInTheDocument();
     const myMixHint = container.querySelector('[data-picker-tab-help="true"]');
     expect(myMixHint).toHaveTextContent(/Tap the heart on any pose to save it to My Mix/i);
 
-    const collectionSelect = screen.getByRole('combobox', { name: 'Collection' });
-    fireEvent.change(collectionSelect, { target: { value: 'all' } });
     const pagination = container.querySelector('[data-picker-pagination="true"]');
     expect(pagination).not.toBeNull();
     expect(screen.getByRole('button', { name: 'Previous page' })).toHaveTextContent('Previous');
@@ -1817,7 +1811,7 @@ describe('Photo Booth Meme Challenge', () => {
     // Selected and unselected tiles share unified badges and metadata subtitles
     expect(container.querySelector('[data-pose-selected-badge="true"]')).not.toBeNull();
     expect(container.querySelector('[data-pose-unselected-badge="true"]')).not.toBeNull();
-    expect(container.querySelector('[data-pose-tile="true"]')).toHaveTextContent(/Photo Reactions/i);
+    expect(container.querySelector('[data-pose-tile="true"]')).toHaveTextContent(/Cat Reactions/i);
 
     fireEvent.click(screen.getByRole('button', { name: 'Done' }));
 

@@ -202,6 +202,9 @@ describe('PhotoBoothView 3-step guided pre-capture setup wizard', () => {
     const memePreview = container.querySelector('[data-mode-preview="meme"]');
     expect(classicPreview).not.toBeNull();
     expect(classicPreview.querySelectorAll('img')).toHaveLength(2);
+    for (const image of classicPreview.querySelectorAll('img')) {
+      expect(image.getAttribute('src')).toMatch(/^\/memes\/solo-cat-/);
+    }
     expect(memePreview).not.toBeNull();
     expect(memePreview.querySelector('[aria-label="3-shot photo strip preview"]')).not.toBeNull();
     expect(container.querySelector('[data-setup-step-counter="true"]')).toHaveTextContent(
@@ -238,6 +241,13 @@ describe('PhotoBoothView 3-step guided pre-capture setup wizard', () => {
     );
     expect(getUserMediaMock).not.toHaveBeenCalled();
 
+    expect(screen.getByRole('button', { name: 'No prop' })).toHaveAttribute('aria-pressed', 'true');
+    fireEvent.click(screen.getByRole('button', { name: 'Sunglasses' }));
+    expect(screen.getByRole('button', { name: 'Sunglasses' })).toHaveAttribute('aria-pressed', 'true');
+    fireEvent.click(screen.getByRole('button', { name: 'Cowboy Hat' }));
+    expect(screen.getByRole('button', { name: 'Sunglasses' })).toHaveAttribute('aria-pressed', 'false');
+    expect(getUserMediaMock).not.toHaveBeenCalled();
+
     // Explicit Open Camera launches fullscreen capture with the selected timer and saves preferences
     fireEvent.click(container.querySelector('[data-setup-open-camera="true"]'));
     const captureBtn = await screen.findByRole('button', { name: 'Capture Photo' });
@@ -245,6 +255,7 @@ describe('PhotoBoothView 3-step guided pre-capture setup wizard', () => {
     expect(container.querySelector('[data-fullscreen-capture-stage="true"]')).not.toBeNull();
     expect(document.body.style.overflow).toBe('hidden');
     expect(getUserMediaMock).toHaveBeenCalledTimes(1);
+    expect(container.querySelector('[data-active-filter-pill="true"]')).toHaveTextContent('Cowboy Hat');
     expect(container.querySelector('[data-timer-pill="true"]')).toHaveTextContent('3s');
     expect(loadBoothSetupPreferences()).toEqual({
       mode: 'classic',
@@ -283,6 +294,7 @@ describe('PhotoBoothView 3-step guided pre-capture setup wizard', () => {
     );
     expect(screen.getByRole('progressbar')).toHaveAttribute('aria-valuenow', '33');
     expect(container.querySelector('[data-setup-inline-players="true"]')).not.toBeNull();
+    expect(screen.queryByRole('group', { name: 'Classic Booth props' })).toBeNull();
     expect(container.querySelector('[data-setup-option="players:solo"]')).toHaveAttribute(
       'aria-pressed',
       'true'
@@ -323,37 +335,36 @@ describe('PhotoBoothView 3-step guided pre-capture setup wizard', () => {
     expect(tabs[0]).toHaveAttribute('aria-selected', 'true');
 
     // Heart a pose directly in Setup so My Mix is populatable during Setup
-    const heartBtn = container.querySelector('[data-setup-mix-toggle="photo_solo_mind_blown"]');
+    const heartBtn = container.querySelector('[data-setup-mix-toggle="solo_cat_mind_blown"]');
     expect(heartBtn).not.toBeNull();
     fireEvent.click(heartBtn);
     expect(heartBtn).toHaveAttribute('aria-pressed', 'true');
     fireEvent.click(tabs[3]);
-    expect(container.querySelector('[data-setup-pic-tile="photo_solo_mind_blown"]')).not.toBeNull();
+    expect(container.querySelector('[data-setup-pic-tile="solo_cat_mind_blown"]')).not.toBeNull();
     fireEvent.keyDown(tablist, { key: 'Home' });
     expect(tabs[0]).toHaveAttribute('aria-selected', 'true');
 
-    // Paginates 6 photo preview tiles per page (All solo pack has 16 -> 6, 6, 4)
-    expect(container.querySelectorAll('[data-setup-pic-tile]')).toHaveLength(6);
-    fireEvent.change(screen.getByRole('combobox', { name: 'Collection' }), { target: { value: 'all' } });
+    // Seven Solo cats span two pages without a redundant collection filter.
+    expect(screen.queryByRole('combobox', { name: 'Collection' })).toBeNull();
     expect(container.querySelectorAll('[data-setup-pic-tile]')).toHaveLength(6);
     expect(container.querySelector('[data-setup-page-indicator="true"]')).toHaveTextContent(
-      'Page 1 of 3'
+      'Page 1 of 2'
     );
     fireEvent.click(screen.getByRole('button', { name: 'Next page' }));
-    expect(container.querySelectorAll('[data-setup-pic-tile]')).toHaveLength(6);
+    expect(container.querySelectorAll('[data-setup-pic-tile]')).toHaveLength(1);
     expect(container.querySelector('[data-setup-page-indicator="true"]')).toHaveTextContent(
-      'Page 2 of 3'
+      'Page 2 of 2'
     );
     fireEvent.click(screen.getByRole('button', { name: 'Previous page' }));
 
     // Selecting a tile uses object-contain and selects in place (no auto-advance)
-    const tileImg = container.querySelector('[data-setup-pic-tile="photo_solo_mind_blown"] img');
+    const tileImg = container.querySelector('[data-setup-pic-tile="solo_cat_mind_blown"] img');
     expect(tileImg.className).toContain('object-contain');
     // Primary Continue button is always visible: shows Auto-pick & Continue when 0 picked, switches to Continue once picked
     const continueBtn = container.querySelector('[data-setup-continue-pics="true"]');
     expect(continueBtn).not.toBeDisabled();
     expect(continueBtn).toHaveTextContent('Shuffle & Continue');
-    fireEvent.click(container.querySelector('[data-setup-pic-tile="photo_solo_mind_blown"]'));
+    fireEvent.click(container.querySelector('[data-setup-pic-tile="solo_cat_mind_blown"]'));
     expect(continueBtn).not.toBeDisabled();
     expect(continueBtn).toHaveTextContent('Continue');
     expect(container.querySelector('[data-tray-slot="1"]')).toHaveTextContent('Mind Blown');
@@ -376,6 +387,20 @@ describe('PhotoBoothView 3-step guided pre-capture setup wizard', () => {
     expect(container.querySelector('[data-fullscreen-capture-stage="true"]')).not.toBeNull();
     expect(screen.getByAltText(/Reference meme: Mind Blown/i)).toBeInTheDocument();
     expect(container.querySelector('[data-timer-pill="true"]')).toHaveTextContent('5s');
+  });
+
+  it('opens all four Duo cats when a saved setup references a retired collection', async () => {
+    localStorage.setItem(
+      'photostudio:booth-session-draft:v1',
+      JSON.stringify({ playersMode: 'duo', selectedPackId: 'duo_chaos', picSource: 'builtin' })
+    );
+    const { container } = renderBooth({ initialMode: 'meme' });
+    fireEvent.click(container.querySelector('[data-setup-next="true"]'));
+    const tiles = container.querySelectorAll('[data-setup-pic-tile] img');
+    expect(tiles).toHaveLength(4);
+    for (const tile of tiles) {
+      expect(tile.getAttribute('src')).toMatch(/^\/memes\/duo-cat-/);
+    }
   });
 
   it('guides Meme Duo 3-Strip from Library & Albums with reorderable tray, blocks silent overwrite when full, and locks exact capture order', async () => {
@@ -803,7 +828,7 @@ describe('PhotoBoothView 3-step guided pre-capture setup wizard', () => {
     );
 
     // Partial selection updates mobile count + remaining cue
-    fireEvent.click(container.querySelector('[data-setup-pic-tile="photo_solo_mind_blown"]'));
+    fireEvent.click(container.querySelector('[data-setup-pic-tile="solo_cat_mind_blown"]'));
     expect(stickyCount).toHaveTextContent('1/3 picked');
     expect(stickyCount).toHaveTextContent('Pick 2 more');
 
@@ -829,7 +854,7 @@ describe('PhotoBoothView 3-step guided pre-capture setup wizard', () => {
     fireEvent.click(container.querySelector('[data-setup-option="shots:3"]'));
 
     // Pick 1 of 3 poses -> primary CTA stays enabled as "Shuffle 2 & Continue"
-    fireEvent.click(container.querySelector('[data-setup-pic-tile="photo_solo_mind_blown"]'));
+    fireEvent.click(container.querySelector('[data-setup-pic-tile="solo_cat_mind_blown"]'));
     const continueBtn = container.querySelector('[data-setup-continue-pics="true"]');
     expect(continueBtn).not.toBeDisabled();
     expect(continueBtn).toHaveTextContent('Shuffle 2 & Continue');

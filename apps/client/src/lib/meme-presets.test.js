@@ -10,7 +10,6 @@ import {
   getMemePool,
   loadMemeImage,
   loadSystemMemeManifest,
-  MEME_PRESETS,
   pickRandomMeme,
   prepareMemeUploadsForLibrary,
   resolveActiveMemeDeck,
@@ -18,50 +17,25 @@ import {
 } from './meme-presets';
 
 describe('meme-presets catalog, manifest & Active Deck resolver', () => {
-  it('provides 11 system photo-style memes plus 20 pure-SVG illustrated presets with zero foreignObject tags', () => {
-    expect(SYSTEM_PHOTO_MEMES.filter((m) => m.players === 'solo')).toHaveLength(6);
-    expect(SYSTEM_PHOTO_MEMES.filter((m) => m.players === 'duo')).toHaveLength(5);
-    for (const photoMeme of SYSTEM_PHOTO_MEMES) {
-      expect(photoMeme.imageUrl.startsWith('/memes/')).toBe(true);
-      expect(photoMeme.requiresCors).toBe(false);
+  it('offers only seven Solo and four Duo cats, including the bundled defaults', () => {
+    const solo = getMemePool({ playersMode: 'solo' });
+    const duo = getMemePool({ playersMode: 'duo' });
+    expect(solo).toHaveLength(7);
+    expect(duo).toHaveLength(4);
+    expect(solo[0].title).toBe('Tearful Thumbs Up');
+    expect(duo[0].title).toBe('The Side-Eye');
+    expect(new Set(SYSTEM_PHOTO_MEMES.map((m) => m.imageUrl)).size).toBe(11);
+    for (const meme of getDefaultSystemMemes()) {
+      expect(meme.imageUrl).toMatch(/^\/memes\/(solo|duo)-cat-.*\.png$/);
+      expect(meme.requiresCors).toBe(false);
+      expect(meme.poseTip).toBeTruthy();
+      if (meme.players === 'duo') {
+        expect(meme.p1Hint).toMatch(/^P1 /);
+        expect(meme.p2Hint).toMatch(/^P2 /);
+      }
     }
-
-    const solo = MEME_PRESETS.filter((m) => m.players === 'solo');
-    const duo = MEME_PRESETS.filter((m) => m.players === 'duo');
-    expect(solo).toHaveLength(10);
-    expect(duo).toHaveLength(10);
-
-    for (const meme of MEME_PRESETS) {
-      expect(meme.imageUrl.startsWith('data:image/svg+xml;charset=utf-8,')).toBe(true);
-      const decoded = decodeURIComponent(meme.imageUrl.split(',')[1]);
-      expect(decoded).toContain('<svg ');
-      expect(decoded).toContain('width="640"');
-      expect(decoded).toContain('height="640"');
-      expect(decoded.toLowerCase()).not.toContain('foreignobject');
-      // Top-left corner stays clear of baked SOLO/DUO pills so compositor MEME badges never collide
-      expect(decoded).not.toContain('<rect x="24" y="20"');
-      expect(decoded).not.toContain('>SOLO</text>');
-      expect(decoded).not.toContain('>DUO</text>');
-      // Preserves decorative top-right sparkle, top title (shifted for compact badge clearance), and bottom caption pill
-      expect(decoded).toContain('M582 28 L588 42');
-      expect(decoded).toContain('y="102"');
-      expect(decoded).toContain('y="587"');
-    }
-
-    // Verified twin deduplication metadata on illustrated chaos smile preset
-    const chaosScream = MEME_PRESETS.find((m) => m.id === 'solo_chaos_scream');
-    expect(chaosScream?.conceptId).toBe('chaos_smile');
-
-    expect(getMemePacksForPlayers('solo').map((p) => p.id)).toEqual([
-      'solo_photos',
-      'solo_reactions',
-      'solo_main_character',
-    ]);
-    expect(getMemePacksForPlayers('duo').map((p) => p.id)).toEqual([
-      'duo_photos',
-      'duo_iconic',
-      'duo_chaos',
-    ]);
+    expect(getMemePacksForPlayers('solo').map((p) => p.id)).toEqual(['solo_photos']);
+    expect(getMemePacksForPlayers('duo').map((p) => p.id)).toEqual(['duo_photos']);
   });
 
   it('loads custom /memes/manifest.json entries and falls back cleanly on network errors', async () => {
@@ -82,6 +56,7 @@ describe('meme-presets catalog, manifest & Active Deck resolver', () => {
     });
 
     const loaded = await loadSystemMemeManifest(okFetch);
+    expect(loaded).toHaveLength(1);
     expect(loaded[0]).toMatchObject({
       id: 'custom_sys_1',
       title: 'Cat Staring',
@@ -91,7 +66,7 @@ describe('meme-presets catalog, manifest & Active Deck resolver', () => {
 
     const failedFetch = vi.fn().mockRejectedValue(new Error('offline'));
     const fallback = await loadSystemMemeManifest(failedFetch);
-    expect(fallback).toHaveLength(getDefaultSystemMemes().length);
+    expect(fallback).toEqual(getDefaultSystemMemes());
   });
 
   it('pickRandomMeme avoids repeating the active meme when 2+ candidates exist', () => {
@@ -201,9 +176,9 @@ describe('meme-presets catalog, manifest & Active Deck resolver', () => {
       uploadedMemes,
       libraryMemes,
       albumMemes,
-      chosenMemeIds: ['up_b', 'library_p1', 'photo_solo_side_eye'],
+      chosenMemeIds: ['up_b', 'library_p1', 'solo_cat_tearful_thumbs_up'],
     });
-    expect(chosenMix.map((m) => m.id)).toEqual(['up_b', 'library_p1', 'photo_solo_side_eye']);
+    expect(chosenMix.map((m) => m.id)).toEqual(['up_b', 'library_p1', 'solo_cat_tearful_thumbs_up']);
 
     const albumOnly = resolveActiveMemeDeck({
       deckScope: 'album',
@@ -221,7 +196,7 @@ describe('meme-presets catalog, manifest & Active Deck resolver', () => {
       systemMemes,
       uploadedMemes,
     });
-    expect(builtinSoloPhotos).toHaveLength(6);
+    expect(builtinSoloPhotos).toHaveLength(7);
     expect(builtinSoloPhotos.every((m) => m.packId === 'solo_photos')).toBe(true);
   });
 

@@ -134,8 +134,8 @@
   }
 
   .bs-brand-icon {
-    width: 26px;
-    height: 26px;
+    width: 38px;
+    height: 38px;
     flex-shrink: 0;
   }
 
@@ -1025,6 +1025,19 @@
 
   /* Small mobile (<360px): icon-only Select & Filter (44x44) + labeled Upload */
   @media (max-width: 359.98px) {
+    .bs-brand-lockup {
+      gap: 4px;
+    }
+
+    .bs-brand-title {
+      font-size: 1rem;
+    }
+
+    .bs-brand-icon {
+      width: 32px;
+      height: 32px;
+    }
+
     .bs-action-label-collapsible {
       position: absolute;
       width: 1px;
@@ -1089,11 +1102,6 @@
     .bs-header-inner {
       min-height: 56px;
       padding: 6px 20px;
-    }
-
-    .bs-brand-icon {
-      width: 28px;
-      height: 28px;
     }
 
     .bs-brand-title {

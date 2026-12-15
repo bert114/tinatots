@@ -848,7 +848,7 @@ export function BoothSetupPicPicker({
         <PosePickerTabHelp sourceId={picSource} dataAttr="setup" />
 
         {/* Compact Filter + Search Bar for Built-in Poses */}
-        {picSource === 'builtin' && (packs.length > 0 || browsedItems.length > ITEMS_PER_PAGE) ? (
+        {picSource === 'builtin' && (packs.length > 1 || browsedItems.length > ITEMS_PER_PAGE) ? (
           <div className="flex flex-wrap items-center gap-2.5">
             <PosePickerCollectionSelect
               id={`${tabsBaseId}-collection`}

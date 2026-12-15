@@ -2,124 +2,100 @@
   "version": 1,
   "memes": [
     {
-      "id": "photo_solo_side_eye",
-      "conceptId": "side_eye",
-      "title": "Suspicious Side-Eye",
-      "caption": "Wait a second...",
-      "packId": "solo_photos",
+      "id": "solo_cat_tearful_thumbs_up",
+      "title": "Tearful Thumbs Up",
+      "caption": "Doing great, thanks.",
       "players": "solo",
-      "poseTip": "Turn your chin slightly left and glance hard to the side.",
-      "file": "solo-side-eye.jpg"
+      "poseTip": "Hold a thumb beside your cheek and give the camera your saddest eyes.",
+      "file": "solo-cat-tearful-thumbs-up.png"
     },
     {
-      "id": "photo_solo_mind_blown",
-      "conceptId": "mind_blown",
+      "id": "solo_cat_mind_blown",
       "title": "Mind Blown",
       "caption": "Wait, what?",
-      "packId": "solo_photos",
       "players": "solo",
-      "poseTip": "Put both hands by your temples and spread your fingers wide.",
-      "file": "solo-mind-blown.jpg"
+      "poseTip": "Put both hands on your head, widen your eyes and drop your jaw.",
+      "file": "solo-cat-mind-blown.png"
     },
     {
-      "id": "photo_solo_shocked_gasp",
-      "conceptId": "plot_twist_gasp",
-      "title": "Plot Twist Gasp",
-      "caption": "No way.",
-      "packId": "solo_photos",
+      "id": "solo_cat_the_accusation",
+      "title": "The Accusation",
+      "caption": "You did this.",
       "players": "solo",
-      "poseTip": "Put both hands on your cheeks and look shocked.",
-      "file": "solo-shocked-gasp.jpg"
+      "poseTip": "Tilt your head and point straight at the camera with a serious stare.",
+      "file": "solo-cat-the-accusation.png"
     },
     {
-      "id": "photo_solo_thinking_hard",
-      "conceptId": "big_brain_math",
-      "title": "Big Brain Math",
-      "caption": "Hold on, let me think",
-      "packId": "solo_photos",
+      "id": "solo_cat_midnight_scream",
+      "title": "Midnight Scream",
+      "caption": "I saw a ghost.",
       "players": "solo",
-      "poseTip": "Rest a finger on your chin and squint upward.",
-      "file": "solo-thinking-hard.jpg"
+      "poseTip": "Lift your chin, open your eyes wide and let out a silent scream.",
+      "file": "solo-cat-midnight-scream.png"
     },
     {
-      "id": "photo_solo_smug_sip",
-      "conceptId": "smug_sip",
-      "title": "Unbothered Tea Sip",
-      "caption": "Just minding my business",
-      "packId": "solo_photos",
+      "id": "solo_cat_awkward_smile",
+      "title": "Awkward Smile",
+      "caption": "Act natural.",
       "players": "solo",
-      "poseTip": "Hold an imaginary mug, raise one eyebrow, and smirk.",
-      "file": "solo-smug-sip.jpg"
+      "poseTip": "Tuck your chin and hold a tiny, tight smile with wide eyes.",
+      "file": "solo-cat-awkward-smile.png"
     },
     {
-      "id": "photo_solo_chaos_smile",
-      "conceptId": "chaos_smile",
-      "title": "Smiling Through Chaos",
-      "caption": "I'm fine, totally fine",
-      "packId": "solo_photos",
+      "id": "solo_cat_nap_interrupted",
+      "title": "Nap Interrupted",
+      "caption": "Five more minutes.",
       "players": "solo",
-      "poseTip": "Grab both sides of your head with wide eyes and a forced grin.",
-      "file": "solo-chaos-smile.jpg"
+      "poseTip": "Slouch to one side and squint like someone just woke you up.",
+      "file": "solo-cat-nap-interrupted.png"
     },
     {
-      "id": "photo_duo_pointing_standoff",
-      "conceptId": "pointing_standoff",
-      "title": "Pointing Standoff",
-      "caption": "Wait, who did it?",
-      "packId": "duo_photos",
-      "players": "duo",
-      "poseTip": "Stand apart, lean in, and point straight at each other.",
-      "p1Hint": "P1 (Left): Point right and look accusing",
-      "p2Hint": "P2 (Right): Point left and look surprised",
-      "file": "duo-pointing-standoff.jpg"
+      "id": "solo_cat_flash_attack",
+      "title": "Flash Attack",
+      "caption": "Too bright!",
+      "players": "solo",
+      "poseTip": "Scrunch your nose, squint one eye and show your front teeth.",
+      "file": "solo-cat-flash-attack.png"
     },
     {
-      "id": "photo_duo_whisper_gossip",
-      "conceptId": "spilling_the_tea",
-      "title": "Spilling The Tea",
-      "caption": "You won't believe this",
-      "packId": "duo_photos",
+      "id": "duo_cat_the_side_eye",
+      "title": "The Side-Eye",
+      "caption": "We need to talk.",
       "players": "duo",
-      "poseTip": "P1 whispers into P2's ear while P2 looks shocked.",
-      "p1Hint": "P1: Cup a hand and lean in to whisper",
-      "p2Hint": "P2: Wide eyes, mouth open",
-      "file": "duo-whisper-gossip.jpg"
+      "poseTip": "Lean together and trade suspicious looks.",
+      "p1Hint": "P1 Look at your partner with wide eyes",
+      "p2Hint": "P2 Tuck your chin and glance sideways",
+      "file": "duo-cat-the-side-eye.png"
     },
     {
-      "id": "photo_duo_caught_looking",
-      "conceptId": "caught_looking",
-      "title": "Caught Looking",
-      "caption": "Caught in the act",
-      "packId": "duo_photos",
+      "id": "duo_cat_camera_inspectors",
+      "title": "Camera Inspectors",
+      "caption": "Is this thing on?",
       "players": "duo",
-      "poseTip": "P1 looks off-camera amazed while P2 glares right at them.",
-      "p1Hint": "P1: Look off to the side, impressed",
-      "p2Hint": "P2: Glare straight at P1",
-      "file": "duo-caught-looking.jpg"
+      "poseTip": "Lean over the camera and stare down at the lens.",
+      "p1Hint": "P1 Lean in close and lift your chin",
+      "p2Hint": "P2 Peek over the other shoulder",
+      "file": "duo-cat-camera-inspectors.png"
     },
     {
-      "id": "photo_duo_sunshine_deadpan",
-      "conceptId": "sunshine_deadpan",
-      "title": "Sunshine & Deadpan",
-      "caption": "Happy one, serious one",
-      "packId": "duo_photos",
+      "id": "duo_cat_personal_space",
+      "title": "Personal Space",
+      "caption": "Close enough.",
       "players": "duo",
-      "poseTip": "P1 smiles big while P2 keeps a totally flat face.",
-      "p1Hint": "P1: Big smile and jazz hands",
-      "p2Hint": "P2: Straight face, stare at the lens",
-      "file": "duo-sunshine-deadpan.jpg"
+      "poseTip": "Face each other and pose with an outstretched hand between you.",
+      "p1Hint": "P1 Lean back with your eyes closed",
+      "p2Hint": "P2 Hold a palm up near your partner",
+      "file": "duo-cat-personal-space.png"
     },
     {
-      "id": "photo_duo_half_heart",
-      "conceptId": "half_heart_besties",
-      "title": "Half-Heart Besties",
-      "caption": "Make a heart together",
-      "packId": "duo_photos",
+      "id": "duo_cat_caught_cuddling",
+      "title": "Caught Cuddling",
+      "caption": "Keep it together.",
       "players": "duo",
-      "poseTip": "Each person holds up half a heart so they meet in the middle.",
-      "p1Hint": "P1: Left half of the heart",
-      "p2Hint": "P2: Right half of the heart",
-      "file": "duo-half-heart.jpg"
+      "poseTip": "Lean shoulder to shoulder with opposite expressions.",
+      "p1Hint": "P1 Tilt your head and stick out your tongue",
+      "p2Hint": "P2 Look down with a stern frown",
+      "file": "duo-cat-caught-cuddling.png"
     }
   ]
 }

@@ -4,11 +4,13 @@ import tailwindcss from '@tailwindcss/vite';
 import react from '@vitejs/plugin-react';
 import { defineConfig } from 'vite';
 import { VitePWA } from 'vite-plugin-pwa';
+import memeCatalog from './public/memes/manifest.json';
 
 const rootEnvDir = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '../..');
 
 export default defineConfig({
   envDir: rootEnvDir,
+  define: { __MEME_CATALOG__: JSON.stringify(memeCatalog) },
   plugins: [
     react(),
     tailwindcss(),

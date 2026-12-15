@@ -181,9 +181,9 @@ export function BoothHelpDialog({
         ) : (
           <ul className="space-y-2 text-xs leading-relaxed font-semibold text-[#6B1B3D]">
             <li>
-              <strong className="font-extrabold">Classic &amp; Props:</strong> Pick a countdown
-              timer and tap <strong>Open Camera</strong> to snap portraits with live filters and
-              optional Cowboy Hat or Sunglasses.
+              <strong className="font-extrabold">Classic Booth</strong> lets you pick Sunglasses,
+              Cowboy Hat or No prop before you tap <strong>Open Camera</strong>. Use Filters &amp;
+              Props in the camera to change your choice or add a color filter.
             </li>
             <li>
               <strong className="font-extrabold">Mirror &amp; Timer:</strong> Use{' '}

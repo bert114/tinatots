@@ -76,7 +76,7 @@ export function PosePickerCollectionSelect({
   onChange,
   fullWidth = false,
 }) {
-  if (!Array.isArray(packs) || packs.length === 0) {
+  if (!Array.isArray(packs) || packs.length < 2) {
     return null;
   }
 

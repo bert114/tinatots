@@ -42,6 +42,8 @@ The landing page, workspace, auth views, and editor share Blossom tokens from `a
 
 ### `PhotoBoothView.jsx`, `BoothSetupWizard.jsx`, `BoothFullscreenCaptureStage.jsx` & Meme Challenge (`apps/client/src/components/booth/`)
 
+- **Built-in poses** — Cat Reactions contains seven Solo photos and four Duo photos. The first Solo reference is Tearful Thumbs Up and the first Duo reference is The Side-Eye. Each Duo photo has separate P1 and P2 hints. Setup and capture hide the collection selector when there is only one collection. Drafts referencing retired collections reopen the matching cat collection. The bundled fallback and runtime catalog share `apps/client/public/memes/manifest.json`.
+
 The [Photo Booth surface brief](../apps/client/.impeccable/surfaces/src-components-booth-photoboothview-jsx.md) records the existing setup, capture, and review flow for Impeccable.
 
 - **Guided Pre-Capture Setup (`BoothSetupWizard.jsx` + `BoothSetupPicPicker.jsx`).** `PhotoBoothView` opens in setup with the camera off. The **Open Camera** button and the quick-start shortcut both enter capture. Classic Booth has mode and timer steps. Meme Challenge adds a poses step for Solo and Duo. Users select options in place and advance explicitly.

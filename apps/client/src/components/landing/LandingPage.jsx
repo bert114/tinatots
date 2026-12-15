@@ -40,18 +40,18 @@ const HERO_STRIP_SHOTS = [
 ];
 
 const VAULT_GRID_PHOTOS = [
-  '/memes/duo-half-heart.jpg',
-  '/memes/solo-side-eye.jpg',
-  '/memes/duo-sunshine-deadpan.jpg',
-  '/memes/solo-smug-sip.jpg',
-  '/memes/duo-whisper-gossip.jpg',
-  '/memes/solo-thinking-hard.jpg',
+  '/memes/duo-cat-camera-inspectors.png',
+  '/memes/solo-cat-tearful-thumbs-up.png',
+  '/memes/duo-cat-the-side-eye.png',
+  '/memes/solo-cat-awkward-smile.png',
+  '/memes/duo-cat-caught-cuddling.png',
+  '/memes/solo-cat-the-accusation.png',
 ];
 
 const BOOTH_STRIP_SHOTS = [
-  { src: '/memes/solo-side-eye.jpg', filterClass: 'bl-filter-clean' },
-  { src: '/memes/duo-whisper-gossip.jpg', filterClass: 'bl-filter-warm' },
-  { src: '/memes/solo-shocked-gasp.jpg', filterClass: 'bl-filter-cool' },
+  { src: '/memes/solo-cat-tearful-thumbs-up.png', filterClass: 'bl-filter-clean' },
+  { src: '/memes/duo-cat-caught-cuddling.png', filterClass: 'bl-filter-warm' },
+  { src: '/memes/solo-cat-midnight-scream.png', filterClass: 'bl-filter-cool' },
 ];
 
 const QUOTA_SEGMENTS = [
@@ -167,7 +167,7 @@ export function LandingPage() {
       <header className="bl-header">
         <nav className="bl-container bl-header-inner" aria-label="Primary sections">
           <a href="#top" className="bl-brand">
-            <VaultFrameIcon className="bl-brand-icon" />
+            <MeterCapybaraCamera className="bl-brand-icon" />
             <span className="bl-brand-name">PhotoStudio</span>
           </a>
 
@@ -318,7 +318,7 @@ export function LandingPage() {
                     <div className="bl-album-back-leaf" />
                     <div className="bl-matte bl-album-cover">
                       <img
-                        src="/memes/duo-sunshine-deadpan.jpg"
+                        src="/memes/duo-cat-the-side-eye.png"
                         alt=""
                         width="320"
                         height="240"
@@ -356,7 +356,7 @@ export function LandingPage() {
                       <div className="bl-booth-strip bl-matte bl-booth-mini-strip">
                         <div className="bl-strip-frame">
                           <img
-                            src="/memes/duo-half-heart.jpg"
+                            src="/memes/duo-cat-camera-inspectors.png"
                             alt=""
                             width="110"
                             height="88"
@@ -366,7 +366,7 @@ export function LandingPage() {
                         </div>
                         <div className="bl-strip-frame">
                           <img
-                            src="/memes/solo-chaos-smile.jpg"
+                            src="/memes/solo-cat-flash-attack.png"
                             alt=""
                             width="110"
                             height="88"
@@ -376,7 +376,7 @@ export function LandingPage() {
                         </div>
                         <div className="bl-strip-frame">
                           <img
-                            src="/memes/solo-smug-sip.jpg"
+                            src="/memes/solo-cat-awkward-smile.png"
                             alt=""
                             width="110"
                             height="88"
@@ -429,7 +429,7 @@ export function LandingPage() {
                   <div className="bl-matte bl-editor-matte" aria-hidden="true">
                     <div className="bl-editor-photo-wrap">
                       <img
-                        src="/memes/duo-caught-looking.jpg"
+                        src="/memes/duo-cat-personal-space.png"
                         alt=""
                         width="420"
                         height="260"
@@ -437,7 +437,7 @@ export function LandingPage() {
                         className="bl-photo-img bl-editor-img-before"
                       />
                       <img
-                        src="/memes/duo-caught-looking.jpg"
+                        src="/memes/duo-cat-personal-space.png"
                         alt=""
                         width="420"
                         height="260"

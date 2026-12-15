@@ -38,6 +38,7 @@ import {
   AlbumFolderIcon,
   BoothCameraIcon,
   CapybaraMascot,
+  MeterCapybaraCamera,
   CheckmarkSvg,
   FooterCapybaraCameraScene,
   FooterTreesLeft,
@@ -1164,7 +1165,7 @@ export function HomePage({
       <header ref={headerRef} className="bs-header">
         <div className="bs-header-inner">
           <div className="bs-brand-lockup">
-            <VaultFrameIcon className="bs-sticker-svg bs-brand-icon" />
+            <MeterCapybaraCamera className="bs-brand-icon" />
             <h1 className="bs-brand-title min-w-0 shrink truncate">
               PhotoStudio
             </h1>
