@@ -1020,8 +1020,7 @@ describe('HomePage Upload, Quota & Photo Gallery flow (Axios)', () => {
       expect(screen.getByRole('heading', { name: 'Pick a booth mode' })).toBeInTheDocument();
       expect(screen.queryByText('Camera permission blocked')).not.toBeInTheDocument();
       fireEvent.click(screen.getByRole('button', { name: /Classic Booth/i }));
-      fireEvent.click(screen.getByRole('button', { name: 'Choose timer' }));
-      expect(screen.getByRole('heading', { name: 'Timer & ready' })).toBeInTheDocument();
+      expect(screen.getByRole('heading', { name: 'Countdown timer' })).toBeInTheDocument();
       fireEvent.click(screen.getByRole('button', { name: 'Off' }));
       fireEvent.click(screen.getByRole('button', { name: 'Open Camera' }));
 
@@ -1046,7 +1045,7 @@ describe('HomePage Upload, Quota & Photo Gallery flow (Axios)', () => {
       ).toBeInTheDocument();
 
       // 3. Apply Vintage preset + 80% intensity via Filters overlay drawer + Mirror toggle + Capture
-      fireEvent.click(screen.getByRole('button', { name: 'Filters' }));
+      fireEvent.click(screen.getByRole('button', { name: 'Filters & Props' }));
       fireEvent.click(screen.getByRole('button', { name: 'Vintage' }));
       fireEvent.change(screen.getByLabelText('Filter Intensity'), { target: { value: '80' } });
       fireEvent.click(screen.getByRole('button', { name: 'Done' }));
@@ -1078,7 +1077,6 @@ describe('HomePage Upload, Quota & Photo Gallery flow (Axios)', () => {
       });
 
       // 4. Select album and save JPEG to library (primary CTA reflects selected album)
-      fireEvent.click(screen.getByText('Album options'));
       fireEvent.change(screen.getByLabelText('Album'), {
         target: { value: 'album_booth_1' },
       });
@@ -1099,7 +1097,6 @@ describe('HomePage Upload, Quota & Photo Gallery flow (Axios)', () => {
       expect(screen.getByText('In Album')).toBeInTheDocument();
       expect(screen.getByRole('button', { name: 'Take Another' })).toBeInTheDocument();
       expect(screen.getByRole('button', { name: 'View in Library' })).toBeInTheDocument();
-      fireEvent.click(screen.getByText('Photo filters', { selector: 'summary' }));
       expect(screen.getByRole('heading', { level: 2, name: 'Saved Filter' })).toBeInTheDocument();
 
       // Post-save album assignment to a second album works without re-uploading

@@ -1651,18 +1651,32 @@ describe('Photo Booth Meme Challenge', () => {
     const previewImg = await screen.findByAltText('Meme Challenge capture preview');
     const previewFrame = container.querySelector('[data-review-preview-frame="true"]');
 
-    // 1. Compact mobile preview caps + unboxed desktop full-height sticky preview without crop
+    // 1. Unified viewport-locked Stationery Folio + full-height desktop preview + internal right-rail scroll
+    const reviewLayout = container.querySelector('[data-review-layout="true"]');
     const previewStickyCol = container.querySelector('[data-review-preview-sticky="true"]');
+    const sidebar = container.querySelector('[data-review-sidebar="true"]');
     const stageMetaRow = container.querySelector('[data-review-stage-meta="true"]');
     const zoomTrigger = container.querySelector('[data-review-zoom-trigger="true"]');
-    expect(previewStickyCol.className).toContain('lg:sticky');
+    expect(reviewLayout.className).toContain('rounded-[24px]');
+    expect(reviewLayout.className).toContain('border-2');
+    expect(reviewLayout.className).toContain('border-[#C43670]');
+    expect(reviewLayout.className).toContain('shadow-[0_4px_0_#C43670]');
+    expect(reviewLayout.className).toContain('lg:h-[calc(100dvh-var(--app-header-height,68px)-48px)]');
+    expect(reviewLayout.className).toContain('lg:overflow-hidden');
+    expect(reviewLayout.className.split(/\s+/)).not.toContain('overflow-hidden');
+    expect(sidebar.className).toContain('lg:overflow-y-auto');
+    expect(sidebar.className).toContain('lg:h-full');
+    expect(sidebar.className).toContain('lg:min-h-0');
+    expect(previewStickyCol.className).toContain('sticky');
     expect(previewFrame.className).toContain('max-h-[34dvh]');
-    expect(previewFrame.className).toContain('lg:h-[calc(100dvh-var(--app-header-height,82px)-76px)]');
+    expect(previewFrame.className).toContain('lg:flex-1');
+    expect(previewFrame.className).toContain('lg:max-h-none');
     expect(previewFrame.className).toContain('bg-transparent');
     expect(previewFrame.className).not.toContain('bg-[#1E1E20]');
     expect(previewFrame.contains(zoomTrigger)).toBe(false);
     expect(stageMetaRow.contains(zoomTrigger)).toBe(true);
     expect(previewImg.className).toContain('max-h-[31dvh]');
+    expect(previewImg.className).toContain('[@media(max-width:1023px)_and_(max-height:640px)]:max-h-[25dvh]');
     expect(previewImg.className).toContain('lg:max-h-full');
     expect(previewImg.className).toContain('h-auto');
     expect(previewImg.className).toContain('w-auto');
@@ -1677,11 +1691,11 @@ describe('Photo Booth Meme Challenge', () => {
     // 2. Compare bar hidden when filter is Original (comparison unavailable)
     expect(container.querySelector('[data-review-compare-bar="true"]')).toBeNull();
 
-    // 3. Save to Library and Retake sit together in the primary row with raised vs recessed depth contrast
+    // 3. Save to Library and Retake sit together in the raised top band above the recessed lower drawer
     const primaryCard = container.querySelector('[data-review-primary-card="true"]');
     const recessedInspector = container.querySelector('[data-review-recessed-panel="true"]');
-    expect(primaryCard.className).toContain('shadow-[0_4px_0_#C43670]');
-    expect(recessedInspector.className).toContain('shadow-[inset_0_2px_0_rgba(155,86,114,0.16)]');
+    expect(primaryCard.className).toContain('shadow-[0_3px_0_rgba(196,54,112,0.16)]');
+    expect(recessedInspector.className).toContain('shadow-[inset_0_3px_0_rgba(155,86,114,0.16)]');
     const primaryRow = container.querySelector('[data-review-primary-row="true"]');
     expect(primaryRow.contains(screen.getByRole('button', { name: 'Save to Library' }))).toBe(true);
     expect(primaryRow.contains(screen.getByRole('button', { name: 'Retake' }))).toBe(true);

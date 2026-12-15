@@ -163,7 +163,7 @@ export function MemeReviewControls({
         </div>
       </div>
 
-      <div className="space-y-2 border-t border-[#9B5672]/15 pt-3">
+      <div className="space-y-2 border-t border-[#C43670]/15 pt-3">
         <h3 className="text-xs font-semibold text-[#9B5672]">
           Frame
         </h3>
@@ -211,7 +211,7 @@ export function MemeReviewControls({
         </div>
       </div>
 
-      <div className="border-t border-[#9B5672]/15 pt-3">
+      <div className="border-t border-[#C43670]/15 pt-3">
         <button
           type="button"
           role="switch"
