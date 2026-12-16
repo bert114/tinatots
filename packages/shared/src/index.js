@@ -5,3 +5,5 @@ export * from './auth.js';
 export * from './photos.js';
 export * from './albums.js';
 export * from './editor.js';
+export * from './together.js';
+export * from './shares.js';

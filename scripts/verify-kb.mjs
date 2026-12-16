@@ -242,6 +242,8 @@ function checkApiRouteParity(errors) {
     { base: '/api/photos', routeFile: 'apps/server/src/modules/photos/photos.routes.js' },
     { base: '/api/albums', routeFile: 'apps/server/src/modules/albums/albums.routes.js' },
     { base: '/api/exports', routeFile: 'apps/server/src/modules/exports/exports.routes.js' },
+    { base: '/api/shares', routeFile: 'apps/server/src/modules/shares/shares.routes.js' },
+    { base: '/api/together', routeFile: 'apps/server/src/modules/together/together.routes.js' },
   ];
 
   // Ensure apps/server/src/modules/index.js didn't add an undocumented top-level module

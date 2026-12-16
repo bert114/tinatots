@@ -171,6 +171,13 @@ function createAlbumsMemoryEnv() {
         );
 
       items.sort((a, b) => {
+        if (sortPreference === 'custom') {
+          const posDiff = (a.ap.position ?? 0) - (b.ap.position ?? 0);
+          if (posDiff !== 0) {
+            return posDiff;
+          }
+          return a.ap.added_at - b.ap.added_at;
+        }
         if (sortPreference === 'name_asc') {
           return a.photo.filename.localeCompare(b.photo.filename);
         }
@@ -186,6 +193,39 @@ function createAlbumsMemoryEnv() {
       });
 
       return items.map(({ photo }) => photo);
+    },
+    async reorderPhotos({ albumId, userId, photoIds }) {
+      const album = albums.get(albumId);
+      if (!album || album.user_id !== userId) {
+        return null;
+      }
+      const activeIds = albumPhotos
+        .filter((ap) => ap.album_id === albumId)
+        .map((ap) => ap.photo_id)
+        .filter((pid) => {
+          const p = photos.get(pid);
+          return p && p.user_id === userId && p.status === 'ready' && !p.is_trashed;
+        });
+      const activeSet = new Set(activeIds);
+      for (const pid of photoIds) {
+        if (!activeSet.has(pid)) {
+          const err = new Error('One or more photos do not belong to this album');
+          err.status = 400;
+          err.code = 'INVALID_PHOTO_ORDER';
+          throw err;
+        }
+      }
+      const providedSet = new Set(photoIds);
+      const orderedIds = [...photoIds, ...activeIds.filter((pid) => !providedSet.has(pid))];
+      orderedIds.forEach((pid, idx) => {
+        const entry = albumPhotos.find((ap) => ap.album_id === albumId && ap.photo_id === pid);
+        if (entry) {
+          entry.position = idx;
+        }
+      });
+      album.sort_preference = 'custom';
+      album.updated_at = new Date('2026-11-20T09:30:00.000Z');
+      return enrichAlbum(album);
     },
     async deleteById({ albumId, userId, mode = 'album_only' }) {
       const album = albums.get(albumId);
@@ -260,6 +300,7 @@ describe('Albums API routes (/api/albums)', () => {
       request(app).get('/api/albums/album_1'),
       request(app).patch('/api/albums/album_1').send({ title: 'New' }),
       request(app).post('/api/albums/album_1/photos').send({ photoIds: ['p1'] }),
+      request(app).put('/api/albums/album_1/photos/order').send({ photoIds: ['p1'] }),
       request(app).delete('/api/albums/album_1/photos/p1'),
       request(app).delete('/api/albums/album_1'),
     ]);
@@ -368,6 +409,25 @@ describe('Albums API routes (/api/albums)', () => {
     expect(detailRes.status).toBe(200);
     expect(albumDetailResponseSchema.validate(detailRes.body).error).toBeUndefined();
     expect(detailRes.body.photos.map((p) => p.filename)).toEqual(['alpha.jpg', 'zeta.jpg']);
+
+    // 3b. Reorder album photos via PUT /api/albums/:id/photos/order and persist custom order
+    const reorderRes = await request(app)
+      .put(`/api/albums/${albumId}/photos/order`)
+      .send({ photoIds: ['photo_b', 'photo_a'] });
+    expect(reorderRes.status).toBe(200);
+    expect(albumDetailResponseSchema.validate(reorderRes.body).error).toBeUndefined();
+    expect(reorderRes.body.album.sortPreference).toBe('custom');
+    expect(reorderRes.body.photos.map((p) => p.id)).toEqual(['photo_b', 'photo_a']);
+
+    const customDetailRes = await request(app).get(`/api/albums/${albumId}`);
+    expect(customDetailRes.status).toBe(200);
+    expect(customDetailRes.body.photos.map((p) => p.id)).toEqual(['photo_b', 'photo_a']);
+
+    const badReorderRes = await request(app)
+      .put(`/api/albums/${albumId}/photos/order`)
+      .send({ photoIds: ['photo_unknown'] });
+    expect(badReorderRes.status).toBe(400);
+    expect(badReorderRes.body.error.code).toBe('INVALID_PHOTO_ORDER');
 
     // 4. Cover fallback when cover photo is moved to Trash
     env.photos.get('photo_a').is_trashed = true;

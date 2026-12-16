@@ -2,8 +2,10 @@ import { useAuth } from '@clerk/react';
 import { useQuery } from '@tanstack/react-query';
 import { Navigate, Route, Routes } from 'react-router';
 import { SignInView, SignUpView } from './components/auth/ClerkAuthViews';
+import { TogetherGuestView } from './components/booth/TogetherGuestView';
 import { HomePage } from './components/home/HomePage';
 import { LandingPage } from './components/landing/LandingPage';
+import { PublicShareView } from './components/shares/PublicShareView';
 import { useApiClient } from './lib/api';
 
 function SessionLoader() {
@@ -64,6 +66,8 @@ export function App() {
       <Route path="/albums/:albumId" element={<ProtectedHome view="albums" />} />
       <Route path="/booth" element={<ProtectedHome view="booth" />} />
       <Route path="/trash" element={<ProtectedHome view="trash" />} />
+      <Route path="/together/:token" element={<TogetherGuestView />} />
+      <Route path="/s/:token" element={<PublicShareView />} />
       <Route path="/sign-in/*" element={<SignInView />} />
       <Route path="/sign-up/*" element={<SignUpView />} />
       <Route path="*" element={<Navigate to="/library" replace />} />

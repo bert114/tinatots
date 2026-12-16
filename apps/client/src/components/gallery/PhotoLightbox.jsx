@@ -5,6 +5,7 @@ import {
   Download,
   ImageOff,
   Info,
+  Link2,
   Pause,
   Play,
   RotateCcw,
@@ -351,6 +352,8 @@ export function PhotoLightbox({
   shareError = null,
   shareStatus = null,
   onShare,
+  onOpenShareLink = null,
+  isShareLinkOpen = false,
 }) {
   const albumSelectId = useId();
   const dialogRef = useRef(null);
@@ -408,7 +411,7 @@ export function PhotoLightbox({
   const nextPhoto = canTraverse && activeIndex < photos.length - 1 ? photos[activeIndex + 1] : null;
   const canSlideshow = slideshowEnabled && canTraverse && !photo?.isTrashed;
   const slideshowBlocked = showInfo || hasUnsavedMetadata || isMutationPending ||
-    isDownloading || isSharing || imageLoadFailed || !canSlideshow;
+    isDownloading || isSharing || isShareLinkOpen || imageLoadFailed || !canSlideshow;
   const slideshowPlaying = isPlaying && !slideshowBlocked;
 
   useEffect(() => {
@@ -579,7 +582,7 @@ export function PhotoLightbox({
   }, [pendingAction, onClose, onOpenEditor, onDelete, onOpenAlbums, onNavigate, photo]);
 
   useDialogFocusTrap({
-    isOpen: Boolean(photo),
+    isOpen: Boolean(photo) && !isShareLinkOpen,
     dialogRef,
     initialFocusRef: closeBtnRef,
     returnFocusRef,
@@ -603,7 +606,7 @@ export function PhotoLightbox({
       return undefined;
     }
     function handleShortcutKey(event) {
-      if (event.altKey || event.ctrlKey || event.metaKey || isEditableElement(event.target)) {
+      if (isShareLinkOpen || event.altKey || event.ctrlKey || event.metaKey || isEditableElement(event.target)) {
         return;
       }
       if (canTraverse && event.key === 'ArrowLeft' && prevPhoto) {
@@ -619,7 +622,7 @@ export function PhotoLightbox({
     }
     window.addEventListener('keydown', handleShortcutKey);
     return () => window.removeEventListener('keydown', handleShortcutKey);
-  }, [photo, canTraverse, prevPhoto, nextPhoto, navigateWithDirection]);
+  }, [photo, canTraverse, prevPhoto, nextPhoto, navigateWithDirection, isShareLinkOpen]);
 
   function handleToggleInfo() {
     setShowInfo((prev) => {
@@ -1140,7 +1143,7 @@ export function PhotoLightbox({
         </div>
 
         {/* Dedicated bottom export bar: separates Download/Share/EXIF from top chrome */}
-        {!photo.isTrashed && (onDownload || onShare) ? (
+        {!photo.isTrashed && (onDownload || onShare || onOpenShareLink) ? (
           <div className="flex flex-wrap items-center justify-between gap-1.5 border-t-[2.5px] border-[#C43670] bg-[#FBD9E5] px-2.5 py-1.5 sm:gap-2 sm:px-4 sm:py-2.5">
             <div className="flex flex-wrap items-center gap-2">
               {hasEditedVersion ? (
@@ -1217,6 +1220,21 @@ export function PhotoLightbox({
                 >
                   <Share2 className="h-3.5 w-3.5 text-[#6B1B3D]" aria-hidden="true" />
                   <span>{isSharing ? 'Sharing…' : 'Share'}</span>
+                </button>
+              ) : null}
+
+              {onOpenShareLink ? (
+                <button
+                  type="button"
+                  disabled={isDownloading || isSharing}
+                  onClick={() => {
+                    setIsPlaying(false);
+                    onOpenShareLink(photo);
+                  }}
+                  className="bs-press-pill bs-focus inline-flex min-h-11 items-center gap-1.5 rounded-full border-[2.5px] border-[#C43670] bg-[#FBF4EB] px-4 py-2 text-xs font-bold text-[#6B1B3D] hover:bg-[#F3CC97] disabled:opacity-45"
+                >
+                  <Link2 className="h-3.5 w-3.5 text-[#6B1B3D]" aria-hidden="true" />
+                  <span>Share Link</span>
                 </button>
               ) : null}
             </div>

@@ -28,7 +28,7 @@
 - `index.js` — Re-exports all modules below.
 - `constants.js` — Quotas, batch limits, allowed MIMEs, gallery filters, album sorts/delete modes, booth filters/timers, editor presets/layers/emojis, Target-KB presets, Meme Challenge constants.
 - `endpoints.js` — `API_PREFIX` (`'/api'`) and canonical `API_ENDPOINTS` path builders.
-- `health.js`, `auth.js`, `photos.js`, `albums.js`, `editor.js` — Joi schemas for request bodies, query strings, params, and response DTOs (plus co-located `*.test.js`).
+- `health.js`, `auth.js`, `photos.js`, `albums.js`, `editor.js`, `together.js`, `shares.js` — Joi schemas for request bodies, query strings, params, and response DTOs (plus co-located `*.test.js`).
 
 ### `apps/server/src/` (Hybrid Modular Architecture)
 - `server.js` — Entrypoint: creates app, binds `env.PORT`, starts `retention-cleanup.js`, registers graceful `SIGINT`/`SIGTERM` shutdown.
@@ -37,12 +37,14 @@
 - `db/pool.js` — Singleton `pg.Pool`, `query()`, `withTransaction(fn)`, `checkDbHealth()`.
 - `db/migrate.js` + `db/migrations/001_init.sql` — Sequential idempotent SQL migration runner (tracks applied files in `schema_migrations`).
 - `middleware/` — `clerk-auth.js` (`requireClerkAuth`, `ensureLocalUser`), `storage-guard.js` (`requireStorageConfigured`), `validate.js` (`validateBody`, `validateQuery`, `validateParams` setting `req.validatedQuery`), `error-handler.js` (`HttpError`, `createNotFoundHandler`, `createErrorHandler` with dev-only redacted `debug`).
-- `modules/index.js` — Mounts 5 feature routers onto `/api`:
+- `modules/index.js` — Mounts 7 feature routers onto `/api`:
   - `modules/health/` (`health.routes.js`, `health.controller.js`)
   - `modules/auth/` (`auth.routes.js`, `auth.controller.js`, `auth.queries.js`)
   - `modules/photos/` (`photos.routes.js`, `photos.controller.js`, `photos.service.js`, `photos.queries.js`, `photos.helpers.js`)
   - `modules/albums/` (`albums.routes.js`, `albums.controller.js`, `albums.service.js`, `albums.queries.js`)
   - `modules/exports/` (`exports.routes.js`, `exports.controller.js`, `exports.service.js`)
+  - `modules/shares/` (`shares.routes.js`, `shares.controller.js`, `shares.service.js`, `shares.queries.js`)
+  - `modules/together/` (`together.routes.js`, `together.controller.js`, `together.service.js`, `together.store.js`)
 - `services/`:
   - `storage/cloudinary-storage.js` — Signed direct browser upload params, SHA-1 signatures, CDN delivery URLs, server fetch/upload/destroy.
   - `media/image-processor.js` — `file-type` magic-byte check, `heic-convert` decode, `sharp` `400px` WebP thumbnails, `prepareDownloadBuffer` EXIF GPS strip.
@@ -57,7 +59,7 @@
 - `components/home/HomePage.jsx` — Main authenticated shell, view switcher tabs (`library`, `albums`, `booth`, `trash`), quota badge, upload/search shelf popovers, batch selection bar, Photo Lightbox & Studio Editor modal host.
 - `components/gallery/` — `PhotoGrid.jsx`, `PhotoFilterBar.jsx`, `PhotoLightbox.jsx`, `QuotaBadge.jsx`, `UploadDropzone.jsx`, `use-photo-upload-queue.js`, `library.css` (Blossom Storybook shell rail, wavy ribbon, flat sticker tokens).
 - `components/albums/AlbumsView.jsx` — Album index, detail folio header, inline create/edit/delete dialogs, add-photos infinite modal, in-album batch selection.
-- `components/booth/` — `PhotoBoothView.jsx` (Classic Booth + Meme Challenge), `BoothSetupWizard.jsx` & `BoothSetupPicPicker.jsx` (guided pre-capture setup stepper & ordered pic picker), `BoothFullscreenCaptureStage.jsx` (true full-viewport 50/50 split capture overlay + Deck/Filters overlay drawers), `MemeReferenceStage.jsx`, `MemePickerPanel.jsx`, `MemeReviewControls.jsx`.
+- `components/booth/` — `PhotoBoothView.jsx` (Classic Booth + Meme Challenge + Together Booth entry), `BoothSetupWizard.jsx` & `BoothSetupPicPicker.jsx` (guided pre-capture setup stepper & ordered pic picker), `TogetherHostLobby.jsx`, `TogetherGuestView.jsx` & `TogetherStagePanel.jsx` (PhotoStudio 2.0 invite gate, shared scene, framing, countdown, retake & mutual approval), `BoothFullscreenCaptureStage.jsx` (true full-viewport 50/50 split capture overlay + Deck/Filters overlay drawers), `MemeReferenceStage.jsx`, `MemePickerPanel.jsx`, `MemeReviewControls.jsx`.
 - `components/editor/StudioEditorModal.jsx` — Non-destructive Canvas2D editor, layers, emoji catalog, pixel resize, Target-KB preview, Save Copy / Overwrite / Revert.
 - `lib/`:
   - `api-client.js`, `api.js` — Axios factory, Clerk Bearer JWT interceptor, Joi response validation, `ApiClientError`, `uploadExternal`, `useApiClient()`.
@@ -65,6 +67,11 @@
   - `booth-setup-storage.js` — `localStorage` persistence (`photostudio:booth-setup-prefs:v1`), dynamic step graph (`getBoothSetupSteps`), and Quick Start label formatting for `BoothSetupWizard`.
   - `meme-presets.js`, `meme-compositor.js`, `meme-deck-storage.js` — Built-in photo/SVG meme packs, `resolveActiveMemeDeck`, deterministic Canvas2D layout/frame compositor, IndexedDB upload deck storage.
   - `target-kb.js` — Aspect/pixel resizer + iterative `<= Target KB` compression (`JPEG`/`WebP`).
+  - `together-cutout.js` — Lazy MediaPipe person-segmentation cutout engine & fail-closed camera lifecycle for Together Booth.
+  - `together-clock.js` — Client NTP-midpoint server clock offset estimator and shutter delay compensation (`TOG-08`, `TOG-09`).
+  - `together-scene.js` — Fixed logical coordinate framing, Canvas2D backdrop/strip compositor & GPS-free export for Together Booth.
+  - `together-voice.js` — Separate-permission audio-only microphone controller (`audio: true, video: false`) and track cleanup for Together Booth (`TOG-07`).
+  - `together-webrtc.js` — Ephemeral WebRTC cutout-stream & optional audio peer controller (`RTCPeerConnection` + signaling cursor) for Together Booth.
   - `web-share.js`, `download.js`, `format.js`, `use-dialog-focus-trap.js`.
 
 ---
@@ -77,7 +84,8 @@
 | `/welcome` | `LandingPage` (always public preview) | Public |
 | `/library` | `<ProtectedHome view="library" />` | Clerk signed-in (redirects to `/sign-in`) |
 | `/albums`, `/albums/:albumId` | `<ProtectedHome view="albums" />` | Clerk signed-in |
-| `/booth` (supports `?mode=meme`) | `<ProtectedHome view="booth" />` | Clerk signed-in |
+| `/booth` (supports `?mode=meme`, `?mode=together`) | `<ProtectedHome view="booth" />` | Clerk signed-in |
+| `/together/:token` | `TogetherGuestView` (public guest invite & admission gate; camera/mic off) | Public |
 | `/trash` | `<ProtectedHome view="trash" />` | Clerk signed-in |
 | `/sign-in/*`, `/sign-up/*` | `SignInView` / `SignUpView` | Public |
 | `*` | Redirects to `/library` | — |

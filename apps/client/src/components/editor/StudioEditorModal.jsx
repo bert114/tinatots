@@ -3,6 +3,7 @@ import {
   COMPRESS_OUTPUT_FORMATS,
   DEFAULT_EDITOR_ADJUSTMENTS,
   EDITOR_ASPECT_PRESETS,
+  EDITOR_COLLAGE_TEMPLATES,
   EDITOR_EMOJI_CATALOG,
   TARGET_KB_PRESETS,
 } from '@photostudio/shared';
@@ -16,6 +17,7 @@ import {
   FlipVertical,
   Gauge,
   Layers,
+  LayoutGrid,
   Lock,
   Redo2,
   RotateCcw,
@@ -35,6 +37,23 @@ import { formatBytes } from '../../lib/format';
 import { compressToTargetKb, computeResizedDimensions } from '../../lib/target-kb';
 
 const EMOJI_CATEGORIES = ['All', 'Smileys', 'Hearts', 'Celebration', 'Objects', 'Symbols'];
+
+const COLLAGE_GRID_CLASSES = {
+  none: 'grid-cols-1 grid-rows-1',
+  side_by_side_2: 'grid-cols-2 grid-rows-1',
+  stack_2: 'grid-cols-1 grid-rows-2',
+  feature_left_3: 'grid-cols-2 grid-rows-2',
+  grid_2x2: 'grid-cols-2 grid-rows-2',
+};
+
+function getCollageSlotSpanClass(slotMeta) {
+  if (!slotMeta) {
+    return '';
+  }
+  const col = slotMeta.colSpan === 2 ? 'col-span-2' : '';
+  const row = slotMeta.rowSpan === 2 ? 'row-span-2' : '';
+  return `${col} ${row}`.trim();
+}
 
 function buildCompositeCssFilter(adjustments) {
   const presetFilter = buildCssFilterString(
@@ -169,6 +188,79 @@ function StudioWorkspace({ photo, initialProject, onClose, onPhotoUpdated }) {
     );
   }
 
+  const activeCollageTemplateId = current.adjustments.collageTemplate ?? 'none';
+
+  const libraryPhotosQuery = useQuery({
+    queryKey: ['editor-collage-library'],
+    queryFn: () => api.photos.list({ limit: 24 }),
+    enabled: activeTab === 'layers' && activeCollageTemplateId !== 'none',
+    staleTime: 60_000,
+  });
+
+  function handleSelectCollageTemplate(templateId) {
+    const targetTemplate =
+      EDITOR_COLLAGE_TEMPLATES.find((item) => item.id === templateId) ?? EDITOR_COLLAGE_TEMPLATES[0];
+    const existingSlots = Array.isArray(current.adjustments.collageSlots)
+      ? current.adjustments.collageSlots
+      : [];
+    const trimmedSlots =
+      targetTemplate.id === 'none'
+        ? []
+        : existingSlots.filter(
+            (slot) => slot.slotIndex >= 1 && slot.slotIndex < targetTemplate.slotCount
+          );
+    commitSnapshot(
+      {
+        ...current.adjustments,
+        collageTemplate: targetTemplate.id,
+        collageSlots: trimmedSlots,
+      },
+      current.layers
+    );
+  }
+
+  function handleAssignCollageSlot(slotIndex, selectedPhoto) {
+    if (!selectedPhoto) {
+      return;
+    }
+    const slotUrl = selectedPhoto.viewUrl ?? selectedPhoto.thumbnailUrl;
+    if (!slotUrl) {
+      return;
+    }
+    const existingSlots = Array.isArray(current.adjustments.collageSlots)
+      ? current.adjustments.collageSlots
+      : [];
+    const nextSlots = [
+      ...existingSlots.filter((item) => item.slotIndex !== slotIndex),
+      {
+        slotIndex,
+        photoId: selectedPhoto.id,
+        url: slotUrl,
+        filename: selectedPhoto.filename ?? '',
+      },
+    ].sort((a, b) => a.slotIndex - b.slotIndex);
+    commitSnapshot(
+      {
+        ...current.adjustments,
+        collageSlots: nextSlots,
+      },
+      current.layers
+    );
+  }
+
+  function handleClearCollageSlot(slotIndex) {
+    const existingSlots = Array.isArray(current.adjustments.collageSlots)
+      ? current.adjustments.collageSlots
+      : [];
+    commitSnapshot(
+      {
+        ...current.adjustments,
+        collageSlots: existingSlots.filter((item) => item.slotIndex !== slotIndex),
+      },
+      current.layers
+    );
+  }
+
   const saveMutation = useMutation({
     mutationFn: (payload) => api.photos.saveEditor(photo.id, payload),
     onSuccess: async () => {
@@ -214,6 +306,22 @@ function StudioWorkspace({ photo, initialProject, onClose, onPhotoUpdated }) {
   const activeAdjustments = showOriginal ? DEFAULT_EDITOR_ADJUSTMENTS : current.adjustments;
   const activeLayers = showOriginal ? [] : current.layers;
   const imageSrc = photo.viewUrl ?? photo.thumbnailUrl;
+  const stageTemplate =
+    EDITOR_COLLAGE_TEMPLATES.find(
+      (item) => item.id === (activeAdjustments.collageTemplate ?? 'none')
+    ) ?? EDITOR_COLLAGE_TEMPLATES[0];
+  const activeCollageSlots = Array.isArray(activeAdjustments.collageSlots)
+    ? activeAdjustments.collageSlots
+    : [];
+  const inspectorTemplate =
+    EDITOR_COLLAGE_TEMPLATES.find((item) => item.id === activeCollageTemplateId) ??
+    EDITOR_COLLAGE_TEMPLATES[0];
+  const inspectorSlots = Array.isArray(current.adjustments.collageSlots)
+    ? current.adjustments.collageSlots
+    : [];
+  const assignableLibraryPhotos = (libraryPhotosQuery.data?.photos ?? []).filter(
+    (item) => item.id !== photo.id && Boolean(item.viewUrl ?? item.thumbnailUrl)
+  );
 
   const filteredEmojis = EDITOR_EMOJI_CATALOG.filter((item) => {
     const matchesCategory = emojiCategory === 'All' || item.category === emojiCategory;
@@ -318,22 +426,82 @@ function StudioWorkspace({ photo, initialProject, onClose, onPhotoUpdated }) {
           <div
             aria-label="Studio Editor canvas"
             data-aspect={activeAdjustments.aspectPreset}
+            data-collage-template={stageTemplate.id}
             className="studio-image relative flex max-h-[65vh] max-w-full items-center justify-center overflow-hidden rounded-xl border border-ink bg-matte"
           >
-            {imageSrc ? (
-              <img
-                src={imageSrc}
-                alt={photo.filename}
-                crossOrigin="anonymous"
-                style={{
-                  filter: buildCompositeCssFilter(activeAdjustments),
-                  transform: `rotate(${activeAdjustments.rotation + activeAdjustments.fineAngle}deg) scaleX(${
-                    activeAdjustments.flipH ? -1 : 1
-                  }) scaleY(${activeAdjustments.flipV ? -1 : 1})`,
-                }}
-                className="max-h-[60vh] w-auto object-contain transition-transform duration-150"
-              />
-            ) : null}
+            {stageTemplate.id === 'none' ? (
+              imageSrc ? (
+                <img
+                  src={imageSrc}
+                  alt={photo.filename}
+                  crossOrigin="anonymous"
+                  style={{
+                    filter: buildCompositeCssFilter(activeAdjustments),
+                    transform: `rotate(${activeAdjustments.rotation + activeAdjustments.fineAngle}deg) scaleX(${
+                      activeAdjustments.flipH ? -1 : 1
+                    }) scaleY(${activeAdjustments.flipV ? -1 : 1})`,
+                  }}
+                  className="max-h-[60vh] w-auto object-contain transition-transform duration-150"
+                />
+              ) : null
+            ) : (
+              <div
+                data-testid="collage-stage-grid"
+                className={`grid aspect-square w-[min(480px,80vw)] max-h-[60vh] gap-1.5 bg-[#1E1E20] p-1.5 ${
+                  COLLAGE_GRID_CLASSES[stageTemplate.id] ?? 'grid-cols-2 grid-rows-2'
+                }`}
+              >
+                {stageTemplate.slots.map((slotMeta, idx) => {
+                  const spanClass = getCollageSlotSpanClass(slotMeta);
+                  if (idx === 0) {
+                    return (
+                      <div
+                        key="collage-slot-0"
+                        data-collage-slot="0"
+                        className={`relative overflow-hidden rounded-md bg-[#2A2A2E] ${spanClass}`}
+                      >
+                        {imageSrc ? (
+                          <img
+                            src={imageSrc}
+                            alt={photo.filename}
+                            crossOrigin="anonymous"
+                            style={{
+                              filter: buildCompositeCssFilter(activeAdjustments),
+                              transform: `rotate(${activeAdjustments.rotation + activeAdjustments.fineAngle}deg) scaleX(${
+                                activeAdjustments.flipH ? -1 : 1
+                              }) scaleY(${activeAdjustments.flipV ? -1 : 1})`,
+                            }}
+                            className="h-full w-full object-cover transition-transform duration-150"
+                          />
+                        ) : null}
+                      </div>
+                    );
+                  }
+                  const assigned = activeCollageSlots.find((item) => item.slotIndex === idx);
+                  return (
+                    <div
+                      key={`collage-slot-${idx}`}
+                      data-collage-slot={String(idx)}
+                      className={`relative flex items-center justify-center overflow-hidden rounded-md bg-[#2A2A2E] text-xs font-medium text-[#FBF4EB]/75 ${spanClass}`}
+                    >
+                      {assigned ? (
+                        <img
+                          src={assigned.url}
+                          alt={assigned.filename || `Collage slot ${idx + 1}`}
+                          crossOrigin="anonymous"
+                          style={{
+                            filter: buildCompositeCssFilter(activeAdjustments),
+                          }}
+                          className="h-full w-full object-cover"
+                        />
+                      ) : (
+                        <span>Slot {idx + 1}</span>
+                      )}
+                    </div>
+                  );
+                })}
+              </div>
+            )}
 
             {activeAdjustments.vignette > 0 ? (
               <div
@@ -812,6 +980,103 @@ function StudioWorkspace({ photo, initialProject, onClose, onPhotoUpdated }) {
               </>
             ) : (
               <>
+                <div className="space-y-2 border-b border-ink pb-3">
+                  <span className="flex items-center gap-1.5 text-xs font-medium text-berry">
+                    <LayoutGrid className="h-3.5 w-3.5" aria-hidden="true" />
+                    <span>Collage Templates</span>
+                  </span>
+                  <div className="grid grid-cols-2 gap-1.5">
+                    {EDITOR_COLLAGE_TEMPLATES.map((tpl) => {
+                      const isSelected = activeCollageTemplateId === tpl.id;
+                      return (
+                        <button
+                          key={tpl.id}
+                          type="button"
+                          aria-pressed={isSelected}
+                          onClick={() => handleSelectCollageTemplate(tpl.id)}
+                          className={`rounded-lg border px-2 py-1.5 text-left text-xs ${
+                            isSelected
+                              ? 'border-ink bg-sunset font-semibold text-berry'
+                              : 'border-ink bg-paper text-berry hover:bg-blush'
+                          }`}
+                        >
+                          {tpl.label}
+                        </button>
+                      );
+                    })}
+                  </div>
+
+                  {inspectorTemplate.id !== 'none' ? (
+                    <div className="space-y-2 pt-1">
+                      <span className="block text-xs font-medium text-berry">Collage Slots</span>
+                      {libraryPhotosQuery.isLoading ? (
+                        <p role="status" className="text-xs text-berry">
+                          Loading library photos…
+                        </p>
+                      ) : libraryPhotosQuery.error ? (
+                        <p role="alert" className="text-xs text-berry">
+                          Unable to load library photos for collage slots.
+                        </p>
+                      ) : null}
+                      {Array.from(
+                        { length: Math.max(0, inspectorTemplate.slotCount - 1) },
+                        (_, offset) => offset + 1
+                      ).map((slotIndex) => {
+                        const assigned = inspectorSlots.find(
+                          (item) => item.slotIndex === slotIndex
+                        );
+                        return (
+                          <div key={slotIndex} className="flex items-center gap-1.5">
+                            <select
+                              aria-label={`Slot ${slotIndex + 1} photo`}
+                              value={assigned?.photoId ?? ''}
+                              onChange={(event) => {
+                                const nextId = event.target.value;
+                                if (!nextId) {
+                                  handleClearCollageSlot(slotIndex);
+                                  return;
+                                }
+                                const chosen = assignableLibraryPhotos.find(
+                                  (item) => item.id === nextId
+                                );
+                                handleAssignCollageSlot(slotIndex, chosen);
+                              }}
+                              className="min-w-0 flex-1 rounded-lg border border-ink bg-paper px-2 py-1.5 text-xs text-berry"
+                            >
+                              <option value="">
+                                {`Slot ${slotIndex + 1}: Choose photo...`}
+                              </option>
+                              {assigned &&
+                              !assignableLibraryPhotos.some(
+                                (item) => item.id === assigned.photoId
+                              ) ? (
+                                <option value={assigned.photoId}>
+                                  {assigned.filename || assigned.photoId}
+                                </option>
+                              ) : null}
+                              {assignableLibraryPhotos.map((item) => (
+                                <option key={item.id} value={item.id}>
+                                  {item.filename}
+                                </option>
+                              ))}
+                            </select>
+                            {assigned ? (
+                              <button
+                                type="button"
+                                aria-label={`Clear Slot ${slotIndex + 1}`}
+                                onClick={() => handleClearCollageSlot(slotIndex)}
+                                className="rounded-lg border border-ink bg-paper px-2 py-1.5 text-xs text-berry hover:bg-blush"
+                              >
+                                Clear
+                              </button>
+                            ) : null}
+                          </div>
+                        );
+                      })}
+                    </div>
+                  ) : null}
+                </div>
+
                 <div className="space-y-2">
                   <label htmlFor={textInputId} className="block text-xs font-medium text-berry">
                     Add Text Overlay

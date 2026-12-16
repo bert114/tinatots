@@ -10,26 +10,22 @@
 
 - **December 13 Classic Booth extension:** Off, Sunglasses, and Cowboy Hat controls now use optional local MediaPipe tracking and Three.js GLBs. Captured composites preserve accessories during color edits and export. Simulated camera checks cover desktop/mobile layouts and mocked share/upload payloads. Chrome and Firefox fixtures and physical-camera startup pass. Safari, mobile hardware, and physical head-turn fit remain unverified. Evidence is in `context/classic-booth-accessories/CRITIQUE.md`.
 
-- **Completed Core Phases:** Phases 1–7C (Auth/Clerk JIT Sync, Photo Vault + HEIC/Thumbnails + Search + 30-Day Trash & Auto-Purge, Customizable Albums, Live Camera Photo Booth + TikTok-style Meme Challenge, Non-Destructive Canvas2D Studio Editor + Resize + Target-KB Compressor, Single EXIF-Stripped Download, Streaming `.zip` Batch Export, Web Share API).
+- **Completed Core Phases:** Phases 1–7D (`Auth/Clerk JIT Sync`, `Photo Vault + HEIC/Thumbnails + Search + 30-Day Trash & Auto-Purge`, `Customizable Albums + Manual ALB-02 Drag/Menu Reordering`, `Live Camera Photo Booth + TikTok-style Meme Challenge`, `Non-Destructive Canvas2D Studio Editor + DES-02 Multi-Photo Collage Templates + Resize + Target-KB Compressor`, `Single EXIF-Stripped Download`, `Streaming .zip Batch Export`, `Web Share API`, `Share Links + /s/:token Viewer`).
 - **Completed UI/UX Overhauls:** Cozy Kawaii Stationery system applied & audited across `HomePage`, `PhotoGrid`, `UploadDropzone`, `AlbumsView`, `PhotoBoothView`, and the full **Meme Challenge** overhaul (camera-dominant desktop split, docked mobile reference above unobstructed camera, 4-tab non-destructive deck, 2-tab review sidebar, all P0/P1/P2 reliability fixes).
 - **Knowledge Base Hardening:** Unified `knowledge-base/` Single Source of Truth + universal AI routers (`AGENTS.md`, `CLAUDE.md`, `GEMINI.md`, Cursor, Copilot) + automated `npm run kb:verify` CI gate.
 
 ---
 
-## 2. Next Milestone — Phase 7D (`SHR-01`: Expiring / PIN-Protected Share Links)
+## 2. Phase 7D (`SHR-01`: Expiring / PIN-Protected Share Links) — Implemented
 
-The PostgreSQL `share_links` table is already provisioned in `apps/server/src/db/migrations/001_init.sql`, but the application layer is **not yet implemented**:
+The PostgreSQL `share_links` table is provisioned in `apps/server/src/db/migrations/001_init.sql`, and **Slices 1–3 are implemented end-to-end:**
 
-<!-- kb:allow-planned-paths:start -->
-1. **Shared Contracts (`packages/shared/src/`):** Add `shares.js` Joi schemas + `API_ENDPOINTS` entries for `/shares` and public `/shares/public/:token` (or `/s/:token`).
-2. **Server Module (`apps/server/src/modules/shares/`):**
-   - Authenticated CRUD: create link (photo or album, optional PIN hash, expiry timestamp, `allowDownload`, `stripExif` default `true`), list links per target, revoke link.
-   - Public unlock & media proxy endpoints enforcing expiration, revocation, `allowDownload`, server-side `stripExif`, and brute-force rate limiting (install `express-rate-limit` when implementing Phase 7D).
-<!-- kb:allow-planned-paths:end -->
-3. **Client UI (`apps/client/src/`):**
-   - Share Link management modal in `PhotoLightbox.jsx` and `AlbumsView.jsx`.
-   - Public `/s/:token` route in `App.jsx` (outside `ProtectedHome`) with PIN unlock form and EXIF-stripped viewing/download.
-4. **Tests & KB Sync:** Unit + Supertest + RTL tests, then update `knowledge-base/01-project-overview.md`, `knowledge-base/02-tech-stack-and-anti-patterns.md`, `knowledge-base/03-architecture-and-file-map.md`, `knowledge-base/04-api-and-shared-contracts.md`, and `knowledge-base/08-current-state-and-roadmap.md` + run `npm run kb:verify`.
+1. **Shared & Backend (`packages/shared/src/shares.js`, `apps/server/src/modules/shares/`):** `POST/GET/DELETE /api/shares`, public `GET /api/shares/public/:token`, `POST /api/shares/public/:token/unlock` (5/15m PIN rate limit + HMAC HttpOnly cookie), and `GET /api/shares/public/:token/photos/:photoId/media` (EXIF-stripped media proxy).
+2. **Client UI & Routes (`apps/client/src/`):**
+   - `api.shares.*` client facade in `apps/client/src/lib/api.js`.
+   - `ShareLinkModal` (`apps/client/src/components/shares/ShareLinkModal.jsx`) wired into `PhotoLightbox.jsx` (via `HomePage.jsx`) and `AlbumsView.jsx` for creating, copying, and revoking expiring/PIN-protected links with `allowDownload` and `stripExif` toggles.
+   - Public `/s/:token` route (`apps/client/src/components/shares/PublicShareView.jsx` in `App.jsx` outside `ProtectedHome`) with PIN unlock handling (`401`/`429`), expired/revoked (`410`) states, and EXIF-stripped proxy viewing/download.
+3. **Tests:** Covered by `packages/shared/src/shares.test.js`, `apps/server/src/modules/shares/shares.{queries,}.test.js`, and `apps/client/src/components/shares/ShareLinks.test.jsx`.
 
 ---
 
@@ -45,10 +41,10 @@ The PostgreSQL `share_links` table is already provisioned in `apps/server/src/db
 
 ---
 
-## 4. PhotoStudio 2.0 — Together Booth (planned)
+## 4. PhotoStudio 2.0 — Together Booth (in progress)
 
-The [PhotoStudio 2.0 PRD](../docs/PRD-PhotoStudio-v2.0.md) describes a private photo session for two people on separate devices. Both see themselves in one live scene with their real backgrounds removed. Phase 7D remains the next milestone. Joining a live room and viewing a saved photo use separate invitations.
+The [PhotoStudio 2.0 PRD](../docs/PRD-PhotoStudio-v2.0.md) describes a private photo session for two people on separate devices. Both see themselves in one live scene with their real backgrounds removed. Phase 7D remains the next MVP milestone, and joining a live room uses separate invitations from saved-photo share links.
 
-1. **Validate the experience** — Test hand alignment across the center of the frame, on-device background removal, capture timing, mobile performance and relay costs on separate networks.
-2. **First release (`TOG-01`–`TOG-12`)** — Plan for private invitations, optional voice, a shared scene, synchronized photos and strips, mutual approval, independent saves and recovery from interruptions.
+1. **Slices 1–12 implemented (`TOG-01`–`TOG-14`, live peer, clock sync, keepsake & direct slot gestures)** — Private ephemeral rooms, 15-minute single-use invite links, host revoke/accept/decline/end controls, public `/together/:token` guest gate, 6 shared scenes (`1`/`3`-shot format), coordinated filters/props/themed frames synced across preview and export, optional shared pose prompts (select/skip/hide kept out of saved photo), private preview consent gate, synchronized own-slot button + direct pointer-drag/pinch/keyboard arrow framing (`applyPointerDragToTransform`, `applyPinchScaleToTransform`), NTP-midpoint clock-offset shutter sync + per-shot `captureDeltaMs` measurement (`GET /api/together/time` + `together-clock.js`), synchronized countdown & cancellation, ordered paired capture, per-shot/full retake, versioned mutual approval (`Keep`), GPS-free Canvas2D download, independent host/signed-in-guest Library saves with non-blocking failure fallback, post-exit approved keepsake download retention (pre-approval discarded), fail-closed on-device cutout segmentation + media-track cleanup, ephemeral WebRTC signaling relay, configurable `VITE_TOGETHER_ICE_SERVERS` STUN/TURN peer controller wired into live stage cutout/audio rendering, separate-permission optional voice chat (`together-voice.js` + audio track cleanup), and automatic disconnect + explicit-resume recovery (`packages/shared/src/together.js`, `apps/server/src/modules/together/`, `apps/client/src/lib/{together-scene,together-cutout,together-webrtc,together-voice,together-clock}.js`, `apps/client/src/components/booth/{TogetherHostLobby,TogetherGuestView,TogetherStagePanel}.jsx`).
+2. **Next v2 work (Hardware & `TOG-15`)** — Bundle local `selfie_segmenter.tflite` model asset, verify live WebRTC video/audio & TURN traversal across physical devices (Safari/Chrome), validate `< 150 ms` capture timing across separate networks, and explore shared collections (`TOG-15`).
 3. **Later work** — Add guided poses and matching effects (`TOG-13`–`TOG-14`). Explore shared collections (`TOG-15`) separately.

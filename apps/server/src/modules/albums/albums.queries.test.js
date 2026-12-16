@@ -94,4 +94,59 @@ describe('createAlbumsQueries parameterized SQL and transaction logic', () => {
     expect(calls.some((c) => c.sql.includes('UPDATE photos'))).toBe(true);
     expect(calls.some((c) => c.sql.includes('DELETE FROM albums'))).toBe(true);
   });
+
+  it('reorders album photos atomically using unnest WITH ORDINALITY and rejects unowned photos', async () => {
+    const calls = [];
+    const client = {
+      async query(sql, params) {
+        calls.push({ sql, params });
+        if (sql.includes('FOR UPDATE')) {
+          return { rowCount: 1, rows: [{ id: 'album_1' }] };
+        }
+        if (sql.includes('SELECT ap.photo_id')) {
+          return { rows: [{ photo_id: 'p1' }, { photo_id: 'p2' }] };
+        }
+        if (sql.includes('FROM albums a')) {
+          return {
+            rows: [
+              {
+                id: 'album_1',
+                user_id: 'user_1',
+                title: 'Trip',
+                sort_preference: 'custom',
+                photo_count: 2,
+                effective_cover_thumbnail_key: 'thumbnails/user_1/p2.webp',
+              },
+            ],
+          };
+        }
+        return { rowCount: 2, rows: [] };
+      },
+    };
+
+    const repo = createAlbumsQueries({
+      query: vi.fn(),
+      withTransaction: async (fn) => fn(client),
+    });
+
+    const updated = await repo.reorderPhotos({
+      albumId: 'album_1',
+      userId: 'user_1',
+      photoIds: ['p2', 'p1'],
+    });
+
+    expect(updated.sort_preference).toBe('custom');
+    const orderUpdate = calls.find((c) => c.sql.includes('WITH ORDINALITY'));
+    expect(orderUpdate).toBeDefined();
+    expect(orderUpdate.params).toEqual(['album_1', ['p2', 'p1']]);
+    expect(calls.some((c) => c.sql.includes("sort_preference = 'custom'"))).toBe(true);
+
+    await expect(
+      repo.reorderPhotos({
+        albumId: 'album_1',
+        userId: 'user_1',
+        photoIds: ['p2', 'p_foreign'],
+      })
+    ).rejects.toMatchObject({ statusCode: 400, code: 'INVALID_PHOTO_ORDER' });
+  });
 });

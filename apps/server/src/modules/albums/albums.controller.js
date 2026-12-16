@@ -61,6 +61,15 @@ export async function removeAlbumPhoto(req, res) {
   res.status(200).json(result);
 }
 
+export async function reorderAlbumPhotos(req, res) {
+  const result = await resolveAlbumService(req).reorderPhotos({
+    albumId: req.params.id,
+    userId: req.auth.userId,
+    photoIds: req.body.photoIds,
+  });
+  res.status(200).json(result);
+}
+
 export async function deleteAlbum(req, res) {
   const { mode } = req.validatedQuery ?? {};
   const result = await resolveAlbumService(req).deleteAlbum({

@@ -22,8 +22,8 @@
 - **Progress** — Phases 1–7C and the Classic Booth accessory extension are implemented. The [accessory test record](context/classic-booth-accessories/CRITIQUE.md) distinguishes simulated camera coverage from physical camera startup.
 - **Decisions** — Keep optional tracking on-device, apply the selected accessory to one prominent face and preserve clean original comparison. Keep Meme Challenge separate. Use the [PRD](docs/PRD-PhotoStudio-MVP.md) for requirements and check the [historical Tech Design](docs/TechDesign-PhotoStudio-MVP.md) against live source.
 - **Next verification** — On available hardware, check Safari and a physical mobile camera. Confirm placement during real head turns, face loss and recovery, then compare the saved image with the preview. Record the device and browser in the test record.
-- **Next product milestone** — Phase 7D (`SHR-01`) covers expiring, revocable links with optional PIN protection. The table exists. Shared contracts, server routes and the public viewer remain planned. See the [roadmap](knowledge-base/08-current-state-and-roadmap.md).
-- **PhotoStudio 2.0 planning** — The [Together Booth PRD](docs/PRD-PhotoStudio-v2.0.md) specifies two people on separate devices posing live in one scene with both backgrounds removed. This is a documentation milestone only. Together Booth remains unimplemented and separate from single-camera Meme Challenge Duo.
+- **Next product milestone** — Phase 7D (`SHR-01`) **Slices 1–3 Implemented**: `packages/shared/src/shares.js`, `apps/server/src/modules/shares/` (`/api/shares` CRUD + public `/api/shares/public/:token` info/unlock with 5-attempt rate limiting + EXIF-stripped media proxy), `api.shares.*` client facade, `ShareLinkModal.jsx` wired into `PhotoLightbox.jsx` (`HomePage.jsx`) and `AlbumsView.jsx`, and public `/s/:token` viewer (`PublicShareView.jsx` in `App.jsx`). Next launch items remain pre-beta checks & v2 hardware QA; see the [roadmap](knowledge-base/08-current-state-and-roadmap.md).
+- **PhotoStudio 2.0 (Together Booth Slices 1–12)** — Implemented `TOG-01`–`TOG-14`, live WebRTC peer wiring, clock-offset shutter sync (`captureDeltaMs`), signed-in guest independent Library saves, post-exit approved keepsake retention, and direct own-slot pointer drag, pinch & keyboard arrow framing across `packages/shared/src/together.js`, `apps/server/src/modules/together/`, `apps/client/src/lib/{together-scene,together-cutout,together-webrtc,together-voice,together-clock}.js`, and `apps/client/src/components/booth/{TogetherHostLobby,TogetherGuestView,TogetherStagePanel}.jsx`. Remaining v2 work (bundling local `selfie_segmenter.tflite`, physical cross-network TURN & `< 150 ms` capture timing QA, `TOG-15` shared collections) and MVP Phase 7D (`SHR-01`) remain planned. See the [Together Booth PRD](docs/PRD-PhotoStudio-v2.0.md) and [roadmap](knowledge-base/08-current-state-and-roadmap.md).
 
 ## Earlier project history
 
@@ -46,14 +46,14 @@
 - [x] Batch Cloudinary Upload, HEIC/`sharp` `400px` WebP Thumbnails, Gallery Grid, Lightbox & Soft-Delete (`IMG-01`–`IMG-02`)
 - [x] 30-Day Trash View, Restore, Permanent Delete & Scheduled Auto-Purge (`IMG-04`)
 - [x] Metadata Editing, EXIF Inspector & Date/Keyword/Format/Size/Orientation Search (`IMG-03`, `SRCH-01`–`SRCH-03`)
-- [x] Customizable Albums with Event Dates, Cover Fallback, Sorting, Delete Modes & `/albums/:albumId` Deep Links (`ALB-01`–`ALB-04`)
+- [x] Customizable Albums with Event Dates, Cover Fallback, Sorting, Manual `ALB-02` Custom Photo Order (`PUT /api/albums/:id/photos/order`), Delete Modes & `/albums/:albumId` Deep Links (`ALB-01`–`ALB-04`)
 - [x] Live Camera Photo Booth (10 Filters) + Solo/Duo Meme Challenge (1/3/4-Shot Strips, Frames, Custom/Library/Album/Mix Decks) (`BOOTH-01`–`BOOTH-03`)
-- [x] Studio Editor (Canvas2D adjustments, layers, emojis, pixel resize, `<= Target KB` compression, Copy/Overwrite/Revert) (`EDIT`, `DES`, `EMOJI`, `SIZE`, `COMP`)
+- [x] Studio Editor (Canvas2D adjustments, `DES-02` multi-photo collage templates, layers, emojis, pixel resize, `<= Target KB` compression, Copy/Overwrite/Revert) (`EDIT`, `DES`, `EMOJI`, `SIZE`, `COMP`)
 - [x] Single EXIF-Stripped Download, Streaming `.zip` Batch Export & Web Share API (`EXP-01`–`EXP-02`, `SHR-02`–`SHR-03`)
 - [x] Unified `knowledge-base/` Single Source of Truth + `npm run kb:verify` CI gate
 - [x] Classic Booth local face tracking for Sunglasses and Cowboy Hat
 - [x] Codex setup with linked project guides and an implementation review checklist
-- [ ] Phase 7D: Expiring / PIN-Protected `ShareLink`s (`/api/shares`) & Public `/s/:token` Viewer (`SHR-01`)
+- [x] Phase 7D: Expiring / PIN-Protected `ShareLink`s (`/api/shares`) & Public `/s/:token` Viewer (`SHR-01`)
 - [ ] Pre-beta launch checks (privacy policy text, budget cap, cross-browser QA)
 
 ## Full Decision History & Details

@@ -52,6 +52,42 @@ export default defineConfig({
       },
     }),
   ],
+  build: {
+    rollupOptions: {
+      output: {
+        manualChunks(id) {
+          const normalizedId = id.replace(/\\/g, '/');
+          if (!normalizedId.includes('/node_modules/')) {
+            return undefined;
+          }
+          if (
+            normalizedId.includes('/node_modules/react/') ||
+            normalizedId.includes('/node_modules/react-dom/') ||
+            normalizedId.includes('/node_modules/react-router/') ||
+            normalizedId.includes('/node_modules/scheduler/')
+          ) {
+            return 'vendor-react';
+          }
+          if (normalizedId.includes('/node_modules/@clerk/')) {
+            return 'vendor-clerk';
+          }
+          if (
+            normalizedId.includes('/node_modules/@tanstack/') ||
+            normalizedId.includes('/node_modules/axios/') ||
+            normalizedId.includes('/node_modules/joi/') ||
+            normalizedId.includes('/node_modules/@hapi/') ||
+            normalizedId.includes('/node_modules/@sideway/')
+          ) {
+            return 'vendor-data';
+          }
+          if (normalizedId.includes('/node_modules/lucide-react/')) {
+            return 'vendor-icons';
+          }
+          return undefined;
+        },
+      },
+    },
+  },
   server: {
     port: 5173,
     proxy: {

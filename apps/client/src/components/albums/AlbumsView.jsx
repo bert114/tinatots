@@ -15,6 +15,7 @@ import {
   FolderPlus,
   ImagePlus,
   Images,
+  Link2,
   Loader2,
   MoreHorizontal,
   Pencil,
@@ -39,6 +40,7 @@ import {
 } from '../../lib/format';
 import { useDialogFocusTrap } from '../../lib/use-dialog-focus-trap';
 import { AlbumFolderIcon } from '../landing/StorybookIllustrations';
+import { ShareLinkModal } from '../shares/ShareLinkModal';
 import './albums.css';
 
 const FOCUS_RING =
@@ -64,6 +66,7 @@ const PHOTO_SORT_OPTIONS = [
   { value: 'date_added_desc', label: 'Date Added' },
   { value: 'name_asc', label: 'Name A–Z' },
   { value: 'size_desc', label: 'File Size' },
+  { value: 'custom', label: 'Custom Order' },
 ];
 
 const ALBUM_INDEX_SORT_OPTIONS = [
@@ -1208,6 +1211,9 @@ export function AlbumsView({
   const [isSelecting, setIsSelecting] = useState(false);
   const [selectedPhotoIds, setSelectedPhotoIds] = useState([]);
   const [openMenu, setOpenMenu] = useState(null);
+  const [shareLinkAlbum, setShareLinkAlbum] = useState(null);
+  const [draggedPhotoId, setDraggedPhotoId] = useState(null);
+  const [dragOverPhotoId, setDragOverPhotoId] = useState(null);
   const zipAbortControllerRef = useRef(null);
 
   useEffect(() => {
@@ -1347,6 +1353,18 @@ export function AlbumsView({
     },
   });
 
+  const reorderPhotosMutation = useMutation({
+    mutationFn: ({ albumId, photoIds }) => api.albums.reorderPhotos(albumId, photoIds),
+    onSuccess: async (data, variables) => {
+      setDraggedPhotoId(null);
+      setDragOverPhotoId(null);
+      setUndoRemoval(null);
+      setDetailNotice('Saved custom photo order.');
+      queryClient.setQueryData(['album', userId, variables.albumId], data);
+      await queryClient.invalidateQueries({ queryKey: ['albums'] });
+    },
+  });
+
   const batchRemoveMutation = useMutation({
     mutationFn: async ({ albumId, photoIds }) => {
       const results = await Promise.allSettled(
@@ -1472,9 +1490,12 @@ export function AlbumsView({
     setIsSelecting(false);
     setSelectedPhotoIds([]);
     setOpenMenu(null);
+    setDraggedPhotoId(null);
+    setDragOverPhotoId(null);
     updateMutation.reset();
     addPhotosMutation.reset();
     removePhotoMutation.reset();
+    reorderPhotosMutation.reset();
     batchRemoveMutation.reset();
     deleteMutation.reset();
     downloadAlbumZipMutation.reset();
@@ -1697,6 +1718,48 @@ export function AlbumsView({
       });
     };
 
+    const commitPhotoReorder = (nextPhotoIds) => {
+      if (!album || nextPhotoIds.length === 0) {
+        return;
+      }
+      const currentIds = photos.map((p) => p.id);
+      const changed = nextPhotoIds.some((id, idx) => id !== currentIds[idx]);
+      if (!changed) {
+        return;
+      }
+      reorderPhotosMutation.mutate({
+        albumId: album.id,
+        photoIds: nextPhotoIds,
+      });
+    };
+
+    const movePhotoInOrder = (sourceId, targetId) => {
+      if (!sourceId || !targetId || sourceId === targetId) {
+        return;
+      }
+      const ids = photos.map((p) => p.id);
+      const fromIndex = ids.indexOf(sourceId);
+      const toIndex = ids.indexOf(targetId);
+      if (fromIndex < 0 || toIndex < 0 || fromIndex === toIndex) {
+        return;
+      }
+      const nextIds = [...ids];
+      const [moved] = nextIds.splice(fromIndex, 1);
+      nextIds.splice(toIndex, 0, moved);
+      commitPhotoReorder(nextIds);
+    };
+
+    const movePhotoByOffset = (photoIndex, delta) => {
+      const targetIndex = photoIndex + delta;
+      if (photoIndex < 0 || targetIndex < 0 || targetIndex >= photos.length) {
+        return;
+      }
+      const nextIds = photos.map((p) => p.id);
+      const [moved] = nextIds.splice(photoIndex, 1);
+      nextIds.splice(targetIndex, 0, moved);
+      commitPhotoReorder(nextIds);
+    };
+
     const renderThreeActionControls = (compact = false) =>
       album ? (
         <div className="flex w-full flex-wrap items-center gap-2 sm:w-auto">
@@ -1833,6 +1896,19 @@ export function AlbumsView({
                   <span>{isEditDetailsOpen ? 'Hide Edit Details' : 'Edit Details'}</span>
                 </button>
 
+                <button
+                  type="button"
+                  role="menuitem"
+                  onClick={() => {
+                    setOpenMenu(null);
+                    setShareLinkAlbum(album);
+                  }}
+                  className={`flex min-h-11 w-full items-center gap-2.5 rounded-[16px] px-3 py-2 text-left text-sm font-bold text-[#6B1B3D] transition-colors hover:bg-[#FBD9E5] ${FOCUS_RING}`}
+                >
+                  <Link2 className="h-4 w-4 text-[#C43670]" aria-hidden="true" />
+                  <span>Share Link</span>
+                </button>
+
                 {photos.length > 0 ? (
                   <div className="space-y-1.5 bg-[#FBD9E5] p-2.5">
                     <p className="px-1 text-xs font-bold tabular-nums text-[#6B1B3D]">
@@ -1895,7 +1971,15 @@ export function AlbumsView({
         </div>
       ) : null;
 
-    const renderPhotoOverflowMenu = (photo, isCover, isRemoving = false, placement = 'inline', alignLeftOnMobile = false) => {
+    const renderPhotoOverflowMenu = (
+      photo,
+      isCover,
+      isRemoving = false,
+      placement = 'inline',
+      alignLeftOnMobile = false,
+      photoIndex = 0,
+      totalPhotos = photos.length
+    ) => {
       const menuKey = `photo:${photo.id}`;
       const isMenuOpen = openMenu === menuKey && !isRemoving;
       return (
@@ -1957,6 +2041,37 @@ export function AlbumsView({
                   <span>Current Cover</span>
                 </div>
               )}
+
+              {totalPhotos > 1 ? (
+                <>
+                  <button
+                    type="button"
+                    role="menuitem"
+                    disabled={photoIndex <= 0 || reorderPhotosMutation.isPending}
+                    onClick={() => {
+                      setOpenMenu(null);
+                      movePhotoByOffset(photoIndex, -1);
+                    }}
+                    className={`flex min-h-11 w-full items-center gap-2 rounded-[16px] px-3 py-2 text-left text-sm font-bold text-[#6B1B3D] transition-colors hover:bg-[#F3CC97] disabled:cursor-not-allowed disabled:opacity-45 ${FOCUS_RING}`}
+                  >
+                    <ArrowLeft className="h-4 w-4 text-[#C43670]" aria-hidden="true" />
+                    <span>Move Earlier</span>
+                  </button>
+                  <button
+                    type="button"
+                    role="menuitem"
+                    disabled={photoIndex >= totalPhotos - 1 || reorderPhotosMutation.isPending}
+                    onClick={() => {
+                      setOpenMenu(null);
+                      movePhotoByOffset(photoIndex, 1);
+                    }}
+                    className={`flex min-h-11 w-full items-center gap-2 rounded-[16px] px-3 py-2 text-left text-sm font-bold text-[#6B1B3D] transition-colors hover:bg-[#F3CC97] disabled:cursor-not-allowed disabled:opacity-45 ${FOCUS_RING}`}
+                  >
+                    <ArrowRight className="h-4 w-4 text-[#C43670]" aria-hidden="true" />
+                    <span>Move Later</span>
+                  </button>
+                </>
+              ) : null}
 
               <button
                 type="button"
@@ -2156,6 +2271,12 @@ export function AlbumsView({
             onDismiss={() => removePhotoMutation.reset()}
           />
         ) : null}
+        {reorderPhotosMutation.error ? (
+          <DismissibleAlert
+            message={reorderPhotosMutation.error.message || 'Unable to save album photo order'}
+            onDismiss={() => reorderPhotosMutation.reset()}
+          />
+        ) : null}
         {batchRemoveMutation.error ? (
           <DismissibleAlert
             message={batchRemoveMutation.error.message || 'Unable to remove selected photos'}
@@ -2336,6 +2457,15 @@ export function AlbumsView({
             setConfirmDelete(false);
           }}
         />
+
+        <ShareLinkModal
+          isOpen={Boolean(shareLinkAlbum)}
+          targetType="album"
+          targetId={shareLinkAlbum?.id ?? null}
+          targetLabel={shareLinkAlbum?.title ?? ''}
+          returnFocusRef={deleteTriggerRef}
+          onClose={() => setShareLinkAlbum(null)}
+        />
       </>
     );
 
@@ -2438,13 +2568,64 @@ export function AlbumsView({
                     const isRemoving =
                       removingPhotoId === photo.id || Boolean(batchRemovingIdSet?.has(photo.id));
                     const photoDate = formatShortDate(photo.capturedAt ?? photo.createdAt);
+                    const canDragReorder =
+                      !isSelecting &&
+                      !isRemoving &&
+                      photos.length > 1 &&
+                      !reorderPhotosMutation.isPending;
 
                     return (
                       <article
                         key={photo.id}
                         aria-busy={isRemoving || undefined}
+                        draggable={canDragReorder}
+                        onDragStart={(event) => {
+                          if (!canDragReorder) {
+                            return;
+                          }
+                          setDraggedPhotoId(photo.id);
+                          event.dataTransfer?.setData?.('text/plain', photo.id);
+                          if (event.dataTransfer) {
+                            event.dataTransfer.effectAllowed = 'move';
+                          }
+                        }}
+                        onDragOver={(event) => {
+                          if (!canDragReorder) {
+                            return;
+                          }
+                          event.preventDefault();
+                          if (draggedPhotoId && draggedPhotoId !== photo.id) {
+                            setDragOverPhotoId(photo.id);
+                          }
+                        }}
+                        onDragLeave={() => {
+                          if (dragOverPhotoId === photo.id) {
+                            setDragOverPhotoId(null);
+                          }
+                        }}
+                        onDrop={(event) => {
+                          if (!canDragReorder) {
+                            return;
+                          }
+                          event.preventDefault();
+                          const sourceId =
+                            draggedPhotoId || event.dataTransfer?.getData?.('text/plain');
+                          setDraggedPhotoId(null);
+                          setDragOverPhotoId(null);
+                          if (sourceId && sourceId !== photo.id) {
+                            movePhotoInOrder(sourceId, photo.id);
+                          }
+                        }}
+                        onDragEnd={() => {
+                          setDraggedPhotoId(null);
+                          setDragOverPhotoId(null);
+                        }}
                         className={`album-print group relative flex min-w-0 flex-col p-1.5 transition-colors ${
                           isRemoving ? 'opacity-70' : ''
+                        } ${
+                          dragOverPhotoId === photo.id
+                            ? 'ring-2 ring-[#C43670]'
+                            : ''
                         } ${
                           isSelecting && isSelected
                             ? 'bg-[#F3CC97] shadow-[0_2px_0_#6B1B3D]'
@@ -2522,7 +2703,17 @@ export function AlbumsView({
                               </p>
                             ) : null}
                           </div>
-                          {!isSelecting ? renderPhotoOverflowMenu(photo, isCover, isRemoving, 'inline', photoIndex % 2 === 0) : null}
+                          {!isSelecting
+                            ? renderPhotoOverflowMenu(
+                                photo,
+                                isCover,
+                                isRemoving,
+                                'inline',
+                                photoIndex % 2 === 0,
+                                photoIndex,
+                                photos.length
+                              )
+                            : null}
                         </div>
                       </article>
                     );

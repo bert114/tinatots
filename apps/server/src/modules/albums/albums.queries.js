@@ -1,11 +1,13 @@
 import crypto from 'node:crypto';
 import { query, withTransaction } from '../../db/pool.js';
+import { HttpError } from '../../middleware/error-handler.js';
 
 const SORT_ORDER_SQL = {
   date_taken_desc: 'COALESCE(p.captured_at, p.created_at) DESC, p.id DESC',
   date_added_desc: 'ap.added_at DESC, p.id DESC',
   name_asc: 'p.filename ASC, p.id ASC',
   size_desc: 'p.size_bytes DESC, p.id DESC',
+  custom: 'ap.position ASC, ap.added_at ASC, p.id ASC',
 };
 
 const PHOTO_JOIN_COLUMNS = `
@@ -217,6 +219,70 @@ export function createAlbumsQueries(db = { query, withTransaction }) {
         album,
         removed: (delRes.rowCount ?? 0) > 0,
       };
+    },
+
+    async reorderPhotos({ albumId, userId, photoIds }) {
+      return db.withTransaction(async (client) => {
+        const lockRes = await client.query(
+          `SELECT id
+           FROM albums
+           WHERE id = $1 AND user_id = $2
+           FOR UPDATE`,
+          [albumId, userId]
+        );
+        if (lockRes.rowCount === 0) {
+          return null;
+        }
+
+        const activeRes = await client.query(
+          `SELECT ap.photo_id
+           FROM album_photos ap
+           JOIN photos p ON p.id = ap.photo_id
+           WHERE ap.album_id = $1
+             AND p.user_id = $2
+             AND p.status = 'ready'
+             AND p.is_trashed = FALSE
+           ORDER BY ap.position ASC, ap.added_at ASC, p.id ASC`,
+          [albumId, userId]
+        );
+
+        const activeIds = activeRes.rows.map((r) => r.photo_id);
+        const activeSet = new Set(activeIds);
+        for (const pid of photoIds) {
+          if (!activeSet.has(pid)) {
+            throw new HttpError(
+              400,
+              'INVALID_PHOTO_ORDER',
+              'One or more photos do not belong to this album'
+            );
+          }
+        }
+
+        const providedSet = new Set(photoIds);
+        const orderedIds = [
+          ...photoIds,
+          ...activeIds.filter((pid) => !providedSet.has(pid)),
+        ];
+
+        await client.query(
+          `UPDATE album_photos AS ap
+           SET position = (ord.pos - 1)::int
+           FROM unnest($2::text[]) WITH ORDINALITY AS ord(photo_id, pos)
+           WHERE ap.album_id = $1
+             AND ap.photo_id = ord.photo_id`,
+          [albumId, orderedIds]
+        );
+
+        await client.query(
+          `UPDATE albums
+           SET sort_preference = 'custom',
+               updated_at = NOW()
+           WHERE id = $1 AND user_id = $2`,
+          [albumId, userId]
+        );
+
+        return findAlbumRow({ albumId, userId }, client);
+      });
     },
 
     async listPhotosInAlbum({ albumId, userId, sortPreference = 'date_taken_desc' }) {

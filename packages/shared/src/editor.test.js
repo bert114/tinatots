@@ -2,6 +2,7 @@ import { describe, expect, it } from 'vitest';
 import {
   DEFAULT_EDITOR_ADJUSTMENTS,
   DEFAULT_QUOTA_BYTES,
+  EDITOR_COLLAGE_TEMPLATES,
   editorStateResponseSchema,
   mapEditProjectRowToDto,
   savePhotoVersionRequestSchema,
@@ -109,6 +110,57 @@ describe('shared Studio Editor Joi contracts', () => {
     expect(savePhotoVersionRequestSchema.validate({ mode: 'invalid' }).error).toBeDefined();
     expect(
       savePhotoVersionRequestSchema.validate({ mode: 'overwrite', targetKb: 1 }).error
+    ).toBeDefined();
+
+    // DES-02 Collage templates validation
+    expect(EDITOR_COLLAGE_TEMPLATES.map((t) => t.id)).toEqual([
+      'none',
+      'side_by_side_2',
+      'stack_2',
+      'feature_left_3',
+      'grid_2x2',
+    ]);
+    expect(DEFAULT_EDITOR_ADJUSTMENTS.collageTemplate).toBe('none');
+    expect(DEFAULT_EDITOR_ADJUSTMENTS.collageSlots).toEqual([]);
+
+    const collageValid = upsertEditProjectRequestSchema.validate({
+      adjustments: {
+        ...DEFAULT_EDITOR_ADJUSTMENTS,
+        collageTemplate: 'grid_2x2',
+        collageSlots: [
+          {
+            slotIndex: 1,
+            photoId: 'photo_2',
+            url: 'https://res.cloudinary.com/demo/image/upload/p2.jpg',
+            filename: 'p2.jpg',
+          },
+        ],
+      },
+      layers: [],
+    });
+    expect(collageValid.error).toBeUndefined();
+    expect(collageValid.value.adjustments.collageTemplate).toBe('grid_2x2');
+    expect(collageValid.value.adjustments.collageSlots).toHaveLength(1);
+
+    expect(
+      upsertEditProjectRequestSchema.validate({
+        adjustments: { ...DEFAULT_EDITOR_ADJUSTMENTS, collageTemplate: 'unknown_grid' },
+      }).error
+    ).toBeDefined();
+    expect(
+      upsertEditProjectRequestSchema.validate({
+        adjustments: {
+          ...DEFAULT_EDITOR_ADJUSTMENTS,
+          collageTemplate: 'grid_2x2',
+          collageSlots: [
+            {
+              slotIndex: 5,
+              photoId: 'photo_bad',
+              url: 'https://res.cloudinary.com/demo/image/upload/bad.jpg',
+            },
+          ],
+        },
+      }).error
     ).toBeDefined();
 
     expect(

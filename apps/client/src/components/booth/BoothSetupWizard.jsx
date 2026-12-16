@@ -212,6 +212,7 @@ export function BoothSetupWizard({
   onCompleteSetup,
   onQuickStart,
   onResumeCamera,
+  onOpenTogetherBooth,
 }) {
   const headingId = useId();
   const wizardSectionRef = useRef(null);
@@ -615,6 +616,32 @@ export function BoothSetupWizard({
                 </div>
               </button>
             </div>
+
+            {typeof onOpenTogetherBooth === 'function' ? (
+              <div className="pt-1">
+                <button
+                  type="button"
+                  data-setup-option="mode:together"
+                  onClick={onOpenTogetherBooth}
+                  className={`flex min-h-14 w-full items-center justify-between gap-3 rounded-[16px] border-2 border-[#9B5672] bg-[#FBD9E5]/65 px-4 py-3 text-left text-[#6B1B3D] hover:border-[#C43670] hover:bg-[#F3CC97] ${PRESS_FX}`}
+                >
+                  <div className="min-w-0 space-y-0.5">
+                    <div className="flex flex-wrap items-center gap-2">
+                      <span className="bs-font-display text-base leading-tight font-bold text-[#6B1B3D] sm:text-lg">
+                        Together Booth
+                      </span>
+                      <span className="rounded-full border-2 border-[#C43670] bg-[#F3CC97] px-2 py-0.5 text-[11px] font-extrabold text-[#6B1B3D]">
+                        2.0 Preview
+                      </span>
+                    </div>
+                    <p className="text-xs leading-snug font-semibold text-[#6B1B3D] sm:text-sm">
+                      Invite one partner or friend with a private 15-minute link.
+                    </p>
+                  </div>
+                  <ArrowRight className="h-5 w-5 shrink-0 text-[#C43670]" aria-hidden="true" />
+                </button>
+              </div>
+            ) : null}
 
           </>
         ) : resolvedStepId === 'players' ? (

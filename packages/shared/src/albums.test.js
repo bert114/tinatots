@@ -5,6 +5,7 @@ import {
   createAlbumRequestSchema,
   deleteAlbumQuerySchema,
   mapAlbumRowToDto,
+  reorderAlbumPhotosRequestSchema,
   updateAlbumRequestSchema,
 } from './index.js';
 
@@ -28,9 +29,19 @@ describe('shared album Joi contracts', () => {
     expect(createAlbumRequestSchema.validate({ title: '   ' }).error).toBeDefined();
     expect(updateAlbumRequestSchema.validate({}).error).toBeDefined();
     expect(
+      updateAlbumRequestSchema.validate({ sortPreference: 'custom' }).error
+    ).toBeUndefined();
+    expect(
       updateAlbumRequestSchema.validate({ sortPreference: 'invalid_sort' }).error
     ).toBeDefined();
     expect(albumPhotosModifyRequestSchema.validate({ photoIds: [] }).error).toBeDefined();
+    expect(
+      reorderAlbumPhotosRequestSchema.validate({ photoIds: ['photo_2', 'photo_1'] }).error
+    ).toBeUndefined();
+    expect(reorderAlbumPhotosRequestSchema.validate({ photoIds: [] }).error).toBeDefined();
+    expect(
+      reorderAlbumPhotosRequestSchema.validate({ photoIds: ['photo_1', 'photo_1'] }).error
+    ).toBeDefined();
     expect(deleteAlbumQuerySchema.validate({}).value).toEqual({ mode: 'album_only' });
     expect(deleteAlbumQuerySchema.validate({ mode: 'with_photos_trash' }).error).toBeUndefined();
     expect(deleteAlbumQuerySchema.validate({ mode: 'destroy_everything' }).error).toBeDefined();

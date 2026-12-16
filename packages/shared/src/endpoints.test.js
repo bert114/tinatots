@@ -45,6 +45,7 @@ describe('shared API endpoint contracts', () => {
     expect(API_ENDPOINTS.albumsList()).toBe('/albums');
     expect(API_ENDPOINTS.albumById('album/1')).toBe('/albums/album%2F1');
     expect(API_ENDPOINTS.albumPhotos('album_1')).toBe('/albums/album_1/photos');
+    expect(API_ENDPOINTS.albumPhotosOrder('album_1')).toBe('/albums/album_1/photos/order');
     expect(API_ENDPOINTS.albumPhotoById('album_1', 'photo_2')).toBe(
       '/albums/album_1/photos/photo_2'
     );

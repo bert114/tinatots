@@ -89,6 +89,7 @@ import { BoothPropOptions } from './BoothPropOptions';
 import { BoothSetupWizard } from './BoothSetupWizard';
 import { MemePickerPanel } from './MemePickerPanel';
 import { MemeRetakeShotsPanel, MemeReviewControls } from './MemeReviewControls';
+import { TogetherHostLobby } from './TogetherHostLobby';
 
 const SHUTTER_FLASH_MS = 150;
 const POST_CAPTURE_RENDER_DEBOUNCE_MS = 100;
@@ -536,6 +537,9 @@ export function PhotoBoothView({
     () => initialStage === 'capture'
   );
   const [boothMode, setBoothMode] = useState(initialMode === 'meme' ? 'meme' : 'classic');
+  const [isTogetherBoothOpen, setIsTogetherBoothOpen] = useState(
+    () => initialMode === 'together' && initialStage !== 'capture'
+  );
   const [systemMemes, setSystemMemes] = useState(() => getDefaultSystemMemes());
   const shouldRestoreMemeSetupDraft = initialMode === 'meme' && initialStage !== 'capture';
   const initialDraftPlayersMode =
@@ -1212,8 +1216,13 @@ export function PhotoBoothView({
       return;
     }
     prevInitialModeRef.current = initialMode;
+    if (initialMode === 'together' && !isBoothModeLocked) {
+      setIsTogetherBoothOpen(true);
+      return;
+    }
     const normalized = initialMode === 'meme' ? 'meme' : 'classic';
     if (!isBoothModeLocked) {
+      setIsTogetherBoothOpen(false);
       setBoothMode(normalized);
     }
   }, [initialMode, isBoothModeLocked]);
@@ -5572,6 +5581,14 @@ export function PhotoBoothView({
       />
 
       {boothStage === 'setup' ? (
+        isTogetherBoothOpen ? (
+          <TogetherHostLobby
+            onBack={() => {
+              setIsTogetherBoothOpen(false);
+              onModeChange?.(boothMode);
+            }}
+          />
+        ) : (
         <>
           <div aria-live="polite" aria-atomic="true" className="sr-only">
             {countdownAnnouncement}
@@ -5628,8 +5645,13 @@ export function PhotoBoothView({
             onCompleteSetup={handleCompleteGuidedSetup}
             onQuickStart={handleQuickStartFromSetup}
             onResumeCamera={hasEnteredCaptureOnce ? handleResumeCameraFromSetup : undefined}
+            onOpenTogetherBooth={() => {
+              setIsTogetherBoothOpen(true);
+              onModeChange?.('together');
+            }}
           />
         </>
+        )
       ) : !isReviewing ? (
         <BoothFullscreenCaptureStage
           isMemeMode={isMemeMode}

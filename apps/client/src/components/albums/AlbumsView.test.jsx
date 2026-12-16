@@ -1236,4 +1236,73 @@ describe('AlbumsView (Colorize, Distill, Shape, Harden, Adapt)', () => {
       expect(screen.getByText('2 albums')).toBeInTheDocument();
     });
   });
+
+  it('reorders album photos manually via Custom Order, Move Earlier/Later menu buttons, and drag-and-drop', async () => {
+    const p1 = makePhoto('p1', { filename: 'first.jpg' });
+    const p2 = makePhoto('p2', { filename: 'second.jpg' });
+    const p3 = makePhoto('p3', { filename: 'third.jpg' });
+    let album = makeAlbum('alb_reorder', {
+      title: 'Sequence',
+      sortPreference: 'date_taken_desc',
+      photoCount: 3,
+    });
+    let orderedPhotos = [p1, p2, p3];
+    const reorderPayloads = [];
+
+    axios.defaults.adapter = vi.fn(async (config) => {
+      const method = config.method?.toUpperCase() ?? 'GET';
+      const parsed = new URL(axios.getUri(config), 'http://localhost');
+
+      if (parsed.pathname === '/api/albums' && method === 'GET') {
+        return adapterResponse(config, { albums: [album] });
+      }
+      if (parsed.pathname === '/api/albums/alb_reorder' && method === 'GET') {
+        return adapterResponse(config, { album, photos: orderedPhotos });
+      }
+      if (parsed.pathname === '/api/albums/alb_reorder/photos/order' && method === 'PUT') {
+        const body = JSON.parse(config.data);
+        reorderPayloads.push(body.photoIds);
+        const byId = new Map(orderedPhotos.map((item) => [item.id, item]));
+        orderedPhotos = body.photoIds.map((id) => byId.get(id)).filter(Boolean);
+        album = { ...album, sortPreference: 'custom' };
+        return adapterResponse(config, { album, photos: orderedPhotos });
+      }
+      return adapterResponse(config, {}, 404);
+    });
+
+    renderStandaloneAlbums({ selectedAlbumId: 'alb_reorder', onSelectAlbum: vi.fn() });
+
+    await waitFor(() => {
+      expect(screen.getByText('first.jpg')).toBeInTheDocument();
+    });
+
+    const sortSelect = screen.getByLabelText('Sort photos by');
+    expect(within(sortSelect).getByRole('option', { name: 'Custom Order' })).toBeInTheDocument();
+
+    // Reorder via overflow menu: Move first.jpg later -> [p2, p1, p3]
+    fireEvent.click(screen.getByRole('button', { name: 'Photo actions for first.jpg' }));
+    const moveEarlierDisabled = screen.getByRole('menuitem', { name: 'Move Earlier' });
+    expect(moveEarlierDisabled).toBeDisabled();
+    fireEvent.click(screen.getByRole('menuitem', { name: 'Move Later' }));
+
+    await waitFor(() => {
+      expect(reorderPayloads).toEqual([['p2', 'p1', 'p3']]);
+      expect(screen.getByText('Saved custom photo order.')).toBeInTheDocument();
+      expect(screen.getByLabelText('Sort photos by')).toHaveValue('custom');
+    });
+
+    // Reorder via drag-and-drop: drag third.jpg onto second.jpg (index 0) -> [p3, p2, p1]
+    const thirdCard = screen.getByText('third.jpg').closest('article');
+    const secondCard = screen.getByText('second.jpg').closest('article');
+    fireEvent.dragStart(thirdCard, { dataTransfer: { setData: vi.fn(), getData: () => 'p3' } });
+    fireEvent.dragOver(secondCard);
+    fireEvent.drop(secondCard, { dataTransfer: { getData: () => 'p3' } });
+
+    await waitFor(() => {
+      expect(reorderPayloads).toEqual([
+        ['p2', 'p1', 'p3'],
+        ['p3', 'p2', 'p1'],
+      ]);
+    });
+  });
 });

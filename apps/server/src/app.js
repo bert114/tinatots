@@ -18,6 +18,10 @@ import { createExportsService } from './modules/exports/exports.service.js';
 import apiRoutes from './modules/index.js';
 import { createPhotosQueries } from './modules/photos/photos.queries.js';
 import { createPhotoService } from './modules/photos/photos.service.js';
+import { createSharesQueries } from './modules/shares/shares.queries.js';
+import { createSharesService } from './modules/shares/shares.service.js';
+import { createTogetherService } from './modules/together/together.service.js';
+import { createTogetherStore } from './modules/together/together.store.js';
 import { createImageProcessor } from './services/media/image-processor.js';
 import { createCloudinaryStorage } from './services/storage/cloudinary-storage.js';
 import { createZipExporter } from './services/zip/zip-exporter.js';
@@ -43,6 +47,12 @@ export function createApp(options = {}) {
     options.exportsService ??
     createExportsService({ photosRepo, albumsRepo, storageService });
   const zipExporter = options.zipExporter ?? createZipExporter({ imageProcessor });
+  const sharesRepo = options.sharesRepo ?? createSharesQueries();
+  const sharesService =
+    options.sharesService ?? createSharesService({ sharesRepo, storageService, imageProcessor });
+  const togetherStore = options.togetherStore ?? createTogetherStore();
+  const togetherService =
+    options.togetherService ?? createTogetherService({ store: togetherStore });
 
   const nodeEnv = options.nodeEnv ?? env.NODE_ENV;
 
@@ -58,6 +68,10 @@ export function createApp(options = {}) {
     albumService,
     exportsService,
     zipExporter,
+    sharesRepo,
+    sharesService,
+    togetherStore,
+    togetherService,
     getAuthFn: options.getAuthFn ?? getAuth,
     fetchClerkUser: options.fetchClerkUser ?? ((userId) => clerkClient.users.getUser(userId)),
     canFetchClerkProfile: options.canFetchClerkProfile ?? Boolean(env.CLERK_SECRET_KEY),

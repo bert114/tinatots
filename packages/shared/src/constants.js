@@ -40,6 +40,7 @@ export const ALBUM_SORT_PREFERENCES = [
   'date_added_desc',
   'name_asc',
   'size_desc',
+  'custom',
 ];
 
 /** Allowed deletion modes when deleting an album. */
@@ -70,6 +71,55 @@ export const EDITOR_LAYER_TYPES = ['text', 'emoji', 'shape', 'photo'];
 
 /** Allowed geometric shape / frame types for shape layers (DES-02). */
 export const EDITOR_SHAPE_TYPES = ['rectangle', 'circle', 'frame'];
+
+/** Multi-photo collage grid templates for Studio Editor (`DES-02`). */
+export const EDITOR_COLLAGE_TEMPLATES = [
+  {
+    id: 'none',
+    label: 'Single Photo',
+    slotCount: 1,
+    slots: [{ colSpan: 1, rowSpan: 1 }],
+  },
+  {
+    id: 'side_by_side_2',
+    label: '2-Up Side by Side',
+    slotCount: 2,
+    slots: [
+      { colSpan: 1, rowSpan: 1 },
+      { colSpan: 1, rowSpan: 1 },
+    ],
+  },
+  {
+    id: 'stack_2',
+    label: '2-Up Vertical',
+    slotCount: 2,
+    slots: [
+      { colSpan: 1, rowSpan: 1 },
+      { colSpan: 1, rowSpan: 1 },
+    ],
+  },
+  {
+    id: 'feature_left_3',
+    label: '3-Slot Feature',
+    slotCount: 3,
+    slots: [
+      { colSpan: 1, rowSpan: 2 },
+      { colSpan: 1, rowSpan: 1 },
+      { colSpan: 1, rowSpan: 1 },
+    ],
+  },
+  {
+    id: 'grid_2x2',
+    label: '2×2 Grid',
+    slotCount: 4,
+    slots: [
+      { colSpan: 1, rowSpan: 1 },
+      { colSpan: 1, rowSpan: 1 },
+      { colSpan: 1, rowSpan: 1 },
+      { colSpan: 1, rowSpan: 1 },
+    ],
+  },
+];
 
 /** Categorized searchable emoji catalog for the Studio Editor (EMOJI-01). */
 export const EDITOR_EMOJI_CATALOG = [

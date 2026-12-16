@@ -34,6 +34,7 @@ import { PhotoLightbox } from '../gallery/PhotoLightbox';
 import { QuotaBadge } from '../gallery/QuotaBadge';
 import { UploadDropzone } from '../gallery/UploadDropzone';
 import { usePhotoUploadQueue } from '../gallery/use-photo-upload-queue';
+import { ShareLinkModal } from '../shares/ShareLinkModal';
 import {
   AlbumFolderIcon,
   BoothCameraIcon,
@@ -151,6 +152,7 @@ export function HomePage({
   const [pendingDropBatch, setPendingDropBatch] = useState(null);
   const pageDragDepthRef = useRef(0);
   const [selectedPhoto, setSelectedPhoto] = useState(null);
+  const [shareLinkPhoto, setShareLinkPhoto] = useState(null);
   const [editingPhoto, setEditingPhoto] = useState(null);
   const [hasUnsavedBoothCapture, setHasUnsavedBoothCapture] = useState(false);
   const hasUnsavedBoothCaptureRef = useRef(false);
@@ -727,6 +729,7 @@ export function HomePage({
   function resetLightboxState() {
     postCloseFocusRef.current = null;
     resetLightboxMutations();
+    setShareLinkPhoto(null);
     setSelectedPhoto(null);
   }
 
@@ -2015,11 +2018,19 @@ export function HomePage({
                 {isBoothView ? (
                   <PhotoBoothView
                     albums={albumsQuery.data?.albums ?? []}
-                    initialMode={
-                      new URLSearchParams(location.search).get('mode') === 'meme' ? 'meme' : 'classic'
-                    }
+                    initialMode={(() => {
+                      const modeParam = new URLSearchParams(location.search).get('mode');
+                      if (modeParam === 'meme') return 'meme';
+                      if (modeParam === 'together') return 'together';
+                      return 'classic';
+                    })()}
                     onModeChange={(nextMode) => {
-                      const targetUrl = nextMode === 'meme' ? '/booth?mode=meme' : '/booth';
+                      const targetUrl =
+                        nextMode === 'meme'
+                          ? '/booth?mode=meme'
+                          : nextMode === 'together'
+                            ? '/booth?mode=together'
+                            : '/booth';
                       if (`${location.pathname}${location.search}` !== targetUrl) {
                         navigate(targetUrl, { replace: true });
                       }
@@ -2248,10 +2259,20 @@ export function HomePage({
         shareError={shareMutation.error}
         shareStatus={shareMutation.data?.message ?? null}
         onShare={(photo, options) => shareMutation.mutate({ photo, options })}
+        onOpenShareLink={(photo) => setShareLinkPhoto(photo)}
+        isShareLinkOpen={Boolean(shareLinkPhoto)}
         onOpenEditor={(photo) => {
           resetLightboxState();
           setEditingPhoto(photo);
         }}
+      />
+
+      <ShareLinkModal
+        isOpen={Boolean(shareLinkPhoto)}
+        targetType="photo"
+        targetId={shareLinkPhoto?.id ?? null}
+        targetLabel={shareLinkPhoto?.filename ?? ''}
+        onClose={() => setShareLinkPhoto(null)}
       />
 
       <StudioEditorModal

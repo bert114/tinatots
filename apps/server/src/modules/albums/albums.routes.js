@@ -4,6 +4,7 @@ import {
   albumPhotosModifyRequestSchema,
   createAlbumRequestSchema,
   deleteAlbumQuerySchema,
+  reorderAlbumPhotosRequestSchema,
   updateAlbumRequestSchema,
 } from '@photostudio/shared';
 import { Router } from 'express';
@@ -17,6 +18,7 @@ import {
   getAlbumDetail,
   listAlbums,
   removeAlbumPhoto,
+  reorderAlbumPhotos,
   updateAlbum,
 } from './albums.controller.js';
 
@@ -45,6 +47,13 @@ albumsRouter.post(
   validateParams(albumIdParamSchema),
   validateBody(albumPhotosModifyRequestSchema),
   addAlbumPhotos
+);
+albumsRouter.put(
+  '/:id/photos/order',
+  requireStorageConfigured,
+  validateParams(albumIdParamSchema),
+  validateBody(reorderAlbumPhotosRequestSchema),
+  reorderAlbumPhotos
 );
 albumsRouter.delete(
   '/:id/photos/:photoId',

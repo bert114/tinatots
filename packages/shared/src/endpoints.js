@@ -78,6 +78,7 @@ export const API_ENDPOINTS = {
   albumsList: () => '/albums',
   albumById: (id) => `/albums/${encodeURIComponent(id)}`,
   albumPhotos: (id) => `/albums/${encodeURIComponent(id)}/photos`,
+  albumPhotosOrder: (id) => `/albums/${encodeURIComponent(id)}/photos/order`,
   albumPhotoById: (id, photoId) =>
     `/albums/${encodeURIComponent(id)}/photos/${encodeURIComponent(photoId)}`,
   albumDelete(id, { mode = 'album_only' } = {}) {
@@ -92,4 +93,56 @@ export const API_ENDPOINTS = {
   },
   EXPORTS_BASE: '/exports',
   exportsZip: () => '/exports/zip',
+  SHARES_BASE: '/shares',
+  sharesList({ targetType, targetId } = {}) {
+    const params = new URLSearchParams();
+    if (targetType) {
+      params.set('targetType', String(targetType));
+    }
+    if (targetId) {
+      params.set('targetId', String(targetId));
+    }
+    const qs = params.toString();
+    return qs ? `/shares?${qs}` : '/shares';
+  },
+  shareById: (id) => `/shares/${encodeURIComponent(id)}`,
+  sharePublicInfo: (token) => `/shares/public/${encodeURIComponent(token)}`,
+  sharePublicUnlock: (token) => `/shares/public/${encodeURIComponent(token)}/unlock`,
+  sharePublicPhotoMedia(token, photoId, { download = false } = {}) {
+    const base = `/shares/public/${encodeURIComponent(token)}/photos/${encodeURIComponent(photoId)}/media`;
+    return download ? `${base}?download=true` : base;
+  },
+  TOGETHER_BASE: '/together',
+  togetherTime: () => '/together/time',
+  togetherRooms: () => '/together/rooms',
+  togetherRoomById: (roomId) => `/together/rooms/${encodeURIComponent(roomId)}`,
+  togetherRoomRevoke: (roomId) => `/together/rooms/${encodeURIComponent(roomId)}/revoke`,
+  togetherRoomDecision: (roomId, requestId) =>
+    `/together/rooms/${encodeURIComponent(roomId)}/requests/${encodeURIComponent(requestId)}/decision`,
+  togetherRoomEnd: (roomId) => `/together/rooms/${encodeURIComponent(roomId)}/end`,
+  togetherRoomLeave: (roomId) => `/together/rooms/${encodeURIComponent(roomId)}/leave`,
+  togetherRoomScene: (roomId) => `/together/rooms/${encodeURIComponent(roomId)}/scene`,
+  togetherRoomPosePrompt: (roomId) => `/together/rooms/${encodeURIComponent(roomId)}/pose-prompt`,
+  togetherRoomParticipant: (roomId) => `/together/rooms/${encodeURIComponent(roomId)}/participant`,
+  togetherRoomCaptureCancel: (roomId) =>
+    `/together/rooms/${encodeURIComponent(roomId)}/capture/cancel`,
+  togetherRoomCaptureShot: (roomId) =>
+    `/together/rooms/${encodeURIComponent(roomId)}/capture/shot`,
+  togetherRoomReviewRetake: (roomId) =>
+    `/together/rooms/${encodeURIComponent(roomId)}/review/retake`,
+  togetherRoomReviewApprove: (roomId) =>
+    `/together/rooms/${encodeURIComponent(roomId)}/review/approve`,
+  togetherRoomSignals(roomId, { afterSeq } = {}) {
+    const base = `/together/rooms/${encodeURIComponent(roomId)}/signals`;
+    if (Number.isInteger(afterSeq) && afterSeq > 0) {
+      return `${base}?afterSeq=${afterSeq}`;
+    }
+    return base;
+  },
+  togetherRoomInterrupt: (roomId) => `/together/rooms/${encodeURIComponent(roomId)}/interrupt`,
+  togetherRoomResume: (roomId) => `/together/rooms/${encodeURIComponent(roomId)}/resume`,
+  togetherInviteInfo: (token) => `/together/invites/${encodeURIComponent(token)}`,
+  togetherInviteJoinRequest: (token) =>
+    `/together/invites/${encodeURIComponent(token)}/join-request`,
+  togetherInviteStatus: (token) => `/together/invites/${encodeURIComponent(token)}/status`,
 };

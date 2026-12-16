@@ -84,6 +84,26 @@ export function createAlbumService({ albumsQueries, albumsRepo, objectStorage, s
       };
     },
 
+    async reorderPhotos({ albumId, userId, photoIds }) {
+      const row = await queries.reorderPhotos({ albumId, userId, photoIds });
+      if (!row) {
+        throw new HttpError(404, 'NOT_FOUND', 'Album not found');
+      }
+
+      const photoRows = await queries.listPhotosInAlbum({
+        albumId,
+        userId,
+        sortPreference: row.sort_preference,
+      });
+
+      const [album, photos] = await Promise.all([
+        toSignedAlbumDto(storage, row),
+        Promise.all(photoRows.map((photoRow) => toSignedPhotoDto(storage, photoRow))),
+      ]);
+
+      return { album, photos };
+    },
+
     async deleteAlbum({ albumId, userId, mode = 'album_only' }) {
       const result = await queries.deleteById({ albumId, userId, mode });
       if (!result) {

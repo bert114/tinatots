@@ -49,6 +49,10 @@ export const albumPhotosModifyRequestSchema = Joi.object({
   photoIds: Joi.array().items(resourceIdRule).min(1).max(100).unique().required(),
 });
 
+export const reorderAlbumPhotosRequestSchema = Joi.object({
+  photoIds: Joi.array().items(resourceIdRule).min(1).max(1000).unique().required(),
+});
+
 export const deleteAlbumQuerySchema = Joi.object({
   mode: Joi.string()
     .valid(...ALBUM_DELETE_MODES)

@@ -11,12 +11,24 @@ import {
   healthResponseSchema,
   listAlbumsResponseSchema,
   listPhotosResponseSchema,
+  listShareLinksResponseSchema,
+  listTogetherSignalsResponseSchema,
   meResponseSchema,
   permanentDeletePhotoResponseSchema,
   photoDetailResponseSchema,
   presignBatchResponseSchema,
+  publicShareResponseSchema,
   restorePhotoResponseSchema,
   savePhotoVersionResponseSchema,
+  sendTogetherSignalResponseSchema,
+  shareLinkResponseSchema,
+  togetherGuestStatusResponseSchema,
+  togetherInviteInfoResponseSchema,
+  togetherJoinRequestResponseSchema,
+  togetherLeaveResponseSchema,
+  togetherParticipantUpdateResponseSchema,
+  togetherRoomResponseSchema,
+  togetherTimeResponseSchema,
 } from '@photostudio/shared';
 import { useMemo } from 'react';
 import { ApiClientError, createApiClient, uploadExternal } from './api-client';
@@ -231,6 +243,17 @@ export function createPhotoStudioApi(client = createApiClient()) {
         });
       },
 
+      reorderPhotos(albumId, photoIds, config = {}) {
+        return client.put(
+          API_ENDPOINTS.albumPhotosOrder(albumId),
+          { photoIds },
+          {
+            ...config,
+            responseSchema: albumDetailResponseSchema,
+          }
+        );
+      },
+
       remove(albumId, { mode = 'album_only' } = {}, config = {}) {
         return client.delete(API_ENDPOINTS.albumDelete(albumId, { mode }), {
           ...config,
@@ -244,6 +267,221 @@ export function createPhotoStudioApi(client = createApiClient()) {
         return client.post(API_ENDPOINTS.exportsZip(), payload, {
           ...config,
           responseType: 'blob',
+        });
+      },
+    },
+
+    shares: {
+      create(payload, config = {}) {
+        return client.post(API_ENDPOINTS.sharesList(), payload, {
+          ...config,
+          responseSchema: shareLinkResponseSchema,
+        });
+      },
+
+      list(filters = {}, config = {}) {
+        return client.get(API_ENDPOINTS.sharesList(filters), {
+          ...config,
+          responseSchema: listShareLinksResponseSchema,
+        });
+      },
+
+      revoke(id, config = {}) {
+        return client.delete(API_ENDPOINTS.shareById(id), {
+          ...config,
+          responseSchema: shareLinkResponseSchema,
+        });
+      },
+
+      getPublic(token, config = {}) {
+        return client.get(API_ENDPOINTS.sharePublicInfo(token), {
+          ...config,
+          auth: false,
+          responseSchema: publicShareResponseSchema,
+        });
+      },
+
+      unlockPublic(token, pin, config = {}) {
+        return client.post(
+          API_ENDPOINTS.sharePublicUnlock(token),
+          { pin },
+          {
+            ...config,
+            auth: false,
+            responseSchema: publicShareResponseSchema,
+          }
+        );
+      },
+    },
+
+    together: {
+      getServerTime(config = {}) {
+        return client.get(API_ENDPOINTS.togetherTime(), {
+          ...config,
+          auth: false,
+          responseSchema: togetherTimeResponseSchema,
+        });
+      },
+
+      createRoom(payload = {}, config = {}) {
+        return client.post(API_ENDPOINTS.togetherRooms(), payload, {
+          ...config,
+          responseSchema: togetherRoomResponseSchema,
+        });
+      },
+
+      getRoom(roomId, config = {}) {
+        return client.get(API_ENDPOINTS.togetherRoomById(roomId), {
+          ...config,
+          responseSchema: togetherRoomResponseSchema,
+        });
+      },
+
+      revokeInvite(roomId, config = {}) {
+        return client.post(API_ENDPOINTS.togetherRoomRevoke(roomId), undefined, {
+          ...config,
+          responseSchema: togetherRoomResponseSchema,
+        });
+      },
+
+      decideRequest(roomId, requestId, decision, config = {}) {
+        return client.post(
+          API_ENDPOINTS.togetherRoomDecision(roomId, requestId),
+          { decision },
+          {
+            ...config,
+            responseSchema: togetherRoomResponseSchema,
+          }
+        );
+      },
+
+      endRoom(roomId, config = {}) {
+        return client.post(API_ENDPOINTS.togetherRoomEnd(roomId), undefined, {
+          ...config,
+          responseSchema: togetherRoomResponseSchema,
+        });
+      },
+
+      getInvite(token, config = {}) {
+        return client.get(API_ENDPOINTS.togetherInviteInfo(token), {
+          ...config,
+          auth: false,
+          responseSchema: togetherInviteInfoResponseSchema,
+        });
+      },
+
+      submitJoinRequest(token, guestName, config = {}) {
+        return client.post(
+          API_ENDPOINTS.togetherInviteJoinRequest(token),
+          { guestName },
+          {
+            ...config,
+            auth: false,
+            responseSchema: togetherJoinRequestResponseSchema,
+          }
+        );
+      },
+
+      getGuestStatus(token, config = {}) {
+        return client.get(API_ENDPOINTS.togetherInviteStatus(token), {
+          ...config,
+          auth: false,
+          responseSchema: togetherGuestStatusResponseSchema,
+        });
+      },
+
+      leaveRoom(roomId, config = {}) {
+        return client.post(API_ENDPOINTS.togetherRoomLeave(roomId), undefined, {
+          ...config,
+          auth: false,
+          responseSchema: togetherLeaveResponseSchema,
+        });
+      },
+
+      updateScene(roomId, payload, config = {}) {
+        return client.patch(API_ENDPOINTS.togetherRoomScene(roomId), payload, {
+          ...config,
+          responseSchema: togetherRoomResponseSchema,
+        });
+      },
+
+      updateParticipant(roomId, payload, { isGuest = false, ...config } = {}) {
+        return client.patch(API_ENDPOINTS.togetherRoomParticipant(roomId), payload, {
+          ...config,
+          auth: !isGuest,
+          responseSchema: togetherParticipantUpdateResponseSchema,
+        });
+      },
+
+      cancelCountdown(roomId, { isGuest = false, ...config } = {}) {
+        return client.post(API_ENDPOINTS.togetherRoomCaptureCancel(roomId), undefined, {
+          ...config,
+          auth: !isGuest,
+          responseSchema: togetherParticipantUpdateResponseSchema,
+        });
+      },
+
+      submitShot(roomId, payload, { isGuest = false, ...config } = {}) {
+        return client.post(API_ENDPOINTS.togetherRoomCaptureShot(roomId), payload, {
+          ...config,
+          auth: !isGuest,
+          responseSchema: togetherParticipantUpdateResponseSchema,
+        });
+      },
+
+      retakeReview(roomId, payload, { isGuest = false, ...config } = {}) {
+        return client.post(API_ENDPOINTS.togetherRoomReviewRetake(roomId), payload, {
+          ...config,
+          auth: !isGuest,
+          responseSchema: togetherParticipantUpdateResponseSchema,
+        });
+      },
+
+      approveResult(roomId, payload, { isGuest = false, ...config } = {}) {
+        return client.post(API_ENDPOINTS.togetherRoomReviewApprove(roomId), payload, {
+          ...config,
+          auth: !isGuest,
+          responseSchema: togetherParticipantUpdateResponseSchema,
+        });
+      },
+
+      sendSignal(roomId, payload, { isGuest = false, ...config } = {}) {
+        return client.post(API_ENDPOINTS.togetherRoomSignals(roomId), payload, {
+          ...config,
+          auth: !isGuest,
+          responseSchema: sendTogetherSignalResponseSchema,
+        });
+      },
+
+      pollSignals(roomId, { afterSeq = 0, isGuest = false, ...config } = {}) {
+        return client.get(API_ENDPOINTS.togetherRoomSignals(roomId, { afterSeq }), {
+          ...config,
+          auth: !isGuest,
+          responseSchema: listTogetherSignalsResponseSchema,
+        });
+      },
+
+      reportInterruption(roomId, { isGuest = false, ...config } = {}) {
+        return client.post(API_ENDPOINTS.togetherRoomInterrupt(roomId), undefined, {
+          ...config,
+          auth: !isGuest,
+          responseSchema: togetherParticipantUpdateResponseSchema,
+        });
+      },
+
+      resumeFromInterruption(roomId, { isGuest = false, ...config } = {}) {
+        return client.post(API_ENDPOINTS.togetherRoomResume(roomId), undefined, {
+          ...config,
+          auth: !isGuest,
+          responseSchema: togetherParticipantUpdateResponseSchema,
+        });
+      },
+
+      updatePosePrompt(roomId, payload, { isGuest = false, ...config } = {}) {
+        return client.patch(API_ENDPOINTS.togetherRoomPosePrompt(roomId), payload, {
+          ...config,
+          auth: !isGuest,
+          responseSchema: togetherParticipantUpdateResponseSchema,
         });
       },
     },

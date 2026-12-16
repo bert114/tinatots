@@ -4,6 +4,7 @@ import {
   BOOTH_FILTER_PRESETS,
   COMPRESS_OUTPUT_FORMATS,
   EDITOR_ASPECT_PRESETS,
+  EDITOR_COLLAGE_TEMPLATES,
   EDITOR_LAYER_TYPES,
   EDITOR_SHAPE_TYPES,
   SAVE_VERSION_MODES,
@@ -35,7 +36,16 @@ export const DEFAULT_EDITOR_ADJUSTMENTS = {
   flipH: false,
   flipV: false,
   aspectPreset: 'original',
+  collageTemplate: 'none',
+  collageSlots: [],
 };
+
+export const editorCollageSlotSchema = Joi.object({
+  slotIndex: Joi.number().integer().min(1).max(3).required(),
+  photoId: Joi.string().trim().min(1).max(128).required(),
+  url: Joi.string().uri().required(),
+  filename: Joi.string().trim().max(255).allow('', null).optional(),
+});
 
 export const editorAdjustmentsSchema = Joi.object({
   brightness: Joi.number().min(-100).max(100).default(0),
@@ -58,6 +68,10 @@ export const editorAdjustmentsSchema = Joi.object({
   aspectPreset: Joi.string()
     .valid(...EDITOR_ASPECT_PRESETS)
     .default('original'),
+  collageTemplate: Joi.string()
+    .valid(...EDITOR_COLLAGE_TEMPLATES.map((t) => t.id))
+    .default('none'),
+  collageSlots: Joi.array().items(editorCollageSlotSchema).max(3).default([]),
 });
 
 export const editorLayerSchema = Joi.object({
