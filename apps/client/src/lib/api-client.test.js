@@ -16,6 +16,29 @@ function okResponse(config, data, status = 200) {
 afterEach(() => vi.unstubAllEnvs());
 
 describe('centralized Axios apiClient', () => {
+  it('keeps Together cookies first-party and preserves the host Bearer on stage requests', async () => {
+    vi.stubEnv('VITE_API_URL', 'https://separate-api.example/api');
+    const captured = [];
+    const client = createApiClient({
+      getToken: async () => 'host-token',
+      adapter: async (config) => {
+        captured.push([axios.getUri(config), config.auth, config.headers.get('Authorization')]);
+        return okResponse(config, { signals: [], latestSeq: 0 });
+      },
+    });
+    const api = createPhotoStudioApi(client);
+    await api.together.pollSignals('room1');
+    await api.together.pollSignals('room1', { isGuest: true });
+    await client.get('/together/invites/example/status', { auth: false });
+    await client.get('/photos');
+    expect(captured).toEqual([
+      ['/api/together/rooms/room1/signals', undefined, 'Bearer host-token'],
+      ['/api/together/rooms/room1/signals', false, undefined],
+      ['/api/together/invites/example/status', false, undefined],
+      ['https://separate-api.example/api/photos', undefined, 'Bearer host-token'],
+    ]);
+  });
+
   it('normalizes baseURL trailing slashes and attaches Clerk Bearer token unless auth=false', async () => {
     expect(resolveApiBaseUrl('http://localhost:4000/api///')).toBe('http://localhost:4000/api');
     expect(resolveApiBaseUrl('https://tinatots.onrender.com/')).toBe(

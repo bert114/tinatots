@@ -1,3 +1,4 @@
+import { useAuth } from '@clerk/react';
 import { TOGETHER_MAX_DISPLAY_NAME_LENGTH } from '@photostudio/shared';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import {
@@ -22,7 +23,7 @@ import { useEffect, useId, useMemo, useState } from 'react';
 import { useApiClient } from '../../lib/api';
 import { triggerBlobDownload } from '../../lib/download';
 import { exportTogetherResultToBlob } from '../../lib/together-scene';
-import { TogetherStagePanel } from './TogetherStagePanel';
+import { TogetherRoomStage } from './TogetherStagePanel';
 
 const PRESS_FX =
   'transition-[transform,box-shadow,background-color,color,border-color] duration-150 ease-[cubic-bezier(0.16,1,0.3,1)] active:translate-y-[2px] active:shadow-none motion-reduce:transition-none motion-reduce:active:translate-y-0 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#C43670] disabled:cursor-not-allowed disabled:opacity-55 disabled:active:translate-y-0';
@@ -37,7 +38,12 @@ function formatCountdown(msRemaining) {
   return `${minutes}:${String(seconds).padStart(2, '0')}`;
 }
 
-export function TogetherHostLobby({ onBack, api: injectedApi = null, pollIntervalMs = 2500 }) {
+export function TogetherHostLobby(props) {
+  const { userId } = useAuth();
+  return <HostSession key={userId} userId={userId} {...props} />;
+}
+
+function HostSession({ userId, initialRoomId, onBack, api: injectedApi = null, pollIntervalMs = 2500 }) {
   const hookApi = useApiClient();
   const api = injectedApi ?? hookApi;
   const queryClient = useQueryClient();
@@ -45,7 +51,15 @@ export function TogetherHostLobby({ onBack, api: injectedApi = null, pollInterva
   const headingId = useId();
   const nameInputId = useId();
   const [hostDisplayName, setHostDisplayName] = useState('');
-  const [roomId, setRoomId] = useState(null);
+  const storageKey = `photostudio:together:host:${userId}`;
+  const [roomId, setRoomId] = useState(() => {
+    if (initialRoomId) return initialRoomId;
+    try {
+      return userId ? window.sessionStorage.getItem(storageKey) : null;
+    } catch {
+      return null;
+    }
+  });
   const [copiedNotice, setCopiedNotice] = useState(false);
   const [actionError, setActionError] = useState(null);
   const [liveAnnouncement, setLiveAnnouncement] = useState('');
@@ -53,9 +67,12 @@ export function TogetherHostLobby({ onBack, api: injectedApi = null, pollInterva
   const [nowMs, setNowMs] = useState(() => Date.now());
 
   const roomQuery = useQuery({
-    queryKey: ['together', 'room', roomId],
+    queryKey: ['together', 'room', userId, roomId],
     queryFn: () => api.together.getRoom(roomId),
     enabled: Boolean(roomId),
+    gcTime: 0,
+    retry: false,
+    refetchOnWindowFocus: true,
     refetchInterval: (query) => {
       const currentRoom = query.state.data?.room;
       if (!currentRoom || currentRoom.status === 'ended') {
@@ -72,6 +89,27 @@ export function TogetherHostLobby({ onBack, api: injectedApi = null, pollInterva
   });
 
   const room = roomQuery.data?.room ?? null;
+
+  useEffect(() => {
+    if ([403, 404].includes(roomQuery.error?.status)) {
+      setRoomId(null);
+      setActionError('This room is no longer available. Create a new invite to start again.');
+    }
+  }, [roomQuery.error]);
+
+  useEffect(() => {
+    if (!userId || (roomId && !room)) return;
+    // Only remember an ID in this tab. Express checks host ownership on every read.
+    try {
+      if (room?.status === 'active' || room?.inviteStatus === 'open') {
+        window.sessionStorage.setItem(storageKey, room.id);
+      } else {
+        window.sessionStorage.removeItem(storageKey);
+      }
+    } catch {
+      // Storage can be disabled. The current room still works in memory.
+    }
+  }, [room, roomId, storageKey, userId]);
 
   useEffect(() => {
     if (!room) {
@@ -143,7 +181,7 @@ export function TogetherHostLobby({ onBack, api: injectedApi = null, pollInterva
   }, [room?.inviteExpiresAt, nowMs]);
 
   function updateCachedRoom(nextRoom) {
-    queryClient.setQueryData(['together', 'room', nextRoom.id], { room: nextRoom });
+    queryClient.setQueryData(['together', 'room', userId, nextRoom.id], { room: nextRoom });
   }
 
   const createRoomMutation = useMutation({
@@ -204,7 +242,8 @@ export function TogetherHostLobby({ onBack, api: injectedApi = null, pollInterva
       return;
     }
     try {
-      await navigator.clipboard?.writeText(inviteUrl);
+      await navigator.clipboard.writeText(inviteUrl);
+      setActionError(null);
       setCopiedNotice(true);
       setLiveAnnouncement('Invite link copied to clipboard.');
     } catch {
@@ -243,7 +282,7 @@ export function TogetherHostLobby({ onBack, api: injectedApi = null, pollInterva
     <section
       data-together-host-lobby="true"
       aria-labelledby={headingId}
-      className="bs-booth-board mx-auto flex w-full max-w-4xl flex-col text-[#6B1B3D]"
+      className="bs-booth-board mx-auto flex w-full max-w-4xl flex-col text-[#6B1B3D] [overflow-wrap:anywhere]"
     >
       <div aria-live="polite" aria-atomic="true" className="sr-only">
         {liveAnnouncement}
@@ -277,11 +316,11 @@ export function TogetherHostLobby({ onBack, api: injectedApi = null, pollInterva
         <div className="rounded-[18px] border-2 border-[#9B5672] bg-[#FBD9E5]/60 p-4 text-sm font-semibold text-[#6B1B3D]">
           <div className="flex flex-wrap items-center gap-2 font-extrabold">
             <ShieldCheck className="h-4 w-4 text-[#C43670]" aria-hidden="true" />
-            <span>Private invitation gate (2 people max)</span>
+            <span>Private room for two</span>
           </div>
           <p className="mt-1 text-xs leading-relaxed sm:text-sm">
-            Create a single-use 15-minute link for one partner or friend. Opening the link never
-            grants access to your Library, and neither camera nor microphone starts here.
+            A guest has 15 minutes to request entry and get your approval. Opening the link keeps
+            your Library private and leaves both cameras and microphones off.
           </p>
         </div>
 
@@ -295,7 +334,18 @@ export function TogetherHostLobby({ onBack, api: injectedApi = null, pollInterva
           </div>
         ) : null}
 
-        {!room ? (
+        {roomQuery.isError ? (
+          <div role="alert" className="text-sm font-bold">
+            Unable to check your room.{' '}
+            <button type="button" className={`min-h-11 underline ${PRESS_FX}`} onClick={() => roomQuery.refetch()}>
+              Retry
+            </button>
+          </div>
+        ) : null}
+
+        {roomId && !room ? (
+          roomQuery.isLoading ? <p role="status">Reopening your room…</p> : null
+        ) : !room ? (
           <div className="space-y-4 rounded-[20px] border-2 border-[#C43670] bg-[#FBF4EB] p-4 sm:p-5">
             <div className="space-y-1.5">
               <label htmlFor={nameInputId} className="block text-sm font-extrabold text-[#6B1B3D]">
@@ -355,8 +405,14 @@ export function TogetherHostLobby({ onBack, api: injectedApi = null, pollInterva
               {room.inviteStatus === 'open' && room.status !== 'ended' && inviteUrl ? (
                 <div className="mt-4 space-y-2.5">
                   <p className="text-xs font-bold text-[#6B1B3D] sm:text-sm">
-                    Send this single-use link to one person:
+                    Send this link to one person, then accept their request here.
                   </p>
+                  {['localhost', '127.0.0.1', '[::1]'].includes(window.location.hostname) ? (
+                    <p className="text-xs font-bold text-[#6B1B3D]">
+                      This local link only works on this computer. For another device, create
+                      the invite on a PhotoStudio HTTPS site you can both reach.
+                    </p>
+                  ) : null}
                   <div className="flex flex-col gap-2 sm:flex-row">
                     <input
                       type="text"
@@ -493,7 +549,7 @@ export function TogetherHostLobby({ onBack, api: injectedApi = null, pollInterva
             ) : null}
 
             {room.status === 'active' && room.guest && room.stage ? (
-              <TogetherStagePanel
+              <TogetherRoomStage
                 roomId={room.id}
                 role="host"
                 stage={room.stage}

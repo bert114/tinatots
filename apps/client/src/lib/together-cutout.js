@@ -74,7 +74,8 @@ export function applyForegroundAlphaMask(
 
 async function defaultCreateSegmenter({ wasmBasePath, modelAssetPath }) {
   const vision = await import('@mediapipe/tasks-vision');
-  const fileset = await vision.FilesetResolver.forVisionTasks(wasmBasePath, true);
+  // The main-thread loader inserts a classic <script>, unlike the accessory module worker.
+  const fileset = await vision.FilesetResolver.forVisionTasks(wasmBasePath);
   return vision.ImageSegmenter.createFromOptions(fileset, {
     baseOptions: { modelAssetPath },
     runningMode: 'VIDEO',
@@ -123,12 +124,14 @@ export function createTogetherCutoutController({
 } = {}) {
   let stream = null;
   let segmenter = null;
+  let generation = 0;
   let active = false;
   let lastTimestampMs = 0;
   let workCanvas = null;
   let outputCanvas = null;
 
   function cleanupResources() {
+    generation++;
     active = false;
     if (stream) {
       stopMediaStreamTracks(stream);
@@ -157,6 +160,7 @@ export function createTogetherCutoutController({
 
     async start() {
       cleanupResources();
+      const attempt = generation;
 
       if (!mediaDevices || typeof mediaDevices.getUserMedia !== 'function') {
         throw new Error('Camera access is unavailable on this device. Your raw camera was not shared.');
@@ -169,22 +173,32 @@ export function createTogetherCutoutController({
           audio: false,
         });
       } catch {
+        if (attempt !== generation) return { status: 'cancelled' };
         throw new Error(
           'Camera permission was denied or unavailable. No images were shared.'
         );
       }
 
+      if (attempt !== generation) {
+        stopMediaStreamTracks(acquiredStream);
+        return { status: 'cancelled' };
+      }
+      // Leaving the room must also stop a camera acquired during model loading.
+      stream = acquiredStream;
       try {
         const createdSegmenter = await createSegmenter({ wasmBasePath, modelAssetPath });
+        if (attempt !== generation) {
+          createdSegmenter?.close?.();
+          return { status: 'cancelled' };
+        }
         if (!createdSegmenter) {
           throw new Error('Segmenter unavailable');
         }
-        stream = acquiredStream;
         segmenter = createdSegmenter;
         active = true;
         return { status: 'ready', stream };
       } catch {
-        stopMediaStreamTracks(acquiredStream);
+        if (attempt !== generation) return { status: 'cancelled' };
         cleanupResources();
         throw new Error('Background removal could not start. Your raw camera was not shared.');
       }

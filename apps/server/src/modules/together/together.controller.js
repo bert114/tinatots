@@ -227,6 +227,7 @@ export async function submitTogetherJoinRequest(req, res) {
 export async function getTogetherGuestStatus(req, res) {
   const result = resolveTogetherService(req).getGuestStatus({
     inviteToken: req.params.token,
+    hostUserId: readOptionalClerkUserId(req),
     guestSessionToken: readGuestSessionToken(req),
   });
   res.status(200).json(result);

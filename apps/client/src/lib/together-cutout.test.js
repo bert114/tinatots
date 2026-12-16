@@ -102,6 +102,25 @@ describe('together-cutout on-device background removal', () => {
     expect(extraTrackStop).toHaveBeenCalledTimes(1);
   });
 
+  it('releases an acquired camera when leaving before background removal finishes loading', async () => {
+    const stop = vi.fn();
+    const close = vi.fn();
+    const load = Promise.withResolvers();
+    const createSegmenter = vi.fn(() => load.promise);
+    const controller = createTogetherCutoutController({
+      mediaDevices: { getUserMedia: async () => ({ getTracks: () => [{ stop }] }) },
+      createSegmenter,
+    });
+    const starting = controller.start();
+    await vi.waitFor(() => expect(createSegmenter).toHaveBeenCalled());
+    controller.stop();
+    expect(stop).toHaveBeenCalledTimes(1);
+    load.resolve({ close });
+    await expect(starting).resolves.toEqual({ status: 'cancelled' });
+    expect(close).toHaveBeenCalledTimes(1);
+    expect(controller.isActive()).toBe(false);
+  });
+
   it('segments frames into foreground-only PNG data URLs and fails closed when segmentation throws', async () => {
     const putImageDataSpy = vi.fn();
     const clearRectSpy = vi.fn();

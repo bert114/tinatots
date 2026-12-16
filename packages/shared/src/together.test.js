@@ -21,6 +21,7 @@ import {
   sendTogetherSignalRequestSchema,
   sendTogetherSignalResponseSchema,
   submitTogetherShotRequestSchema,
+  redactTogetherInviteUrl,
   togetherDecisionRequestSchema,
   togetherGuestStatusResponseSchema,
   togetherInviteInfoResponseSchema,
@@ -39,6 +40,16 @@ import {
 } from './index.js';
 
 describe('shared Together Booth contracts', () => {
+  it('keeps invite secrets out of public and API request diagnostics', () => {
+    expect(redactTogetherInviteUrl('https://example.test/together/tok_0123456789ABCDEF')).toBe(
+      'https://example.test/together/[REDACTED]'
+    );
+    expect(redactTogetherInviteUrl('/api/together/invites/tok_0123456789ABCDEF/status')).toBe(
+      '/api/together/invites/[REDACTED]/status'
+    );
+    expect(redactTogetherInviteUrl('/api/together/rooms')).toBe('/api/together/rooms');
+  });
+
   it('defines expected invite TTL and endpoint builders', () => {
     expect(TOGETHER_INVITE_TTL_MS).toBe(15 * 60 * 1000);
     expect(API_ENDPOINTS.TOGETHER_BASE).toBe('/together');

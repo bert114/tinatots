@@ -540,6 +540,7 @@ export function createTogetherService({
         guestSessionToken,
       });
 
+      const wasSharing = slot.cameraState === 'sharing';
       if (typeof patch.shareConsentGiven === 'boolean') {
         slot.shareConsentGiven = patch.shareConsentGiven;
         if (!patch.shareConsentGiven && slot.cameraState === 'sharing') {
@@ -560,6 +561,9 @@ export function createTogetherService({
 
       if (typeof patch.micMuted === 'boolean') {
         slot.micMuted = patch.micMuted;
+      }
+      if (wasSharing && slot.cameraState !== 'sharing') {
+        clearRoomSignals(room);
       }
 
       let framingChanged = false;
@@ -1068,7 +1072,7 @@ export function createTogetherService({
       };
     },
 
-    getGuestStatus({ inviteToken, guestSessionToken = null }) {
+    getGuestStatus({ inviteToken, hostUserId = null, guestSessionToken = null }) {
       const rawRoom = store.getRoomByInviteToken(inviteToken);
       if (!rawRoom) {
         return {
@@ -1085,6 +1089,23 @@ export function createTogetherService({
       }
 
       const room = refreshRoomLifecycle(rawRoom);
+
+      // The same link can return its signed-in owner to the protected host lobby.
+      // Never return host controls, credentials or the stage through this branch.
+      if (hostUserId && room.hostUserId === hostUserId &&
+          (room.status === 'active' || room.inviteStatus === 'open')) {
+        return {
+          status: 'hosting',
+          roomId: room.id,
+          requestId: null,
+          guestName: null,
+          hostDisplayName: room.host.displayName,
+          roomStatus: room.status,
+          inviteStatus: room.inviteStatus,
+          stage: null,
+          reason: null,
+        };
+      }
 
       if (room.guest && tokensMatch(guestSessionToken, room.guest.sessionTokenHash)) {
         if (room.status === 'ended') {

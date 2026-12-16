@@ -1,3 +1,4 @@
+import { redactTogetherInviteUrl } from '@photostudio/shared';
 import Joi from 'joi';
 import { env } from '../config/env.js';
 import { logger } from '../utils/logger.js';
@@ -170,7 +171,7 @@ function buildDebugInfo({ err, req, trigger, hint, database }) {
     trigger,
     origin: extractOriginFrame(err?.stack) ?? extractOriginFrame(err?.cause?.stack),
     method: req?.method,
-    path: req?.originalUrl ?? req?.url,
+    path: redactTogetherInviteUrl(req?.originalUrl ?? req?.url),
     errorName: err?.name,
     errorCode: typeof err?.code === 'string' ? err.code : undefined,
     hint,
@@ -276,7 +277,7 @@ export function createNotFoundHandler({ nodeEnv } = {}) {
   return function notFoundMiddleware(req, res) {
     const isDevelopment = resolveIsDevelopment(req, nodeEnv);
     const method = req?.method ?? 'UNKNOWN';
-    const path = req?.originalUrl ?? req?.url ?? '/';
+    const path = redactTogetherInviteUrl(req?.originalUrl ?? req?.url ?? '/');
 
     if (isDevelopment) {
       sendError(res, 404, 'NOT_FOUND', `Route not found: ${method} ${path}`, {
@@ -400,7 +401,7 @@ export function createErrorHandler({ nodeEnv } = {}) {
     }
 
     logger.error(
-      { err, method: req?.method, path: req?.originalUrl },
+      { err, method: req?.method, path: redactTogetherInviteUrl(req?.originalUrl) },
       'Unhandled server error'
     );
 

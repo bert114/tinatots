@@ -81,6 +81,46 @@ const PEER_STATE_LABELS = {
   closed: 'Live link paused',
 };
 
+// A new page has no streams, even when the server still shows the previous
+// page sharing. Reset only our slot before mounting the peer and shutter.
+export function TogetherRoomStage(props) {
+  const { api, roomId, role, stage, onStageUpdated } = props;
+  const slot = stage[role];
+  const [needsReset, setNeedsReset] = useState(() =>
+    slot?.cameraState === 'sharing' || slot?.cameraState === 'previewing_privately' ||
+    slot?.micMuted === false
+  );
+  const started = useRef(false);
+  const { mutate: reset, isError } = useMutation({
+    mutationFn: () => api.together.updateParticipant(roomId, {
+      cameraState: 'off', micMuted: true, shareConsentGiven: false,
+    }, { isGuest: role === 'guest' }),
+    onSuccess: (result) => {
+      onStageUpdated(result.stage);
+      setNeedsReset(false);
+    },
+  });
+
+  useEffect(() => {
+    if (!needsReset || started.current) return;
+    started.current = true;
+    reset();
+  }, [needsReset, reset]);
+
+  if (!needsReset) return <TogetherStagePanel {...props} />;
+  if (isError) {
+    return (
+      <div role="alert" className="text-sm font-bold">
+        Unable to restore the room. Your camera and microphone are off.{' '}
+        <button type="button" className={`min-h-11 underline ${PRESS_FX}`} onClick={() => reset()}>
+          Retry
+        </button>
+      </div>
+    );
+  }
+  return <p role="status">Rejoining with your camera and microphone off…</p>;
+}
+
 export function TogetherStagePanel({
   roomId,
   role,
@@ -284,8 +324,7 @@ export function TogetherStagePanel({
   }, [ownSlot?.cameraState, ownSlot?.micMuted, stopCutoutLoopAndMedia, stopVoiceStream]);
 
   const canStreamPeer =
-    ownSlot?.cameraState === 'sharing' &&
-    Boolean(stage?.guest) &&
+    bothSharing &&
     typeof api?.together?.sendSignal === 'function' &&
     typeof api?.together?.pollSignals === 'function';
 
@@ -809,7 +848,8 @@ export function TogetherStagePanel({
     setIsStartingCamera(true);
     try {
       const controller = getCutoutController();
-      const { stream } = await controller.start();
+      const { status, stream } = await controller.start();
+      if (status === 'cancelled' || !hiddenVideoRef.current) return;
       if (hiddenVideoRef.current && stream) {
         if ('srcObject' in hiddenVideoRef.current) {
           hiddenVideoRef.current.srcObject = stream;
@@ -819,6 +859,11 @@ export function TogetherStagePanel({
         } catch {
           // Ignore autoplay restrictions on muted offscreen preview element.
         }
+      }
+      if (!hiddenVideoRef.current) return;
+      if (hiddenVideoRef.current.readyState >= 2 && controller.isActive()) {
+        localCutoutCanvasRef.current = controller.segmentFrame(hiddenVideoRef.current);
+        setLocalCutoutVersion((v) => v + 1);
       }
       participantMutation.mutate({ cameraState: 'previewing_privately' });
 

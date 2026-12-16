@@ -43,6 +43,12 @@ import {
 
 export const togetherRouter = Router();
 
+togetherRouter.use((_req, res, next) => {
+  // Responses vary by the caller's session and can include private stage data.
+  res.set('Cache-Control', 'private, no-store');
+  next();
+});
+
 togetherRouter.get('/time', getTogetherServerTime);
 
 // Host routes (authenticated via Clerk + JIT local user)

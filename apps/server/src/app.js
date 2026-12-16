@@ -1,5 +1,5 @@
 import { clerkClient, clerkMiddleware, getAuth } from '@clerk/express';
-import { API_PREFIX } from '@photostudio/shared';
+import { API_PREFIX, redactTogetherInviteUrl } from '@photostudio/shared';
 import cookieParser from 'cookie-parser';
 import cors from 'cors';
 import express from 'express';
@@ -95,7 +95,18 @@ export function createApp(options = {}) {
   );
   app.use(express.json({ limit: '1mb' }));
   app.use(cookieParser());
-  app.use(pinoHttp({ logger }));
+  app.use(pinoHttp({
+    logger,
+    serializers: {
+      req(request) {
+        request.url = redactTogetherInviteUrl(request.url);
+        if (request.headers?.referer) {
+          request.headers = { ...request.headers, referer: redactTogetherInviteUrl(request.headers.referer) };
+        }
+        return request;
+      },
+    },
+  }));
 
   const hasClerkKeys = Boolean(env.CLERK_PUBLISHABLE_KEY && env.CLERK_SECRET_KEY);
   const authMiddleware =

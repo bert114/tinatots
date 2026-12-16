@@ -81,7 +81,7 @@
 | `POST` | `/api/together/rooms/:roomId/resume` | Host Clerk or Guest Cookie | No | `togetherRoomIdParamSchema` | Explicit resume from `reconnecting` back to `previewing_privately` |
 | `GET` | `/api/together/invites/:token` | Public | No | `togetherInviteTokenParamSchema` | Inspects invite state (`open`, `expired`, `revoked`, `consumed`) without camera/Library access |
 | `POST` | `/api/together/invites/:token/join-request` | Public | No | `togetherInviteTokenParamSchema`, `togetherJoinRequestBodySchema` | Submits guest name and binds `HttpOnly` guest session cookie |
-| `GET` | `/api/together/invites/:token/status` | Public | No | `togetherInviteTokenParamSchema` | Polls requesting guest's admission state (`pending`, `approved`, `declined`, `ended`) |
+| `GET` | `/api/together/invites/:token/status` | Public, optional Clerk or guest cookie | No | `togetherInviteTokenParamSchema` | Returns `hosting` for the authenticated owner of an open or active room. Guest states are `open`, `pending`, `approved`, `declined`, `cancelled`, `ended` and `unavailable`. Only the approved guest cookie receives stage data here. Host access uses a separate protected room read. |
 | `POST` | `/api/together/rooms/:roomId/leave` | Public (Guest Cookie) | No | `togetherRoomIdParamSchema` | Withdraws pending request or ends active session on guest departure |
 
 ### Share Links (`apps/server/src/modules/shares/shares.routes.js`)
@@ -101,7 +101,7 @@
 - **`packages/shared/src/index.js`** re-exports `constants.js`, `endpoints.js`, `health.js`, `auth.js`, `photos.js`, `albums.js`, `editor.js`, `together.js`, `shares.js`.
 - **Client HTTP Layer (`apps/client/src/lib/api-client.js` & `api.js`):**
   - `resolveApiBaseUrl()` resolves `VITE_API_URL` (`'/api'` default) vs dev/prod env overrides.
-  - `createPhotoStudioApi(client)` exposes `health.check`, `auth.me`, `photos.*`, `albums.*`, `exports.zip`, `shares.*`, and `together.*` (`auth: false` on public guest routes), validating JSON responses against `@photostudio/shared` Joi schemas.
+  - `createPhotoStudioApi(client)` exposes `health.check`, `auth.me`, `photos.*`, `albums.*`, `exports.zip`, `shares.*`, and `together.*`, validating JSON responses against `@photostudio/shared` Joi schemas. Together status can send an existing Clerk token. Guest actions skip Bearer injection and use the guest cookie. Host actions preserve the Clerk Bearer header.
   - `useApiClient()` memoizes the facade wired to Clerk's `getToken()`.
   - `uploadExternal(...)` sends direct `POST multipart/form-data` uploads straight to Cloudinary (never sending Clerk JWTs to third-party origins).
   - Errors normalize to `ApiClientError` (`status`, `code`, `message`, optional dev `debug`). Explicit Vite development builds show specific API/response errors in the UI and log diagnostics to the browser console. Other builds keep actionable app API 4xx messages without diagnostic details, but mask unexpected 5xx, invalid responses, and external upload failures with safe defaults; network failures and timeouts use stable retry messages. Missing Clerk setup details are development-only.

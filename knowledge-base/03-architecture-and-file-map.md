@@ -85,7 +85,7 @@
 | `/library` | `<ProtectedHome view="library" />` | Clerk signed-in (redirects to `/sign-in`) |
 | `/albums`, `/albums/:albumId` | `<ProtectedHome view="albums" />` | Clerk signed-in |
 | `/booth` (supports `?mode=meme`, `?mode=together`) | `<ProtectedHome view="booth" />` | Clerk signed-in |
-| `/together/:token` | `TogetherGuestView` (public guest invite & admission gate; camera/mic off) | Public |
+| `/together/:token` | `TogetherGuestView` checks status and opens the protected host lobby for the signed-in owner or the guest flow for others. Media starts off. | Public entry, Clerk for host controls |
 | `/trash` | `<ProtectedHome view="trash" />` | Clerk signed-in |
 | `/sign-in/*`, `/sign-up/*` | `SignInView` / `SignUpView` | Public |
 | `*` | Redirects to `/library` | — |
@@ -96,6 +96,7 @@
 
 ## 4. Network Proxy, PWA & Render Deployment
 
+- Together Booth browser requests use the same-origin `/api/together` proxy even when other APIs use an absolute environment URL. The guest cookie is HttpOnly and scoped to that path. Both participants must reach the same Express instance because rooms live in memory.
 - **Local Dev (`apps/client/vite.config.js`):** Vite runs on `:5173` (falls back to `:5174`/`:5175` if busy) and proxies `/api` → `http://localhost:4000`.
 - **PWA (`vite-plugin-pwa`):** `navigateFallbackDenylist: [/^\/api\//]` prevents the service worker from intercepting API calls; `/memes/*.{jpg,jpeg,png,webp,gif}` uses `CacheFirst` (64 entries, 30 days).
 - **Production (`render.yaml`, Render Singapore):**

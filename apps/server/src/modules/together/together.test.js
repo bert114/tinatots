@@ -135,6 +135,13 @@ describe('Together Booth API (/api/together, TOG-01 & TOG-02)', () => {
     const { id: roomId, inviteToken } = createRes.body.room;
     expect(inviteToken).toBeTruthy();
 
+    const statusUrl = `/api/together/invites/${inviteToken}/status`;
+    const hostStatus = await hostAgent.get(statusUrl).set('x-test-user-id', 'user_host');
+    expect(togetherGuestStatusResponseSchema.validate(hostStatus.body).error).toBeUndefined();
+    expect(hostStatus.body).toMatchObject({ status: 'hosting', roomId, stage: null });
+    const visitor = await thirdDeviceAgent.get(statusUrl).set('x-test-user-id', 'user_other');
+    expect(visitor.body).toMatchObject({ status: 'open', stage: null });
+
     // Guest opens invite without any Clerk session
     const inviteRes = await guestAgent.get(`/api/together/invites/${inviteToken}`);
     expect(inviteRes.status).toBe(200);
@@ -151,7 +158,10 @@ describe('Together Booth API (/api/together, TOG-01 & TOG-02)', () => {
       .send({ guestName: 'Alex' });
     expect(joinRes.status).toBe(201);
     expect(togetherJoinRequestResponseSchema.validate(joinRes.body).error).toBeUndefined();
+    expect(joinRes.headers['set-cookie'][0]).toMatch(/Path=\/api\/together;.*HttpOnly; SameSite=Lax/);
     const requestId = joinRes.body.request.id;
+    const waiting = await guestAgent.get(statusUrl);
+    expect(waiting.body).toMatchObject({ status: 'pending', roomId, requestId, stage: null });
 
     // Concurrent pending request from a 3rd device is blocked while host reviews
     const thirdPendingRes = await thirdDeviceAgent
@@ -190,6 +200,7 @@ describe('Together Booth API (/api/together, TOG-01 & TOG-02)', () => {
     // Approved guest polls status and sees approved
     const guestStatusRes = await guestAgent.get(`/api/together/invites/${inviteToken}/status`);
     expect(guestStatusRes.status).toBe(200);
+    expect(guestStatusRes.headers['cache-control']).toBe('private, no-store');
     expect(togetherGuestStatusResponseSchema.validate(guestStatusRes.body).error).toBeUndefined();
     expect(guestStatusRes.body).toMatchObject({
       status: 'approved',
@@ -216,7 +227,11 @@ describe('Together Booth API (/api/together, TOG-01 & TOG-02)', () => {
 
     const thirdStatusRes = await thirdDeviceAgent.get(`/api/together/invites/${inviteToken}/status`);
     expect(thirdStatusRes.status).toBe(200);
-    expect(thirdStatusRes.body.status).toBe('unavailable');
+    expect(thirdStatusRes.body).toMatchObject({ status: 'unavailable', stage: null });
+    const ownerReturn = await hostAgent.get(statusUrl).set('x-test-user-id', 'user_host');
+    expect(ownerReturn.body).toMatchObject({ status: 'hosting', roomStatus: 'active', stage: null });
+    const strangerReturn = await thirdDeviceAgent.get(statusUrl).set('x-test-user-id', 'user_other');
+    expect(strangerReturn.body).toMatchObject({ status: 'unavailable', stage: null });
 
     // Guest cookie grants zero access to host Library or Albums
     const photosRes = await guestAgent.get('/api/photos');

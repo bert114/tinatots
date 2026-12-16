@@ -383,9 +383,10 @@ export function createPhotoStudioApi(client = createApiClient()) {
       },
 
       getGuestStatus(token, config = {}) {
+        // Optional Clerk identity lets the owner reopen their own invite. Guests
+        // need only the browser's HttpOnly cookie after requesting admission.
         return client.get(API_ENDPOINTS.togetherInviteStatus(token), {
           ...config,
-          auth: false,
           responseSchema: togetherGuestStatusResponseSchema,
         });
       },

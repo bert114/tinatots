@@ -147,6 +147,7 @@ describe('Together Booth Slice 1 UI (TOG-01 & TOG-02)', () => {
 
   afterEach(() => {
     vi.restoreAllMocks();
+    window.sessionStorage.clear();
     Object.defineProperty(navigator, 'clipboard', {
       configurable: true,
       value: originalClipboard,
@@ -275,6 +276,64 @@ describe('Together Booth Slice 1 UI (TOG-01 & TOG-02)', () => {
     });
   });
 
+  it('reopens a host link through the protected room read and forgets missing rooms', async () => {
+    const room = makeRoom();
+    const getRoom = vi.fn().mockResolvedValueOnce({ room }).mockRejectedValue({ status: 404 });
+    const api = {
+      together: {
+        getGuestStatus: vi.fn().mockResolvedValue({ status: 'hosting', roomId: room.id }),
+        getRoom,
+      },
+    };
+    const link = renderWithQuery(<TogetherGuestView token={room.inviteToken} api={api} />);
+    expect(await screen.findByLabelText('Together Booth invite link')).toHaveValue(
+      `${window.location.origin}/together/${room.inviteToken}`
+    );
+    expect(getRoom).toHaveBeenCalledWith(room.id);
+    expect(screen.queryByText('Request to join')).not.toBeInTheDocument();
+    expect(window.sessionStorage.getItem('photostudio:together:host:user_maya')).toBe(room.id);
+    link.unmount();
+
+    renderWithQuery(<TogetherHostLobby api={api} />);
+    expect(await screen.findByText(/This room is no longer available/)).toBeInTheDocument();
+    expect(screen.getByText('Create private invite link')).toBeEnabled();
+    expect(window.sessionStorage.getItem('photostudio:together:host:user_maya')).toBeNull();
+  });
+
+  it('restores an approved guest, resetting stale media without requesting new access', async () => {
+    const getUserMedia = vi.fn();
+    Object.defineProperty(navigator, 'mediaDevices', { configurable: true, value: { getUserMedia } });
+    const api = {
+      together: {
+        getGuestStatus: vi.fn().mockResolvedValue({
+          status: 'approved', roomId: 'room1', inviteStatus: 'consumed', hostDisplayName: 'Maya',
+          stage: makeStage({ guest: { cameraState: 'sharing', shareConsentGiven: true, micMuted: false } }),
+        }),
+        updateParticipant: vi.fn().mockResolvedValue({ stage: makeStage() }),
+        submitJoinRequest: vi.fn(),
+      },
+    };
+    renderWithQuery(<TogetherGuestView token="tok_0123456789abcdef" api={api} />);
+    expect(await screen.findByText('Start private preview')).toBeEnabled();
+    expect(api.together.updateParticipant).toHaveBeenCalledWith(
+      'room1', { cameraState: 'off', micMuted: true, shareConsentGiven: false }, { isGuest: true }
+    );
+    expect(api.together.submitJoinRequest).not.toHaveBeenCalled();
+    expect(getUserMedia).not.toHaveBeenCalled();
+  });
+
+  it('reports a lost guest cookie instead of silently returning to the join form', async () => {
+    const api = { together: {
+      getGuestStatus: vi.fn().mockResolvedValue({ status: 'open', hostDisplayName: 'Maya' }),
+      submitJoinRequest: vi.fn().mockResolvedValue({ request: { id: 'req_1', guestName: 'Alex' } }),
+    } };
+    renderWithQuery(<TogetherGuestView token="tok_0123456789abcdef" api={api} />);
+    fireEvent.change(await screen.findByLabelText('Your name'), { target: { value: 'Alex' } });
+    fireEvent.click(screen.getByText('Request to join'));
+    expect(await screen.findByRole('alert')).toHaveTextContent('Allow cookies for PhotoStudio');
+    expect(screen.queryByText('Request to join')).not.toBeInTheDocument();
+  });
+
   it('lets a guest request entry without activating camera/mic, wait for approval, and leave', async () => {
     const getUserMediaMock = vi.fn();
     Object.defineProperty(navigator, 'mediaDevices', {
@@ -284,15 +343,6 @@ describe('Together Booth Slice 1 UI (TOG-01 & TOG-02)', () => {
 
     const mockApi = {
       together: {
-        getInvite: vi.fn().mockResolvedValue({
-          invite: {
-            status: 'open',
-            hostDisplayName: 'Maya',
-            expiresAt: '2026-12-16T05:45:00.000Z',
-            canRequestEntry: true,
-            reason: null,
-          },
-        }),
         submitJoinRequest: vi.fn().mockResolvedValue({
           request: {
             id: 'req_alex',
@@ -304,6 +354,7 @@ describe('Together Booth Slice 1 UI (TOG-01 & TOG-02)', () => {
         }),
         getGuestStatus: vi
           .fn()
+          .mockResolvedValueOnce({ status: 'open', hostDisplayName: 'Maya' })
           .mockResolvedValueOnce({
             status: 'pending',
             roomId: 'tgr_room1',
@@ -363,22 +414,23 @@ describe('Together Booth Slice 1 UI (TOG-01 & TOG-02)', () => {
     fireEvent.click(screen.getByRole('button', { name: /Leave room/i }));
     await waitFor(() => {
       expect(
-        screen.getByText(/No camera or audio stream was active/i)
+        screen.getByText(/Your camera and microphone are off/i)
       ).toBeInTheDocument();
     });
   });
 
-  it('shows blocked state for expired, revoked, or full invites on TogetherGuestView', async () => {
+  it.each([
+    ['consumed', 'Room already full'],
+    ['expired', 'Invitation expired'],
+    ['revoked', 'Invitation revoked'],
+    [null, 'Invitation not found'],
+  ])('blocks an unavailable invite with status %s', async (inviteStatus, heading) => {
     const mockApi = {
       together: {
-        getInvite: vi.fn().mockResolvedValue({
-          invite: {
-            status: 'consumed',
-            hostDisplayName: 'Maya',
-            expiresAt: '2026-12-16T05:45:00.000Z',
-            canRequestEntry: false,
-            reason: 'This private room is already full.',
-          },
+        getGuestStatus: vi.fn().mockResolvedValue({
+          status: 'unavailable',
+          inviteStatus,
+          stage: null,
         }),
       },
     };
@@ -388,7 +440,7 @@ describe('Together Booth Slice 1 UI (TOG-01 & TOG-02)', () => {
     );
 
     await waitFor(() => {
-      expect(screen.getByText(/Room already full/i)).toBeInTheDocument();
+      expect(screen.getByText(heading)).toBeInTheDocument();
     });
     expect(screen.queryByRole('button', { name: /Request to join/i })).not.toBeInTheDocument();
   });
@@ -1699,15 +1751,6 @@ describe('Together Booth Slice 1 UI (TOG-01 & TOG-02)', () => {
     // Guest admitted with mutually approved result, then leaves -> keepsake remains downloadable
     const guestApi = {
       together: {
-        getInvite: vi.fn().mockResolvedValue({
-          invite: {
-            status: 'open',
-            hostDisplayName: 'Maya',
-            expiresAt: '2026-12-16T06:45:00.000Z',
-            canRequestEntry: true,
-            reason: null,
-          },
-        }),
         submitJoinRequest: vi.fn().mockResolvedValue({
           request: {
             id: 'req_1',
@@ -1717,7 +1760,7 @@ describe('Together Booth Slice 1 UI (TOG-01 & TOG-02)', () => {
             createdAt: '2026-12-16T06:30:00.000Z',
           },
         }),
-        getGuestStatus: vi.fn().mockResolvedValue({
+        getGuestStatus: vi.fn().mockResolvedValueOnce({ status: 'open', hostDisplayName: 'Maya' }).mockResolvedValue({
           status: 'approved',
           roomId: 'tgr_room1',
           requestId: 'req_1',

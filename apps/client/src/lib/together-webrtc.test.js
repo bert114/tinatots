@@ -147,9 +147,12 @@ describe('together-webrtc peer controller', () => {
     });
 
     await controller.start({ initiator: false });
+    const earlyCandidate = { candidate: 'cand:1', sdpMid: '0', sdpMLineIndex: 0 };
+    await controller.processSignals([{ seq: 1, type: 'ice_candidate', payload: earlyCandidate }]);
+    expect(instances[0].iceCandidates).toEqual([]);
     await controller.processSignals([
       {
-        seq: 1,
+        seq: 2,
         fromRole: 'host',
         type: 'offer',
         payload: { type: 'offer', sdp: 'v=0-offer' },
@@ -158,6 +161,7 @@ describe('together-webrtc peer controller', () => {
     ]);
 
     const pc = instances[0];
+    expect(pc.iceCandidates).toEqual([earlyCandidate]);
     expect(pc.createAnswer).toHaveBeenCalledTimes(1);
     expect(sendSignal).toHaveBeenCalledWith(
       'tgr_1',

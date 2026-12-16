@@ -52,6 +52,17 @@ export function createTogetherPeerController({
   let audioSenders = [];
   let afterSeq = 0;
   let stopped = false;
+  let polling = false;
+  let hasRemoteDescription = false;
+  const earlyCandidates = [];
+
+  async function applyRemoteDescription(peer, description) {
+    await peer.setRemoteDescription(description);
+    hasRemoteDescription = true;
+    for (const candidate of earlyCandidates.splice(0)) {
+      await peer.addIceCandidate(candidate);
+    }
+  }
 
   function detachAudioStreamInternal() {
     if (pc && typeof pc.removeTrack === 'function') {
@@ -219,7 +230,7 @@ export function createTogetherPeerController({
           afterSeq = signal.seq;
         }
         if (signal?.type === 'offer') {
-          await peer.setRemoteDescription(signal.payload);
+          await applyRemoteDescription(peer, signal.payload);
           const answer = await peer.createAnswer();
           await peer.setLocalDescription(answer);
           await api?.together?.sendSignal?.(
@@ -234,31 +245,36 @@ export function createTogetherPeerController({
             { isGuest }
           );
         } else if (signal?.type === 'answer') {
-          await peer.setRemoteDescription(signal.payload);
+          await applyRemoteDescription(peer, signal.payload);
         } else if (signal?.type === 'ice_candidate') {
-          await peer.addIceCandidate?.(signal.payload);
+          // Independent HTTP requests can deliver ICE before the offer or answer.
+          if (hasRemoteDescription) await peer.addIceCandidate(signal.payload);
+          else earlyCandidates.push(signal.payload);
         }
       }
     },
 
     async pollOnce() {
-      if (stopped) {
+      if (stopped || polling) {
         return { signals: [], latestSeq: afterSeq };
       }
-      const response = await api?.together?.pollSignals?.(roomId, {
-        afterSeq,
-        isGuest,
-      });
-      const signals = response?.signals ?? [];
-      await this.processSignals(signals);
-      if (typeof response?.latestSeq === 'number' && response.latestSeq > afterSeq) {
-        afterSeq = response.latestSeq;
+      polling = true;
+      try {
+        const response = await api?.together?.pollSignals?.(roomId, { afterSeq, isGuest });
+        await this.processSignals(response?.signals ?? []);
+        if (typeof response?.latestSeq === 'number' && response.latestSeq > afterSeq) {
+          afterSeq = response.latestSeq;
+        }
+        return response;
+      } finally {
+        polling = false;
       }
-      return response;
     },
 
     stop() {
       stopped = true;
+      earlyCandidates.length = 0;
+      hasRemoteDescription = false;
       teardownTracksAndPeer();
     },
   };

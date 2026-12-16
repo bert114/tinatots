@@ -1,4 +1,4 @@
-import { API_PREFIX } from '@photostudio/shared';
+import { API_ENDPOINTS, API_PREFIX, redactTogetherInviteUrl } from '@photostudio/shared';
 import axios from 'axios';
 import { isDevelopmentBuild } from './environment';
 
@@ -16,7 +16,7 @@ export function logApiErrorToConsole(error, config = {}, consoleImpl = console) 
   }
 
   const method = String(config?.method || 'REQUEST').toUpperCase();
-  const url = config?.url ? axios.getUri(config) : 'unknown-url';
+  const url = config?.url ? redactTogetherInviteUrl(axios.getUri(config)) : 'unknown-url';
   const statusLabel = error.status ? String(error.status) : 'NETWORK';
   const header = `[PhotoStudio API Error] ${method} ${url} -> ${statusLabel} ${error.code}: ${error.message}`;
 
@@ -216,6 +216,13 @@ export function createApiClient({
   });
 
   http.interceptors.request.use(async (config) => {
+    // Keep the HttpOnly guest cookie first-party through Vite and Render's /api proxy.
+    // An absolute environment URL may point to a different site or the guest's localhost.
+    if (!baseUrl && config.url?.startsWith(`${API_ENDPOINTS.TOGETHER_BASE}/`)) {
+      config.baseURL = API_PREFIX;
+    }
+    // Axios interprets a truthy auth option as HTTP Basic and overwrites Clerk's Bearer.
+    if (config.auth === true) delete config.auth;
     if (config.auth !== false && typeof getToken === 'function') {
       const token = await getToken();
       if (token) {

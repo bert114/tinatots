@@ -13,24 +13,39 @@ import {
   Users,
 } from 'lucide-react';
 import { useEffect, useId, useMemo, useState } from 'react';
-import { Link, useParams } from 'react-router';
+import { Link, useNavigate, useParams } from 'react-router';
 import { createApiClient, createPhotoStudioApi } from '../../lib/api';
 import { triggerBlobDownload } from '../../lib/download';
 import { exportTogetherResultToBlob } from '../../lib/together-scene';
-import { TogetherStagePanel } from './TogetherStagePanel';
+import { TogetherHostLobby } from './TogetherHostLobby';
+import { TogetherRoomStage } from './TogetherStagePanel';
 
 const PRESS_FX =
   'transition-[transform,box-shadow,background-color,color,border-color] duration-150 ease-[cubic-bezier(0.16,1,0.3,1)] active:translate-y-[2px] active:shadow-none motion-reduce:transition-none motion-reduce:active:translate-y-0 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#C43670] disabled:cursor-not-allowed disabled:opacity-55 disabled:active:translate-y-0';
 
-export function TogetherGuestView({
-  token: propToken = null,
+const CLOSED_TITLES = {
+  declined: 'Entry request declined',
+  cancelled: 'Invitation no longer active',
+  ended: 'Together Booth room ended',
+  consumed: 'Room already full',
+  expired: 'Invitation expired',
+  revoked: 'Invitation revoked',
+};
+
+export function TogetherGuestView({ token: propToken, ...props }) {
+  const params = useParams();
+  const token = propToken ?? params.token ?? '';
+  return <TogetherGuestSession key={token} token={token} {...props} />;
+}
+
+function TogetherGuestSession({
+  token,
   api: injectedApi = null,
   pollIntervalMs = 2000,
   canSaveToLibrary: propCanSaveToLibrary = null,
 }) {
-  const params = useParams();
-  const token = propToken ?? params.token ?? '';
-  const { isSignedIn = false, getToken } = useAuth();
+  const { isSignedIn = false, getToken, userId } = useAuth();
+  const navigate = useNavigate();
 
   const api = useMemo(
     () =>
@@ -50,34 +65,25 @@ export function TogetherGuestView({
   const [actionError, setActionError] = useState(null);
   const [liveAnnouncement, setLiveAnnouncement] = useState('');
 
-  const inviteQuery = useQuery({
-    queryKey: ['together', 'invite', token],
-    queryFn: () => api.together.getInvite(token),
-    enabled: Boolean(token) && !submittedRequest && !hasLeft,
-    retry: false,
-  });
-
+  // The cookie-bound status also recognizes the original guest after a reload.
+  // A public invite check alone would report a consumed link even to that guest.
+  const statusKey = ['together', 'guest-status', token, userId, submittedRequest?.id ?? null];
   const statusQuery = useQuery({
-    queryKey: ['together', 'guest-status', token, submittedRequest?.id ?? null],
+    queryKey: statusKey,
     queryFn: () => api.together.getGuestStatus(token),
-    enabled: Boolean(token) && Boolean(submittedRequest) && !hasLeft,
+    enabled: Boolean(token) && !hasLeft,
+    gcTime: 0,
+    refetchOnWindowFocus: (query) => query.state.data?.status !== 'hosting',
     refetchInterval: (query) => {
       const currentStatus = query.state.data?.status;
-      if (
-        currentStatus === 'declined' ||
-        currentStatus === 'cancelled' ||
-        currentStatus === 'ended' ||
-        currentStatus === 'unavailable'
-      ) {
-        return false;
-      }
-      return pollIntervalMs;
+      const shouldPoll = currentStatus === 'pending' || currentStatus === 'approved' ||
+        (submittedRequest && !currentStatus);
+      return shouldPoll ? pollIntervalMs : false;
     },
     retry: false,
   });
 
   const guestStatus = statusQuery.data ?? null;
-  const invite = inviteQuery.data?.invite ?? null;
 
   useEffect(() => {
     if (!guestStatus?.status) {
@@ -156,6 +162,9 @@ export function TogetherGuestView({
 
   const activeRoomId = guestStatus?.roomId ?? submittedRequest?.roomId ?? null;
   const effectiveStatus = hasLeft ? 'left' : guestStatus?.status ?? null;
+  const closedTitle = effectiveStatus === 'unavailable'
+    ? CLOSED_TITLES[guestStatus.inviteStatus] ?? 'Invitation not found'
+    : CLOSED_TITLES[effectiveStatus];
   const allowLibrarySave =
     typeof propCanSaveToLibrary === 'boolean'
       ? propCanSaveToLibrary
@@ -180,6 +189,18 @@ export function TogetherGuestView({
     } catch (err) {
       setKeepsakeError(err?.message || 'Could not download your approved photo.');
     }
+  }
+
+  if (effectiveStatus === 'hosting') {
+    return (
+      <main className="min-h-screen bg-[#FBF4EB] px-4 py-8">
+        <TogetherHostLobby
+          initialRoomId={activeRoomId}
+          api={api}
+          onBack={() => navigate('/booth')}
+        />
+      </main>
+    );
   }
 
   const postExitKeepsakeCard = approvedKeepsakeStage ? (
@@ -214,7 +235,7 @@ export function TogetherGuestView({
       <section
         data-together-guest-view="true"
         aria-labelledby={headingId}
-        className="mx-auto max-w-xl rounded-[24px] border-[2.5px] border-[#C43670] bg-[#FBF4EB] p-5 shadow-[0_4px_0_#C43670] sm:p-7"
+        className="mx-auto max-w-xl rounded-[24px] border-[2.5px] border-[#C43670] bg-[#FBF4EB] p-5 shadow-[0_4px_0_#C43670] [overflow-wrap:anywhere] sm:p-7"
       >
         <header className="flex flex-wrap items-center justify-between gap-2 border-b-2 border-[#FBD9E5] pb-4">
           <div className="flex items-center gap-2.5">
@@ -231,7 +252,7 @@ export function TogetherGuestView({
         <div className="mt-4 rounded-[18px] border-2 border-[#9B5672] bg-[#FBD9E5]/60 p-3.5 text-xs font-semibold text-[#6B1B3D] sm:text-sm">
           <div className="flex items-center gap-2 font-extrabold">
             <ShieldCheck className="h-4 w-4 text-[#C43670]" aria-hidden="true" />
-            <span>Your camera and mic stay off here</span>
+            <span>You control your camera and microphone</span>
           </div>
           <p className="mt-1">
             Opening this invite never turns on your camera or microphone, and gives no access to
@@ -239,13 +260,18 @@ export function TogetherGuestView({
           </p>
         </div>
 
-        {actionError ? (
+        {actionError || statusQuery.isError ? (
           <div
             role="alert"
             className="mt-4 flex items-center gap-2 rounded-[16px] border-2 border-[#C43670] bg-[#FBC2D6] px-4 py-3 text-xs font-bold text-[#6B1B3D] sm:text-sm"
           >
             <AlertCircle className="h-4 w-4 shrink-0" aria-hidden="true" />
-            <span>{actionError}</span>
+            <span>{actionError || 'Could not check your invitation. Check your connection and try again.'}</span>
+            {statusQuery.isError ? (
+              <button type="button" className={`min-h-11 underline ${PRESS_FX}`} onClick={() => statusQuery.refetch()}>
+                Retry
+              </button>
+            ) : null}
           </div>
         ) : null}
 
@@ -253,7 +279,7 @@ export function TogetherGuestView({
           <div data-together-guest-state="left" className="mt-5 space-y-3">
             <p className="text-base font-extrabold">You left the Together Booth room.</p>
             <p className="text-sm font-semibold">
-              No camera or audio stream was active, and this invitation can no longer be reused.
+              Your camera and microphone are off.
             </p>
             {postExitKeepsakeCard}
             <Link
@@ -293,7 +319,7 @@ export function TogetherGuestView({
               </span>
             </div>
             {activeRoomId && guestStatus?.stage ? (
-              <TogetherStagePanel
+              <TogetherRoomStage
                 roomId={activeRoomId}
                 role="guest"
                 stage={guestStatus.stage}
@@ -302,7 +328,7 @@ export function TogetherGuestView({
                 canSaveToLibrary={allowLibrarySave}
                 onStageUpdated={(nextStage) => {
                   queryClient.setQueryData(
-                    ['together', 'guest-status', token, submittedRequest?.id ?? null],
+                    statusKey,
                     (prev) => (prev ? { ...prev, stage: nextStage } : prev)
                   );
                 }}
@@ -346,23 +372,12 @@ export function TogetherGuestView({
               </button>
             ) : null}
           </div>
-        ) : effectiveStatus === 'declined' ||
-          effectiveStatus === 'cancelled' ||
-          effectiveStatus === 'ended' ||
-          effectiveStatus === 'unavailable' ? (
+        ) : closedTitle ? (
           <div
             data-together-guest-state={effectiveStatus}
             className="mt-5 space-y-3 rounded-[20px] border-2 border-[#C43670] bg-[#FBC2D6]/70 p-4 sm:p-5"
           >
-            <p className="text-base font-extrabold">
-              {effectiveStatus === 'declined'
-                ? 'Entry request declined'
-                : effectiveStatus === 'cancelled'
-                  ? 'Invitation no longer active'
-                  : effectiveStatus === 'ended'
-                    ? 'Together Booth room ended'
-                    : 'Invitation unavailable'}
-            </p>
+            <p className="text-base font-extrabold">{closedTitle}</p>
             <p className="text-sm font-semibold">
               {guestStatus?.reason || 'This Together Booth invitation can no longer be used.'}
             </p>
@@ -374,53 +389,19 @@ export function TogetherGuestView({
               Back to PhotoStudio
             </Link>
           </div>
-        ) : inviteQuery.isLoading ? (
+        ) : statusQuery.isLoading ? (
           <p data-together-guest-state="loading" className="mt-5 text-sm font-bold">
             Checking invitation...
           </p>
-        ) : inviteQuery.isError || !invite ? (
-          <div
-            data-together-guest-state="invalid"
-            className="mt-5 space-y-3 rounded-[20px] border-2 border-[#C43670] bg-[#FBC2D6]/70 p-4 sm:p-5"
-          >
-            <p className="text-base font-extrabold">Invitation not found</p>
-            <p className="text-sm font-semibold">
-              {inviteQuery.error?.message ||
-                'This Together Booth invitation link is invalid or has expired.'}
-            </p>
-            <Link
-              to="/welcome"
-              className={`inline-flex min-h-11 items-center rounded-full border-2 border-[#C43670] bg-[#FBF4EB] px-4 text-xs font-extrabold text-[#6B1B3D] hover:bg-[#F3CC97] ${PRESS_FX}`}
-            >
-              Back to PhotoStudio
-            </Link>
-          </div>
-        ) : !invite.canRequestEntry ? (
-          <div
-            data-together-guest-state={invite.status}
-            className="mt-5 space-y-3 rounded-[20px] border-2 border-[#C43670] bg-[#FBC2D6]/70 p-4 sm:p-5"
-          >
-            <p className="text-base font-extrabold">
-              {invite.status === 'expired'
-                ? 'Invitation expired'
-                : invite.status === 'revoked'
-                  ? 'Invitation revoked'
-                  : 'Room already full'}
-            </p>
-            <p className="text-sm font-semibold">
-              {invite.reason || 'Ask the host for a fresh Together Booth invitation.'}
-            </p>
-            <Link
-              to="/welcome"
-              className={`inline-flex min-h-11 items-center rounded-full border-2 border-[#C43670] bg-[#FBF4EB] px-4 text-xs font-extrabold text-[#6B1B3D] hover:bg-[#F3CC97] ${PRESS_FX}`}
-            >
-              Back to PhotoStudio
-            </Link>
-          </div>
+        ) : !guestStatus ? null : submittedRequest ? (
+          <p role="alert" className="mt-5 text-sm font-bold">
+            Your browser didn’t keep the guest session. Allow cookies for PhotoStudio and ask
+            the host to decline the pending request before you reopen this link.
+          </p>
         ) : (
           <form onSubmit={handleSubmitRequest} className="mt-5 space-y-4">
             <p className="text-sm font-bold">
-              <strong>{invite.hostDisplayName || 'Your friend'}</strong> invited you to a private
+              <strong>{guestStatus.hostDisplayName || 'Your friend'}</strong> invited you to a private
               Together Booth room.
             </p>
 

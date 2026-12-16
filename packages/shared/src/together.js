@@ -4,6 +4,13 @@ export const TOGETHER_INVITE_TTL_MS = 15 * 60 * 1000;
 export const TOGETHER_MAX_DISPLAY_NAME_LENGTH = 40;
 export const TOGETHER_MAX_GUEST_NAME_LENGTH = TOGETHER_MAX_DISPLAY_NAME_LENGTH;
 
+/** Hide both public invite URLs and their API equivalents in diagnostics. */
+export function redactTogetherInviteUrl(url) {
+  return typeof url === 'string'
+    ? url.replace(/(\/together\/(?:invites\/)?)[a-z0-9_-]{16,}(?=[/?#]|$)/gi, '$1[REDACTED]')
+    : url;
+}
+
 export const TOGETHER_ROOM_STATUSES = ['waiting_for_guest', 'active', 'ended'];
 export const TOGETHER_INVITE_STATUSES = ['open', 'consumed', 'revoked', 'expired'];
 export const TOGETHER_REQUEST_STATUSES = ['pending', 'approved', 'declined', 'cancelled'];
@@ -375,7 +382,7 @@ export const togetherJoinRequestResponseSchema = Joi.object({
 
 export const togetherGuestStatusResponseSchema = Joi.object({
   status: Joi.string()
-    .valid('open', 'pending', 'approved', 'declined', 'cancelled', 'ended', 'unavailable')
+    .valid('open', 'hosting', 'pending', 'approved', 'declined', 'cancelled', 'ended', 'unavailable')
     .required(),
   roomId: Joi.string().allow(null).required(),
   requestId: Joi.string().allow(null).required(),
