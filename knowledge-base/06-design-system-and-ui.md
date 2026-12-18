@@ -6,6 +6,8 @@
 
 ## 1. Aesthetic Direction — Cozy Kawaii Stationery (Blush & Raspberry Rose)
 
+- Library opens **Edit booth print** for Booth-generated filenames. Users can preview Strip, Film or Instant frames on Cream, Blush or Midnight paper and save a separate Library copy. Standard Meme Challenge exports support photos alone or paired references from the flattened original. Studio tools remain available.
+
 PhotoStudio uses a **printed stationery & sticker-sheet** aesthetic — warm Champagne paper, Blush planner cards, Sunset highlight pills, and crisp Raspberry Rose ink outlines — while keeping real photographs and live camera feeds on neutral matte charcoal (`#1E1E20`).
 
 The landing page, workspace, auth views, and editor share Blossom tokens from `apps/client/src/storybook.css`. The persistent rail uses Sunset, panels use Champagne or Blush, and photo stages use neutral matte. The editor inspector stacks below the image on smaller screens and sits beside it on desktop.
@@ -43,7 +45,7 @@ The landing page, workspace, auth views, and editor share Blossom tokens from `a
 
 ### `PhotoBoothView.jsx`, `BoothSetupWizard.jsx`, `BoothFullscreenCaptureStage.jsx` & Meme Challenge (`apps/client/src/components/booth/`)
 
-- **Built-in poses** — Cat Reactions contains seven Solo photos and four Duo photos. The first Solo reference is Tearful Thumbs Up and the first Duo reference is The Side-Eye. Each Duo photo has separate P1 and P2 hints. Setup and capture hide the collection selector when there is only one collection. Drafts referencing retired collections reopen the matching cat collection. The bundled fallback and runtime catalog share `apps/client/public/memes/manifest.json`.
+- **Built-in poses** — Setup and capture offer Cat Reactions (default), Main Lab and All collections. Cat Reactions starts with Tearful Thumbs Up for Solo (seven photos) and The Side-Eye for Duo (four photos with separate P1 and P2 hints). Main Lab has 40 public reactions with Taglish titles and captions and one shared English instruction for both players. All collections contains 47 Solo or 44 Duo references. Main Lab selections survive player changes and setup restoration. Retired collections fall back to the matching cats. The bundled fallback and runtime catalog share `apps/client/public/memes/manifest.json`.
 
 The [Photo Booth surface brief](../apps/client/.impeccable/surfaces/src-components-booth-photoboothview-jsx.md) records the existing setup, capture, and review flow for Impeccable.
 

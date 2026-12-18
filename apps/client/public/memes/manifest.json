@@ -96,6 +96,366 @@
       "p1Hint": "P1 Tilt your head and stick out your tongue",
       "p2Hint": "P2 Look down with a stern frown",
       "file": "duo-cat-caught-cuddling.png"
+    },
+    {
+      "id": "main_lab_lambing_delivery",
+      "title": "Lambing Delivery",
+      "caption": "No return, no exchange.",
+      "players": "both",
+      "packId": "main_lab",
+      "poseTip": "Hold a finger heart beside your face and tip your chin down.",
+      "file": "main-lab/lambing-delivery.webp"
+    },
+    {
+      "id": "main_lab_okay_lang_ako",
+      "title": "Okay Lang Ako",
+      "caption": "Hindi halata, promise.",
+      "players": "both",
+      "packId": "main_lab",
+      "poseTip": "Look into the lens with watery eyes and push your lower lip out.",
+      "file": "main-lab/okay-lang-ako.webp"
+    },
+    {
+      "id": "main_lab_may_alam_ako",
+      "title": "May Alam Ako",
+      "caption": "Sige, kwento mo 'yan.",
+      "players": "both",
+      "packId": "main_lab",
+      "poseTip": "Turn to the side, raise your brows and purse your lips.",
+      "file": "main-lab/may-alam-ako.webp"
+    },
+    {
+      "id": "main_lab_bati_na_tayo",
+      "title": "Bati Na Tayo",
+      "caption": "Ako na naman susuyo?",
+      "players": "both",
+      "packId": "main_lab",
+      "poseTip": "Make a big heart over your head and flash a hopeful grin.",
+      "file": "main-lab/bati-na-tayo.webp"
+    },
+    {
+      "id": "main_lab_seen_again",
+      "title": "Seen Again",
+      "caption": "Online naman siya.",
+      "players": "both",
+      "packId": "main_lab",
+      "poseTip": "Lower your chin, look down and let your shoulders droop.",
+      "file": "main-lab/seen-again.webp"
+    },
+    {
+      "id": "main_lab_keribels",
+      "title": "Keribels",
+      "caption": "Pa-smile lang, please.",
+      "players": "both",
+      "packId": "main_lab",
+      "poseTip": "Lift your inner brows and force a big toothy smile.",
+      "file": "main-lab/keribels.webp"
+    },
+    {
+      "id": "main_lab_ang_taas_naman",
+      "title": "Ang Taas Naman",
+      "caption": "Low angle, high standards.",
+      "players": "both",
+      "packId": "main_lab",
+      "poseTip": "Look down at the camera with your chin up and a tiny smile.",
+      "file": "main-lab/ang-taas-naman.webp"
+    },
+    {
+      "id": "main_lab_last_straw_na",
+      "title": "Last Straw Na",
+      "caption": "Konti na lang talaga.",
+      "players": "both",
+      "packId": "main_lab",
+      "poseTip": "Tilt your head back, squeeze your eyes shut and mime a scream.",
+      "file": "main-lab/last-straw-na.webp"
+    },
+    {
+      "id": "main_lab_meeting_na_naman",
+      "title": "Meeting Na Naman",
+      "caption": "Puwede namang chat.",
+      "players": "both",
+      "packId": "main_lab",
+      "poseTip": "Sit upright, square your shoulders and give a blank stare.",
+      "file": "main-lab/meeting-na-naman.webp"
+    },
+    {
+      "id": "main_lab_ha_tayo_na",
+      "title": "Ha? Tayo Na?",
+      "caption": "Miss ko lang, may label na?",
+      "players": "both",
+      "packId": "main_lab",
+      "poseTip": "Open your eyes wide, lift your brows and pull your lips back.",
+      "file": "main-lab/ha-tayo-na.webp"
+    },
+    {
+      "id": "main_lab_talaga_ba",
+      "title": "Talaga Ba?",
+      "caption": "Elaborate mo nga.",
+      "players": "both",
+      "packId": "main_lab",
+      "poseTip": "Tilt your head, look sideways and give a tense little grimace.",
+      "file": "main-lab/talaga-ba.webp"
+    },
+    {
+      "id": "main_lab_sure_ka_diyan",
+      "title": "Sure Ka Diyan?",
+      "caption": "Final answer mo na?",
+      "players": "both",
+      "packId": "main_lab",
+      "poseTip": "Lean back, furrow your brows and press your lips together.",
+      "file": "main-lab/sure-ka-diyan.webp"
+    },
+    {
+      "id": "main_lab_plot_twist_pala",
+      "title": "Plot Twist Pala",
+      "caption": "Ako pala ang topic.",
+      "players": "both",
+      "packId": "main_lab",
+      "poseTip": "Widen your eyes, part your lips and lean toward the camera.",
+      "file": "main-lab/plot-twist-pala.webp"
+    },
+    {
+      "id": "main_lab_amoy_drama",
+      "title": "Amoy Drama",
+      "caption": "Season two na naman.",
+      "players": "both",
+      "packId": "main_lab",
+      "poseTip": "Pinch your nose gently and give the camera a suspicious stare.",
+      "file": "main-lab/amoy-drama.webp"
+    },
+    {
+      "id": "main_lab_kiss_muna",
+      "title": "Kiss Muna",
+      "caption": "Isang blep lang kaya.",
+      "players": "both",
+      "packId": "main_lab",
+      "poseTip": "Lean close, open your eyes wide and peek your tongue out.",
+      "file": "main-lab/kiss-muna.webp"
+    },
+    {
+      "id": "main_lab_pa_smack",
+      "title": "Pa-Smack",
+      "caption": "May delivery fee ba?",
+      "players": "both",
+      "packId": "main_lab",
+      "poseTip": "Raise your chin and make an exaggerated pout at the lens.",
+      "file": "main-lab/pa-smack.webp"
+    },
+    {
+      "id": "main_lab_excuse_me_po",
+      "title": "Excuse Me Po",
+      "caption": "May reklamo ang bunso.",
+      "players": "both",
+      "packId": "main_lab",
+      "poseTip": "Turn slightly, lift your brows and open your mouth in protest.",
+      "file": "main-lab/excuse-me-po.webp"
+    },
+    {
+      "id": "main_lab_peace_na",
+      "title": "Peace Na",
+      "caption": "Wala akong kasalanan, ha.",
+      "players": "both",
+      "packId": "main_lab",
+      "poseTip": "Tilt your head and make a peace sign beside your temple.",
+      "file": "main-lab/peace-na.webp"
+    },
+    {
+      "id": "main_lab_sale_na",
+      "title": "Sale Na!",
+      "caption": "Check out muna bago mag-isip.",
+      "players": "both",
+      "packId": "main_lab",
+      "poseTip": "Lean in at an angle and open your eyes and mouth wide.",
+      "file": "main-lab/sale-na.webp"
+    },
+    {
+      "id": "main_lab_bye_responsibilities",
+      "title": "Bye, Responsibilities",
+      "caption": "Bukas na kita problema.",
+      "players": "both",
+      "packId": "main_lab",
+      "poseTip": "Wave beside your cheek and stick your tongue out.",
+      "file": "main-lab/bye-responsibilities.webp"
+    },
+    {
+      "id": "main_lab_noted_po",
+      "title": "Noted Po",
+      "caption": "Iyak later, smile now.",
+      "players": "both",
+      "packId": "main_lab",
+      "poseTip": "Lift your inner brows and stretch your lips into a brave smile.",
+      "file": "main-lab/noted-po.webp"
+    },
+    {
+      "id": "main_lab_ayoko_na",
+      "title": "Ayoko Na",
+      "caption": "Logging out saglit.",
+      "players": "both",
+      "packId": "main_lab",
+      "poseTip": "Close your eyes and gently rest a hand across your forehead.",
+      "file": "main-lab/ayoko-na.webp"
+    },
+    {
+      "id": "main_lab_gets_ko_na",
+      "title": "Gets Ko Na",
+      "caption": "Ay, joke lang pala.",
+      "players": "both",
+      "packId": "main_lab",
+      "poseTip": "Close your eyes, smile and hold a pinched finger pose by your ear.",
+      "file": "main-lab/gets-ko-na.webp"
+    },
+    {
+      "id": "main_lab_wait_lang",
+      "title": "Wait Lang",
+      "caption": "Naglo-loading pa ang steps.",
+      "players": "both",
+      "packId": "main_lab",
+      "poseTip": "Lift both elbows and cross your forearms beside one shoulder.",
+      "file": "main-lab/wait-lang.webp"
+    },
+    {
+      "id": "main_lab_kilig_detected",
+      "title": "Kilig Detected",
+      "caption": "Isang hi lang 'yan.",
+      "players": "both",
+      "packId": "main_lab",
+      "poseTip": "Scrunch your eyes and give your biggest toothy grin.",
+      "file": "main-lab/kilig-detected.webp"
+    },
+    {
+      "id": "main_lab_miss_na_kita",
+      "title": "Miss Na Kita",
+      "caption": "Five minutes pa lang.",
+      "players": "both",
+      "packId": "main_lab",
+      "poseTip": "Rest your cheek on your palm and gaze sadly into the lens.",
+      "file": "main-lab/miss-na-kita.webp"
+    },
+    {
+      "id": "main_lab_chika_alert",
+      "title": "Chika Alert",
+      "caption": "May narinig akong pangalan.",
+      "players": "both",
+      "packId": "main_lab",
+      "poseTip": "Turn your head sharply and glance back with your lips parted.",
+      "file": "main-lab/chika-alert.webp"
+    },
+    {
+      "id": "main_lab_heart_pero_galit",
+      "title": "Heart, Pero Galit",
+      "caption": "Mahal kita. Inis pa rin.",
+      "players": "both",
+      "packId": "main_lab",
+      "poseTip": "Make a hand heart under your chin and keep a stern face.",
+      "file": "main-lab/heart-pero-galit.webp"
+    },
+    {
+      "id": "main_lab_sino_yan",
+      "title": "Sino 'Yan?",
+      "caption": "Zoom in nga natin.",
+      "players": "both",
+      "packId": "main_lab",
+      "poseTip": "Turn almost sideways and peek at the lens with one wide eye.",
+      "file": "main-lab/sino-yan.webp"
+    },
+    {
+      "id": "main_lab_matcha_tayo",
+      "title": "Matcha Tayo",
+      "caption": "Sweet daw, bakit bitter?",
+      "players": "both",
+      "packId": "main_lab",
+      "poseTip": "Squint, wrinkle your nose and show your front teeth.",
+      "file": "main-lab/matcha-tayo.webp"
+    },
+    {
+      "id": "main_lab_no_comment_po",
+      "title": "No Comment Po",
+      "caption": "May hand signal lang.",
+      "players": "both",
+      "packId": "main_lab",
+      "poseTip": "Keep a straight face and raise one finger beside your chin.",
+      "file": "main-lab/no-comment-po.webp"
+    },
+    {
+      "id": "main_lab_ah_ganon",
+      "title": "Ah, Gano'n?",
+      "caption": "Screenshot ko muna.",
+      "players": "both",
+      "packId": "main_lab",
+      "poseTip": "Raise your brows, look sideways and lift a hand to your hair.",
+      "file": "main-lab/ah-ganon.webp"
+    },
+    {
+      "id": "main_lab_present_po",
+      "title": "Present Po",
+      "caption": "Mentally nasa bahay.",
+      "players": "both",
+      "packId": "main_lab",
+      "poseTip": "Face the camera, relax your shoulders and stare past the lens.",
+      "file": "main-lab/present-po.webp"
+    },
+    {
+      "id": "main_lab_evil_plan_ko",
+      "title": "Evil Plan Ko",
+      "caption": "Mag-double text ulit.",
+      "players": "both",
+      "packId": "main_lab",
+      "poseTip": "Angle your face, lower your brows and grin mischievously.",
+      "file": "main-lab/evil-plan-ko.webp"
+    },
+    {
+      "id": "main_lab_crush_spotted",
+      "title": "Crush Spotted",
+      "caption": "Act normal daw.",
+      "players": "both",
+      "packId": "main_lab",
+      "poseTip": "Smile brightly and hold a loose peace sign near your chest.",
+      "file": "main-lab/crush-spotted.webp"
+    },
+    {
+      "id": "main_lab_swimming_sa_feelings",
+      "title": "Swimming sa Feelings",
+      "caption": "Sana all marunong lumangoy.",
+      "players": "both",
+      "packId": "main_lab",
+      "poseTip": "Lean back, turn to the side and laugh with your mouth open.",
+      "file": "main-lab/swimming-sa-feelings.webp"
+    },
+    {
+      "id": "main_lab_good_job_self",
+      "title": "Good Job, Self",
+      "caption": "Survived another Monday.",
+      "players": "both",
+      "packId": "main_lab",
+      "poseTip": "Give a thumbs-up with a sideways smile and raised brows.",
+      "file": "main-lab/good-job-self.webp"
+    },
+    {
+      "id": "main_lab_walang_malisya",
+      "title": "Walang Malisya",
+      "caption": "Bakit ka nakangiti?",
+      "players": "both",
+      "packId": "main_lab",
+      "poseTip": "Press your lips together and squint as if holding back a laugh.",
+      "file": "main-lab/walang-malisya.webp"
+    },
+    {
+      "id": "main_lab_ako_na_naman",
+      "title": "Ako Na Naman?",
+      "caption": "Volunteer by force.",
+      "players": "both",
+      "packId": "main_lab",
+      "poseTip": "Lift both palms, lower your eyelids and give a skeptical shrug.",
+      "file": "main-lab/ako-na-naman.webp"
+    },
+    {
+      "id": "main_lab_beh_please",
+      "title": "Beh, Please",
+      "caption": "Pass muna sa drama.",
+      "players": "both",
+      "packId": "main_lab",
+      "poseTip": "Tuck your chin, narrow your eyes and give a tiny crooked smile.",
+      "file": "main-lab/beh-please.webp"
     }
   ]
 }

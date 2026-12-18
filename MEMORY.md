@@ -4,9 +4,11 @@
 
 ## Current handoff — December 16, 2026
 
+- Library opens **Edit booth print** for Booth-generated filenames. Users can preview Strip, Film or Instant frames on Cream, Blush or Midnight paper and save a separate Library copy. Standard Meme Challenge exports support photos alone or paired references from the flattened original. Studio tools remain available.
+
 - **Together Booth invite repair** — The same link opens the lobby for its signed-in owner and accepts one guest after approval. Room requests use the same-origin proxy. Reloading restores the original pair with media off. Chrome verification used isolated sessions, simulated cameras and test identities. See [TOGETHER-BOOTH-REPORT.md](TOGETHER-BOOTH-REPORT.md) for checks and remaining physical device QA.
 
-- **Booth photos and props** — Meme Challenge uses seven Solo and four Duo cat photos. The client bundles `apps/client/public/memes/manifest.json` for startup and fallback, then requests the live catalog. Landing examples reuse these images while the separate landing portraits remain unchanged. Classic Booth previews show two cats without effects. Choose one optional prop in Classic setup or change it in the camera's Filters & Props drawer.
+- **Booth photos and props** — Meme Challenge defaults to Cat Reactions (seven Solo, four Duo). Main Lab adds 40 public reactions from two supplied ZIPs, shared by Solo and Duo with Taglish captions and English pose tips. Select a collection in setup or the camera pose drawer. The client bundles `apps/client/public/memes/manifest.json` for startup and fallback, then requests the live catalog. Landing and Classic previews use cats. Choose one optional prop in Classic setup or change it in the camera's Filters & Props drawer.
 - **Mascot** — The camera-holding capybara appears in the public and signed-in headers and on both Clerk access screens. It stays outside the camera and photo output.
 
 - **Photo Booth guidance** — The connected stepper guides Classic Booth through Mode, Props and Timer. Meme Challenge separates Mode, Players, Shots, Poses and Timer. Both keep quick start and let users revisit completed steps without opening the camera. The camera shutter names the action, and review puts saving ahead of optional album, frame, and filter controls.

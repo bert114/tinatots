@@ -17,16 +17,26 @@ import {
 } from './meme-presets';
 
 describe('meme-presets catalog, manifest & Active Deck resolver', () => {
-  it('offers only seven Solo and four Duo cats, including the bundled defaults', () => {
+  it('keeps cats first and shares the same 40 Main Lab reactions across Solo and Duo', () => {
     const solo = getMemePool({ playersMode: 'solo' });
     const duo = getMemePool({ playersMode: 'duo' });
-    expect(solo).toHaveLength(7);
-    expect(duo).toHaveLength(4);
+    expect(solo).toHaveLength(47);
+    expect(duo).toHaveLength(44);
     expect(solo[0].title).toBe('Tearful Thumbs Up');
     expect(duo[0].title).toBe('The Side-Eye');
-    expect(new Set(SYSTEM_PHOTO_MEMES.map((m) => m.imageUrl)).size).toBe(11);
+    const mainLab = resolveActiveMemeDeck({ playersMode: 'solo', packId: 'main_lab' });
+    expect(mainLab).toHaveLength(40);
+    expect(resolveActiveMemeDeck({ playersMode: 'duo', packId: 'main_lab' })).toEqual(mainLab);
+    expect(new Set(SYSTEM_PHOTO_MEMES.map((m) => m.imageUrl)).size).toBe(51);
+    expect(new Set(SYSTEM_PHOTO_MEMES.map((m) => m.id)).size).toBe(51);
     for (const meme of getDefaultSystemMemes()) {
-      expect(meme.imageUrl).toMatch(/^\/memes\/(solo|duo)-cat-.*\.png$/);
+      if (meme.packId === 'main_lab') {
+        expect(meme.imageUrl).toMatch(/^\/memes\/main-lab\/.+\.webp$/);
+        expect(meme.caption).toBeTruthy();
+        expect(meme.players).toBe('both');
+      } else {
+        expect(meme.imageUrl).toMatch(/^\/memes\/(solo|duo)-cat-.*\.png$/);
+      }
       expect(meme.requiresCors).toBe(false);
       expect(meme.poseTip).toBeTruthy();
       if (meme.players === 'duo') {
@@ -34,8 +44,8 @@ describe('meme-presets catalog, manifest & Active Deck resolver', () => {
         expect(meme.p2Hint).toMatch(/^P2 /);
       }
     }
-    expect(getMemePacksForPlayers('solo').map((p) => p.id)).toEqual(['solo_photos']);
-    expect(getMemePacksForPlayers('duo').map((p) => p.id)).toEqual(['duo_photos']);
+    expect(getMemePacksForPlayers('solo').map((p) => p.id)).toEqual(['solo_photos', 'main_lab']);
+    expect(getMemePacksForPlayers('duo').map((p) => p.id)).toEqual(['duo_photos', 'main_lab']);
   });
 
   it('loads custom /memes/manifest.json entries and falls back cleanly on network errors', async () => {

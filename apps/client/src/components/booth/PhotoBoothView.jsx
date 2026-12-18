@@ -73,6 +73,7 @@ import {
   buildMemeChallengeQueue,
   createLibraryMemeEntry,
   getDefaultSystemMemes,
+  getMemePacksForPlayers,
   handleTablistKeyDown,
   loadMemeImage,
   loadSystemMemeManifest,
@@ -431,12 +432,9 @@ function isPoseCompatibleWithPlayers(item, playersMode) {
   return item.players === playersMode || item.players === 'both';
 }
 
-function getDefaultPackIdForPlayers(playersMode) {
-  return playersMode === 'duo' ? 'duo_photos' : 'solo_photos';
-}
-
-function isPackCompatibleWithPlayers(packId, playersMode) {
-  return packId === 'all' || packId === getDefaultPackIdForPlayers(playersMode);
+function resolvePackId(packId, playersMode) {
+  const packs = getMemePacksForPlayers(playersMode);
+  return packId === 'all' || packs.some((pack) => pack.id === packId) ? packId : packs[0].id;
 }
 
 export function PhotoBoothView({
@@ -566,10 +564,7 @@ export function PhotoBoothView({
   );
   const [chosenMemeIds, setChosenMemeIds] = useState(() => initialDeckPrefs.chosenMemeIds);
   const [selectedMemePackId, setSelectedMemePackId] = useState(() =>
-    shouldRestoreMemeSetupDraft &&
-    isPackCompatibleWithPlayers(initialSessionDraft?.selectedPackId, initialDraftPlayersMode)
-      ? initialSessionDraft.selectedPackId
-      : getDefaultPackIdForPlayers(initialDraftPlayersMode)
+    resolvePackId(shouldRestoreMemeSetupDraft ? initialSessionDraft?.selectedPackId : null, initialDraftPlayersMode)
   );
   const [customMemes, setCustomMemes] = useState([]);
   const [uploadsHydrated, setUploadsHydrated] = useState(false);
@@ -583,10 +578,11 @@ export function PhotoBoothView({
     if (initialDeckPrefs.deckScope !== 'builtin') {
       return null;
     }
-    return (
-      SYSTEM_PHOTO_MEMES.find((item) => isPoseCompatibleWithPlayers(item, initialDraftPlayersMode)) ??
-      SYSTEM_PHOTO_MEMES[0]
-    );
+    return resolveActiveMemeDeck({
+      playersMode: initialDraftPlayersMode,
+      packId: selectedMemePackId,
+      systemMemes,
+    })[0] ?? null;
   });
   const [wizardPicSource, setWizardPicSource] = useState(() =>
     shouldRestoreMemeSetupDraft && initialSessionDraft?.picSource
@@ -1899,6 +1895,13 @@ export function PhotoBoothView({
         layoutOverride: draft?.layout || null,
         preservePendingDraftHydration: shouldDeferDraftHydration,
       });
+      if (targetMode === 'meme' && draft?.selectedPackId) {
+        const packId = resolvePackId(draft.selectedPackId, targetPlayers);
+        setSelectedMemePackId(packId);
+        if (targetPicSource === 'builtin' && restoredQueue.length === 0) {
+          setSelectedMeme(resolveActiveMemeDeck({ playersMode: targetPlayers, packId, systemMemes })[0] ?? null);
+        }
+      }
       return;
     }
 
@@ -2092,17 +2095,13 @@ export function PhotoBoothView({
     const prevSelected = selectedMeme;
     const prevFocused = focusedQueueSlot;
 
-    const defaultPackId = mode === 'duo' ? 'duo_photos' : 'solo_photos';
+    const nextPackId = resolvePackId(prevPackId, mode);
     hasUserEditedSetupRef.current = true;
     setMemePlayersMode(mode);
-    setSelectedMemePackId(defaultPackId);
+    setSelectedMemePackId(nextPackId);
 
     // Keep user uploads, library/album photos, and player-agnostic poses when switching Solo <-> Duo.
-    const preservedQueue = prevQueue.filter(
-      (item) =>
-        item &&
-        (item.source !== 'system' || item.players === mode || item.players === 'both')
-    );
+    const preservedQueue = prevQueue.filter((item) => isPoseCompatibleWithPlayers(item, mode));
     const removedCount = prevQueue.filter(Boolean).length - preservedQueue.length;
     if (removedCount > 0) {
       hasUserEditedQueueRef.current = true;
@@ -2119,7 +2118,7 @@ export function PhotoBoothView({
       }`;
       const keptText =
         preservedQueue.length > 0
-          ? `Kept ${preservedQueue.length} custom ${
+          ? `Kept ${preservedQueue.length} ${
               preservedQueue.length === 1 ? 'photo' : 'photos'
             } and cleared ${removedText}.`
           : `Cleared ${removedText}.`;
@@ -2148,12 +2147,10 @@ export function PhotoBoothView({
       const nextDeck = resolveActiveMemeDeck({
         deckScope: 'builtin',
         playersMode: mode,
-        packId: defaultPackId,
+        packId: nextPackId,
         systemMemes,
       });
-      if (nextDeck[0]) {
-        setSelectedMeme(nextDeck[0]);
-      }
+      setSelectedMeme(nextDeck.find((item) => item.id === prevSelected?.id) ?? nextDeck[0] ?? null);
     }
     setCountdownAnnouncement(`Switched to ${mode === 'duo' ? 'Duo' : 'Solo'} mode.`);
   }

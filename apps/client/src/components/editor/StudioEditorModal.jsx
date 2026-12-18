@@ -30,6 +30,8 @@ import {
   X,
 } from 'lucide-react';
 import { useId, useRef, useState } from 'react';
+import { BoothPrintEditor } from './BoothPrintEditor';
+import { isBoothPrint } from '../../lib/booth-print';
 import { useApiClient } from '../../lib/api';
 import { buildCssFilterString } from '../../lib/booth-filters';
 import { useDialogFocusTrap } from '../../lib/use-dialog-focus-trap';
@@ -1330,13 +1332,15 @@ function StudioWorkspace({ photo, initialProject, onClose, onPhotoUpdated }) {
 export function StudioEditorModal({ photo, onClose, onPhotoUpdated }) {
   const api = useApiClient();
 
+  const [studioPhotoId, setStudioPhotoId] = useState(null);
+  const printMode = isBoothPrint(photo?.filename) && studioPhotoId !== photo?.id;
   const dialogRef = useRef(null);
   useDialogFocusTrap({ isOpen: Boolean(photo), dialogRef, onClose });
 
   const editorQuery = useQuery({
     queryKey: ['photo-editor', photo?.id],
     queryFn: () => api.photos.getEditor(photo.id),
-    enabled: Boolean(photo?.id),
+    enabled: Boolean(photo?.id) && !printMode,
     retry: false,
   });
 
@@ -1353,7 +1357,9 @@ export function StudioEditorModal({ photo, onClose, onPhotoUpdated }) {
       aria-label={`Studio Editor: ${photo.filename}`}
       className="fixed inset-0 z-50 flex items-center justify-center bg-matte/85 sm:p-3"
     >
-      {editorQuery.isLoading ? (
+      {printMode ? (
+        <BoothPrintEditor key={photo.id} photo={photo} onClose={onClose} onOpenStudio={() => setStudioPhotoId(photo.id)} />
+      ) : editorQuery.isLoading ? (
         <div className="rounded-2xl border border-ink bg-paper px-6 py-4 text-xs text-berry">
           Loading Studio Editor...
         </div>

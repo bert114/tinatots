@@ -386,40 +386,6 @@ function drawBadgePill(
   }
 }
 
-function drawFourPointSparkle(ctx, cx, cy, outerR, fill, stroke) {
-  if (
-    typeof ctx.beginPath !== 'function' ||
-    typeof ctx.moveTo !== 'function' ||
-    typeof ctx.lineTo !== 'function'
-  ) {
-    return;
-  }
-  const innerR = outerR * 0.34;
-  ctx.save?.();
-  try {
-    ctx.beginPath();
-    for (let i = 0; i < 8; i += 1) {
-      const r = i % 2 === 0 ? outerR : innerR;
-      const angle = (i * Math.PI) / 4 - Math.PI / 2;
-      const px = cx + Math.cos(angle) * r;
-      const py = cy + Math.sin(angle) * r;
-      if (i === 0) {
-        ctx.moveTo(px, py);
-      } else {
-        ctx.lineTo(px, py);
-      }
-    }
-    ctx.closePath?.();
-    ctx.fillStyle = fill;
-    ctx.fill?.();
-    ctx.strokeStyle = stroke;
-    ctx.lineWidth = 2;
-    ctx.stroke?.();
-  } finally {
-    ctx.restore?.();
-  }
-}
-
 function drawClampedText(ctx, text, x, y, maxWidth, { align = 'center', font, color }) {
   if (typeof ctx.fillText !== 'function' || !text) {
     return;
@@ -456,9 +422,8 @@ function drawFilmSprockets(ctx, width, height, color) {
 }
 
 function drawMemeImageInSlot(ctx, memeImage, rect, theme, slotRadius = 20) {
-  fillRoundedBox(ctx, rect.x, rect.y, rect.w, rect.h, slotRadius, theme.slotBg);
+  fillRoundedBox(ctx, rect.x, rect.y, rect.w, rect.h, slotRadius, theme.canvasBg);
   if (!memeImage) {
-    fillRoundedBox(ctx, rect.x, rect.y, rect.w, rect.h, slotRadius, null, theme.border, 4);
     return;
   }
 
@@ -478,8 +443,6 @@ function drawMemeImageInSlot(ctx, memeImage, rect, theme, slotRadius = 20) {
   } finally {
     ctx.restore?.();
   }
-
-  fillRoundedBox(ctx, rect.x, rect.y, rect.w, rect.h, slotRadius, null, theme.border, 4);
 }
 
 function renderFilteredPhotoSource({ rawCanvas, presetId, intensity, createScratchCanvas }) {
@@ -526,9 +489,8 @@ function drawUserPhotoInSlot(
   theme,
   { presetId, intensity, useNativeFilter, createScratchCanvas, slotRadius = 20 }
 ) {
-  fillRoundedBox(ctx, rect.x, rect.y, rect.w, rect.h, slotRadius, theme.slotBg);
+  fillRoundedBox(ctx, rect.x, rect.y, rect.w, rect.h, slotRadius, theme.canvasBg);
   if (!rawCanvas) {
-    fillRoundedBox(ctx, rect.x, rect.y, rect.w, rect.h, slotRadius, null, theme.border, 4);
     return 'none';
   }
 
@@ -571,7 +533,7 @@ function drawUserPhotoInSlot(
     ctx.restore?.();
   }
 
-  fillRoundedBox(ctx, rect.x, rect.y, rect.w, rect.h, slotRadius, null, theme.border, 4);
+
   return filterAppliedVia;
 }
 
@@ -667,87 +629,26 @@ export async function composeMemeChallengeToBlob({
     ctx.fillStyle = theme.canvasBg;
     ctx.fillRect?.(0, 0, geometry.width, geometry.height);
 
-    // Header band
-    ctx.fillStyle = theme.bandBg;
-    ctx.fillRect?.(0, 0, geometry.width, geometry.headerHeight);
-    ctx.fillStyle = theme.border;
-    ctx.fillRect?.(0, geometry.headerHeight - 4, geometry.width, 4);
-
-    // Footer band
     const footerY = geometry.height - geometry.footerHeight;
-    ctx.fillStyle = theme.bandBg;
-    ctx.fillRect?.(0, footerY, geometry.width, geometry.footerHeight);
-    ctx.fillStyle = theme.border;
-    ctx.fillRect?.(0, footerY, geometry.width, 4);
-
-    if (theme.sprockets) {
-      drawFilmSprockets(ctx, geometry.width, geometry.height, '#3B3B42');
-    } else if (frameTheme === 'blush_stationery') {
-      const headerCy = geometry.headerHeight / 2;
-      const footerCy = footerY + geometry.footerHeight / 2;
-      drawFourPointSparkle(ctx, 48, headerCy, 12, theme.badgeMemeBg, theme.border);
-      drawFourPointSparkle(ctx, geometry.width - 48, headerCy, 12, theme.badgeMemeBg, theme.border);
-      drawFourPointSparkle(ctx, 48, footerCy, 10, theme.badgeMemeBg, theme.border);
-      drawFourPointSparkle(ctx, geometry.width - 48, footerCy, 10, theme.badgeMemeBg, theme.border);
-    }
-
-    // Header title
-    const headerTitle =
-      playersMode === 'duo'
-        ? 'PhotoStudio · Duo Meme Challenge'
-        : 'PhotoStudio · Meme Challenge';
-    drawClampedText(ctx, headerTitle, geometry.width / 2, geometry.headerHeight / 2, geometry.width - 140, {
-      align: 'center',
-      font: `900 ${geometry.width >= 1400 ? 40 : 36}px ${CANVAS_FONT_FAMILY}`,
-      color: theme.ink,
+    if (theme.sprockets) drawFilmSprockets(ctx, geometry.width, geometry.height, '#55555D');
+    drawClampedText(ctx, 'PhotoStudio', geometry.width / 2, geometry.headerHeight / 2, geometry.width - 120, {
+      align: 'center', font: 'italic 52px Georgia, serif', color: theme.ink,
     });
-
     if (showCaptions && geometry.columnHeaderRects) {
-      const { meme: memeColRect, photo: photoColRect } = geometry.columnHeaderRects;
-      const pillY = Math.round(memeColRect.y + (memeColRect.h - 38) / 2);
-      drawBadgePill(ctx, {
-        x: memeColRect.x,
-        y: pillY,
-        centeredInW: memeColRect.w,
-        minWidth: 112,
-        text: 'MEME',
-        bg: theme.badgeMemeBg,
-        ink: theme.badgeMemeInk,
-        border: theme.border,
-      });
-      drawBadgePill(ctx, {
-        x: photoColRect.x,
-        y: pillY,
-        centeredInW: photoColRect.w,
-        minWidth: 112,
-        text: photoBadgeLabel,
-        bg: theme.badgePhotoBg,
-        ink: theme.badgePhotoInk,
-        border: theme.border,
-      });
+      for (const [key, rect] of Object.entries(geometry.columnHeaderRects)) {
+        drawClampedText(ctx, key === 'meme' ? 'MEME' : photoBadgeLabel,
+          rect.x + rect.w / 2, rect.y + rect.h / 2, rect.w,
+          { align: 'center', font: '22px monospace', color: theme.mutedInk });
+      }
     }
 
     let filterAppliedVia = 'none';
-    const slotRadius = geometry.slotRadius ?? 20;
+    const slotRadius = 0;
 
     for (const slot of geometry.slots) {
       const shot = shots[slot.index];
       if (!shot) {
         continue;
-      }
-
-      if (slot.cardRect) {
-        fillRoundedBox(
-          ctx,
-          slot.cardRect.x,
-          slot.cardRect.y,
-          slot.cardRect.w,
-          slot.cardRect.h,
-          24,
-          theme.cardBg,
-          theme.border,
-          4
-        );
       }
 
       // Draw reference meme (never filtered)
@@ -766,17 +667,7 @@ export async function composeMemeChallengeToBlob({
       }
 
       if (showCaptions) {
-        if (geometry.columnHeaderRects) {
-          drawBadgePill(ctx, {
-            x: slot.memeRect.x + 12,
-            y: slot.memeRect.y + 12,
-            minWidth: 56,
-            text: `#${slot.index + 1}`,
-            bg: theme.badgeMemeBg,
-            ink: theme.badgeMemeInk,
-            border: theme.border,
-          });
-        } else {
+        if (!geometry.columnHeaderRects) {
           const prefix = shots.length > 1 ? `#${slot.index + 1} ` : '';
           const isCompactSlot = slot.memeRect.w < 360 || slot.memeRect.h < 360;
           const badgeInset = isCompactSlot ? 10 : 12;
@@ -801,8 +692,10 @@ export async function composeMemeChallengeToBlob({
           });
         }
 
-        const captionTitle = shot.meme?.title || `Pose #${slot.index + 1}`;
-        const captionText = shots.length > 1 ? `#${slot.index + 1} · ${captionTitle}` : captionTitle;
+        const title = shot.meme?.title || `Pose #${slot.index + 1}`;
+        const caption = shot.meme?.packId === 'main_lab' && shot.meme.caption;
+        const label = caption && slot.captionRect.w >= 700 ? `${title} · ${caption}` : caption || title;
+        const captionText = shots.length > 1 ? `#${slot.index + 1} · ${label}` : label;
         drawClampedText(
           ctx,
           captionText,
@@ -811,7 +704,7 @@ export async function composeMemeChallengeToBlob({
           slot.captionRect.w - 16,
           {
             align: 'center',
-            font: `800 ${geometry.layout === 'side_by_side' && shots.length >= 4 ? 24 : 28}px ${CANVAS_FONT_FAMILY}`,
+            font: `italic ${geometry.layout === 'side_by_side' && shots.length >= 4 ? 24 : 28}px Georgia, serif`,
             color: theme.ink,
           }
         );
@@ -830,15 +723,10 @@ export async function composeMemeChallengeToBlob({
       geometry.width - 120,
       {
         align: 'center',
-        font: `800 24px ${CANVAS_FONT_FAMILY}`,
+        font: '22px monospace',
         color: theme.mutedInk,
       }
     );
-
-    // Outer frame ink border
-    ctx.strokeStyle = theme.border;
-    ctx.lineWidth = 8;
-    ctx.strokeRect?.(4, 4, geometry.width - 8, geometry.height - 8);
 
     const blob = await canvasToBlob(canvas, requestedMime, quality);
     const resolvedMime = blob.type && SUPPORTED_MIMES.has(blob.type) ? blob.type : requestedMime;

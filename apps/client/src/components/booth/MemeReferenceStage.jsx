@@ -171,7 +171,10 @@ export function MemeReferenceStage({
                   <span>{meme.p2Hint}</span>
                 </>
               ) : (
-                meme.poseTip
+                <>
+                  {playersMode === 'duo' && meme.players === 'both' && meme.source === 'system' && 'Both players: '}
+                  {meme.poseTip}
+                </>
               )}
             </p>
           </div>

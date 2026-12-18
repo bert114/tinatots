@@ -241,7 +241,13 @@ describe('Photo Booth Meme Challenge', () => {
       expect(drawer.contains(document.activeElement)).toBe(true);
       expect(document.activeElement).not.toBe(doneBtn);
 
-      expect(screen.queryByRole('combobox', { name: 'Collection' })).toBeNull();
+      const collection = screen.getByRole('combobox', { name: 'Collection' });
+      expect(collection).toHaveDisplayValue('Cat Reactions');
+      fireEvent.change(collection, { target: { value: 'main_lab' } });
+      expect(container.querySelector('[data-deck-scope-badge]')).toHaveTextContent('Built-in · 40');
+      fireEvent.click(screen.getByRole('button', { name: 'Okay Lang Ako' }));
+      expect(screen.getByAltText('Reference meme: Okay Lang Ako')).toBeInTheDocument();
+      fireEvent.change(collection, { target: { value: 'solo_photos' } });
 
       // Escape closes Meme Deck drawer and restores focus to Pose pill trigger
       fireEvent.keyDown(window, { key: 'Escape' });

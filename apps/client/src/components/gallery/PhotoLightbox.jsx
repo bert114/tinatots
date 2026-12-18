@@ -1,3 +1,4 @@
+import { isBoothPrint } from '../../lib/booth-print';
 import {
   Check,
   ChevronLeft,
@@ -719,7 +720,7 @@ export function PhotoLightbox({
                 className="bs-press-pill bs-focus inline-flex min-h-11 items-center gap-1.5 rounded-full border-[2.5px] border-[#C43670] bg-[#C43670] px-3.5 py-2 text-xs font-bold text-[#FBF4EB] hover:bg-[#9B2656]"
               >
                 <Sliders className="h-3.5 w-3.5" aria-hidden="true" />
-                <span>Open in Studio</span>
+                <span>{isBoothPrint(photo.filename) ? 'Edit booth print' : 'Open in Studio'}</span>
               </button>
             ) : null}
 

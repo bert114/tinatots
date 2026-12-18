@@ -18,7 +18,7 @@ import {
   formatBoothTimerLabel,
   getBoothSetupSteps,
 } from '../../lib/booth-setup-storage';
-import { getDefaultSystemMemes, SYSTEM_PHOTO_MEMES } from '../../lib/meme-presets';
+import { getDefaultSystemMemes, resolveActiveMemeDeck } from '../../lib/meme-presets';
 import { BoothHelpDialog } from './BoothHelpDialog';
 import { BoothPropOptions } from './BoothPropOptions';
 import { BoothSetupPicPicker } from './BoothSetupPicPicker';
@@ -180,7 +180,7 @@ export function BoothSetupWizard({
   pickedPics = [],
   countdownSec = 0,
   initialStepId = 'mode',
-  systemMemes = [],
+  systemMemes = getDefaultSystemMemes(),
   selectedPackId = 'solo_photos',
   onSelectedPackIdChange,
   customMemes = [],
@@ -241,7 +241,7 @@ export function BoothSetupWizard({
   const isPosesReady = filledPics.length >= shotCount;
   const progressPercent = Math.round((stepNumber / Math.max(1, totalSteps)) * 100);
 
-  const shotPreviews = SYSTEM_PHOTO_MEMES.filter((pose) => pose.players === playersMode);
+  const shotPreviews = resolveActiveMemeDeck({ playersMode, packId: selectedPackId, systemMemes });
   const propLabel = accessory === 'cowboy-hat' ? 'Cowboy Hat' : accessory === 'sunglasses' ? 'Sunglasses' : 'No prop';
   const stepTitle = {
     mode: 'Pick a booth mode',

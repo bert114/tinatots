@@ -10,6 +10,7 @@ export const MEME_UPLOAD_ALLOWED_MIMES = [
 export const MEME_PACKS = [
   { id: 'solo_photos', label: 'Cat Reactions', players: 'solo', description: 'Cat poses for one person.' },
   { id: 'duo_photos', label: 'Cat Reactions', players: 'duo', description: 'Cat poses for two people.' },
+  { id: 'main_lab', label: 'Main Lab', players: 'both', description: 'Copy the reaction solo or together.' },
 ];
 
 /* global __MEME_CATALOG__ */
@@ -21,7 +22,7 @@ export const SYSTEM_PHOTO_MEMES = Object.freeze(
 /** Returns preset packs matching a given player count (`'solo'` | `'duo'`). */
 export function getMemePacksForPlayers(playersMode = 'solo') {
   const mode = playersMode === 'duo' ? 'duo' : 'solo';
-  return MEME_PACKS.filter((pack) => pack.players === mode);
+  return MEME_PACKS.filter((pack) => pack.players === mode || pack.players === 'both');
 }
 
 export function getDefaultSystemMemes() {

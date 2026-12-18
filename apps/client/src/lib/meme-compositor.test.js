@@ -243,7 +243,7 @@ describe('meme-compositor', () => {
 
     expect(drawnTexts.some((t) => t.text === 'MEME' && t.y < stripGeo.slots[0].memeRect.y)).toBe(true);
     expect(drawnTexts.some((t) => t.text === 'US' && t.y < stripGeo.slots[0].photoRect.y)).toBe(true);
-    expect(drawnTexts.some((t) => t.text === '#1')).toBe(true);
+    expect(drawnTexts.some((t) => t.text.includes('Pose A'))).toBe(true);
     expect(seenFonts.some((font) => font.includes('22px'))).toBe(true);
     expect(seenFonts.some((font) => font.includes('28px'))).toBe(true);
     expect(seenFonts.some((font) => font.includes('13px'))).toBe(false);

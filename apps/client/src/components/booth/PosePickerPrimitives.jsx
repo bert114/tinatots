@@ -185,6 +185,7 @@ export function PosePickerTile({
   const [isBroken, setIsBroken] = useState(false);
   const resolvedSrc = thumbUrl || item?.thumbnailUrl || item?.imageUrl || '';
   const hasHeart = typeof onToggleMix === 'function';
+  const caption = item.packId === 'main_lab' ? item.caption : null;
 
   return (
     <div
@@ -203,6 +204,7 @@ export function PosePickerTile({
         data-shot-number={slotNumber ?? undefined}
         aria-pressed={isSelected}
         aria-label={ariaLabel || item.title}
+        aria-description={caption || undefined}
         onClick={() => onSelect?.(item)}
         className={`flex min-h-11 w-full flex-col rounded-[12px] text-left disabled:cursor-not-allowed disabled:opacity-55 ${PICKER_INSET_FOCUS_RING}`}
       >
@@ -249,10 +251,12 @@ export function PosePickerTile({
         <span
           className={`block w-full min-w-0 py-2 pl-2.5 ${hasHeart ? 'pr-12' : 'pr-2.5'}`}
         >
-          <span className="block truncate text-xs font-extrabold text-[#6B1B3D]">
+          <span className={`block text-xs font-extrabold text-[#6B1B3D] ${caption ? 'break-words' : 'truncate'}`}>
             {item.title}
           </span>
-          {metaLabel ? (
+          {caption ? (
+            <span className="block text-xs leading-snug text-[#6B1B3D]">{caption}</span>
+          ) : metaLabel ? (
             <span
               className={`block truncate text-xs font-semibold ${
                 isSelected ? 'text-[#6B1B3D]' : 'text-[#9B5672] group-hover:text-[#6B1B3D]'

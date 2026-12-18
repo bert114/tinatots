@@ -393,8 +393,7 @@ describe('PhotoBoothView guided pre-capture setup wizard', () => {
     fireEvent.keyDown(tablist, { key: 'Home' });
     expect(tabs[0]).toHaveAttribute('aria-selected', 'true');
 
-    // Seven Solo cats span two pages without a redundant collection filter.
-    expect(screen.queryByRole('combobox', { name: 'Collection' })).toBeNull();
+    expect(screen.getByRole('combobox', { name: 'Collection' })).toHaveDisplayValue('Cat Reactions');
     expect(container.querySelectorAll('[data-setup-pic-tile]')).toHaveLength(6);
     expect(container.querySelector('[data-setup-page-indicator="true"]')).toHaveTextContent(
       'Page 1 of 2'
@@ -436,6 +435,31 @@ describe('PhotoBoothView guided pre-capture setup wizard', () => {
     expect(container.querySelector('[data-fullscreen-capture-stage="true"]')).not.toBeNull();
     expect(screen.getByAltText(/Reference meme: Mind Blown/i)).toBeInTheDocument();
     expect(container.querySelector('[data-timer-pill="true"]')).toHaveTextContent('5s');
+  });
+
+  it('restores Main Lab and its selected reaction when switching from Solo to Duo after reload', async () => {
+    mockWorkingCameraAndCanvas();
+    const first = renderBooth({ initialMode: 'meme' });
+    advanceSetup('players', 'shots', 'poses');
+    fireEvent.change(screen.getByLabelText('Collection'), { target: { value: 'main_lab' } });
+    expect(screen.getByText('Page 1 of 7')).toBeInTheDocument();
+    fireEvent.change(screen.getByLabelText('Search poses in this tab'), {
+      target: { value: 'online naman' },
+    });
+    expect(first.container.querySelectorAll('[data-setup-pic-tile]')).toHaveLength(1);
+    fireEvent.click(screen.getByRole('button', { name: 'Seen Again' }));
+    first.unmount();
+
+    const { container } = renderBooth({ initialMode: 'meme' });
+    advanceSetup('players');
+    fireEvent.click(container.querySelector('[data-setup-option="players:duo"]'));
+    advanceSetup('shots', 'poses');
+    expect(screen.getByLabelText('Collection')).toHaveDisplayValue('Main Lab');
+    expect(container.querySelector('[data-tray-slot="1"]')).toHaveTextContent('Seen Again');
+    fireEvent.click(screen.getByRole('button', { name: 'Continue' }));
+    fireEvent.click(container.querySelector('[data-setup-open-camera="true"]'));
+    expect(await screen.findByAltText('Reference meme: Seen Again')).toBeInTheDocument();
+    expect(container.querySelector('[data-pose-tip]')).toHaveTextContent('Both players: Lower your chin');
   });
 
   it('opens all four Duo cats when a saved setup references a retired collection', async () => {
