@@ -125,15 +125,15 @@ export function MemeReviewControls({
   const artifactNoun = shotCount > 1 ? 'strip' : 'photo';
 
   return (
-    <div data-meme-review-controls="true" className="space-y-4">
-      <div className="space-y-2">
+    <div data-meme-review-controls="true" className="space-y-2.5">
+      <div className="space-y-1">
         <h3 className="text-xs font-semibold text-[#9B5672]">
           Layout
         </h3>
         <div
           role="group"
           aria-label="Output layout"
-          className={`grid gap-1 rounded-[12px] bg-[#FBD9E5]/45 p-1 shadow-[inset_0_1px_0_rgba(155,86,114,0.16)] ${
+          className={`grid gap-1 rounded-[12px] bg-[#FBD9E5]/35 p-1 ${
             availableLayouts.length >= 3 ? 'grid-cols-3' : 'grid-cols-2'
           }`}
         >
@@ -148,22 +148,19 @@ export function MemeReviewControls({
                 onClick={() => onLayoutChange?.(layoutId)}
                 className={`inline-flex min-h-11 min-w-0 items-center justify-center gap-1.5 rounded-[10px] px-2.5 py-1.5 text-xs text-[#6B1B3D] ${PRESS_FX} ${
                   active
-                    ? 'border border-[#9B5672]/35 bg-[#FBF4EB] font-bold shadow-[0_1px_0_rgba(155,86,114,0.22)]'
+                    ? 'border border-[#C43670]/50 bg-[#FBF4EB] font-bold'
                     : 'border border-transparent bg-transparent font-medium hover:bg-[#FBF4EB]/60 disabled:hover:bg-transparent'
                 }`}
               >
                 <LayoutIcon layout={layoutId} />
                 <span className="truncate">{MEME_LAYOUT_LABELS[layoutId] || layoutId}</span>
-                {active ? (
-                  <Check className="h-3.5 w-3.5 shrink-0 stroke-[2.5] text-[#C43670]" aria-hidden="true" />
-                ) : null}
               </button>
             );
           })}
         </div>
       </div>
 
-      <div className="space-y-2 border-t border-[#C43670]/15 pt-3">
+      <div className="space-y-1">
         <h3 className="text-xs font-semibold text-[#9B5672]">
           Frame
         </h3>
@@ -185,25 +182,17 @@ export function MemeReviewControls({
                 disabled={disabled}
                 aria-pressed={active}
                 onClick={() => onFrameThemeChange?.(themeId)}
-                className={`inline-flex min-h-11 min-w-0 flex-col items-center justify-center gap-1 rounded-[12px] px-2 py-2 text-center text-xs text-[#6B1B3D] ${PRESS_FX} ${
+                className={`inline-flex min-h-11 min-w-0 flex-col items-center justify-center gap-1 rounded-[12px] px-2 py-1.5 text-center text-xs text-[#6B1B3D] ${PRESS_FX} ${
                   active
-                    ? 'border-[1.5px] border-[#C43670] bg-[#FBF4EB] font-bold shadow-[0_1px_0_rgba(196,54,112,0.3)]'
-                    : 'border border-[#9B5672]/22 bg-[#FBF4EB]/65 font-medium hover:border-[#9B5672]/50 hover:bg-[#FBF4EB] disabled:hover:bg-[#FBF4EB]/65'
+                    ? 'border-[1.5px] border-[#C43670] bg-[#FBF4EB] font-bold shadow-[0_2px_0_rgba(196,54,112,0.22)]'
+                    : 'border border-transparent bg-[#FBF4EB]/55 font-medium hover:bg-[#FBF4EB] disabled:hover:bg-[#FBF4EB]/55'
                 }`}
               >
-                <span className="inline-flex items-center gap-1">
-                  <span
-                    aria-hidden="true"
-                    style={{ backgroundColor: cfg.canvasBg, borderColor: cfg.border }}
-                    className="inline-block h-3.5 w-3.5 shrink-0 rounded-full border-[1.5px]"
-                  />
-                  {active ? (
-                    <Check
-                      className="h-3 w-3 shrink-0 stroke-[2.5] text-[#C43670]"
-                      aria-hidden="true"
-                    />
-                  ) : null}
-                </span>
+                <span
+                  aria-hidden="true"
+                  style={{ backgroundColor: cfg.canvasBg, borderColor: cfg.border }}
+                  className="inline-block h-3.5 w-3.5 shrink-0 rounded-full border-[1.5px]"
+                />
                 <span className="w-full truncate leading-tight">{cfg.label}</span>
               </button>
             );
@@ -211,7 +200,7 @@ export function MemeReviewControls({
         </div>
       </div>
 
-      <div className="border-t border-[#C43670]/15 pt-3">
+      <div>
         <button
           type="button"
           role="switch"
@@ -226,29 +215,52 @@ export function MemeReviewControls({
             <span className="block text-xs font-semibold text-[#6B1B3D]">
               Badges &amp; Captions
             </span>
-            <span className="block text-xs leading-snug font-normal text-[#9B5672]">
+            <span className="block text-[11px] leading-snug font-normal text-[#9B5672]">
               Shows MEME/{photoTag} tags and pose captions on your {artifactNoun}.
             </span>
           </div>
-          <span className="inline-flex shrink-0 items-center gap-2">
-            <span className="text-xs font-semibold tabular-nums text-[#9B5672]">
-              {showCaptions ? 'On' : 'Off'}
-            </span>
+          <span
+            aria-hidden="true"
+            className={`relative inline-flex h-6 w-10 shrink-0 items-center rounded-full p-0.5 transition-colors duration-150 motion-reduce:transition-none ${
+              showCaptions ? 'bg-[#C43670]' : 'bg-[#9B5672]/30'
+            }`}
+          >
             <span
-              aria-hidden="true"
-              className={`relative inline-flex h-6 w-10 shrink-0 items-center rounded-full p-0.5 transition-colors duration-150 motion-reduce:transition-none ${
-                showCaptions ? 'bg-[#C43670]' : 'bg-[#9B5672]/30'
+              className={`inline-block h-5 w-5 rounded-full bg-[#FBF4EB] transition-transform duration-150 motion-reduce:transition-none ${
+                showCaptions ? 'translate-x-4' : 'translate-x-0'
               }`}
-            >
-              <span
-                className={`inline-block h-5 w-5 rounded-full bg-[#FBF4EB] transition-transform duration-150 motion-reduce:transition-none ${
-                  showCaptions ? 'translate-x-4' : 'translate-x-0'
-                }`}
-              />
-            </span>
+            />
           </span>
         </button>
       </div>
+    </div>
+  );
+}
+
+/** Compact Back/Cancel + Done bar for committing or reverting optional Meme Review edits. */
+export function MemeReviewPanelActions({ onCancel, onDone, disabled = false }) {
+  return (
+    <div
+      data-review-panel-actions="true"
+      className="flex items-center justify-end gap-2 border-t border-[#C43670]/15 bg-[#FBF4EB]/65 px-3.5 py-2"
+    >
+      <button
+        type="button"
+        disabled={disabled}
+        onClick={onCancel}
+        className={`inline-flex min-h-11 items-center justify-center rounded-[14px] border border-[#C43670]/45 bg-[#FBF4EB] px-3.5 py-1.5 text-xs font-bold text-[#6B1B3D] shadow-[0_2px_0_rgba(196,54,112,0.2)] hover:border-[#C43670] hover:bg-[#FBD9E5]/55 ${PRESS_FX}`}
+      >
+        Cancel
+      </button>
+      <button
+        type="button"
+        disabled={disabled}
+        onClick={onDone}
+        className={`inline-flex min-h-11 items-center justify-center gap-1.5 rounded-[14px] border-2 border-[#C43670] bg-[#C43670] px-4 py-1.5 text-xs font-bold text-[#FBF4EB] shadow-[0_2px_0_#6B1B3D] hover:bg-[#F283AF] hover:text-[#6B1B3D] disabled:hover:bg-[#C43670] disabled:hover:text-[#FBF4EB] ${PRESS_FX}`}
+      >
+        <Check className="h-3.5 w-3.5" aria-hidden="true" />
+        <span>Done</span>
+      </button>
     </div>
   );
 }

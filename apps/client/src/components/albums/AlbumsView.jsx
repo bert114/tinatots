@@ -2888,6 +2888,7 @@ export function AlbumsView({
 
       {albumsQuery.isLoading ? (
         <div
+          key="albums-loading"
           role="status"
           aria-label="Loading albums"
           className="grid grid-cols-2 gap-3 sm:gap-4 lg:grid-cols-3"
@@ -2905,6 +2906,7 @@ export function AlbumsView({
         </div>
       ) : albumsQuery.error ? (
         <div
+          key="albums-error"
           role="alert"
           className="flex flex-col items-center justify-center gap-3 rounded-[24px] border-2 border-[#C43670] bg-[#FBC2D6] p-6 text-center"
         >
@@ -2924,7 +2926,10 @@ export function AlbumsView({
         </div>
       ) : albums.length === 0 ? (
         !isNewAlbumOpen ? (
-          <div className="flex flex-col items-center justify-center rounded-[24px] border-2 border-[#C43670] bg-[#FBD9E5] px-6 py-10 text-center">
+          <div
+            key="albums-empty"
+            className="flex flex-col items-center justify-center rounded-[24px] border-2 border-[#C43670] bg-[#FBD9E5] px-6 py-10 text-center"
+          >
             <StationeryAlbumIllustration variant="index" />
             <h3 className="mt-2 text-lg font-extrabold text-[#6B1B3D]">No albums yet</h3>
             <p className="mt-1 max-w-sm text-sm font-semibold text-[#6B1B3D]">
@@ -2941,7 +2946,10 @@ export function AlbumsView({
           </div>
         ) : null
       ) : filteredAndSortedAlbums.length === 0 ? (
-        <div className="flex flex-col items-center justify-center rounded-[24px] border-2 border-[#C43670] bg-[#FBD9E5] px-6 py-10 text-center">
+        <div
+          key="albums-no-match"
+          className="flex flex-col items-center justify-center rounded-[24px] border-2 border-[#C43670] bg-[#FBD9E5] px-6 py-10 text-center"
+        >
           <h3 className="text-lg font-extrabold text-[#6B1B3D]">No matching albums</h3>
           <p className="mt-1 text-sm font-semibold text-[#6B1B3D]">
             Try a different title or description keyword.
@@ -2955,7 +2963,10 @@ export function AlbumsView({
           </button>
         </div>
       ) : (
-        <div className="bs-stagger grid grid-cols-2 gap-3 sm:gap-4 lg:grid-cols-3">
+        <div
+          key="albums-grid"
+          className="bs-stagger grid grid-cols-2 gap-3 sm:gap-4 lg:grid-cols-3"
+        >
           {filteredAndSortedAlbums.map((album) => (
             <button
               key={album.id}

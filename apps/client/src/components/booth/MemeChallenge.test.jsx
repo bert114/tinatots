@@ -655,6 +655,11 @@ describe('Photo Booth Meme Challenge', () => {
     expect(preview).toBeInTheDocument();
     expect(container.querySelector('[data-capture-specs="true"]')).toHaveTextContent('1280 × 840');
 
+    // Customization panel starts collapsed; clicking Frame & Layout reveals Badges & Captions
+    expect(screen.getByRole('tab', { name: 'Frame & Layout' })).toHaveAttribute('aria-selected', 'false');
+    expect(screen.queryByRole('switch', { name: 'Badges & Captions' })).not.toBeInTheDocument();
+    fireEvent.click(screen.getByRole('tab', { name: 'Frame & Layout' }));
+
     // Active Badges & Captions switch exposes role="switch", aria-checked="true", and Raspberry Rose active track
     const labelsToggle = screen.getByRole('switch', { name: 'Badges & Captions' });
     expect(labelsToggle).toHaveAttribute('aria-checked', 'true');
@@ -1003,6 +1008,7 @@ describe('Photo Booth Meme Challenge', () => {
     fireEvent.click(screen.getByRole('button', { name: /Done/i }));
     fireEvent.click(captureBtn);
     await screen.findByAltText('Meme Challenge capture preview');
+    fireEvent.click(screen.getByRole('tab', { name: 'Frame & Layout' }));
     expect(
       screen.getByText(/Shows MEME\/US tags and pose captions on your photo\./i)
     ).toBeInTheDocument();
@@ -1378,6 +1384,7 @@ describe('Photo Booth Meme Challenge', () => {
     expect(albumAdds).toEqual([{ albumId: 'alb_a', photoIds: ['photo_v1'] }]);
 
     // Tweak frame theme after saving -> hasUnsavedMemeEditsAfterSave becomes true
+    fireEvent.click(screen.getByRole('tab', { name: 'Frame & Layout' }));
     fireEvent.click(screen.getByRole('button', { name: /Classic Cream/i }));
     await waitFor(() => {
       expect(screen.queryByText('In Album')).not.toBeInTheDocument();
@@ -1612,6 +1619,7 @@ describe('Photo Booth Meme Challenge', () => {
 
     fireEvent.click(captureBtn);
     await screen.findByAltText('Meme Challenge capture preview');
+    fireEvent.click(screen.getByRole('tab', { name: 'Frame & Layout' }));
     expect(screen.getByRole('button', { name: /Midnight Film/i })).toHaveAttribute(
       'aria-pressed',
       'true'
@@ -1688,8 +1696,50 @@ describe('Photo Booth Meme Challenge', () => {
     expect(screen.getByRole('heading', { name: 'Your Meme Photo Is Ready!' })).toBeInTheDocument();
     expect(previewStickyCol.contains(container.querySelector('[data-capture-specs="true"]'))).toBe(true);
     const customizeTab = screen.getByRole('tab', { name: 'Frame & Layout' });
+    const filtersTab = screen.getByRole('tab', { name: 'Filters' });
+    expect(customizeTab).toHaveAttribute('aria-selected', 'false');
+    expect(filtersTab).toHaveAttribute('aria-selected', 'false');
+    expect(container.querySelector('[data-review-panel-collapse]')).toHaveAttribute(
+      'data-review-panel-collapse',
+      'closed'
+    );
     expect(customizeTab.className).not.toContain('bg-[#F3CC97]');
+
+    // Open desktop Frame & Layout -> takes over right sidebar, change Layout/Frame/Filter -> Cancel reverts & returns
+    const controlsDeck = container.querySelector('[data-booth-controls-deck="true"]');
+    expect(controlsDeck.className).not.toContain('lg:hidden');
+    fireEvent.click(customizeTab);
+    expect(customizeTab).toHaveAttribute('aria-selected', 'true');
+    expect(controlsDeck.className).toContain('lg:hidden');
     expect(screen.getByRole('button', { name: 'Side-by-Side' }).className).not.toContain('bg-[#F3CC97]');
+    fireEvent.click(screen.getByRole('button', { name: 'Vertical Strip' }));
+    fireEvent.click(screen.getByRole('button', { name: 'Midnight Film' }));
+    fireEvent.click(filtersTab);
+    fireEvent.click(screen.getByRole('button', { name: 'Vintage' }));
+    expect(container.querySelector('[data-capture-specs="true"]')).toHaveTextContent('Vintage');
+    fireEvent.click(screen.getByRole('button', { name: 'Cancel' }));
+    expect(controlsDeck.className).not.toContain('lg:hidden');
+    expect(customizeTab).toHaveAttribute('aria-selected', 'false');
+    expect(filtersTab).toHaveAttribute('aria-selected', 'false');
+    expect(container.querySelector('[data-review-panel-collapse]')).toHaveAttribute(
+      'data-review-panel-collapse',
+      'closed'
+    );
+    await waitFor(() => {
+      expect(container.querySelector('[data-capture-specs="true"]')).toHaveTextContent('Original');
+    });
+    // Done keeps changes and closes panel
+    fireEvent.click(customizeTab);
+    expect(screen.getByRole('button', { name: 'Side-by-Side' })).toHaveAttribute('aria-pressed', 'true');
+    fireEvent.click(screen.getByRole('button', { name: 'Classic Cream' }));
+    fireEvent.click(screen.getByRole('button', { name: 'Done' }));
+    expect(container.querySelector('[data-review-panel-collapse]')).toHaveAttribute(
+      'data-review-panel-collapse',
+      'closed'
+    );
+    expect(container.querySelector('[data-mobile-review-disclosure="customize"]')).toHaveTextContent(
+      'Classic Cream'
+    );
 
     // 2. Compare bar hidden when filter is Original (comparison unavailable)
     expect(container.querySelector('[data-review-compare-bar="true"]')).toBeNull();

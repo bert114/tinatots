@@ -429,7 +429,7 @@ function drawMemeImageInSlot(ctx, memeImage, rect, theme, slotRadius = 20) {
 
   const srcW = Number(memeImage.naturalWidth || memeImage.width || 640);
   const srcH = Number(memeImage.naturalHeight || memeImage.height || 640);
-  const { dx, dy, dw, dh } = computeContainDrawRect(srcW, srcH, rect);
+  const { sx, sy, sw, sh } = computeCoverCropRect(srcW, srcH, rect.w / rect.h);
 
   ctx.save?.();
   try {
@@ -439,7 +439,7 @@ function drawMemeImageInSlot(ctx, memeImage, rect, theme, slotRadius = 20) {
     if ('filter' in ctx) {
       ctx.filter = 'none';
     }
-    ctx.drawImage(memeImage, dx, dy, dw, dh);
+    ctx.drawImage(memeImage, sx, sy, sw, sh, rect.x, rect.y, rect.w, rect.h);
   } finally {
     ctx.restore?.();
   }

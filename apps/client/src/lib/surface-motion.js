@@ -44,6 +44,8 @@ const fallbackTargets = {
   dialog: '[data-motion-dialog]',
   studio: '[data-studio-dialog], [data-print-viewer]',
   zoom: '#booth-review-zoom-dialog',
+  'review-drawer': '[data-review-sidebar]',
+  'review-tab': '[data-review-panel-body]',
 };
 
 function validOrigin(element) {
