@@ -2,6 +2,7 @@
 @import "./storybook.css";
 @import "./components/gallery/library.css";
 @import "./components/landing/landing.css";
+@import "./motion.css";
 
 @font-face {
   font-family: "Fredoka";

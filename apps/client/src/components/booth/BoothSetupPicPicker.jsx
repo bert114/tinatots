@@ -1228,9 +1228,14 @@ export function BoothSetupPicPicker({
 
         {/* Paginated 6-Up Square Pose Preview Grid */}
         {isLibraryLoading ? (
-          <p role="status" className="py-10 text-center text-sm font-bold text-[#6B1B3D]">
-            Loading your photos…
-          </p>
+          <div role="status" aria-label="Loading your photos" className="grid grid-cols-2 gap-2.5 sm:grid-cols-3">
+            {Array.from({ length: ITEMS_PER_PAGE }, (_, index) => (
+              <div key={index} aria-hidden="true" className="overflow-hidden rounded-[14px] border-2 border-[#9B5672] bg-paper">
+                <div className="bs-skeleton aspect-square" />
+                <div className="m-2.5 h-3 w-2/3 rounded bg-blush" />
+              </div>
+            ))}
+          </div>
         ) : isLibraryError ? (
           <div
             role="alert"
@@ -1303,7 +1308,7 @@ export function BoothSetupPicPicker({
           <div className="space-y-3">
             <div
               data-setup-pic-grid="true"
-              className="grid grid-cols-2 gap-2.5 sm:grid-cols-3"
+              className="bs-stagger grid grid-cols-2 gap-2.5 sm:grid-cols-3"
             >
               {pagedItems.map((item) => {
                 const slotNumber = getSelectedNumber(item.id);

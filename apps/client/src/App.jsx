@@ -14,10 +14,17 @@ function SessionLoader() {
       role="status"
       className="flex min-h-screen items-center justify-center bg-[#FBF4EB] p-6 text-sm font-bold text-[#6B1B3D]"
     >
-      <span className="inline-flex items-center gap-3 rounded-[22px] border-[2.5px] border-ink bg-blush px-5 py-3 font-display text-lg">
-        <img src="/favicon.svg" alt="" width="36" height="36" />
-        Loading PhotoStudio...
-      </span>
+      <div className="w-full max-w-sm overflow-hidden rounded-[22px] border-[2.5px] border-ink bg-paper">
+        <div className="flex items-center gap-3 border-b-2 border-ink bg-blush px-5 py-3 font-display text-lg">
+          <img src="/favicon.svg" alt="" width="36" height="36" />
+          Loading PhotoStudio...
+        </div>
+        <div aria-hidden="true" className="grid grid-cols-3 gap-2 p-4">
+          {Array.from({ length: 3 }, (_, index) => (
+            <span key={index} className="bs-skeleton aspect-square rounded-xl" />
+          ))}
+        </div>
+      </div>
     </div>
   );
 }

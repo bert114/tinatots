@@ -1,3 +1,4 @@
+import { changeSurface } from '../../lib/surface-motion';
 import { SHARE_PIN_MAX_LENGTH, SHARE_PIN_MIN_LENGTH } from '@photostudio/shared';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import {
@@ -11,7 +12,8 @@ import {
   ShieldCheck,
 } from 'lucide-react';
 import { useId, useMemo, useState } from 'react';
-import { Link, useParams } from 'react-router';
+import { useParams } from 'react-router';
+import { PageLink as Link } from '../PageLink';
 import { createApiClient, createPhotoStudioApi } from '../../lib/api';
 import { formatCalendarDate, formatShortDate } from '../../lib/format';
 import { MeterCapybaraCamera } from '../landing/StorybookIllustrations';
@@ -165,7 +167,7 @@ export function PublicShareView({ token: propToken = null, api: injectedApi = nu
         </div>
       </header>
 
-      <main aria-labelledby={headingId} className="mx-auto max-w-5xl px-4 py-8 sm:px-6">
+      <main data-public-share="" aria-labelledby={headingId} className="mx-auto max-w-5xl px-4 py-8 sm:px-6">
         {!token ? (
           <section className="mx-auto max-w-lg rounded-[24px] border-[2.5px] border-[#C43670] bg-[#FBF4EB] p-6 text-center shadow-[0_4px_0_#C43670]">
             <AlertCircle className="mx-auto h-9 w-9 text-[#C43670]" aria-hidden="true" />
@@ -384,6 +386,7 @@ export function PublicShareView({ token: propToken = null, api: injectedApi = nu
                     </div>
                     <div className="flex min-h-[260px] items-center justify-center overflow-hidden rounded-[20px] border-2 border-[#C43670] bg-[#1E1E20] p-3">
                       <img
+                        data-print-image=""
                         src={activeAlbumPhoto.mediaPath}
                         alt={activeAlbumPhoto.caption || activeAlbumPhoto.filename}
                         className="max-h-[60vh] w-auto max-w-full rounded-[12px] object-contain"
@@ -406,7 +409,11 @@ export function PublicShareView({ token: propToken = null, api: injectedApi = nu
                       >
                         <button
                           type="button"
-                          onClick={() => setSelectedAlbumPhotoId(photo.id)}
+                          onClick={() => {
+                            if (!isSelected) changeSurface('photo-swap', () => setSelectedAlbumPhotoId(photo.id), {
+                              backwards: albumPhotos.indexOf(photo) < albumPhotos.indexOf(activeAlbumPhoto),
+                            });
+                          }}
                           aria-label={`View ${photo.filename}`}
                           className="aspect-[4/3] w-full overflow-hidden bg-[#1E1E20] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#C43670]"
                         >

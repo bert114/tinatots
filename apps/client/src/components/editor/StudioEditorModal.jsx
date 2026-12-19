@@ -1,3 +1,4 @@
+import { changeSurface } from '../../lib/surface-motion';
 import {
   BOOTH_FILTER_PRESETS,
   COMPRESS_OUTPUT_FORMATS,
@@ -116,6 +117,11 @@ function StudioWorkspace({ photo, initialProject, onClose, onPhotoUpdated }) {
   const [history, setHistory] = useState([initialSnapshot]);
   const [historyIndex, setHistoryIndex] = useState(0);
   const [activeTab, setActiveTab] = useState('adjust');
+  function selectTool(tab) {
+    if (tab === activeTab) return;
+    const order = ['adjust', 'layers', 'export'];
+    changeSurface('tools', () => setActiveTab(tab), { backwards: order.indexOf(tab) < order.indexOf(activeTab) });
+  }
   const [showOriginal, setShowOriginal] = useState(false);
 
   const [textDraft, setTextDraft] = useState('');
@@ -559,7 +565,7 @@ function StudioWorkspace({ photo, initialProject, onClose, onPhotoUpdated }) {
           <div className="grid grid-cols-3 gap-1 border-b border-ink p-2">
             <button
               type="button"
-              onClick={() => setActiveTab('adjust')}
+              onClick={() => selectTool('adjust')}
               aria-pressed={activeTab === 'adjust'}
               className={`inline-flex items-center justify-center gap-1 rounded-lg py-2 text-xs font-medium ${
                 activeTab === 'adjust' ? 'bg-sunset text-berry' : 'text-berry'
@@ -570,7 +576,7 @@ function StudioWorkspace({ photo, initialProject, onClose, onPhotoUpdated }) {
             </button>
             <button
               type="button"
-              onClick={() => setActiveTab('layers')}
+              onClick={() => selectTool('layers')}
               aria-pressed={activeTab === 'layers'}
               className={`inline-flex items-center justify-center gap-1 rounded-lg py-2 text-xs font-medium ${
                 activeTab === 'layers' ? 'bg-sunset text-berry' : 'text-berry'
@@ -581,7 +587,7 @@ function StudioWorkspace({ photo, initialProject, onClose, onPhotoUpdated }) {
             </button>
             <button
               type="button"
-              onClick={() => setActiveTab('export')}
+              onClick={() => selectTool('export')}
               aria-pressed={activeTab === 'export'}
               className={`inline-flex items-center justify-center gap-1 rounded-lg py-2 text-xs font-medium ${
                 activeTab === 'export' ? 'bg-sunset text-berry' : 'text-berry'
@@ -592,7 +598,7 @@ function StudioWorkspace({ photo, initialProject, onClose, onPhotoUpdated }) {
             </button>
           </div>
 
-          <div className="flex-1 space-y-4 overflow-y-auto p-4">
+          <div data-editor-tools="" className="flex-1 space-y-4 overflow-y-auto p-4">
             {activeTab === 'export' ? (
               <div className="space-y-4">
                 <div className="space-y-2">
@@ -1354,6 +1360,7 @@ export function StudioEditorModal({ photo, onClose, onPhotoUpdated }) {
       tabIndex={-1}
       role="dialog"
       aria-modal="true"
+      data-studio-dialog=""
       aria-label={`Studio Editor: ${photo.filename}`}
       className="fixed inset-0 z-50 flex items-center justify-center bg-matte/85 sm:p-3"
     >

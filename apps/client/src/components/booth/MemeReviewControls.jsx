@@ -36,7 +36,7 @@ export function MemeRetakeShotsPanel({
   }
 
   return (
-    <div data-meme-retake-shots="true" className="grid grid-cols-1 gap-1.5">
+    <div data-meme-retake-shots="true" className="grid grid-cols-1 gap-0.5">
       {shots.map((shot, idx) => {
         const capturedThumb = shot.capturedThumbUrl || null;
         const fallbackThumb = shot.meme?.thumbnailUrl || shot.meme?.imageUrl || null;
@@ -57,7 +57,7 @@ export function MemeRetakeShotsPanel({
             data-retake-shot-btn={idx + 1}
             data-shot-thumb-kind={isCapturedThumb ? 'captured' : activeSrc ? 'reference' : 'none'}
             onClick={() => onRetakeShot(idx)}
-            className={`inline-flex min-h-11 min-w-0 items-center gap-2.5 rounded-[12px] border border-transparent bg-transparent px-1.5 py-1.5 text-left text-xs font-semibold text-[#6B1B3D] hover:bg-[#FBF4EB]/75 disabled:hover:bg-transparent ${PRESS_FX}`}
+            className={`inline-flex min-h-11 min-w-0 items-center gap-2.5 rounded-[12px] border border-transparent bg-transparent px-1.5 py-1 text-left text-xs font-semibold text-[#6B1B3D] hover:border-[#C43670]/25 hover:bg-[#FBF4EB]/75 disabled:hover:border-transparent disabled:hover:bg-transparent ${PRESS_FX}`}
           >
             {activeSrc ? (
               <img
@@ -72,12 +72,12 @@ export function MemeRetakeShotsPanel({
                     return next;
                   })
                 }
-                className="h-10 w-10 shrink-0 rounded-[10px] border border-[#9B5672]/25 bg-[#1E1E20] object-contain"
+                className="h-9 w-9 shrink-0 rounded-[10px] border border-[#9B5672]/25 bg-[#1E1E20] object-contain"
               />
             ) : (
               <span
                 aria-hidden="true"
-                className="inline-flex h-10 w-10 shrink-0 items-center justify-center rounded-[10px] border border-[#9B5672]/25 bg-[#FBD9E5]/60 text-[#6B1B3D]"
+                className="inline-flex h-9 w-9 shrink-0 items-center justify-center rounded-[10px] border border-[#9B5672]/25 bg-[#FBD9E5]/60 text-[#6B1B3D]"
               >
                 <ImageOff className="h-4 w-4" />
               </span>
@@ -95,7 +95,7 @@ export function MemeRetakeShotsPanel({
             {showShortcutHints && idx < 4 ? (
               <kbd
                 aria-hidden="true"
-                className="hidden shrink-0 rounded-md border border-[#9B5672]/25 bg-[#FBD9E5]/45 px-1.5 py-0.5 font-mono text-[11px] font-semibold text-[#9B5672] [@media(hover:hover)_and_(pointer:fine)]:inline-flex"
+                className="hidden shrink-0 rounded-md border border-[#9B5672]/25 bg-[#FBD9E5]/45 px-1.5 py-0.5 font-sans text-[11px] font-semibold tabular-nums text-[#6B1B3D] [@media(hover:hover)_and_(pointer:fine)]:inline-flex"
               >
                 {idx + 1}
               </kbd>

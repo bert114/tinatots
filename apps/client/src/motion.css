@@ -1,0 +1,232 @@
+html {
+  scrollbar-gutter: stable;
+}
+
+/* The rail, header and surrounding controls stay live during local changes. */
+:root[data-surface-change] {
+  view-transition-name: none;
+  --page-offset: 18px;
+  --page-exit: -12px;
+}
+
+:root[data-surface-back] {
+  --page-offset: -18px;
+  --page-exit: 12px;
+}
+
+html[data-surface-change]::view-transition {
+  pointer-events: none;
+}
+
+html[data-surface-change]::view-transition-group(*) {
+  animation-duration: 190ms;
+  animation-timing-function: cubic-bezier(0.16, 1, 0.3, 1);
+}
+
+[data-surface-change="public-page"] #root > :first-child,
+[data-surface-change="album-page"] .bs-main,
+[data-surface-change="workspace"] .bs-main,
+[data-surface-change="setup"] .bs-setup-body,
+[data-surface-change="tools"] [data-editor-tools],
+[data-surface-change="photo-swap"] [data-print-image] {
+  view-transition-name: page-content;
+}
+
+::view-transition-new(page-content) {
+  animation: page-arrive 190ms cubic-bezier(0.16, 1, 0.3, 1) both;
+}
+
+::view-transition-old(page-content) {
+  animation: page-leave 145ms ease-out both;
+}
+
+@media (min-width: 1024px) {
+  html[data-surface-change="workspace"] { --travel-x: 0px; --travel-y: var(--page-offset); --leave-x: 0px; --leave-y: var(--page-exit); }
+}
+
+@keyframes page-arrive {
+  from { opacity: 0; translate: var(--travel-x, var(--page-offset)) var(--travel-y, 0px); }
+}
+
+@keyframes page-leave {
+  to { opacity: 0; translate: var(--leave-x, var(--page-exit)) var(--leave-y, 0px); }
+}
+
+/* The full image and the selected print share a box even when their crops differ. */
+[data-surface-change="print"]:not(:has([data-print-viewer])) [data-print-origin] img,
+[data-surface-change="print"] [data-print-image] {
+  view-transition-name: selected-print;
+}
+
+[data-surface-change="print"] [data-print-viewer],
+[data-surface-change="help"] [data-booth-help-backdrop],
+[data-surface-change="dialog"] [data-motion-dialog],
+[data-surface-change="studio"] [data-print-viewer],
+[data-surface-change="studio"] [data-studio-dialog] {
+  view-transition-name: curtain;
+}
+
+html[data-surface-change="print"]::view-transition-group(selected-print) {
+  z-index: 2;
+  animation-duration: 275ms;
+}
+
+html[data-surface-change="print"][data-surface-back]::view-transition-group(selected-print) {
+  animation-duration: 205ms;
+}
+
+::view-transition-old(selected-print),
+::view-transition-new(selected-print) {
+  height: 100%;
+  object-fit: cover;
+}
+
+[data-surface-change="dialog"] [data-motion-dialog] > :first-child,
+[data-surface-change="help"] #booth-help-dialog,
+[data-surface-change="zoom"] #booth-review-zoom-dialog,
+[data-surface-change="album-form"] .album-form,
+[data-surface-change="info"] [data-print-info] {
+  view-transition-name: sheet;
+}
+
+::view-transition-group(sheet) { z-index: 1; }
+
+@media (prefers-reduced-motion: no-preference) {
+  [data-surface-change="dialog"]:not(:has([data-motion-dialog])) [data-surface-origin],
+  [data-surface-change="help"]:not(:has(#booth-help-dialog)) [data-surface-origin],
+  [data-surface-change="zoom"]:not(:has(#booth-review-zoom-dialog)) [data-surface-origin],
+  [data-surface-change="album-form"]:not(:has(.album-form)) [data-surface-origin] {
+    view-transition-name: sheet;
+  }
+  ::view-transition-group(sheet) {
+    animation-duration: 240ms;
+    animation-timing-function: cubic-bezier(0.16, 1, 0.3, 1);
+  }
+  ::view-transition-image-pair(sheet) { overflow: clip; }
+  ::view-transition-old(sheet),
+  ::view-transition-new(sheet) {
+    height: 100%;
+    object-fit: cover;
+  }
+  ::view-transition-old(sheet) { animation: surface-fade 90ms linear reverse both; }
+  ::view-transition-new(sheet) { animation: surface-fade 140ms 40ms linear both; }
+  ::view-transition-new(sheet):only-child {
+    height: auto;
+    object-fit: fill;
+    animation: sheet-arrive 195ms cubic-bezier(0.16, 1, 0.3, 1) both;
+  }
+  ::view-transition-old(sheet):only-child {
+    height: auto;
+    object-fit: fill;
+    animation: sheet-arrive 140ms ease-in reverse both;
+  }
+}
+
+@keyframes sheet-arrive {
+  from { opacity: 0; translate: 0 -8px; }
+}
+
+/* These surfaces can also arrive from a deep link or an asynchronous response. */
+.auth-form,
+[data-public-share] > section,
+[data-together-guest-state],
+[data-together-host-lobby],
+[data-review-layout],
+[data-fullscreen-capture-stage],
+[data-booth-setup-wizard] {
+  animation: surface-appear 180ms ease-out;
+}
+
+@keyframes surface-appear { from { opacity: 0.45; } }
+
+@media (prefers-reduced-motion: no-preference) {
+  [role="menu"] {
+    transform-origin: top right;
+    transition: opacity 140ms ease-out, scale 160ms cubic-bezier(0.16, 1, 0.3, 1);
+    @starting-style { opacity: 0; scale: 0.94; }
+  }
+
+  @media (max-width: 639px) {
+    [role="menu"].left-0,
+    [role="menu"].max-sm\:left-0 {
+      transform-origin: top left;
+    }
+  }
+
+  @media (max-width: 1023px) {
+    [id$="-mobile-album"],
+    [id$="-mobile-shots"],
+    [id$="-mobile-customize"],
+    [id$="-mobile-filters"] {
+      interpolate-size: allow-keywords;
+      overflow: clip;
+      overflow-clip-margin: 4px;
+      transition: height 200ms cubic-bezier(0.16, 1, 0.3, 1), opacity 160ms ease-out;
+      @starting-style { height: 0; opacity: 0; }
+    }
+  }
+
+  /* Review state changes grow from the control that caused them. */
+  [data-review-reveal],
+  [data-booth-notice],
+  [data-review-saved-cue] {
+    transform-origin: top left;
+    animation: review-reveal 200ms cubic-bezier(0.16, 1, 0.3, 1) both;
+  }
+  [data-booth-notice] { transform-origin: top center; }
+  @keyframes review-reveal { from { opacity: 0; scale: 0.97; translate: 0 -4px; } }
+
+  .bl-hero-print { animation: place-print 320ms cubic-bezier(0.16, 1, 0.3, 1); }
+  .bl-hero-strip { animation: place-strip 340ms cubic-bezier(0.16, 1, 0.3, 1); }
+  @keyframes place-print { from { translate: -10px 4px; rotate: -2deg; } }
+  @keyframes place-strip { from { translate: 10px 6px; rotate: 2deg; } }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  html[data-surface-change]::view-transition-group(*) {
+    animation-duration: 1ms;
+  }
+  html[data-surface-change]::view-transition-old(*) {
+    animation: surface-fade 85ms linear reverse both;
+  }
+  html[data-surface-change]::view-transition-new(*) {
+    animation: surface-fade 85ms linear both;
+  }
+  /* Keep the photo in its real frame throughout the reduced-motion fade. */
+  [data-surface-change="print"]:not(:has([data-print-viewer])) [data-print-origin] img,
+  [data-surface-change="print"] [data-print-image] {
+    view-transition-name: none;
+  }
+}
+
+@keyframes surface-fade { from { opacity: 0; } to { opacity: 1; } }
+
+.bs-skeleton {
+  background-color: var(--primitive-blush);
+}
+
+@media (prefers-reduced-motion: no-preference) {
+  .bs-skeleton {
+    background-image: linear-gradient(105deg, transparent 34%, var(--primitive-champagne) 50%, transparent 66%);
+    background-size: 260% 100%;
+    animation: skeleton-sweep 1.6s ease-in-out infinite;
+  }
+
+  .bs-stagger > * {
+    animation: card-arrive 180ms cubic-bezier(0.16, 1, 0.3, 1) backwards;
+  }
+
+  .bs-stagger > :nth-child(2) { animation-delay: 30ms; }
+  .bs-stagger > :nth-child(3) { animation-delay: 60ms; }
+  .bs-stagger > :nth-child(4) { animation-delay: 90ms; }
+  .bs-stagger > :nth-child(n+5) { animation-delay: 120ms; }
+
+  @keyframes skeleton-sweep {
+    from { background-position: 100% 0; }
+    to { background-position: 0% 0; }
+  }
+
+  @keyframes card-arrive {
+    from { opacity: 0.65; translate: 0 5px; }
+  }
+}

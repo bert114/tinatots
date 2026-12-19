@@ -1,3 +1,4 @@
+import { changeSurface } from '../../lib/surface-motion';
 import { isBoothPrint } from '../../lib/booth-print';
 import {
   Check,
@@ -618,7 +619,7 @@ export function PhotoLightbox({
         navigateWithDirection('next', nextPhoto);
       } else if (event.key === 'i' || event.key === 'I') {
         event.preventDefault();
-        setShowInfo((prev) => !prev);
+        changeSurface('info', () => setShowInfo((prev) => !prev));
       }
     }
     window.addEventListener('keydown', handleShortcutKey);
@@ -626,14 +627,11 @@ export function PhotoLightbox({
   }, [photo, canTraverse, prevPhoto, nextPhoto, navigateWithDirection, isShareLinkOpen]);
 
   function handleToggleInfo() {
-    setShowInfo((prev) => {
-      const next = !prev;
-      if (next) {
-        window.requestAnimationFrame(() => {
-          infoAsideRef.current?.scrollIntoView?.({ behavior: 'auto', block: 'start' });
-        });
+    changeSurface('info', () => {
+      setShowInfo(!showInfo);
+      if (!showInfo) {
+        window.requestAnimationFrame(() => infoAsideRef.current?.scrollIntoView?.({ behavior: 'auto', block: 'start' }));
       }
-      return next;
     });
   }
 
@@ -665,6 +663,7 @@ export function PhotoLightbox({
   return (
     <div
       ref={dialogRef}
+      data-print-viewer=""
       role="dialog"
       aria-modal="true"
       aria-label={photo.filename}
@@ -940,6 +939,9 @@ export function PhotoLightbox({
                     </span>
                   ) : null}
                   <img
+                    data-print-image=""
+                    width={hasValidDimensions ? photo.width : undefined}
+                    height={hasValidDimensions ? photo.height : undefined}
                     ref={previewImgRef}
                     key={`${photo.id}-${fallbackToThumb ? 'thumb' : 'full'}-${imageRetryKey}`}
                     src={imageSrc}
@@ -956,7 +958,7 @@ export function PhotoLightbox({
                         setImageLoadFailed(true);
                       }
                     }}
-                    className={`w-auto rounded-[16px] object-contain lg:max-h-[62dvh] ${
+                    className={`h-auto w-auto rounded-[16px] object-contain lg:max-h-[62dvh] ${
                       showInfo ? 'max-h-[28dvh]' : 'max-h-[54dvh]'
                     }`}
                   />
@@ -1020,6 +1022,7 @@ export function PhotoLightbox({
 
           {showInfo ? (
             <aside
+              data-print-info=""
               ref={infoAsideRef}
               aria-label="Photo info and details"
               className="w-full space-y-4 border-t-[2.5px] border-[#C43670] bg-[#FBF4EB] p-4 lg:w-80 lg:shrink-0 lg:overflow-y-auto lg:border-t-0 lg:border-l-[2.5px]"

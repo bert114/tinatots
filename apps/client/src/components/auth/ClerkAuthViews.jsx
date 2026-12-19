@@ -1,6 +1,7 @@
 import { SignIn, SignUp, useAuth } from '@clerk/react';
 import { MeterCapybaraCamera } from '../landing/StorybookIllustrations';
-import { Link, Navigate } from 'react-router';
+import { Navigate } from 'react-router';
+import { PageLink as Link } from '../PageLink';
 
 function ClerkAuthFrame({ children }) {
   const { isLoaded, isSignedIn } = useAuth();

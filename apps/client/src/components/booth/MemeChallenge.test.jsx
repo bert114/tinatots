@@ -1243,7 +1243,7 @@ describe('Photo Booth Meme Challenge', () => {
     }
   });
 
-  it('clears stale In Album badge, labels Save Copy to Album, avoids attaching pre-edit photo on New Album, and resets savedAlbumIds after saving a new copy', async () => {
+  it('clears stale In Album badge, consolidates Save Copy into Save New Copy, avoids attaching pre-edit photo on New Album, and resets savedAlbumIds after saving a new copy', async () => {
     mockCameraCanvasAndImages();
     const albumA = {
       id: 'alb_a',
@@ -1382,7 +1382,8 @@ describe('Photo Booth Meme Challenge', () => {
     await waitFor(() => {
       expect(screen.queryByText('In Album')).not.toBeInTheDocument();
     });
-    expect(screen.getByRole('button', { name: 'Save Copy to Album' })).toBeInTheDocument();
+    expect(screen.queryByRole('button', { name: 'Save Copy to Album' })).not.toBeInTheDocument();
+    expect(screen.getByRole('button', { name: /Save New Copy · Grad Night/i })).toBeInTheDocument();
     expect(onUnsavedCaptureChange).toHaveBeenLastCalledWith(true);
 
     // Inline New Album while dirty must NOT silently attach stale photo_v1
@@ -1392,7 +1393,7 @@ describe('Photo Booth Meme Challenge', () => {
     await waitFor(() => {
       expect(
         screen.getByText(
-          'Created "Edited Strip". Tap Save New Copy or Save Copy to Album to add your edited photo.'
+          'Created "Edited Strip". Tap Save New Copy to add your edited photo.'
         )
       ).toBeInTheDocument();
     });

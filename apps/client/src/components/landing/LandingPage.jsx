@@ -1,5 +1,5 @@
 import { useId, useState } from 'react';
-import { Link } from 'react-router';
+import { PageLink as Link } from '../PageLink';
 import {
   AlbumFolderIcon,
   BoothCameraIcon,

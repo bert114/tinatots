@@ -161,6 +161,7 @@ function ShareLinkModalDialog({
 
   return (
     <div
+      data-motion-dialog=""
       className="fixed inset-0 z-50 flex items-center justify-center bg-[#6B1B3D]/55 p-3 backdrop-blur-xs sm:p-6"
       onClick={(event) => {
         if (event.target === event.currentTarget && !isMutating) {

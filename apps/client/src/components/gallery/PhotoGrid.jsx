@@ -1,5 +1,5 @@
-import { Camera, Image as ImageIcon, RotateCw, Upload } from 'lucide-react';
-import { useState } from 'react';
+import { Camera, RotateCw, Upload } from 'lucide-react';
+import { Thumbnail } from './Thumbnail';
 import { formatBytes, formatTrashDaysRemaining } from '../../lib/format';
 import {
   CapybaraMascot,
@@ -30,14 +30,12 @@ export function PhotoGrid({
   selectedPhotoIds = [],
   onToggleSelectPhoto,
 }) {
-  const [failedThumbSrcs, setFailedThumbSrcs] = useState(() => new Set());
-
   if (isLoading) {
     return (
       <div role="status" aria-label="Loading photos" className="bs-photo-grid">
         {Array.from({ length: 8 }, (_, index) => (
-          <div key={index} className="bs-photo-skeleton">
-            <div className="bs-photo-skeleton-inner animate-pulse motion-reduce:animate-none" />
+          <div key={index} aria-hidden="true" className="bs-photo-skeleton">
+            <div className="bs-photo-skeleton-inner bs-skeleton" />
           </div>
         ))}
       </div>
@@ -148,10 +146,9 @@ export function PhotoGrid({
   }
 
   return (
-    <div className="bs-photo-grid">
+    <div className="bs-photo-grid bs-stagger">
       {photos.map((photo) => {
         const previewSrc = photo.thumbnailUrl ?? photo.viewUrl;
-        const showImage = Boolean(previewSrc && !failedThumbSrcs.has(previewSrc));
         const isSelected = selectionMode && selectedPhotoIds.includes(photo.id);
         const isEdited = Number(photo.editedBytes) > 0;
         const trashDaysLabel = photo.isTrashed ? formatTrashDaysRemaining(photo.trashedAt) : null;
@@ -162,38 +159,23 @@ export function PhotoGrid({
             key={photo.id}
             type="button"
             aria-pressed={selectionMode ? isSelected : undefined}
+            data-print-id={photo.id}
             data-selected={isSelected ? 'true' : 'false'}
-            onClick={() =>
+            onClick={(event) =>
               selectionMode && onToggleSelectPhoto
                 ? onToggleSelectPhoto(photo.id)
-                : onSelectPhoto(photo)
+                : onSelectPhoto(photo, event.currentTarget)
             }
             className="bs-photo-card bs-focus group text-left"
           >
             <div className="bs-photo-stage">
-              {showImage ? (
-                <img
-                  src={previewSrc}
-                  alt={photo.caption || photo.filename}
-                  crossOrigin="anonymous"
-                  loading="lazy"
-                  onError={() => {
-                    setFailedThumbSrcs((prev) => {
-                      if (prev.has(previewSrc)) {
-                        return prev;
-                      }
-                      const next = new Set(prev);
-                      next.add(previewSrc);
-                      return next;
-                    });
-                  }}
-                  className="h-full w-full object-cover object-[center_20%] transition-transform duration-200 ease-out group-hover:scale-[1.02] motion-reduce:transform-none"
-                />
-              ) : (
-                <div className="flex h-full w-full items-center justify-center bg-[#FBD9E5] text-[#6B1B3D]">
-                  <ImageIcon className="h-8 w-8" aria-hidden="true" />
-                </div>
-              )}
+              <Thumbnail
+                key={previewSrc}
+                src={previewSrc}
+                alt={photo.caption || photo.filename}
+                crossOrigin="anonymous"
+                className="h-full w-full object-cover object-[center_20%] transition-transform duration-200 ease-out group-hover:scale-[1.02] motion-reduce:transform-none"
+              />
 
               {selectionMode ? (
                 <span

@@ -1,3 +1,4 @@
+import { changeSurface } from '../../lib/surface-motion';
 import { BOOTH_COUNTDOWN_SECONDS, MEME_CHALLENGE_SHOT_COUNTS } from '@photostudio/shared';
 import {
   AlertCircle,
@@ -278,6 +279,10 @@ export function BoothSetupWizard({
     wizardSectionRef.current?.scrollIntoView?.({ block: 'start', behavior: 'instant' });
   }, [resolvedStepId, stepNumber, totalSteps]);
 
+  function moveToStep(id) {
+    changeSurface('setup', () => setStepId(id), { backwards: steps.indexOf(id) < resolvedStepIndex });
+  }
+
   function handleSelectModeInPlace(nextMode) {
     onSelectMode?.(nextMode);
     setLiveAnnouncement(
@@ -323,7 +328,7 @@ export function BoothSetupWizard({
     const scope = effectiveDeckScopeRef.current || picSource;
     const completed = isPosesReady ? filledPics : pickAutoPosesForSetup(scope, filledPics);
     onSelectPickedPics?.(completed, scope);
-    setStepId('timer');
+    moveToStep('timer');
   }
 
   function pickAutoPosesForSetup(scope, existingPicks = []) {
@@ -409,7 +414,7 @@ export function BoothSetupWizard({
     if (resolvedStepIndex <= 0) {
       return;
     }
-    setStepId(steps[resolvedStepIndex - 1]);
+    moveToStep(steps[resolvedStepIndex - 1]);
   }
 
   const activeSourceLabel =
@@ -495,7 +500,7 @@ export function BoothSetupWizard({
             aria-haspopup="dialog"
             aria-expanded={isHelpOpen}
             aria-label="Help: booth guide"
-            onClick={() => setIsHelpOpen(true)}
+            onClick={() => changeSurface('help', () => setIsHelpOpen(true))}
             className={`inline-flex min-h-11 items-center gap-1 rounded-full border-2 border-[#C43670] bg-[#FBF4EB] px-3 text-xs font-extrabold text-[#6B1B3D] hover:bg-[#F3CC97] ${PRESS_FX}`}
           >
             <HelpCircle className="h-4 w-4 text-[#C43670]" aria-hidden="true" />
@@ -504,7 +509,7 @@ export function BoothSetupWizard({
         </div>
       </header>
 
-      <SetupProgress steps={steps} current={resolvedStepIndex} onReturn={setStepId} />
+      <SetupProgress steps={steps} current={resolvedStepIndex} onReturn={moveToStep} />
 
       <div className="bs-setup-body flex-1 space-y-3 px-3.5 py-3 min-[360px]:space-y-4 min-[360px]:py-4 sm:px-6 sm:py-5">
         <div className="space-y-1">
@@ -841,7 +846,7 @@ export function BoothSetupWizard({
                 <button
                   type="button"
                   data-setup-edit-step="mode"
-                  onClick={() => setStepId('mode')}
+                  onClick={() => moveToStep('mode')}
                   className={`inline-flex min-h-11 shrink-0 items-center gap-1.5 rounded-full border-2 border-[#C43670] bg-[#FBD9E5] px-3 py-1.5 text-xs font-extrabold text-[#6B1B3D] shadow-[0_2px_0_#C43670] hover:bg-[#F3CC97] ${PRESS_FX}`}
                 >
                   <Pencil className="h-3.5 w-3.5 text-[#C43670]" aria-hidden="true" />
@@ -858,7 +863,7 @@ export function BoothSetupWizard({
                   <button
                     type="button"
                     data-setup-edit-step="props"
-                    onClick={() => setStepId('props')}
+                    onClick={() => moveToStep('props')}
                     className={`inline-flex min-h-11 items-center gap-1.5 rounded-full border-2 border-[#C43670] px-3 text-xs font-extrabold hover:bg-[#F3CC97] ${PRESS_FX}`}
                   >
                     <Pencil className="h-3.5 w-3.5" aria-hidden="true" />
@@ -881,7 +886,7 @@ export function BoothSetupWizard({
                     <button
                       type="button"
                       data-setup-edit-step="poses"
-                      onClick={() => setStepId('poses')}
+                      onClick={() => moveToStep('poses')}
                       className={`inline-flex min-h-11 shrink-0 items-center gap-1.5 rounded-full border-2 border-[#C43670] bg-[#FBF4EB] px-3 py-1.5 text-xs font-extrabold text-[#6B1B3D] shadow-[0_2px_0_#C43670] hover:bg-[#F3CC97] ${PRESS_FX}`}
                     >
                       <Pencil className="h-3.5 w-3.5 text-[#C43670]" aria-hidden="true" />
@@ -1087,7 +1092,7 @@ export function BoothSetupWizard({
               <button
                 type="button"
                 data-setup-next="true"
-                onClick={() => setStepId(nextStepId)}
+                onClick={() => moveToStep(nextStepId)}
                 className={`inline-flex min-h-11 items-center gap-2 rounded-full border-2 border-[#C43670] bg-[#C43670] px-2.5 py-2 text-xs font-extrabold text-[#FBF4EB] sm:px-5 sm:text-sm shadow-[0_2px_0_#6B1B3D] hover:bg-[#F283AF] hover:text-[#6B1B3D] ${PRESS_FX}`}
               >
                 <span>{NEXT_LABELS[nextStepId]}</span>
@@ -1104,7 +1109,7 @@ export function BoothSetupWizard({
         stage="setup"
         mode={mode}
         returnFocusRef={helpTriggerRef}
-        onClose={() => setIsHelpOpen(false)}
+        onClose={() => changeSurface('help', () => setIsHelpOpen(false))}
       />
     </section>
   );

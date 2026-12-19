@@ -2,7 +2,9 @@
 
 > Thin live-state pointer synced with [knowledge-base/08-current-state-and-roadmap.md](knowledge-base/08-current-state-and-roadmap.md) and [knowledge-base/decisions/ADR-LOG.md](knowledge-base/decisions/ADR-LOG.md). Start at [knowledge-base/INDEX.md](knowledge-base/INDEX.md) for full verified ground truth.
 
-## Current handoff — December 16, 2026
+## Current handoff — December 19, 2026
+
+- **Origin-based surface motion** — Extended `apps/client/src/lib/surface-motion.js` and `apps/client/src/motion.css` so dialogs, Booth Help, album forms, and the Booth Review full-size zoom preview (`PhotoBoothView.jsx`) morph directly from and back into their triggering control (with parent menu-trigger fallback for dialogs opened from menus). Added `scrollbar-gutter: stable`, corner-anchored `@starting-style` menu transitions, and `<1024px` height-animated mobile review disclosures, keeping live booth capture out of View Transitions and reducing to plain opacity fades under `prefers-reduced-motion: reduce`. Covered by `apps/client/src/lib/surface-motion.test.js`.
 
 - Library opens **Edit booth print** for Booth-generated filenames. Users can preview Strip, Film or Instant frames on Cream, Blush or Midnight paper and save a separate Library copy. Standard Meme Challenge exports support photos alone or paired references from the flattened original. Studio tools remain available.
 

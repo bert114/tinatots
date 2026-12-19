@@ -1,3 +1,4 @@
+import { changeSurface } from '../../lib/surface-motion';
 import { UserButton, useAuth } from '@clerk/react';
 import { MAX_BATCH_FILES, MAX_UPLOAD_BYTES, TRASH_RETENTION_DAYS } from '@photostudio/shared';
 import { useInfiniteQuery, useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
@@ -14,7 +15,7 @@ import {
   Upload,
   X,
 } from 'lucide-react';
-import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
+import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react';
 import { useLocation, useNavigate, useParams } from 'react-router';
 import { useApiClient } from '../../lib/api';
 import { triggerBlobDownload } from '../../lib/download';
@@ -129,6 +130,30 @@ export function HomePage({
   const panelCloseTimerRef = useRef(null);
   const activeView = view ?? resolveViewFromPathname(location.pathname);
   const activeAlbumId = activeView === 'albums' && routeAlbumId ? routeAlbumId : null;
+  const workspaceRef = useRef(null);
+  const previousPage = useRef({ view: activeView, album: activeAlbumId });
+  useLayoutEffect(() => {
+    const previous = previousPage.current;
+    if (activeView === previous.view && activeAlbumId === previous.album) return;
+    previousPage.current = { view: activeView, album: activeAlbumId };
+    if (document.documentElement.dataset.surfaceChange) return;
+    const tabIndex = (id) => VIEW_TABS.findIndex((tab) => tab.id === id);
+    const direction = previous.view === activeView
+      ? (activeAlbumId ? 1 : -1)
+      : Math.sign(tabIndex(activeView) - tabIndex(previous.view));
+    const tabList = tabRefs.current[activeView]?.parentElement;
+    const vertical = previous.view !== activeView && tabList && getComputedStyle(tabList).flexDirection === 'column';
+    const reduced = window.matchMedia?.('(prefers-reduced-motion: reduce)').matches;
+    const offset = direction * 16;
+    const from = reduced ? { opacity: 0.9 } : {
+      opacity: 0.45, translate: vertical ? `0 ${offset}px` : `${offset}px 0`,
+    };
+    const animation = workspaceRef.current?.animate?.([from, { opacity: 1, translate: 'none' }], {
+      duration: reduced ? 90 : 190, easing: 'cubic-bezier(0.16, 1, 0.3, 1)',
+    });
+    return () => animation?.cancel();
+  }, [activeView, activeAlbumId]);
+
   const [isRailCollapsed, setIsRailCollapsed] = useState(() => readSavedRailCollapsed());
 
   function handleToggleRailCollapsed() {
@@ -726,6 +751,19 @@ export function HomePage({
     setLastDownloadStatus(null);
   }
 
+  function openPhoto(photo, source) {
+    changeSurface('print', () => setSelectedPhoto(photo), { source });
+  }
+
+  function closePhoto() {
+    const source = Array.from(document.querySelectorAll('[data-print-id]'))
+      .find((card) => card.dataset.printId === String(selectedPhoto?.id));
+    changeSurface('print', () => {
+      resetLightboxState();
+      postCloseFocusRef.current = source ?? null;
+    }, { source, backwards: true });
+  }
+
   function resetLightboxState() {
     postCloseFocusRef.current = null;
     resetLightboxMutations();
@@ -957,7 +995,7 @@ export function HomePage({
     if (nextView === activeView) {
       if (nextView === 'albums' && location.pathname !== '/albums') {
         resetLightboxState();
-        navigate('/albums');
+        changeSurface('album-page', () => navigate('/albums'), { backwards: true });
         return true;
       }
       return false;
@@ -983,7 +1021,9 @@ export function HomePage({
     ) {
       closeShelfPanel({ immediate: true });
     }
-    navigate(VIEW_PATHS[nextView] ?? '/library');
+    const backwards = VIEW_TABS.findIndex((tab) => tab.id === nextView)
+      < VIEW_TABS.findIndex((tab) => tab.id === activeView);
+    changeSurface('workspace', () => navigate(VIEW_PATHS[nextView] ?? '/library'), { backwards });
     return true;
   }
 
@@ -1283,6 +1323,7 @@ export function HomePage({
           data-selection-open={isSelectionBarOpen ? 'true' : 'false'}
         >
           <main
+            ref={workspaceRef}
             className={`${containerWidthClass} bs-main ${isBoothView ? 'bs-main-booth' : ''} ${
               isSelectionBarOpen ? 'bs-main-with-batch' : ''
             }`}
@@ -2062,9 +2103,11 @@ export function HomePage({
                   <AlbumsView
                     selectedAlbumId={activeAlbumId}
                     onSelectAlbum={(nextAlbumId) =>
-                      navigate(nextAlbumId ? `/albums/${nextAlbumId}` : '/albums')
+                      changeSurface('album-page', () => navigate(nextAlbumId ? `/albums/${nextAlbumId}` : '/albums'), {
+                        backwards: !nextAlbumId,
+                      })
                     }
-                    onSelectPhoto={setSelectedPhoto}
+                    onSelectPhoto={openPhoto}
                     onUploadToAlbum={() => openShelfPanel('upload')}
                     onViewTrash={() => handleSelectView('trash')}
                     onActiveAlbumChange={setActiveAlbumMeta}
@@ -2096,7 +2139,7 @@ export function HomePage({
                       error={visiblePhotos.length === 0 ? photosQuery.error : null}
                       onRetry={() => photosQuery.refetch()}
                       isRetrying={photosQuery.isFetching}
-                      onSelectPhoto={setSelectedPhoto}
+                      onSelectPhoto={openPhoto}
                       onUploadClick={() => openShelfPanel('upload')}
                       onOpenBooth={() => handleSelectView('booth')}
                       mode={activeView}
@@ -2221,12 +2264,14 @@ export function HomePage({
         }
         onNavigate={(nextPhoto) => {
           resetLightboxMutations();
-          setSelectedPhoto(nextPhoto);
+          changeSurface('photo-swap', () => setSelectedPhoto(nextPhoto), {
+            backwards: visiblePhotos.indexOf(nextPhoto) < visiblePhotos.findIndex((item) => item.id === selectedPhoto?.id),
+          });
         }}
         onOpenAlbums={() => handleSelectView('albums')}
         isDeleting={deleteMutation.isPending}
         deleteError={deleteMutation.error}
-        onClose={resetLightboxState}
+        onClose={closePhoto}
         onDelete={(photo) => deleteMutation.mutate(photo.id)}
         isRestoring={restoreMutation.isPending}
         restoreError={restoreMutation.error}
@@ -2259,11 +2304,13 @@ export function HomePage({
         shareError={shareMutation.error}
         shareStatus={shareMutation.data?.message ?? null}
         onShare={(photo, options) => shareMutation.mutate({ photo, options })}
-        onOpenShareLink={(photo) => setShareLinkPhoto(photo)}
+        onOpenShareLink={(photo) => changeSurface('dialog', () => setShareLinkPhoto(photo))}
         isShareLinkOpen={Boolean(shareLinkPhoto)}
         onOpenEditor={(photo) => {
-          resetLightboxState();
-          setEditingPhoto(photo);
+          changeSurface('studio', () => {
+            resetLightboxState();
+            setEditingPhoto(photo);
+          });
         }}
       />
 
@@ -2272,13 +2319,13 @@ export function HomePage({
         targetType="photo"
         targetId={shareLinkPhoto?.id ?? null}
         targetLabel={shareLinkPhoto?.filename ?? ''}
-        onClose={() => setShareLinkPhoto(null)}
+        onClose={() => changeSurface('dialog', () => setShareLinkPhoto(null))}
       />
 
       <StudioEditorModal
         key={editingPhoto?.id ?? 'editor-closed'}
         photo={editingPhoto}
-        onClose={() => setEditingPhoto(null)}
+        onClose={() => changeSurface('studio', () => setEditingPhoto(null))}
         onPhotoUpdated={(updated) => setEditingPhoto(updated)}
       />
     </div>

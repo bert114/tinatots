@@ -1,3 +1,4 @@
+import { changeSurface } from '../../lib/surface-motion';
 import { useAuth } from '@clerk/react';
 import { MAX_BATCH_FILES, TRASH_RETENTION_DAYS } from '@photostudio/shared';
 import { useInfiniteQuery, useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
@@ -39,6 +40,7 @@ import {
   sanitizeZipFilename,
 } from '../../lib/format';
 import { useDialogFocusTrap } from '../../lib/use-dialog-focus-trap';
+import { Thumbnail } from '../gallery/Thumbnail';
 import { AlbumFolderIcon } from '../landing/StorybookIllustrations';
 import { ShareLinkModal } from '../shares/ShareLinkModal';
 import './albums.css';
@@ -681,6 +683,7 @@ function AddPhotosModal({
   return (
     <div
       ref={dialogRef}
+      data-motion-dialog=""
       role="dialog"
       aria-modal="true"
       aria-labelledby={headingId}
@@ -748,7 +751,8 @@ function AddPhotosModal({
               {Array.from({ length: 8 }, (_, idx) => (
                 <div
                   key={idx}
-                  className="aspect-square animate-pulse rounded-[16px] border-2 border-[#C43670] bg-[#FBF4EB] motion-reduce:animate-none"
+                  aria-hidden="true"
+                  className="bs-skeleton aspect-square rounded-[16px] border-2 border-[#C43670]"
                 />
               ))}
             </div>
@@ -818,7 +822,7 @@ function AddPhotosModal({
           ) : (
             <div className="space-y-4">
               {availablePhotos.length > 0 ? (
-                <div className="grid grid-cols-2 gap-3 sm:grid-cols-3 md:grid-cols-4">
+                <div className="bs-stagger grid grid-cols-2 gap-3 sm:grid-cols-3 md:grid-cols-4">
                   {availablePhotos.map((photo) => {
                     const isSelected = selectedIds.includes(photo.id);
                     const previewSrc = photo.thumbnailUrl ?? photo.viewUrl;
@@ -836,15 +840,13 @@ function AddPhotosModal({
                         }`}
                       >
                         <div className="relative aspect-square w-full overflow-hidden bg-[#1E1E20]">
-                          {previewSrc ? (
-                            <img
-                              src={previewSrc}
-                              alt={photo.filename}
-                              crossOrigin="anonymous"
-                              loading="lazy"
-                              className="h-full w-full object-cover transition duration-200 group-hover:scale-[1.03] motion-reduce:transform-none"
-                            />
-                          ) : null}
+                          <Thumbnail
+                            key={previewSrc}
+                            src={previewSrc}
+                            alt={photo.filename}
+                            crossOrigin="anonymous"
+                            className="h-full w-full object-cover transition duration-200 group-hover:scale-[1.03] motion-reduce:transform-none"
+                          />
                           <span
                             aria-hidden="true"
                             className={`absolute top-2 right-2 inline-flex h-6 w-6 items-center justify-center rounded-full border-2 border-[#C43670] ${
@@ -973,6 +975,7 @@ function DeleteAlbumDialog({
   return (
     <div
       ref={dialogRef}
+      data-motion-dialog=""
       role="dialog"
       aria-modal="true"
       aria-labelledby={headingId}
@@ -1798,7 +1801,7 @@ export function AlbumsView({
                     setOpenMenu(null);
                     activeAddPhotosReturnRef.current = addPhotosTriggerRef.current;
                     addPhotosMutation.reset();
-                    setIsAddPhotosOpen(true);
+                    changeSurface('dialog', () => setIsAddPhotosOpen(true));
                   }}
                   className={`flex min-h-11 w-full items-center gap-2 rounded-[16px] px-3 py-2 text-left text-sm font-bold text-[#6B1B3D] transition-colors hover:bg-[#FBD9E5] ${FOCUS_RING}`}
                 >
@@ -1888,7 +1891,7 @@ export function AlbumsView({
                   role="menuitem"
                   onClick={() => {
                     setOpenMenu(null);
-                    setIsEditDetailsOpen((prev) => !prev);
+                    changeSurface('album-form', () => setIsEditDetailsOpen((prev) => !prev));
                   }}
                   className={`flex min-h-11 w-full items-center gap-2.5 rounded-[16px] px-3 py-2 text-left text-sm font-bold text-[#6B1B3D] transition-colors hover:bg-[#FBD9E5] ${FOCUS_RING}`}
                 >
@@ -1901,7 +1904,7 @@ export function AlbumsView({
                   role="menuitem"
                   onClick={() => {
                     setOpenMenu(null);
-                    setShareLinkAlbum(album);
+                    changeSurface('dialog', () => setShareLinkAlbum(album));
                   }}
                   className={`flex min-h-11 w-full items-center gap-2.5 rounded-[16px] px-3 py-2 text-left text-sm font-bold text-[#6B1B3D] transition-colors hover:bg-[#FBD9E5] ${FOCUS_RING}`}
                 >
@@ -1958,7 +1961,7 @@ export function AlbumsView({
                   onClick={() => {
                     setOpenMenu(null);
                     deleteMutation.reset();
-                    setConfirmDelete(true);
+                    changeSurface('dialog', () => setConfirmDelete(true));
                   }}
                   className={`flex min-h-11 w-full items-center gap-2.5 rounded-[16px] px-3 py-2 text-left text-sm font-bold text-[#C43670] transition-colors hover:bg-[#FBC2D6] hover:text-[#6B1B3D] ${FOCUS_RING}`}
                 >
@@ -2365,7 +2368,7 @@ export function AlbumsView({
             onClick={() => {
               activeAddPhotosReturnRef.current = emptyAddPhotosTriggerRef.current;
               addPhotosMutation.reset();
-              setIsAddPhotosOpen(true);
+              changeSurface('dialog', () => setIsAddPhotosOpen(true));
             }}
             className={`inline-flex min-h-11 items-center gap-1.5 rounded-[16px] border-2 border-[#C43670] bg-[#C43670] px-4 py-2 text-sm font-bold text-[#FBF4EB] shadow-[0_2px_0_#6B1B3D] hover:bg-[#F283AF] hover:text-[#6B1B3D] ${TACTILE_PRESS} ${FOCUS_RING}`}
           >
@@ -2395,7 +2398,7 @@ export function AlbumsView({
             isSaving={isSavingDetails}
             error={inlineDetailsError}
             onDismissError={() => updateMutation.reset()}
-            onClose={() => setIsEditDetailsOpen(false)}
+            onClose={() => changeSurface('album-form', () => setIsEditDetailsOpen(false))}
             onSave={(patch) =>
               updateMutation.mutateAsync({
                 albumId: album.id,
@@ -2426,9 +2429,7 @@ export function AlbumsView({
               } to "${album.title}".`,
             })
           }
-          onClose={() => {
-            setIsAddPhotosOpen(false);
-          }}
+          onClose={() => changeSurface('dialog', () => setIsAddPhotosOpen(false))}
         />
 
         <DeleteAlbumDialog
@@ -2453,9 +2454,7 @@ export function AlbumsView({
               mode: 'with_photos_trash',
             })
           }
-          onClose={() => {
-            setConfirmDelete(false);
-          }}
+          onClose={() => changeSurface('dialog', () => setConfirmDelete(false))}
         />
 
         <ShareLinkModal
@@ -2464,7 +2463,7 @@ export function AlbumsView({
           targetId={shareLinkAlbum?.id ?? null}
           targetLabel={shareLinkAlbum?.title ?? ''}
           returnFocusRef={deleteTriggerRef}
-          onClose={() => setShareLinkAlbum(null)}
+          onClose={() => changeSurface('dialog', () => setShareLinkAlbum(null))}
         />
       </>
     );
@@ -2472,13 +2471,20 @@ export function AlbumsView({
     const renderLoadingOrError = () =>
       detailQuery.isLoading ? (
         <div role="status" aria-label="Loading album details" className="space-y-4">
-          <div className="h-24 animate-pulse rounded-[24px] border-2 border-[#C43670] bg-[#FBD9E5] motion-reduce:animate-none" />
+          <div aria-hidden="true" className="space-y-2 py-1">
+            <div className="bs-skeleton h-7 w-48 max-w-full rounded-lg" />
+            <div className="bs-skeleton h-4 w-32 rounded" />
+          </div>
           <div className="grid grid-cols-2 gap-3 sm:gap-4 lg:grid-cols-3">
             {Array.from({ length: 4 }, (_, idx) => (
               <div
                 key={idx}
-                className="aspect-[4/3] animate-pulse rounded-[20px] border-2 border-[#C43670] bg-[#FBD9E5] motion-reduce:animate-none"
-              />
+                aria-hidden="true"
+                className="album-print bg-blush p-1.5"
+              >
+                <div className="bs-skeleton aspect-[4/3] rounded-[10px]" />
+                <div className="mx-1 my-3 h-4 w-2/3 rounded bg-paper" />
+              </div>
             ))}
           </div>
         </div>
@@ -2559,7 +2565,7 @@ export function AlbumsView({
               <>
                 {renderPinnedBatchBar()}
 
-                <div className="grid grid-cols-2 gap-3 sm:gap-4 lg:grid-cols-3">
+                <div className="bs-stagger grid grid-cols-2 gap-3 sm:gap-4 lg:grid-cols-3">
                   {photos.map((photo, photoIndex) => {
                     const previewSrc = photo.thumbnailUrl ?? photo.viewUrl;
                     const isCover = photo.id === effectiveCoverPhotoId;
@@ -2637,24 +2643,23 @@ export function AlbumsView({
                             type="button"
                             disabled={isRemoving}
                             aria-pressed={isSelecting ? isSelected : undefined}
-                            onClick={() => {
+                            data-print-id={photo.id}
+                            onClick={(event) => {
                               if (isSelecting) {
                                 togglePhotoSelection(photo.id);
                               } else {
-                                onSelectPhoto?.(photo);
+                                onSelectPhoto?.(photo, event.currentTarget);
                               }
                             }}
                             className={`block h-full w-full overflow-hidden rounded-[6px] text-left ${FOCUS_RING}`}
                           >
-                            {previewSrc ? (
-                              <img
-                                src={previewSrc}
-                                alt={photo.filename}
-                                crossOrigin="anonymous"
-                                loading="lazy"
-                                className="h-full w-full object-cover transition duration-200 group-hover:scale-[1.03] motion-reduce:transform-none"
-                              />
-                            ) : null}
+                            <Thumbnail
+                              key={previewSrc}
+                              src={previewSrc}
+                              alt={photo.filename}
+                              crossOrigin="anonymous"
+                              className="h-full w-full object-cover transition duration-200 group-hover:scale-[1.03] motion-reduce:transform-none"
+                            />
                           </button>
 
                           <div className="pointer-events-none absolute top-2 left-2 flex flex-wrap items-center gap-1.5">
@@ -2741,7 +2746,7 @@ export function AlbumsView({
         isNewAlbumOpen={isNewAlbumOpen}
         onToggleNew={() => {
           createMutation.reset();
-          setNewAlbumManualOpen(!isNewAlbumOpen);
+          changeSurface('album-form', () => setNewAlbumManualOpen(!isNewAlbumOpen));
         }}
       />
 
@@ -2782,7 +2787,7 @@ export function AlbumsView({
               <button
                 type="button"
                 aria-label="Close new album form"
-                onClick={() => setNewAlbumManualOpen(false)}
+                onClick={() => changeSurface('album-form', () => setNewAlbumManualOpen(false))}
                 className={`inline-flex min-h-11 min-w-11 items-center justify-center rounded-full border-2 border-[#C43670] bg-[#FBF4EB] text-[#6B1B3D] transition-colors hover:bg-[#F283AF] ${FOCUS_RING}`}
               >
                 <X className="h-4 w-4" aria-hidden="true" />
@@ -2847,7 +2852,7 @@ export function AlbumsView({
             <button
               ref={newAlbumPickerTriggerRef}
               type="button"
-              onClick={() => setIsNewAlbumPickerOpen(true)}
+              onClick={() => changeSurface('dialog', () => setIsNewAlbumPickerOpen(true))}
               className={`inline-flex min-h-11 items-center gap-1.5 rounded-[16px] border-2 border-[#C43670] bg-[#FBF4EB] px-3.5 py-2 text-sm font-bold text-[#6B1B3D] shadow-[0_2px_0_#C43670] hover:bg-[#FBC2D6] ${TACTILE_PRESS} ${FOCUS_RING}`}
             >
               <ImagePlus className="h-4 w-4" aria-hidden="true" />
@@ -2888,10 +2893,13 @@ export function AlbumsView({
           className="grid grid-cols-2 gap-3 sm:gap-4 lg:grid-cols-3"
         >
           {Array.from({ length: 3 }, (_, idx) => (
-            <div key={idx} aria-hidden="true" className="overflow-hidden rounded-[20px] border-2 border-[#C43670] bg-[#FBF4EB] p-1.5">
-              <div className="aspect-video animate-pulse rounded-[10px] bg-[#FBD9E5] motion-reduce:animate-none" />
-              <div className="m-2 h-4 w-3/4 rounded bg-[#FBD9E5]" />
-              <div className="m-2 h-3 w-1/2 rounded bg-[#FBD9E5]" />
+            <div key={idx} aria-hidden="true" className="album-folder flex flex-col">
+              <span className="album-date-tab h-6 w-24" />
+              <div className="album-folder-paper">
+                <div className="bs-skeleton aspect-[4/3] rounded-[10px] border-2 border-paper" />
+                <div className="m-2 h-4 w-3/4 rounded bg-paper" />
+                <div className="m-2 h-3 w-1/2 rounded bg-paper" />
+              </div>
             </div>
           ))}
         </div>
@@ -2924,7 +2932,7 @@ export function AlbumsView({
             </p>
             <button
               type="button"
-              onClick={() => setNewAlbumManualOpen(true)}
+              onClick={() => changeSurface('album-form', () => setNewAlbumManualOpen(true))}
               className={`mt-4 inline-flex min-h-11 items-center gap-1.5 rounded-[16px] border-2 border-[#C43670] bg-[#C43670] px-4 py-2 text-sm font-bold text-[#FBF4EB] shadow-[0_2px_0_#6B1B3D] hover:bg-[#F283AF] hover:text-[#6B1B3D] ${TACTILE_PRESS} ${FOCUS_RING}`}
             >
               <Plus className="h-4 w-4" aria-hidden="true" />
@@ -2947,7 +2955,7 @@ export function AlbumsView({
           </button>
         </div>
       ) : (
-        <div className="grid grid-cols-2 gap-3 sm:gap-4 lg:grid-cols-3">
+        <div className="bs-stagger grid grid-cols-2 gap-3 sm:gap-4 lg:grid-cols-3">
           {filteredAndSortedAlbums.map((album) => (
             <button
               key={album.id}
@@ -2963,11 +2971,11 @@ export function AlbumsView({
               <div className="album-folder-paper flex w-full flex-1 flex-col">
                 <div className={`relative aspect-[4/3] w-full overflow-hidden rounded-[10px] p-1.5 ${album.coverThumbnailUrl ? 'bg-[#1E1E20]' : 'album-cover-placeholder'}`}>
                   {album.coverThumbnailUrl ? (
-                    <img
+                    <Thumbnail
+                      key={album.coverThumbnailUrl}
                       src={album.coverThumbnailUrl}
                       alt={album.title}
                       crossOrigin="anonymous"
-                      loading="lazy"
                       className="h-full w-full rounded-[6px] object-cover transition duration-200 group-hover:scale-[1.03] motion-reduce:transform-none"
                     />
                   ) : (
@@ -3008,7 +3016,7 @@ export function AlbumsView({
           setNewPhotoIds(pickedIds);
           setIsNewAlbumPickerOpen(false);
         }}
-        onClose={() => setIsNewAlbumPickerOpen(false)}
+        onClose={() => changeSurface('dialog', () => setIsNewAlbumPickerOpen(false))}
       />
     </div>
   );

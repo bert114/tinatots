@@ -175,9 +175,9 @@ describe('AlbumsView (Colorize, Distill, Shape, Harden, Adapt)', () => {
 
     const { container } = renderStandaloneAlbums();
 
-    // Loading skeleton uses role="status" and motion-reduce:animate-none
     const loadingStatus = screen.getByRole('status', { name: 'Loading albums' });
-    expect(loadingStatus.innerHTML).toContain('motion-reduce:animate-none');
+    expect(loadingStatus.querySelectorAll('[aria-hidden="true"]')).toHaveLength(3);
+    expect(loadingStatus.querySelector('button')).toBeNull();
 
     resolveList();
 
@@ -185,6 +185,7 @@ describe('AlbumsView (Colorize, Distill, Shape, Harden, Adapt)', () => {
       expect(screen.getByRole('heading', { level: 3, name: 'Zebra Safari' })).toBeInTheDocument();
       expect(screen.getByRole('heading', { level: 3, name: 'Alps Winter' })).toBeInTheDocument();
     });
+    expect(loadingStatus).not.toBeInTheDocument();
 
     // No legacy dark theme tokens anywhere
     const html = container.innerHTML;

@@ -62,7 +62,7 @@ export function AppProviders({ children }) {
       afterSignOutUrl="/sign-in"
     >
       <QueryClientProvider client={queryClient}>
-        <BrowserRouter>{children}</BrowserRouter>
+        <BrowserRouter useTransitions={false}>{children}</BrowserRouter>
       </QueryClientProvider>
     </ClerkProvider>
   );

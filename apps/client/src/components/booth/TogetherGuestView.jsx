@@ -13,7 +13,8 @@ import {
   Users,
 } from 'lucide-react';
 import { useEffect, useId, useMemo, useState } from 'react';
-import { Link, useNavigate, useParams } from 'react-router';
+import { useNavigate, useParams } from 'react-router';
+import { PageLink as Link } from '../PageLink';
 import { createApiClient, createPhotoStudioApi } from '../../lib/api';
 import { triggerBlobDownload } from '../../lib/download';
 import { exportTogetherResultToBlob } from '../../lib/together-scene';

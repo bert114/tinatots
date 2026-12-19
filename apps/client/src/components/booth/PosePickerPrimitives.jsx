@@ -1,5 +1,5 @@
-import { Check, ChevronLeft, ChevronRight, Heart, ImageOff, Plus, Trash2 } from 'lucide-react';
-import { useState } from 'react';
+import { Check, ChevronLeft, ChevronRight, Heart, Plus, Trash2 } from 'lucide-react';
+import { Thumbnail } from '../gallery/Thumbnail';
 import {
   PICKER_FOCUS_RING,
   PICKER_INSET_FOCUS_RING,
@@ -182,7 +182,6 @@ export function PosePickerTile({
   onToggleMix,
   onRemove,
 }) {
-  const [isBroken, setIsBroken] = useState(false);
   const resolvedSrc = thumbUrl || item?.thumbnailUrl || item?.imageUrl || '';
   const hasHeart = typeof onToggleMix === 'function';
   const caption = item.packId === 'main_lab' ? item.caption : null;
@@ -209,22 +208,14 @@ export function PosePickerTile({
         className={`flex min-h-11 w-full flex-col rounded-[12px] text-left disabled:cursor-not-allowed disabled:opacity-55 ${PICKER_INSET_FOCUS_RING}`}
       >
         <span className="relative flex aspect-square w-full items-center justify-center overflow-hidden rounded-t-[12px] bg-[#1E1E20]">
-          {resolvedSrc && !isBroken ? (
-            <img
-              src={resolvedSrc}
-              alt=""
-              aria-hidden="true"
-              loading={lazy ? 'lazy' : undefined}
-              crossOrigin={crossOrigin}
-              onError={() => setIsBroken(true)}
-              className="h-full w-full object-contain"
-            />
-          ) : (
-            <span className="flex flex-col items-center gap-1 px-2 text-center text-xs font-bold text-[#FBF4EB]">
-              <ImageOff className="h-5 w-5 text-[#F3CC97]" aria-hidden="true" />
-              <span>Preview unavailable</span>
-            </span>
-          )}
+          <Thumbnail
+            key={resolvedSrc}
+            src={resolvedSrc}
+            alt=""
+            loading={lazy ? 'lazy' : 'eager'}
+            crossOrigin={crossOrigin}
+            className="h-full w-full object-contain"
+          />
           {isSelected ? (
             <span
               data-shot-badge={slotNumber ?? undefined}
