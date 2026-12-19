@@ -274,6 +274,14 @@
     flex-direction: column;
     min-width: 0;
     background: var(--color-bg-canvas);
+    overflow-x: clip;
+  }
+
+  .bs-workspace-stage {
+    display: flex;
+    flex: 1 1 auto;
+    flex-direction: column;
+    min-width: 0;
   }
 
   .bs-canvas[data-has-footer='false'][data-selection-open='false'] {

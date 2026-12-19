@@ -1,4 +1,4 @@
-import { changeSurface } from '../../lib/surface-motion';
+import { changeSurface, isSurfaceTransitionManaged } from '../../lib/surface-motion';
 import { UserButton, useAuth } from '@clerk/react';
 import { MAX_BATCH_FILES, MAX_UPLOAD_BYTES, TRASH_RETENTION_DAYS } from '@photostudio/shared';
 import { useInfiniteQuery, useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
@@ -136,7 +136,7 @@ export function HomePage({
     const previous = previousPage.current;
     if (activeView === previous.view && activeAlbumId === previous.album) return;
     previousPage.current = { view: activeView, album: activeAlbumId };
-    if (document.documentElement.dataset.surfaceChange) return;
+    if (isSurfaceTransitionManaged()) return;
     const tabIndex = (id) => VIEW_TABS.findIndex((tab) => tab.id === id);
     const direction = previous.view === activeView
       ? (activeAlbumId ? 1 : -1)
@@ -144,12 +144,12 @@ export function HomePage({
     const tabList = tabRefs.current[activeView]?.parentElement;
     const vertical = previous.view !== activeView && tabList && getComputedStyle(tabList).flexDirection === 'column';
     const reduced = window.matchMedia?.('(prefers-reduced-motion: reduce)').matches;
-    const offset = direction * 16;
-    const from = reduced ? { opacity: 0.9 } : {
-      opacity: 0.45, translate: vertical ? `0 ${offset}px` : `${offset}px 0`,
+    const offset = direction * (vertical ? 10 : 12);
+    const from = reduced ? { opacity: 0.35 } : {
+      opacity: 0, translate: vertical ? `0 ${offset}px` : `${offset}px 0`,
     };
     const animation = workspaceRef.current?.animate?.([from, { opacity: 1, translate: 'none' }], {
-      duration: reduced ? 90 : 190, easing: 'cubic-bezier(0.16, 1, 0.3, 1)',
+      duration: reduced ? 90 : 180, easing: 'cubic-bezier(0.16, 1, 0.3, 1)',
     });
     return () => animation?.cancel();
   }, [activeView, activeAlbumId]);
@@ -1322,12 +1322,12 @@ export function HomePage({
           data-has-footer={!isBoothView && !isAlbumsView ? 'true' : 'false'}
           data-selection-open={isSelectionBarOpen ? 'true' : 'false'}
         >
-          <main
-            ref={workspaceRef}
-            className={`${containerWidthClass} bs-main ${isBoothView ? 'bs-main-booth' : ''} ${
-              isSelectionBarOpen ? 'bs-main-with-batch' : ''
-            }`}
-          >
+          <div ref={workspaceRef} data-workspace-stage="" className="bs-workspace-stage">
+            <main
+              className={`${containerWidthClass} bs-main ${isBoothView ? 'bs-main-booth' : ''} ${
+                isSelectionBarOpen ? 'bs-main-with-batch' : ''
+              }`}
+            >
               {!isBoothView ? (
                 <div
                   ref={toolbarShellRef}
@@ -1685,39 +1685,6 @@ export function HomePage({
                   >
                     Clear all
                   </button>
-                </div>
-              ) : null}
-
-              {actionToast ? (
-                <div
-                  key={actionToast.id}
-                  role="status"
-                  aria-live="polite"
-                  data-above-batch={isSelectionBarOpen ? 'true' : 'false'}
-                  className="bs-toast-fixed flex flex-wrap items-center justify-between gap-2 rounded-[16px] border-[2.5px] border-[#C43670] bg-[#FBD9E5] px-4 py-2.5 text-xs font-bold text-[#6B1B3D]"
-                >
-                  <span className="min-w-0 flex-1">{actionToast.message}</span>
-                  <div className="flex shrink-0 items-center gap-2">
-                    {actionToast.undoPhotoIds?.length > 0 ? (
-                      <button
-                        type="button"
-                        disabled={undoTrashMutation.isPending}
-                        onClick={() => undoTrashMutation.mutate(actionToast.undoPhotoIds)}
-                        className="bs-press bs-focus inline-flex min-h-11 items-center gap-1.5 rounded-full border-[2.5px] border-[#C43670] bg-[#F3CC97] px-3.5 py-1.5 text-xs font-bold text-[#6B1B3D] hover:bg-[#E5B678] disabled:opacity-45"
-                      >
-                        <RotateCcw className="h-3.5 w-3.5" aria-hidden="true" />
-                        <span>{undoTrashMutation.isPending ? 'Restoring…' : 'Undo'}</span>
-                      </button>
-                    ) : null}
-                    <button
-                      type="button"
-                      aria-label="Dismiss notice"
-                      onClick={() => setActionToast(null)}
-                      className="bs-press bs-focus inline-flex min-h-11 min-w-11 items-center justify-center rounded-full border-[2.5px] border-[#C43670] bg-[#FBF4EB] text-[#6B1B3D] hover:bg-[#F3CC97]"
-                    >
-                      <X className="h-3.5 w-3.5" aria-hidden="true" />
-                    </button>
-                  </div>
                 </div>
               ) : null}
 
@@ -2080,8 +2047,10 @@ export function HomePage({
                       setPendingViewSwitch(null);
                     }}
                     onOpenInEditor={(photo) => {
-                      setPendingViewSwitch(null);
-                      setEditingPhoto(photo);
+                      changeSurface('studio', () => {
+                        setPendingViewSwitch(null);
+                        setEditingPhoto(photo);
+                      });
                     }}
                     onViewInLibrary={() => {
                       handleSelectView('library');
@@ -2216,6 +2185,7 @@ export function HomePage({
               </div>
             </footer>
           ) : null}
+          </div>
         </div>
       </div>
 
@@ -2248,6 +2218,39 @@ export function HomePage({
             <p className="text-xs font-semibold text-[#6B1B3D]">
               JPEG, PNG, WebP, or HEIC · up to {MAX_BATCH_FILES} files, {MAX_UPLOAD_MB} MB each
             </p>
+          </div>
+        </div>
+      ) : null}
+
+      {actionToast ? (
+        <div
+          key={actionToast.id}
+          role="status"
+          aria-live="polite"
+          data-above-batch={isSelectionBarOpen ? 'true' : 'false'}
+          className="bs-toast-fixed flex flex-wrap items-center justify-between gap-2 rounded-[16px] border-[2.5px] border-[#C43670] bg-[#FBD9E5] px-4 py-2.5 text-xs font-bold text-[#6B1B3D]"
+        >
+          <span className="min-w-0 flex-1">{actionToast.message}</span>
+          <div className="flex shrink-0 items-center gap-2">
+            {actionToast.undoPhotoIds?.length > 0 ? (
+              <button
+                type="button"
+                disabled={undoTrashMutation.isPending}
+                onClick={() => undoTrashMutation.mutate(actionToast.undoPhotoIds)}
+                className="bs-press bs-focus inline-flex min-h-11 items-center gap-1.5 rounded-full border-[2.5px] border-[#C43670] bg-[#F3CC97] px-3.5 py-1.5 text-xs font-bold text-[#6B1B3D] hover:bg-[#E5B678] disabled:opacity-45"
+              >
+                <RotateCcw className="h-3.5 w-3.5" aria-hidden="true" />
+                <span>{undoTrashMutation.isPending ? 'Restoring…' : 'Undo'}</span>
+              </button>
+            ) : null}
+            <button
+              type="button"
+              aria-label="Dismiss notice"
+              onClick={() => setActionToast(null)}
+              className="bs-press bs-focus inline-flex min-h-11 min-w-11 items-center justify-center rounded-full border-[2.5px] border-[#C43670] bg-[#FBF4EB] text-[#6B1B3D] hover:bg-[#F3CC97]"
+            >
+              <X className="h-3.5 w-3.5" aria-hidden="true" />
+            </button>
           </div>
         </div>
       ) : null}

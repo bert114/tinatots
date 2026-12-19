@@ -5965,7 +5965,7 @@ export function PhotoBoothView({
               data-review-sidebar={isMemeReview ? 'true' : undefined}
               className={
                 isMemeReview
-                  ? 'flex min-w-0 flex-col rounded-b-[22px] bg-[#FBD9E5]/25 lg:col-start-2 lg:my-0.5 lg:mr-1 lg:h-full lg:min-h-0 lg:overflow-y-auto lg:rounded-r-[20px] lg:rounded-bl-none'
+                  ? 'flex min-w-0 flex-col rounded-b-[22px] bg-[#FBD9E5]/25 overflow-x-clip lg:col-start-2 lg:my-0.5 lg:mr-1 lg:h-full lg:min-h-0 lg:overflow-y-auto lg:rounded-r-[20px] lg:rounded-bl-none'
                   : 'contents'
               }
             >
@@ -7014,7 +7014,7 @@ export function PhotoBoothView({
                           >
                             <div
                               data-review-panel-body=""
-                              className="min-h-0 flex-1 overflow-y-auto"
+                              className="min-h-0 flex-1 overflow-x-clip overflow-y-auto"
                             >
                               {renderedMemeReviewTab === 'customize' ? (
                                 <div className="px-3.5 py-3">

@@ -1798,10 +1798,12 @@ export function AlbumsView({
                   type="button"
                   role="menuitem"
                   onClick={() => {
-                    setOpenMenu(null);
                     activeAddPhotosReturnRef.current = addPhotosTriggerRef.current;
                     addPhotosMutation.reset();
-                    changeSurface('dialog', () => setIsAddPhotosOpen(true));
+                    changeSurface('dialog', () => {
+                      setOpenMenu(null);
+                      setIsAddPhotosOpen(true);
+                    });
                   }}
                   className={`flex min-h-11 w-full items-center gap-2 rounded-[16px] px-3 py-2 text-left text-sm font-bold text-[#6B1B3D] transition-colors hover:bg-[#FBD9E5] ${FOCUS_RING}`}
                 >
@@ -1890,8 +1892,10 @@ export function AlbumsView({
                   type="button"
                   role="menuitem"
                   onClick={() => {
-                    setOpenMenu(null);
-                    changeSurface('album-form', () => setIsEditDetailsOpen((prev) => !prev));
+                    changeSurface('album-form', () => {
+                      setOpenMenu(null);
+                      setIsEditDetailsOpen((prev) => !prev);
+                    });
                   }}
                   className={`flex min-h-11 w-full items-center gap-2.5 rounded-[16px] px-3 py-2 text-left text-sm font-bold text-[#6B1B3D] transition-colors hover:bg-[#FBD9E5] ${FOCUS_RING}`}
                 >
@@ -1903,8 +1907,10 @@ export function AlbumsView({
                   type="button"
                   role="menuitem"
                   onClick={() => {
-                    setOpenMenu(null);
-                    changeSurface('dialog', () => setShareLinkAlbum(album));
+                    changeSurface('dialog', () => {
+                      setOpenMenu(null);
+                      setShareLinkAlbum(album);
+                    });
                   }}
                   className={`flex min-h-11 w-full items-center gap-2.5 rounded-[16px] px-3 py-2 text-left text-sm font-bold text-[#6B1B3D] transition-colors hover:bg-[#FBD9E5] ${FOCUS_RING}`}
                 >
@@ -1959,9 +1965,11 @@ export function AlbumsView({
                   type="button"
                   role="menuitem"
                   onClick={() => {
-                    setOpenMenu(null);
                     deleteMutation.reset();
-                    changeSurface('dialog', () => setConfirmDelete(true));
+                    changeSurface('dialog', () => {
+                      setOpenMenu(null);
+                      setConfirmDelete(true);
+                    });
                   }}
                   className={`flex min-h-11 w-full items-center gap-2.5 rounded-[16px] px-3 py-2 text-left text-sm font-bold text-[#C43670] transition-colors hover:bg-[#FBC2D6] hover:text-[#6B1B3D] ${FOCUS_RING}`}
                 >

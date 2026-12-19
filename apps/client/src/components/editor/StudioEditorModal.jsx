@@ -598,7 +598,7 @@ function StudioWorkspace({ photo, initialProject, onClose, onPhotoUpdated }) {
             </button>
           </div>
 
-          <div data-editor-tools="" className="flex-1 space-y-4 overflow-y-auto p-4">
+          <div data-editor-tools="" className="flex-1 space-y-4 overflow-x-clip overflow-y-auto p-4">
             {activeTab === 'export' ? (
               <div className="space-y-4">
                 <div className="space-y-2">

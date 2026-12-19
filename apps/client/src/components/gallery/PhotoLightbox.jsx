@@ -17,7 +17,7 @@ import {
   Trash2,
   X,
 } from 'lucide-react';
-import { useCallback, useEffect, useId, useRef, useState } from 'react';
+import { useCallback, useEffect, useId, useLayoutEffect, useRef, useState } from 'react';
 import {
   formatAspectRatio,
   formatBytes,
@@ -592,7 +592,7 @@ export function PhotoLightbox({
     isDisabled: isMutationPending,
   });
 
-  useEffect(() => {
+  useLayoutEffect(() => {
     if (!photo) {
       return undefined;
     }
@@ -926,7 +926,7 @@ export function PhotoLightbox({
               canTraverse ? 'touch-pan-y sm:px-16' : 'sm:px-6'
             } ${showInfo ? 'min-h-[140px]' : 'min-h-[200px]'}`}
           >
-            <div className="relative flex w-full flex-1 items-center justify-center">
+            <div className="relative flex w-full flex-1 items-center justify-center overflow-hidden">
               {imageSrc && !imageLoadFailed ? (
                 <>
                   {isImageLoading ? (

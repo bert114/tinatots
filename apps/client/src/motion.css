@@ -2,67 +2,29 @@ html {
   scrollbar-gutter: stable;
 }
 
-/* The rail, header and surrounding controls stay live during local changes. */
-:root[data-surface-change] {
+/* Keep View Transitions strictly viewport-locked: public routes crossfade :root,
+   while overlays animate curtain + sheet above a live, un-snapshotted workspace. */
+:root[data-surface-change]:not([data-surface-change="public-page"]) {
   view-transition-name: none;
-  --page-offset: 18px;
-  --page-exit: -12px;
-}
-
-:root[data-surface-back] {
-  --page-offset: -18px;
-  --page-exit: 12px;
 }
 
 html[data-surface-change]::view-transition {
   pointer-events: none;
 }
 
-html[data-surface-change]::view-transition-group(*) {
-  animation-duration: 190ms;
-  animation-timing-function: cubic-bezier(0.16, 1, 0.3, 1);
+html[data-surface-change="public-page"]::view-transition-group(root) {
+  animation-duration: 160ms;
 }
 
-[data-surface-change="public-page"] #root > :first-child,
-[data-surface-change="album-page"] .bs-main,
-[data-surface-change="workspace"] .bs-main,
-[data-surface-change="setup"] .bs-setup-body,
-[data-surface-change="tools"] [data-editor-tools],
-[data-surface-change="review-tab"] [data-review-panel-body],
-[data-surface-change="photo-swap"] [data-print-image] {
-  view-transition-name: page-content;
+html[data-surface-change="public-page"]::view-transition-old(root) {
+  animation: surface-fade 110ms ease-out reverse both;
 }
 
-[data-surface-change="review-drawer"] [data-review-sidebar] {
-  view-transition-name: review-rail;
+html[data-surface-change="public-page"]::view-transition-new(root) {
+  animation: surface-fade 160ms ease-out both;
 }
 
-::view-transition-new(page-content) {
-  animation: page-arrive 190ms cubic-bezier(0.16, 1, 0.3, 1) both;
-}
-
-::view-transition-old(page-content) {
-  animation: page-leave 145ms ease-out both;
-}
-
-@media (min-width: 1024px) {
-  html[data-surface-change="workspace"] { --travel-x: 0px; --travel-y: var(--page-offset); --leave-x: 0px; --leave-y: var(--page-exit); }
-}
-
-@keyframes page-arrive {
-  from { opacity: 0; translate: var(--travel-x, var(--page-offset)) var(--travel-y, 0px); }
-}
-
-@keyframes page-leave {
-  to { opacity: 0; translate: var(--leave-x, var(--page-exit)) var(--leave-y, 0px); }
-}
-
-/* The full image and the selected print share a box even when their crops differ. */
-[data-surface-change="print"]:not(:has([data-print-viewer])) [data-print-origin] img,
-[data-surface-change="print"] [data-print-image] {
-  view-transition-name: selected-print;
-}
-
+/* Overlay backdrops fade independently from the framed sheet card. */
 [data-surface-change="print"] [data-print-viewer],
 [data-surface-change="help"] [data-booth-help-backdrop],
 [data-surface-change="dialog"] [data-motion-dialog],
@@ -71,78 +33,97 @@ html[data-surface-change]::view-transition-group(*) {
   view-transition-name: curtain;
 }
 
-html[data-surface-change="print"]::view-transition-group(selected-print) {
-  z-index: 2;
-  animation-duration: 275ms;
+::view-transition-group(curtain) {
+  z-index: 1;
 }
 
-html[data-surface-change="print"][data-surface-back]::view-transition-group(selected-print) {
-  animation-duration: 205ms;
+::view-transition-old(curtain) {
+  animation: surface-fade 120ms ease-out reverse both;
 }
 
-::view-transition-old(selected-print),
-::view-transition-new(selected-print) {
-  height: 100%;
-  object-fit: cover;
+::view-transition-new(curtain) {
+  animation: surface-fade 150ms ease-out both;
 }
 
 [data-surface-change="dialog"] [data-motion-dialog] > :first-child,
 [data-surface-change="help"] #booth-help-dialog,
 [data-surface-change="zoom"] #booth-review-zoom-dialog,
-[data-surface-change="album-form"] .album-form,
-[data-surface-change="info"] [data-print-info] {
+[data-surface-change="print"] [data-print-viewer] > :first-child,
+[data-surface-change="studio"] [data-studio-dialog] > :first-child {
   view-transition-name: sheet;
 }
 
-::view-transition-group(sheet) { z-index: 1; }
+::view-transition-group(sheet) {
+  z-index: 2;
+}
 
 @media (prefers-reduced-motion: no-preference) {
-  [data-surface-change="dialog"]:not(:has([data-motion-dialog])) [data-surface-origin],
-  [data-surface-change="help"]:not(:has(#booth-help-dialog)) [data-surface-origin],
-  [data-surface-change="zoom"]:not(:has(#booth-review-zoom-dialog)) [data-surface-origin],
-  [data-surface-change="album-form"]:not(:has(.album-form)) [data-surface-origin] {
-    view-transition-name: sheet;
-  }
   ::view-transition-group(sheet) {
-    animation-duration: 240ms;
+    animation-duration: 190ms;
     animation-timing-function: cubic-bezier(0.16, 1, 0.3, 1);
   }
-  ::view-transition-image-pair(sheet) { overflow: clip; }
-  ::view-transition-old(sheet),
+
   ::view-transition-new(sheet) {
-    height: 100%;
-    object-fit: cover;
+    animation: sheet-enter 190ms cubic-bezier(0.16, 1, 0.3, 1) both;
   }
-  ::view-transition-old(sheet) { animation: surface-fade 90ms linear reverse both; }
-  ::view-transition-new(sheet) { animation: surface-fade 140ms 40ms linear both; }
-  ::view-transition-new(sheet):only-child {
-    height: auto;
-    object-fit: fill;
-    animation: sheet-arrive 195ms cubic-bezier(0.16, 1, 0.3, 1) both;
+
+  ::view-transition-old(sheet) {
+    animation: sheet-exit 140ms cubic-bezier(0.4, 0, 1, 1) both;
   }
-  ::view-transition-old(sheet):only-child {
-    height: auto;
-    object-fit: fill;
-    animation: sheet-arrive 140ms ease-in reverse both;
+
+  html[data-surface-change="zoom"]::view-transition-new(sheet) {
+    animation: zoom-sheet-enter 190ms cubic-bezier(0.16, 1, 0.3, 1) both;
+  }
+
+  html[data-surface-change="zoom"]::view-transition-old(sheet) {
+    animation: zoom-sheet-exit 140ms cubic-bezier(0.4, 0, 1, 1) both;
   }
 }
 
-@keyframes sheet-arrive {
-  from { opacity: 0; translate: 0 -8px; }
+@keyframes sheet-enter {
+  from {
+    opacity: 0;
+    translate: var(--sheet-from-x, 0px) var(--sheet-from-y, 8px);
+    scale: 0.965;
+  }
+}
+
+@keyframes sheet-exit {
+  to {
+    opacity: 0;
+    translate: var(--sheet-from-x, 0px) var(--sheet-from-y, 6px);
+    scale: 0.975;
+  }
+}
+
+@keyframes zoom-sheet-enter {
+  from {
+    opacity: 0;
+    translate: var(--sheet-from-x, 0px) var(--sheet-from-y, 8px);
+    scale: 0.985;
+  }
+}
+
+@keyframes zoom-sheet-exit {
+  to {
+    opacity: 0;
+    translate: var(--sheet-from-x, 0px) var(--sheet-from-y, 6px);
+    scale: 0.985;
+  }
 }
 
 /* These surfaces can also arrive from a deep link or an asynchronous response. */
-.auth-form,
 [data-public-share] > section,
 [data-together-guest-state],
 [data-together-host-lobby],
 [data-review-layout],
-[data-fullscreen-capture-stage],
-[data-booth-setup-wizard] {
-  animation: surface-appear 180ms ease-out;
+[data-fullscreen-capture-stage] {
+  animation: surface-appear 160ms ease-out;
 }
 
-@keyframes surface-appear { from { opacity: 0.45; } }
+@keyframes surface-appear {
+  from { opacity: 0.01; }
+}
 
 @media (prefers-reduced-motion: no-preference) {
   [role="menu"] {
@@ -178,92 +159,19 @@ html[data-surface-change="print"][data-surface-back]::view-transition-group(sele
     }
   }
 
-  /* Review state changes grow from the control that caused them. */
+  /* Review state changes reveal from the control that caused them. */
   [data-review-reveal],
   [data-booth-notice],
   [data-review-saved-cue] {
     transform-origin: top left;
     animation: review-reveal 200ms cubic-bezier(0.16, 1, 0.3, 1) both;
   }
-  [data-surface-change="review-drawer"] [data-booth-controls-deck] {
-    view-transition-name: review-deck;
-  }
-  [data-surface-change="review-drawer"] [data-review-shots-panel] {
-    view-transition-name: review-shots;
-  }
-  [data-surface-change="review-drawer"] [data-review-tabs-bar] {
-    view-transition-name: review-tabs;
-  }
-  [data-surface-change="review-drawer"] [data-review-panel-card] {
-    view-transition-name: review-body;
-  }
-
-  ::view-transition-group(review-rail) {
-    z-index: 1;
-    animation-duration: 320ms;
-    animation-timing-function: cubic-bezier(0.16, 1, 0.3, 1);
-  }
-  ::view-transition-group(review-deck),
-  ::view-transition-group(review-shots) {
-    z-index: 2;
-  }
-  ::view-transition-group(review-body) {
-    z-index: 3;
-  }
-  ::view-transition-group(review-tabs) {
-    z-index: 4;
-    animation-duration: 340ms;
-    animation-timing-function: cubic-bezier(0.16, 1, 0.3, 1);
-  }
-  ::view-transition-image-pair(review-tabs) { overflow: clip; }
-  ::view-transition-old(review-tabs),
-  ::view-transition-new(review-tabs) {
-    height: 100%;
-    object-fit: cover;
-    object-position: top left;
-  }
-  ::view-transition-old(review-tabs) { animation: surface-fade 120ms linear reverse both; }
-  ::view-transition-new(review-tabs) { animation: surface-fade 180ms 40ms linear both; }
-  html[data-surface-change="review-drawer"][data-surface-back]::view-transition-group(review-tabs) {
-    animation-duration: 280ms;
-  }
-
-  ::view-transition-old(review-deck),
-  ::view-transition-old(review-shots) {
-    animation: review-deck-leave 190ms cubic-bezier(0.4, 0, 1, 1) both;
-  }
-  ::view-transition-new(review-deck),
-  ::view-transition-new(review-shots) {
-    animation: review-deck-arrive 300ms 40ms cubic-bezier(0.16, 1, 0.3, 1) both;
-  }
-  ::view-transition-new(review-body) {
-    animation: review-body-arrive 340ms 30ms cubic-bezier(0.16, 1, 0.3, 1) both;
-  }
-  ::view-transition-old(review-body) {
-    animation: review-body-leave 180ms cubic-bezier(0.4, 0, 1, 1) both;
-  }
-
-  @keyframes review-deck-leave {
-    to { opacity: 0; translate: 0 -22px; scale: 0.975; }
-  }
-  @keyframes review-deck-arrive {
-    from { opacity: 0; translate: 0 -18px; scale: 0.98; }
-  }
-  @keyframes review-body-arrive {
-    from { opacity: 0; translate: 0 38px; scale: 0.985; }
-  }
-  @keyframes review-body-leave {
-    to { opacity: 0; translate: 0 28px; scale: 0.985; }
-  }
-
-  :root:not([data-surface-change]) [data-review-panel-card] {
-    animation: review-body-arrive 260ms cubic-bezier(0.16, 1, 0.3, 1) both;
-  }
 
   [data-booth-notice] { transform-origin: top center; }
   [data-review-preview-frame] img[data-comparing="true"] {
     animation: compare-swap 160ms cubic-bezier(0.16, 1, 0.3, 1);
   }
+
   @keyframes compare-swap { from { opacity: 0.72; } }
   @keyframes review-reveal { from { opacity: 0; scale: 0.97; translate: 0 -4px; } }
 
@@ -277,20 +185,20 @@ html[data-surface-change="print"][data-surface-back]::view-transition-group(sele
   html[data-surface-change]::view-transition-group(*) {
     animation-duration: 1ms;
   }
+
   html[data-surface-change]::view-transition-old(*) {
-    animation: surface-fade 85ms linear reverse both;
+    animation: surface-fade 90ms linear reverse both;
   }
+
   html[data-surface-change]::view-transition-new(*) {
-    animation: surface-fade 85ms linear both;
-  }
-  /* Keep the photo in its real frame throughout the reduced-motion fade. */
-  [data-surface-change="print"]:not(:has([data-print-viewer])) [data-print-origin] img,
-  [data-surface-change="print"] [data-print-image] {
-    view-transition-name: none;
+    animation: surface-fade 90ms linear both;
   }
 }
 
-@keyframes surface-fade { from { opacity: 0; } to { opacity: 1; } }
+@keyframes surface-fade {
+  from { opacity: 0; }
+  to { opacity: 1; }
+}
 
 .bs-skeleton {
   background-color: var(--primitive-blush);
@@ -304,13 +212,12 @@ html[data-surface-change="print"][data-surface-back]::view-transition-group(sele
   }
 
   .bs-stagger > * {
-    animation: card-arrive 180ms cubic-bezier(0.16, 1, 0.3, 1) backwards;
+    animation: card-arrive 150ms cubic-bezier(0.16, 1, 0.3, 1) backwards;
   }
 
-  .bs-stagger > :nth-child(2) { animation-delay: 30ms; }
-  .bs-stagger > :nth-child(3) { animation-delay: 60ms; }
-  .bs-stagger > :nth-child(4) { animation-delay: 90ms; }
-  .bs-stagger > :nth-child(n+5) { animation-delay: 120ms; }
+  .bs-stagger > :nth-child(2) { animation-delay: 20ms; }
+  .bs-stagger > :nth-child(3) { animation-delay: 40ms; }
+  .bs-stagger > :nth-child(n+4) { animation-delay: 60ms; }
 
   @keyframes skeleton-sweep {
     from { background-position: 100% 0; }
@@ -318,6 +225,6 @@ html[data-surface-change="print"][data-surface-back]::view-transition-group(sele
   }
 
   @keyframes card-arrive {
-    from { opacity: 0.65; translate: 0 5px; }
+    from { opacity: 0.01; translate: 0 4px; }
   }
 }

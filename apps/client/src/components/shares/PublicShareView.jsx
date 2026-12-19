@@ -167,7 +167,7 @@ export function PublicShareView({ token: propToken = null, api: injectedApi = nu
         </div>
       </header>
 
-      <main data-public-share="" aria-labelledby={headingId} className="mx-auto max-w-5xl px-4 py-8 sm:px-6">
+      <main data-public-share="" aria-labelledby={headingId} className="mx-auto max-w-5xl overflow-x-clip px-4 py-8 sm:px-6">
         {!token ? (
           <section className="mx-auto max-w-lg rounded-[24px] border-[2.5px] border-[#C43670] bg-[#FBF4EB] p-6 text-center shadow-[0_4px_0_#C43670]">
             <AlertCircle className="mx-auto h-9 w-9 text-[#C43670]" aria-hidden="true" />
