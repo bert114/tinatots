@@ -359,7 +359,7 @@ describe('Photo Booth Meme Challenge', () => {
       expect(clearAllBtn.className).not.toContain('text-[#C43670]');
       fireEvent.click(clearAllBtn);
       const clearAllDialog = screen.getByRole('alertdialog', {
-        name: 'Confirm clear all uploads',
+        name: 'Clear all uploads?',
       });
       expect(clearAllDialog).toBeInTheDocument();
       expect(clearAllDialog).toHaveAttribute('aria-describedby');
@@ -691,6 +691,8 @@ describe('Photo Booth Meme Challenge', () => {
     expect(anchorClickSpy).toHaveBeenCalledTimes(1);
     expect(screen.getByText(/Downloaded photostudio-meme-solo-1shot-/i)).toBeInTheDocument();
 
+    expect(screen.queryByRole('button', { name: 'Save to Library' })).toBeNull();
+    fireEvent.click(screen.getByRole('button', { name: 'Done' }));
     fireEvent.click(screen.getByRole('button', { name: 'Save to Library' }));
     await waitFor(() => {
       expect(screen.getByText('Saved to your library.')).toBeInTheDocument();
@@ -699,12 +701,14 @@ describe('Photo Booth Meme Challenge', () => {
 
     // Post-save: MemeReviewControls sit cleanly inside Frame & Layout sidebar tab,
     // and editing layout after saving arms the Take Another discard guard
+    fireEvent.click(screen.getByRole('tab', { name: 'Frame & Layout' }));
     expect(screen.getByRole('tab', { name: 'Frame & Layout' })).toHaveAttribute(
       'aria-selected',
       'true'
     );
     expect(container.querySelector('[data-meme-review-controls="true"]')).not.toBeNull();
     fireEvent.click(screen.getByRole('button', { name: 'Side-by-Side' }));
+    fireEvent.click(screen.getByRole('button', { name: 'Done' }));
     expect(screen.getByRole('button', { name: 'Save New Copy' })).toBeInTheDocument();
     fireEvent.click(screen.getByRole('button', { name: 'Take Another' }));
     expect(
@@ -814,10 +818,10 @@ describe('Photo Booth Meme Challenge', () => {
       // Pressing Escape after Shot #1 opens confirmation and focuses Resume Strip;
       // a second Escape safely dismisses confirmation WITHOUT discarding Shot #1 (stays paused)
       fireEvent.keyDown(window, { key: 'Escape' });
-      expect(container.querySelector('[data-strip-cancel-confirm="true"]')).not.toBeNull();
+      expect(screen.getByRole('alertdialog', { name: /Discard 1 captured shot/i })).toBeInTheDocument();
       expect(document.activeElement).toBe(screen.getByRole('button', { name: 'Resume Strip' }));
       fireEvent.keyDown(window, { key: 'Escape' });
-      expect(container.querySelector('[data-strip-cancel-confirm="true"]')).toBeNull();
+      expect(screen.queryByRole('alertdialog')).not.toBeInTheDocument();
       const continueBtn = screen.getByRole('button', { name: 'Continue Strip' });
       expect(continueBtn).toBeInTheDocument();
       await act(async () => {
@@ -1395,6 +1399,7 @@ describe('Photo Booth Meme Challenge', () => {
       expect(screen.queryByText('In Album')).not.toBeInTheDocument();
     });
     expect(screen.queryByRole('button', { name: 'Save Copy to Album' })).not.toBeInTheDocument();
+    fireEvent.click(screen.getByRole('button', { name: 'Done' }));
     expect(screen.getByRole('button', { name: /Save New Copy · Grad Night/i })).toBeInTheDocument();
     expect(onUnsavedCaptureChange).toHaveBeenLastCalledWith(true);
 
@@ -1677,13 +1682,12 @@ describe('Photo Booth Meme Challenge', () => {
     expect(reviewLayout.className).toContain('border-2');
     expect(reviewLayout.className).toContain('border-[#C43670]');
     expect(reviewLayout.className).toContain('shadow-[0_4px_0_#C43670]');
-    expect(reviewLayout.className).toContain('lg:h-[calc(100dvh-var(--app-header-height,68px)-48px)]');
     expect(reviewLayout.className).toContain('lg:overflow-hidden');
     expect(reviewLayout.className.split(/\s+/)).not.toContain('overflow-hidden');
     expect(sidebar.className).toContain('lg:overflow-y-auto');
     expect(sidebar.className).toContain('lg:h-full');
     expect(sidebar.className).toContain('lg:min-h-0');
-    expect(previewStickyCol.className).toContain('sticky');
+    expect(sidebar).not.toContainElement(previewStickyCol);
     expect(previewFrame.className).toContain('max-h-[34dvh]');
     expect(previewFrame.className).toContain('lg:flex-1');
     expect(previewFrame.className).toContain('lg:max-h-none');
@@ -1749,12 +1753,13 @@ describe('Photo Booth Meme Challenge', () => {
     // 2. Compare bar hidden when filter is Original (comparison unavailable)
     expect(container.querySelector('[data-review-compare-bar="true"]')).toBeNull();
 
-    // 3. Save to Library and Retake sit together in the raised top band above the recessed lower drawer
+    // Save and Retake remain available outside the scrolling tools.
     const primaryCard = container.querySelector('[data-review-primary-card="true"]');
     const recessedInspector = container.querySelector('[data-review-recessed-panel="true"]');
     expect(primaryCard.className).toContain('shadow-[0_3px_0_rgba(196,54,112,0.16)]');
     expect(recessedInspector.className).toContain('shadow-[inset_0_3px_0_rgba(155,86,114,0.16)]');
-    const primaryRow = container.querySelector('[data-review-primary-row="true"]');
+    const primaryRow = screen.getByRole('group', { name: 'Review actions' });
+    expect(sidebar).not.toContainElement(primaryRow);
     expect(primaryRow.contains(screen.getByRole('button', { name: 'Save to Library' }))).toBe(true);
     expect(primaryRow.contains(screen.getByRole('button', { name: 'Retake' }))).toBe(true);
 

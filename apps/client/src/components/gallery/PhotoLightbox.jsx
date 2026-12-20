@@ -27,6 +27,7 @@ import {
   formatTrashDaysRemaining,
 } from '../../lib/format';
 import { useDialogFocusTrap } from '../../lib/use-dialog-focus-trap';
+import { ConfirmDialog } from '../common/ConfirmDialog';
 import { CheckmarkSvg, PeekingChecklistCritters } from '../landing/StorybookIllustrations';
 
 const MAX_TAGS = 20;
@@ -360,9 +361,7 @@ export function PhotoLightbox({
   const albumSelectId = useId();
   const dialogRef = useRef(null);
   const closeBtnRef = useRef(null);
-  const cancelPermanentDeleteRef = useRef(null);
   const permanentDeleteBtnRef = useRef(null);
-  const keepEditingBtnRef = useRef(null);
   const pendingActionReturnFocusRef = useRef(null);
   const prevBtnRef = useRef(null);
   const nextBtnRef = useRef(null);
@@ -436,18 +435,6 @@ export function PhotoLightbox({
   useEffect(() => {
     if (slideshowBlocked || !nextPhoto) setIsPlaying(false);
   }, [slideshowBlocked, nextPhoto]);
-
-  useEffect(() => {
-    if (confirmPermanentDelete) {
-      cancelPermanentDeleteRef.current?.focus?.();
-    }
-  }, [confirmPermanentDelete]);
-
-  useEffect(() => {
-    if (pendingAction && hasUnsavedMetadata) {
-      keepEditingBtnRef.current?.focus?.();
-    }
-  }, [pendingAction, hasUnsavedMetadata]);
 
   useEffect(() => {
     const dir = lastNavDirectionRef.current;
@@ -524,23 +511,8 @@ export function PhotoLightbox({
     });
   }, []);
 
-  const cancelPermanentDeleteWithFocus = useCallback(() => {
-    setConfirmPermanentDelete(false);
-    window.requestAnimationFrame(() => {
-      permanentDeleteBtnRef.current?.focus?.();
-    });
-  }, []);
-
   const handleRequestClose = useCallback(() => {
-    if (isMutationPending) {
-      return;
-    }
-    if (pendingAction && hasUnsavedMetadata) {
-      dismissPendingActionWithFocus();
-      return;
-    }
-    if (confirmPermanentDelete) {
-      cancelPermanentDeleteWithFocus();
+    if (isMutationPending || confirmPermanentDelete || (pendingAction && hasUnsavedMetadata)) {
       return;
     }
     runOrGuard('close', () => onClose?.());
@@ -548,9 +520,7 @@ export function PhotoLightbox({
     isMutationPending,
     pendingAction,
     hasUnsavedMetadata,
-    dismissPendingActionWithFocus,
     confirmPermanentDelete,
-    cancelPermanentDeleteWithFocus,
     runOrGuard,
     onClose,
   ]);
@@ -759,28 +729,6 @@ export function PhotoLightbox({
             </button>
 
             {photo.isTrashed ? (
-              confirmPermanentDelete ? (
-                <div className="flex flex-wrap items-center gap-1.5">
-                  <button
-                    ref={cancelPermanentDeleteRef}
-                    type="button"
-                    disabled={isPermanentDeleting}
-                    onClick={cancelPermanentDeleteWithFocus}
-                    className="bs-press bs-focus min-h-11 rounded-[16px] border-[2.5px] border-[#C43670] bg-[#FBF4EB] px-3 py-1.5 text-xs font-bold text-[#6B1B3D] hover:bg-[#FBD9E5] disabled:opacity-45 sm:py-2"
-                  >
-                    Cancel
-                  </button>
-                  <button
-                    type="button"
-                    disabled={isPermanentDeleting || isRestoring}
-                    onClick={() => onPermanentDelete?.(photo)}
-                    className="bs-press-pill bs-focus inline-flex min-h-11 items-center gap-1.5 rounded-full border-[2.5px] border-[#C43670] bg-[#9B2656] px-3 py-1.5 text-xs font-bold text-[#FBF4EB] hover:bg-[#C43670] disabled:opacity-45 sm:px-3.5 sm:py-2"
-                  >
-                    <Trash2 className="h-3.5 w-3.5" aria-hidden="true" />
-                    <span>{isPermanentDeleting ? 'Deleting…' : 'Delete Forever'}</span>
-                  </button>
-                </div>
-              ) : (
                 <>
                   <button
                     type="button"
@@ -802,7 +750,6 @@ export function PhotoLightbox({
                     <span>Delete Permanently</span>
                   </button>
                 </>
-              )
             ) : (
               <button
                 type="button"
@@ -828,43 +775,38 @@ export function PhotoLightbox({
           </div>
         </div>
 
-        {photo.isTrashed && confirmPermanentDelete ? (
-          <div
-            role="alert"
-            className="border-b-[2.5px] border-[#C43670] bg-[#F9C6D8] px-4 py-2 text-xs font-bold tabular-nums text-[#6B1B3D]"
-          >
-            Cannot be undone — permanently deleting this photo
-            {totalPhotoBytes > 0 ? ` frees ${formatBytes(totalPhotoBytes)} from your vault.` : ' removes it forever.'}
-          </div>
-        ) : null}
+        <ConfirmDialog
+          isOpen={Boolean(photo.isTrashed && confirmPermanentDelete)}
+          title="Delete this photo forever?"
+          description={
+            <p>
+              &ldquo;{photo.filename}&rdquo; will be removed from your vault and cannot be recovered
+              {totalPhotoBytes > 0 ? `. This frees ${formatBytes(totalPhotoBytes)}.` : '.'}
+            </p>
+          }
+          confirmLabel="Delete Forever"
+          pendingLabel="Deleting…"
+          cancelLabel="Keep in Trash"
+          isPending={isPermanentDeleting}
+          error={permanentDeleteError}
+          returnFocusRef={permanentDeleteBtnRef}
+          onCancel={() => setConfirmPermanentDelete(false)}
+          onConfirm={() => onPermanentDelete?.(photo)}
+        />
 
-        {pendingAction && hasUnsavedMetadata ? (
-          <div
-            role="alert"
-            className="flex flex-wrap items-center justify-between gap-3 border-b-[2.5px] border-[#C43670] bg-[#FBD9E5] px-4 py-2.5 text-xs font-bold text-[#6B1B3D]"
-          >
-            <span>{DISCARD_PROMPTS[pendingAction.type] ?? DISCARD_PROMPTS.close}</span>
-            <div className="flex flex-wrap items-center gap-2">
-              <button
-                ref={keepEditingBtnRef}
-                type="button"
-                onClick={dismissPendingActionWithFocus}
-                className="bs-press-pill bs-focus min-h-11 rounded-full border-[2.5px] border-[#C43670] bg-[#FBF4EB] px-3.5 py-2 text-xs font-bold text-[#6B1B3D] hover:bg-[#F3CC97]"
-              >
-                Keep Editing
-              </button>
-              <button
-                type="button"
-                onClick={handleConfirmDiscard}
-                className="bs-press-pill bs-focus min-h-11 rounded-full border-[2.5px] border-[#C43670] bg-[#9B2656] px-3.5 py-2 text-xs font-bold text-[#FBF4EB] hover:bg-[#C43670]"
-              >
-                Discard Changes
-              </button>
-            </div>
-          </div>
-        ) : null}
+        <ConfirmDialog
+          isOpen={Boolean(pendingAction && hasUnsavedMetadata)}
+          title="Discard unsaved changes?"
+          description={
+            <p>{DISCARD_PROMPTS[pendingAction?.type] ?? DISCARD_PROMPTS.close}</p>
+          }
+          confirmLabel="Discard Changes"
+          cancelLabel="Keep Editing"
+          onCancel={dismissPendingActionWithFocus}
+          onConfirm={handleConfirmDiscard}
+        />
 
-        {deleteError || restoreError || permanentDeleteError || downloadError || shareError ? (
+        {(deleteError || restoreError || (permanentDeleteError && !confirmPermanentDelete) || downloadError || shareError) ? (
           <div
             role="alert"
             className="border-b-[2.5px] border-[#C43670] bg-[#F9C6D8] px-4 py-2 text-xs font-bold text-[#6B1B3D]"

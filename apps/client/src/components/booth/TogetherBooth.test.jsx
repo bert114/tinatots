@@ -3,7 +3,7 @@ import {
   TOGETHER_DEFAULT_HOST_TRANSFORM,
 } from '@photostudio/shared';
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
-import { act, fireEvent, render, screen, waitFor } from '@testing-library/react';
+import { act, fireEvent, render, screen, waitFor, within } from '@testing-library/react';
 import { MemoryRouter, Route, Routes } from 'react-router';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import {
@@ -231,6 +231,9 @@ describe('Together Booth Slice 1 UI (TOG-01 & TOG-02)', () => {
     expect(mockApi.together.decideRequest).toHaveBeenCalledWith('tgr_room1', 'req_alex', 'approve');
 
     fireEvent.click(screen.getByRole('button', { name: /End room/i }));
+    const endDialog = screen.getByRole('alertdialog', { name: /End Together Booth room/i });
+    expect(within(endDialog).getByRole('button', { name: 'Keep Room Open' })).toHaveFocus();
+    fireEvent.click(within(endDialog).getByRole('button', { name: 'End Room' }));
     await waitFor(() => {
       expect(screen.getByText('Ended')).toBeInTheDocument();
     });
@@ -271,6 +274,9 @@ describe('Together Booth Slice 1 UI (TOG-01 & TOG-02)', () => {
     });
 
     fireEvent.click(screen.getByRole('button', { name: /Revoke unused invite/i }));
+    const revokeDialog = screen.getByRole('alertdialog', { name: /Revoke this invitation/i });
+    expect(within(revokeDialog).getByRole('button', { name: 'Keep Invite' })).toHaveFocus();
+    fireEvent.click(within(revokeDialog).getByRole('button', { name: 'Revoke Invite' }));
     await waitFor(() => {
       expect(screen.getByText(/This link is off/i)).toBeInTheDocument();
     });
@@ -412,6 +418,9 @@ describe('Together Booth Slice 1 UI (TOG-01 & TOG-02)', () => {
     expect(getUserMediaMock).not.toHaveBeenCalled();
 
     fireEvent.click(screen.getByRole('button', { name: /Leave room/i }));
+    const leaveDialog = screen.getByRole('alertdialog', { name: /Leave Together Booth room/i });
+    expect(within(leaveDialog).getByRole('button', { name: 'Stay in Room' })).toHaveFocus();
+    fireEvent.click(within(leaveDialog).getByRole('button', { name: 'Leave Room' }));
     await waitFor(() => {
       expect(
         screen.getByText(/Your camera and microphone are off/i)
@@ -1787,6 +1796,7 @@ describe('Together Booth Slice 1 UI (TOG-01 & TOG-02)', () => {
     });
 
     fireEvent.click(screen.getByRole('button', { name: /Leave room/i }));
+    fireEvent.click(within(screen.getByRole('alertdialog')).getByRole('button', { name: 'Leave Room' }));
     await waitFor(() => {
       expect(document.querySelector('[data-together-guest-state="left"]')).toHaveTextContent(
         /You left the Together Booth room\./i
@@ -1819,6 +1829,7 @@ describe('Together Booth Slice 1 UI (TOG-01 & TOG-02)', () => {
       expect(screen.getByRole('button', { name: /End room/i })).toBeInTheDocument();
     });
     fireEvent.click(screen.getByRole('button', { name: /End room/i }));
+    fireEvent.click(within(screen.getByRole('alertdialog')).getByRole('button', { name: 'End Room' }));
     await waitFor(() => {
       expect(screen.getByRole('button', { name: /Start a new invite/i })).toBeInTheDocument();
     });
@@ -1846,6 +1857,7 @@ describe('Together Booth Slice 1 UI (TOG-01 & TOG-02)', () => {
       expect(screen.getByRole('button', { name: /End room/i })).toBeInTheDocument();
     });
     fireEvent.click(screen.getByRole('button', { name: /End room/i }));
+    fireEvent.click(within(screen.getByRole('alertdialog')).getByRole('button', { name: 'End Room' }));
     await waitFor(() => {
       expect(document.querySelector('[data-together-post-exit-keepsake="true"]')).toBeInTheDocument();
     });

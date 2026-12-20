@@ -842,8 +842,9 @@ describe('PhotoBoothView hardening', () => {
     const reviewLayout = document.querySelector('[data-review-layout="true"]');
     expect(reviewLayout.querySelector('details')).toBeNull();
     expect(screen.getByRole('heading', { level: 2, name: 'Photo Filters' })).toBeInTheDocument();
-    const primaryRow = document.querySelector('[data-review-primary-row="true"]');
-    expect(primaryRow.querySelector('[data-review-album-controls="true"]')).not.toBeNull();
+    const primaryRow = screen.getByRole('group', { name: 'Review actions' });
+    expect(reviewLayout.querySelector('[data-review-album-controls="true"]')).not.toBeNull();
+    expect(primaryRow.contains(screen.getByRole('button', { name: 'Retake' }))).toBe(true);
     expect(primaryRow.contains(screen.getByRole('button', { name: 'Save to Library' }))).toBe(true);
     const compareBar = document.querySelector('[data-review-compare-bar="true"]');
     expect(
@@ -855,6 +856,8 @@ describe('PhotoBoothView hardening', () => {
     fireEvent.click(screen.getByRole('button', { name: 'New Album' }));
     const titleInput = screen.getByLabelText('Album Title');
     expect(document.activeElement).toBe(titleInput);
+    expect(primaryRow.contains(screen.getByRole('button', { name: 'Create Album' }))).toBe(true);
+    expect(screen.queryByRole('button', { name: 'Save to Library' })).toBeNull();
 
     // Blank submission validates inline
     fireEvent.click(screen.getByRole('button', { name: 'Create Album' }));
@@ -1114,18 +1117,11 @@ describe('PhotoBoothView hardening', () => {
     expect(swatchImgs[0].className).toContain('object-[center_22%]');
 
     const stickyPreview = container.querySelector('[data-review-preview-sticky="true"]');
-    expect(stickyPreview.className).toContain('top-[var(--app-header-height,66px)]');
-    expect(stickyPreview.className).toContain('sm:top-[var(--app-header-height,82px)]');
-    expect(stickyPreview.className).toContain('pt-2');
-    expect(stickyPreview.className).toContain('[@media(max-height:540px)]:static');
     const inspectorAside = screen.getByRole('complementary', { name: 'Photo Booth filters' });
-    expect(inspectorAside.className).toContain('lg:top-[calc(var(--app-header-height,82px)+12px)]');
-    expect(inspectorAside.className).toContain(
-      'lg:max-h-[calc(100dvh-var(--app-header-height,82px)-24px)]'
-    );
-    expect(
-      inspectorAside.querySelector('[data-review-inspector-scroll="true"]').className
-    ).toContain('lg:overflow-y-auto');
+    const tools = inspectorAside.closest('.booth-review-tools');
+    expect(tools).not.toBeNull();
+    expect(tools).not.toContainElement(stickyPreview);
+    expect(tools).not.toContainElement(screen.getByRole('group', { name: 'Review actions' }));
 
     // Full-size zoom preview modal opens with focus trap, closes on Escape, and restores focus
     const zoomBtn = screen.getByRole('button', { name: /Zoom — view full-size preview/i });

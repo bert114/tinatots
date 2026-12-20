@@ -42,6 +42,7 @@ import {
 import { useDialogFocusTrap } from '../../lib/use-dialog-focus-trap';
 import { Thumbnail } from '../gallery/Thumbnail';
 import { AlbumFolderIcon } from '../landing/StorybookIllustrations';
+import { ConfirmDialog } from '../common/ConfirmDialog';
 import { ShareLinkModal } from '../shares/ShareLinkModal';
 import './albums.css';
 
@@ -335,7 +336,7 @@ function AlbumSettingsForm({
   const titleId = useId();
   const descId = useId();
   const dateId = useId();
-  const keepEditingBtnRef = useRef(null);
+  const closeEditBtnRef = useRef(null);
 
   const [synced, setSynced] = useState(() => ({
     title: (album.title ?? '').trim(),
@@ -376,12 +377,6 @@ function AlbumSettingsForm({
     }
   }, [isDirty, showDiscardGuard]);
 
-  useEffect(() => {
-    if (showDiscardGuard) {
-      keepEditingBtnRef.current?.focus?.();
-    }
-  }, [showDiscardGuard]);
-
   const requestClose = useCallback(() => {
     if (isSaving) {
       return;
@@ -398,14 +393,10 @@ function AlbumSettingsForm({
       if (event.key !== 'Escape') {
         return;
       }
-      if (document.querySelector('[role="dialog"]')) {
+      if (document.querySelector('[role="dialog"], [role="alertdialog"]')) {
         return;
       }
       event.preventDefault();
-      if (showDiscardGuard) {
-        setShowDiscardGuard(false);
-        return;
-      }
       requestClose();
     }
 
@@ -413,7 +404,7 @@ function AlbumSettingsForm({
     return () => {
       window.removeEventListener('keydown', handleKeyDown);
     };
-  }, [requestClose, showDiscardGuard]);
+  }, [requestClose]);
 
   async function handleSubmit(event) {
     event.preventDefault();
@@ -454,6 +445,7 @@ function AlbumSettingsForm({
       <div className="flex items-center justify-between gap-2">
         <h3 className="bs-font-display text-lg font-semibold text-[#6B1B3D]">Edit Details</h3>
         <button
+          ref={closeEditBtnRef}
           type="button"
           onClick={requestClose}
           disabled={isSaving}
@@ -464,37 +456,19 @@ function AlbumSettingsForm({
         </button>
       </div>
 
-      {showDiscardGuard ? (
-        <div
-          role="alert"
-          className="flex flex-wrap items-center justify-between gap-3 rounded-[16px] border-2 border-dashed border-[#6B1B3D] bg-[#F3CC97] px-3.5 py-2.5 text-sm font-bold text-[#6B1B3D]"
-        >
-          <div className="flex min-w-0 items-center gap-2">
-            <AlertTriangle className="h-4 w-4 shrink-0 text-[#6B1B3D]" aria-hidden="true" />
-            <span>You have unsaved album details. Discard your edits?</span>
-          </div>
-          <div className="flex flex-wrap items-center gap-2">
-            <button
-              ref={keepEditingBtnRef}
-              type="button"
-              onClick={() => setShowDiscardGuard(false)}
-              className={`inline-flex min-h-11 items-center rounded-[16px] border-2 border-[#C43670] bg-[#FBF4EB] px-3.5 py-2 text-sm font-extrabold text-[#6B1B3D] shadow-[0_2px_0_#C43670] hover:bg-[#FBC2D6] ${TACTILE_PRESS} ${FOCUS_RING}`}
-            >
-              Keep Editing
-            </button>
-            <button
-              type="button"
-              onClick={() => {
-                setShowDiscardGuard(false);
-                onClose();
-              }}
-              className={`inline-flex min-h-11 items-center rounded-[16px] border-2 border-[#6B1B3D] bg-[#6B1B3D] px-3.5 py-2 text-sm font-bold text-[#FBF4EB] shadow-[0_2px_0_#C43670] hover:bg-[#FBC2D6] hover:text-[#6B1B3D] ${TACTILE_PRESS} ${FOCUS_RING}`}
-            >
-              Discard Changes
-            </button>
-          </div>
-        </div>
-      ) : null}
+      <ConfirmDialog
+        isOpen={showDiscardGuard}
+        title="Discard unsaved album details?"
+        description={<p>You have unsaved album details. Discard your edits?</p>}
+        confirmLabel="Discard Changes"
+        cancelLabel="Keep Editing"
+        returnFocusRef={closeEditBtnRef}
+        onCancel={() => setShowDiscardGuard(false)}
+        onConfirm={() => {
+          setShowDiscardGuard(false);
+          onClose();
+        }}
+      />
 
       {error ? (
         <DismissibleAlert
@@ -973,12 +947,12 @@ function DeleteAlbumDialog({
     <div
       ref={dialogRef}
       data-motion-dialog=""
-      role="dialog"
+      role="alertdialog"
       aria-modal="true"
       aria-labelledby={headingId}
       aria-describedby={descId}
       tabIndex={-1}
-      className="fixed inset-0 z-50 flex items-center justify-center overflow-hidden bg-[#FBF4EB]/90 p-4"
+      className="fixed inset-0 z-50 flex items-center justify-center overflow-hidden bg-[#2A1620]/58 p-4"
       onClick={(event) => {
         if (event.target === event.currentTarget && !isDeleting) {
           onClose();
@@ -1279,7 +1253,7 @@ export function AlbumsView({
       if (event.key !== 'Escape') {
         return;
       }
-      if (openMenu || isEditDetailsOpen || document.querySelector('[role="dialog"]')) {
+      if (openMenu || isEditDetailsOpen || document.querySelector('[role="dialog"], [role="alertdialog"]')) {
         return;
       }
       event.preventDefault();

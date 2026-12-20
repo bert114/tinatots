@@ -3,7 +3,6 @@ import { UserButton, useAuth } from '@clerk/react';
 import { MAX_BATCH_FILES, MAX_UPLOAD_BYTES, TRASH_RETENTION_DAYS } from '@photostudio/shared';
 import { useInfiniteQuery, useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import {
-  AlertCircle,
   CheckSquare,
   Download,
   FolderPlus,
@@ -36,6 +35,7 @@ import { QuotaBadge } from '../gallery/QuotaBadge';
 import { UploadDropzone } from '../gallery/UploadDropzone';
 import { usePhotoUploadQueue } from '../gallery/use-photo-upload-queue';
 import { ShareLinkModal } from '../shares/ShareLinkModal';
+import { ConfirmDialog } from '../common/ConfirmDialog';
 import {
   AlbumFolderIcon,
   BoothCameraIcon,
@@ -182,14 +182,12 @@ export function HomePage({
   const [hasUnsavedBoothCapture, setHasUnsavedBoothCapture] = useState(false);
   const hasUnsavedBoothCaptureRef = useRef(false);
   const [pendingViewSwitch, setPendingViewSwitch] = useState(null);
-  const pendingViewSwitchRef = useRef(null);
   const pendingUploadAfterSwitchRef = useRef(false);
-  const stayInBoothBtnRef = useRef(null);
   const shellRootRef = useRef(null);
   const headerRef = useRef(null);
   const batchBarRef = useRef(null);
-  const batchCancelDeleteRef = useRef(null);
   const batchPermanentDeleteBtnRef = useRef(null);
+  const createAlbumFromSelectionBtnRef = useRef(null);
   const ribbonHeadingRef = useRef(null);
   const postCloseFocusRef = useRef(null);
   const [actionToast, setActionToast] = useState(null);
@@ -197,12 +195,14 @@ export function HomePage({
   const [confirmBatchPermanentDelete, setConfirmBatchPermanentDelete] = useState(false);
   const [confirmLeaveForAlbum, setConfirmLeaveForAlbum] = useState(false);
   const [lastDownloadStatus, setLastDownloadStatus] = useState(null);
-
-  useEffect(() => {
-    if (confirmBatchPermanentDelete) {
-      batchCancelDeleteRef.current?.focus?.();
-    }
-  }, [confirmBatchPermanentDelete]);
+  const boothTabFocusRef = useMemo(
+    () => ({
+      get current() {
+        return tabRefs.current.booth ?? null;
+      },
+    }),
+    []
+  );
 
   useEffect(() => {
     const headerEl = headerRef.current;
@@ -967,30 +967,6 @@ export function HomePage({
   const activePendingViewSwitch =
     isBoothView && hasUnsavedBoothCapture ? pendingViewSwitch : null;
 
-  useEffect(() => {
-    if (!activePendingViewSwitch) {
-      return undefined;
-    }
-
-    pendingViewSwitchRef.current?.scrollIntoView?.({
-      behavior: 'smooth',
-      block: 'nearest',
-    });
-    stayInBoothBtnRef.current?.focus?.();
-
-    function handleKeyDown(event) {
-      if (event.key === 'Escape') {
-        setPendingViewSwitch(null);
-        tabRefs.current.booth?.focus?.();
-      }
-    }
-
-    window.addEventListener('keydown', handleKeyDown);
-    return () => {
-      window.removeEventListener('keydown', handleKeyDown);
-    };
-  }, [activePendingViewSwitch]);
-
   function handleSelectView(nextView, { force = false } = {}) {
     if (nextView === activeView) {
       if (nextView === 'albums' && location.pathname !== '/albums') {
@@ -1077,7 +1053,7 @@ export function HomePage({
     batchAddToAlbumMutation.error ||
     batchTrashMutation.error ||
     batchRestoreMutation.error ||
-    batchPermanentDeleteMutation.error ||
+    (!confirmBatchPermanentDelete ? batchPermanentDeleteMutation.error : null) ||
     undoTrashMutation.error;
   const selectedTotalBytes = useMemo(() => {
     if (!isSelectionBarOpen || selectedPhotoIds.length === 0) {
@@ -1754,52 +1730,19 @@ export function HomePage({
                           </span>
                         </button>
 
-                        {confirmBatchPermanentDelete && selectedPhotoIds.length > 0 ? (
-                          <div className="flex flex-wrap items-center gap-2">
-                            <span className="text-xs font-bold tabular-nums text-[#6B1B3D]">
-                              Cannot be undone — delete {selectedPhotoIds.length} forever
-                              {selectedTotalBytes > 0 ? ` (frees ${formatBytes(selectedTotalBytes)})` : ''}?
-                            </span>
-                            <button
-                              ref={batchCancelDeleteRef}
-                              type="button"
-                              disabled={isBatchBusy}
-                              onClick={() => {
-                                setConfirmBatchPermanentDelete(false);
-                                window.requestAnimationFrame(() => {
-                                  batchPermanentDeleteBtnRef.current?.focus?.();
-                                });
-                              }}
-                              className="bs-press bs-focus min-h-11 rounded-[14px] border-[2.5px] border-[#C43670] bg-[#FBF4EB] px-3 py-2 font-bold text-[#6B1B3D] hover:bg-[#F9C6D8] disabled:opacity-45"
-                            >
-                              Cancel
-                            </button>
-                            <button
-                              type="button"
-                              disabled={isBatchBusy}
-                              onClick={() => batchPermanentDeleteMutation.mutate(selectedPhotoIds)}
-                              className="bs-press-pill bs-btn-primary-shadow bs-focus inline-flex min-h-11 items-center gap-1.5 rounded-full border-[2.5px] border-[#6B1B3D] bg-[#6B1B3D] px-4 py-2 font-bold text-[#FBF4EB] hover:border-[#C43670] hover:bg-[#C43670] disabled:opacity-45"
-                            >
-                              <Trash2 className="h-3.5 w-3.5" aria-hidden="true" />
-                              <span>
-                                {batchPermanentDeleteMutation.isPending
-                                  ? 'Deleting…'
-                                  : 'Delete Forever'}
-                              </span>
-                            </button>
-                          </div>
-                        ) : (
-                          <button
-                            ref={batchPermanentDeleteBtnRef}
-                            type="button"
-                            disabled={selectedPhotoIds.length === 0 || isBatchBusy}
-                            onClick={() => setConfirmBatchPermanentDelete(true)}
-                            className="bs-press-pill bs-focus inline-flex min-h-11 items-center gap-1.5 rounded-full border-[2.5px] border-[#C43670] bg-[#F9C6D8] px-4 py-2 font-bold text-[#6B1B3D] hover:bg-[#F283AF] disabled:opacity-45"
-                          >
-                            <Trash2 className="h-3.5 w-3.5" aria-hidden="true" />
-                            <span>Delete Permanently</span>
-                          </button>
-                        )}
+                        <button
+                          ref={batchPermanentDeleteBtnRef}
+                          type="button"
+                          disabled={selectedPhotoIds.length === 0 || isBatchBusy}
+                          onClick={() => {
+                            batchPermanentDeleteMutation.reset();
+                            setConfirmBatchPermanentDelete(true);
+                          }}
+                          className="bs-press-pill bs-focus inline-flex min-h-11 items-center gap-1.5 rounded-full border-[2.5px] border-[#C43670] bg-[#F9C6D8] px-4 py-2 font-bold text-[#6B1B3D] hover:bg-[#F283AF] disabled:opacity-45"
+                        >
+                          <Trash2 className="h-3.5 w-3.5" aria-hidden="true" />
+                          <span>Delete Permanently</span>
+                        </button>
                       </div>
                     ) : (
                       <>
@@ -1837,28 +1780,9 @@ export function HomePage({
                               </span>
                             </button>
                           </div>
-                        ) : confirmLeaveForAlbum ? (
-                          <div className="flex flex-wrap items-center gap-1.5 rounded-[14px] border-[2.5px] border-[#C43670] bg-[#F3CC97] px-2.5 py-1">
-                            <span className="font-bold text-[#6B1B3D]">
-                              Leave and clear {selectedPhotoIds.length} selected?
-                            </span>
-                            <button
-                              type="button"
-                              onClick={() => setConfirmLeaveForAlbum(false)}
-                              className="bs-press bs-focus min-h-11 rounded-full border-[2.5px] border-[#C43670] bg-[#FBF4EB] px-3 py-1 font-bold text-[#6B1B3D]"
-                            >
-                              Cancel
-                            </button>
-                            <button
-                              type="button"
-                              onClick={() => handleSelectView('albums')}
-                              className="bs-press bs-btn-primary-shadow bs-focus min-h-11 rounded-full border-[2.5px] border-[#C43670] bg-[#C43670] px-3 py-1 font-bold text-[#FBF4EB]"
-                            >
-                              Open Albums
-                            </button>
-                          </div>
                         ) : (
                           <button
+                            ref={createAlbumFromSelectionBtnRef}
                             type="button"
                             onClick={() => {
                               if (selectedPhotoIds.length > 0) {
@@ -1974,48 +1898,30 @@ export function HomePage({
                 </div>
               ) : null}
 
-              {activePendingViewSwitch ? (
-                <div
-                  ref={pendingViewSwitchRef}
-                  role="alert"
-                  className="flex flex-wrap items-center justify-between gap-3 rounded-[22px] border-[2.5px] border-[#C43670] bg-[#F3CC97] px-4 py-3 text-xs font-bold text-[#6B1B3D]"
-                >
-                  <div className="flex min-w-0 items-center gap-2">
-                    <AlertCircle className="h-4 w-4 shrink-0" aria-hidden="true" />
-                    <span>
-                      You have an unsaved Photo Booth capture. Leave Photo Booth and discard it?
-                    </span>
-                  </div>
-                  <div className="flex flex-wrap items-center gap-2">
-                    <button
-                      ref={stayInBoothBtnRef}
-                      type="button"
-                      onClick={() => {
-                        pendingUploadAfterSwitchRef.current = false;
-                        setPendingViewSwitch(null);
-                        tabRefs.current.booth?.focus?.();
-                      }}
-                      className="bs-press-pill bs-focus inline-flex min-h-11 items-center rounded-full border-[2.5px] border-[#C43670] bg-[#FBF4EB] px-4 py-2 text-sm font-bold text-[#6B1B3D] hover:bg-[#FBD9E5]"
-                    >
-                      Stay in Photo Booth
-                    </button>
-                    <button
-                      type="button"
-                      onClick={() => {
-                        const shouldOpenUpload = pendingUploadAfterSwitchRef.current;
-                        pendingUploadAfterSwitchRef.current = false;
-                        handleSelectView(activePendingViewSwitch, { force: true });
-                        if (shouldOpenUpload) {
-                          openShelfPanel('upload');
-                        }
-                      }}
-                      className="bs-press-pill bs-btn-primary-shadow bs-focus inline-flex min-h-11 items-center rounded-full border-[2.5px] border-[#C43670] bg-[#C43670] px-4 py-2 text-sm font-bold text-[#FBF4EB] hover:border-[#6B1B3D] hover:bg-[#6B1B3D]"
-                    >
-                      Discard &amp; Leave
-                    </button>
-                  </div>
-                </div>
-              ) : null}
+              <ConfirmDialog
+                isOpen={Boolean(activePendingViewSwitch)}
+                title="Leave Photo Booth?"
+                description={
+                  <p>
+                    You have an unsaved Photo Booth capture. Leave Photo Booth and discard it?
+                  </p>
+                }
+                confirmLabel="Discard & Leave"
+                cancelLabel="Stay in Photo Booth"
+                returnFocusRef={boothTabFocusRef}
+                onCancel={() => {
+                  pendingUploadAfterSwitchRef.current = false;
+                  setPendingViewSwitch(null);
+                }}
+                onConfirm={() => {
+                  const shouldOpenUpload = pendingUploadAfterSwitchRef.current;
+                  pendingUploadAfterSwitchRef.current = false;
+                  handleSelectView(activePendingViewSwitch, { force: true });
+                  if (shouldOpenUpload) {
+                    openShelfPanel('upload');
+                  }
+                }}
+              />
 
               <section
                 id={`panel-${activeView}`}
@@ -2322,6 +2228,49 @@ export function HomePage({
         targetId={shareLinkPhoto?.id ?? null}
         targetLabel={shareLinkPhoto?.filename ?? ''}
         onClose={() => changeSurface('dialog', () => setShareLinkPhoto(null))}
+      />
+
+      <ConfirmDialog
+        isOpen={Boolean(isTrashView && confirmBatchPermanentDelete && selectedPhotoIds.length > 0)}
+        title={`Delete ${selectedPhotoIds.length} ${selectedPhotoIds.length === 1 ? 'photo' : 'photos'} forever?`}
+        description={
+          <p>
+            The selected {selectedPhotoIds.length === 1 ? 'photo' : 'photos'} will be removed from
+            your vault and cannot be recovered
+            {selectedTotalBytes > 0 ? `. This frees ${formatBytes(selectedTotalBytes)}.` : '.'}
+          </p>
+        }
+        confirmLabel="Delete Forever"
+        pendingLabel="Deleting…"
+        cancelLabel="Keep in Trash"
+        isPending={batchPermanentDeleteMutation.isPending}
+        error={batchPermanentDeleteMutation.error}
+        returnFocusRef={batchPermanentDeleteBtnRef}
+        onCancel={() => {
+          setConfirmBatchPermanentDelete(false);
+          batchPermanentDeleteMutation.reset();
+        }}
+        onConfirm={() => batchPermanentDeleteMutation.mutate(selectedPhotoIds)}
+      />
+
+      <ConfirmDialog
+        isOpen={Boolean(!isTrashView && confirmLeaveForAlbum && selectedPhotoIds.length > 0)}
+        title="Open Albums and clear selection?"
+        description={
+          <p>
+            Leaving Library will clear your {selectedPhotoIds.length} selected{' '}
+            {selectedPhotoIds.length === 1 ? 'photo' : 'photos'}.
+          </p>
+        }
+        confirmLabel="Open Albums"
+        cancelLabel="Keep Selection"
+        destructive={false}
+        returnFocusRef={createAlbumFromSelectionBtnRef}
+        onCancel={() => setConfirmLeaveForAlbum(false)}
+        onConfirm={() => {
+          setConfirmLeaveForAlbum(false);
+          handleSelectView('albums');
+        }}
       />
 
       <StudioEditorModal

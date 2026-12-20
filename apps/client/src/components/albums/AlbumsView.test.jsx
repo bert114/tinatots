@@ -575,7 +575,7 @@ describe('AlbumsView (Colorize, Distill, Shape, Harden, Adapt)', () => {
     const albumMenuTrigger = screen.getByRole('button', { name: 'Album menu' });
     fireEvent.click(albumMenuTrigger);
     fireEvent.click(screen.getByRole('menuitem', { name: 'Delete Album' }));
-    const emptyDialog = await screen.findByRole('dialog');
+    const emptyDialog = await screen.findByRole('alertdialog');
     expect(albumMenuTrigger.closest('[inert]')).not.toBeNull();
     expect(within(emptyDialog).getByText(/0 photos/i)).toBeInTheDocument();
     expect(
@@ -594,7 +594,7 @@ describe('AlbumsView (Colorize, Distill, Shape, Harden, Adapt)', () => {
     expect(cancelBtn).toHaveFocus();
 
     fireEvent.keyDown(window, { key: 'Escape' });
-    expect(screen.queryByRole('dialog')).not.toBeInTheDocument();
+    expect(screen.queryByRole('alertdialog')).not.toBeInTheDocument();
     expect(albumMenuTrigger.closest('[inert]')).toBeNull();
     expect(albumMenuTrigger).toHaveFocus();
 
@@ -609,7 +609,7 @@ describe('AlbumsView (Colorize, Distill, Shape, Harden, Adapt)', () => {
     // 6. Open Delete dialog when photos.length === 1: distinct danger treatment separated from positive #C43670 CTA
     fireEvent.click(screen.getByRole('button', { name: 'Album menu' }));
     fireEvent.click(screen.getByRole('menuitem', { name: 'Delete Album' }));
-    const dialog = await screen.findByRole('dialog');
+    const dialog = await screen.findByRole('alertdialog');
     expect(within(dialog).getByText(/30 days/i)).toBeInTheDocument();
     const deleteWithTrashBtn = within(dialog).getByRole('button', {
       name: 'Delete Album & Move Photos to Trash',
@@ -1146,7 +1146,7 @@ describe('AlbumsView (Colorize, Distill, Shape, Harden, Adapt)', () => {
     // DeleteAlbumDialog body copy is lifted to text-sm and heading uses break-words
     fireEvent.click(screen.getByRole('button', { name: 'Album menu' }));
     fireEvent.click(screen.getByRole('menuitem', { name: 'Delete Album' }));
-    const deleteDialog = await screen.findByRole('dialog');
+    const deleteDialog = await screen.findByRole('alertdialog');
     const deleteHeading = within(deleteDialog).getByRole('heading', { level: 3 });
     expect(deleteHeading.className).toContain('break-words');
     expect(within(deleteDialog).getByText(/This album contains/i).className).toContain('text-sm');

@@ -15,6 +15,7 @@ import { useId, useRef, useState } from 'react';
 import { useApiClient } from '../../lib/api';
 import { formatShortDate } from '../../lib/format';
 import { useDialogFocusTrap } from '../../lib/use-dialog-focus-trap';
+import { ConfirmDialog } from '../common/ConfirmDialog';
 
 const EXPIRY_OPTIONS = [
   { value: 'never', label: 'Never expires', hours: null },
@@ -80,6 +81,8 @@ function ShareLinkModalDialog({
   const [createdLink, setCreatedLink] = useState(null);
   const [copiedId, setCopiedId] = useState(null);
   const [copyError, setCopyError] = useState(null);
+  const [pendingRevokeLink, setPendingRevokeLink] = useState(null);
+  const pendingRevokeTriggerRef = useRef(null);
 
   const listQuery = useQuery({
     queryKey: ['shares', 'list', targetType, targetId],
@@ -102,6 +105,7 @@ function ShareLinkModalDialog({
     mutationFn: (shareId) => api.shares.revoke(shareId),
     onSuccess: (_data, revokedId) => {
       setCreatedLink((prev) => (prev?.id === revokedId ? null : prev));
+      setPendingRevokeLink(null);
       queryClient.invalidateQueries({ queryKey: ['shares', 'list', targetType, targetId] });
     },
   });
@@ -109,7 +113,7 @@ function ShareLinkModalDialog({
   const isMutating = createMutation.isPending || revokeMutation.isPending;
 
   useDialogFocusTrap({
-    isOpen: true,
+    isOpen: !pendingRevokeLink,
     dialogRef,
     initialFocusRef: closeBtnRef,
     returnFocusRef,
@@ -157,7 +161,11 @@ function ShareLinkModalDialog({
   }
 
   const shareLinks = listQuery.data?.shareLinks ?? [];
-  const mutationError = formError || createMutation.error?.message || revokeMutation.error?.message || null;
+  const mutationError =
+    formError ||
+    createMutation.error?.message ||
+    (!pendingRevokeLink ? revokeMutation.error?.message : null) ||
+    null;
 
   return (
     <div
@@ -416,7 +424,11 @@ function ShareLinkModalDialog({
                             <button
                               type="button"
                               disabled={revokeMutation.isPending}
-                              onClick={() => revokeMutation.mutate(link.id)}
+                              onClick={(event) => {
+                                pendingRevokeTriggerRef.current = event.currentTarget;
+                                revokeMutation.reset();
+                                setPendingRevokeLink(link);
+                              }}
                               className={`inline-flex min-h-9 items-center gap-1 rounded-full border-2 border-[#C43670] bg-[#FBF4EB] px-3 py-1 text-xs font-extrabold text-[#C43670] hover:bg-[#FBC2D6] hover:text-[#6B1B3D] disabled:opacity-45 ${FOCUS_RING}`}
                             >
                               <Trash2 className="h-3.5 w-3.5" aria-hidden="true" />
@@ -437,6 +449,32 @@ function ShareLinkModalDialog({
           </section>
         </div>
       </div>
+
+      <ConfirmDialog
+        isOpen={Boolean(pendingRevokeLink)}
+        title="Revoke this share link?"
+        description={
+          <p>
+            Anyone with this link will immediately lose access to this {targetType}. You can create
+            a new link later if needed.
+          </p>
+        }
+        confirmLabel="Revoke Link"
+        pendingLabel="Revoking…"
+        cancelLabel="Keep Link"
+        isPending={revokeMutation.isPending}
+        error={revokeMutation.error}
+        returnFocusRef={pendingRevokeTriggerRef}
+        onCancel={() => {
+          setPendingRevokeLink(null);
+          revokeMutation.reset();
+        }}
+        onConfirm={() => {
+          if (pendingRevokeLink) {
+            revokeMutation.mutate(pendingRevokeLink.id);
+          }
+        }}
+      />
     </div>
   );
 }

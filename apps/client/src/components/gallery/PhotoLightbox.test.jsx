@@ -75,7 +75,8 @@ describe('Library slideshow', () => {
     expect(screen.getByRole('dialog')).toHaveAttribute('aria-label', 'second.jpg');
     fireEvent.change(screen.getByLabelText('Filename'), { target: { value: 'changed.jpg' } });
     fireEvent.keyDown(window, { key: 'ArrowRight' });
-    expect(screen.getByRole('button', { name: /keep editing/i })).toBeInTheDocument();
+    expect(screen.getByRole('alertdialog', { name: 'Discard unsaved changes?' })).toBeInTheDocument();
+    fireEvent.click(screen.getByRole('button', { name: /keep editing/i }));
     expect(screen.getByRole('dialog')).toHaveAttribute('aria-label', 'second.jpg');
   });
 

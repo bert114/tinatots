@@ -12,12 +12,13 @@ import {
   ShieldCheck,
   Users,
 } from 'lucide-react';
-import { useEffect, useId, useMemo, useState } from 'react';
+import { useEffect, useId, useMemo, useRef, useState } from 'react';
 import { useNavigate, useParams } from 'react-router';
 import { PageLink as Link } from '../PageLink';
 import { createApiClient, createPhotoStudioApi } from '../../lib/api';
 import { triggerBlobDownload } from '../../lib/download';
 import { exportTogetherResultToBlob } from '../../lib/together-scene';
+import { ConfirmDialog } from '../common/ConfirmDialog';
 import { TogetherHostLobby } from './TogetherHostLobby';
 import { TogetherRoomStage } from './TogetherStagePanel';
 
@@ -138,12 +139,16 @@ function TogetherGuestSession({
     },
   });
 
+  const leaveRoomBtnRef = useRef(null);
+  const [confirmLeaveRoom, setConfirmLeaveRoom] = useState(false);
+
   const leaveMutation = useMutation({
     mutationFn: (targetRoomId) => api.together.leaveRoom(targetRoomId),
     onMutate: () => {
       setActionError(null);
     },
     onSuccess: () => {
+      setConfirmLeaveRoom(false);
       setHasLeft(true);
       setLiveAnnouncement('You left the Together Booth room.');
     },
@@ -260,7 +265,7 @@ function TogetherGuestSession({
           </p>
         </div>
 
-        {actionError || statusQuery.isError ? (
+        {(actionError && !confirmLeaveRoom) || statusQuery.isError ? (
           <div
             role="alert"
             className="mt-4 flex items-center gap-2 rounded-[16px] border-2 border-[#C43670] bg-[#FBC2D6] px-4 py-3 text-xs font-bold text-[#6B1B3D] sm:text-sm"
@@ -336,10 +341,14 @@ function TogetherGuestSession({
             ) : null}
             {activeRoomId ? (
               <button
+                ref={leaveRoomBtnRef}
                 type="button"
                 data-together-guest-leave="true"
                 disabled={leaveMutation.isPending}
-                onClick={() => leaveMutation.mutate(activeRoomId)}
+                onClick={() => {
+                  setActionError(null);
+                  setConfirmLeaveRoom(true);
+                }}
                 className={`inline-flex min-h-11 items-center rounded-full border-2 border-[#C43670] bg-[#FBF4EB] px-4 text-xs font-extrabold text-[#6B1B3D] hover:bg-[#FBC2D6] ${PRESS_FX}`}
               >
                 Leave room
@@ -431,6 +440,31 @@ function TogetherGuestSession({
           </form>
         )}
       </section>
+      <ConfirmDialog
+        isOpen={Boolean(confirmLeaveRoom && activeRoomId && effectiveStatus === 'approved')}
+        title="Leave Together Booth room?"
+        description={
+          <p>
+            You will disconnect from {guestStatus?.hostDisplayName || 'the host'} and any unapproved
+            shots will be discarded. You will need a new invite to rejoin.
+          </p>
+        }
+        confirmLabel="Leave Room"
+        pendingLabel="Leaving…"
+        cancelLabel="Stay in Room"
+        isPending={leaveMutation.isPending}
+        error={actionError}
+        returnFocusRef={leaveRoomBtnRef}
+        onCancel={() => {
+          setConfirmLeaveRoom(false);
+          setActionError(null);
+        }}
+        onConfirm={() => {
+          if (activeRoomId) {
+            leaveMutation.mutate(activeRoomId);
+          }
+        }}
+      />
     </main>
   );
 }

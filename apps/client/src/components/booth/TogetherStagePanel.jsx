@@ -1091,6 +1091,8 @@ export function TogetherStagePanel({
   return (
     <section
       data-together-stage-panel="true"
+      data-stage-phase={isReview ? 'review' : isCountdown ? 'countdown' : 'setup'}
+      data-both-sharing={bothSharing}
       aria-labelledby={stageHeadingId}
       className="space-y-4 rounded-[22px] border-2 border-[#C43670] bg-[#FBF4EB] p-4 text-[#6B1B3D] sm:p-5"
     >
@@ -1346,10 +1348,11 @@ export function TogetherStagePanel({
             />
           </div>
 
-          <div className="flex flex-wrap items-center gap-2">
+          <div className="together-review-actions flex flex-wrap items-center gap-2">
             <button
               type="button"
               data-together-keep-btn="true"
+              data-primary={!capture.mutuallyApproved}
               aria-pressed={ownApproved}
               disabled={isBusy}
               onClick={() =>
@@ -1371,6 +1374,7 @@ export function TogetherStagePanel({
             <button
               type="button"
               data-together-download-btn="true"
+              data-primary={capture.mutuallyApproved && !allowLibrarySave}
               disabled={!capture.mutuallyApproved}
               onClick={handleDownloadResult}
               className={`inline-flex min-h-11 items-center gap-1.5 rounded-[14px] border-2 border-[#C43670] bg-[#FBF4EB] px-4 text-xs font-extrabold text-[#6B1B3D] hover:bg-[#F3CC97] ${PRESS_FX}`}
@@ -1383,6 +1387,7 @@ export function TogetherStagePanel({
               <button
                 type="button"
                 data-together-save-library-btn="true"
+                data-primary={capture.mutuallyApproved}
                 disabled={!capture.mutuallyApproved || saveToLibraryMutation.isPending}
                 onClick={() => saveToLibraryMutation.mutate()}
                 className={`inline-flex min-h-11 items-center gap-1.5 rounded-[14px] border-2 border-[#C43670] bg-[#FBD9E5] px-4 text-xs font-extrabold text-[#6B1B3D] hover:bg-[#F3CC97] ${PRESS_FX}`}
@@ -1842,7 +1847,7 @@ export function TogetherStagePanel({
       </div>
 
       {/* Accessible Own-Slot Framing Controls + Readiness */}
-      <div className="flex flex-col gap-3 rounded-[18px] border-2 border-[#9B5672] bg-white p-3.5 sm:flex-row sm:items-center sm:justify-between">
+      <div className="together-framing flex flex-col gap-3 rounded-[18px] border-2 border-[#9B5672] bg-white p-3.5 sm:flex-row sm:items-center sm:justify-between">
         <div className="space-y-1.5">
           <span className="block text-xs font-extrabold uppercase tracking-wide">
             Your position &amp; size
@@ -1936,7 +1941,7 @@ export function TogetherStagePanel({
           </div>
         </div>
 
-        <div className="space-y-1 sm:text-right">
+        <div className="together-readiness space-y-1 sm:text-right">
           <button
             type="button"
             data-together-ready-toggle="true"

@@ -19,10 +19,11 @@ import {
   UserX,
   Users,
 } from 'lucide-react';
-import { useEffect, useId, useMemo, useState } from 'react';
+import { useEffect, useId, useMemo, useRef, useState } from 'react';
 import { useApiClient } from '../../lib/api';
 import { triggerBlobDownload } from '../../lib/download';
 import { exportTogetherResultToBlob } from '../../lib/together-scene';
+import { ConfirmDialog } from '../common/ConfirmDialog';
 import { TogetherRoomStage } from './TogetherStagePanel';
 
 const PRESS_FX =
@@ -203,10 +204,16 @@ function HostSession({ userId, initialRoomId, onBack, api: injectedApi = null, p
     },
   });
 
+  const revokeInviteBtnRef = useRef(null);
+  const endRoomBtnRef = useRef(null);
+  const [confirmRevokeInvite, setConfirmRevokeInvite] = useState(false);
+  const [confirmEndRoom, setConfirmEndRoom] = useState(false);
+
   const revokeInviteMutation = useMutation({
     mutationFn: () => api.together.revokeInvite(roomId),
     onMutate: () => setActionError(null),
     onSuccess: (data) => {
+      setConfirmRevokeInvite(false);
       updateCachedRoom(data.room);
     },
     onError: (err) => {
@@ -230,6 +237,7 @@ function HostSession({ userId, initialRoomId, onBack, api: injectedApi = null, p
     mutationFn: () => api.together.endRoom(roomId),
     onMutate: () => setActionError(null),
     onSuccess: (data) => {
+      setConfirmEndRoom(false);
       updateCachedRoom(data.room);
     },
     onError: (err) => {
@@ -324,7 +332,7 @@ function HostSession({ userId, initialRoomId, onBack, api: injectedApi = null, p
           </p>
         </div>
 
-        {actionError ? (
+        {actionError && !confirmRevokeInvite && !confirmEndRoom ? (
           <div
             role="alert"
             className="flex items-center gap-2 rounded-[16px] border-2 border-[#C43670] bg-[#FBC2D6] px-4 py-3 text-xs font-bold text-[#6B1B3D] sm:text-sm"
@@ -440,10 +448,14 @@ function HostSession({ userId, initialRoomId, onBack, api: injectedApi = null, p
 
                   <div className="flex flex-wrap items-center gap-2 pt-1">
                     <button
+                      ref={revokeInviteBtnRef}
                       type="button"
                       data-together-revoke-invite="true"
                       disabled={isMutating}
-                      onClick={() => revokeInviteMutation.mutate()}
+                      onClick={() => {
+                        setActionError(null);
+                        setConfirmRevokeInvite(true);
+                      }}
                       className={`inline-flex min-h-11 items-center gap-1.5 rounded-full border-2 border-[#9B5672] bg-[#FBF4EB] px-3.5 text-xs font-extrabold text-[#6B1B3D] hover:border-[#C43670] hover:bg-[#FBD9E5] ${PRESS_FX}`}
                     >
                       <Link2Off className="h-4 w-4 text-[#C43670]" aria-hidden="true" />
@@ -585,10 +597,14 @@ function HostSession({ userId, initialRoomId, onBack, api: injectedApi = null, p
             <div className="flex flex-wrap items-center justify-between gap-2 pt-1">
               {room.status !== 'ended' ? (
                 <button
+                  ref={endRoomBtnRef}
                   type="button"
                   data-together-end-room="true"
                   disabled={isMutating}
-                  onClick={() => endRoomMutation.mutate()}
+                  onClick={() => {
+                    setActionError(null);
+                    setConfirmEndRoom(true);
+                  }}
                   className={`inline-flex min-h-11 items-center gap-1.5 rounded-full border-2 border-[#C43670] bg-[#FBC2D6] px-4 text-xs font-extrabold text-[#6B1B3D] hover:bg-[#FBD9E5] ${PRESS_FX}`}
                 >
                   End room
@@ -612,6 +628,50 @@ function HostSession({ userId, initialRoomId, onBack, api: injectedApi = null, p
           </div>
         )}
       </div>
+      <ConfirmDialog
+        isOpen={Boolean(confirmRevokeInvite && room?.inviteStatus === 'open' && room?.status !== 'ended')}
+        title="Revoke this invitation?"
+        description={
+          <p>
+            The current invite link will stop working right away. To invite someone else,
+            you&rsquo;ll need to start a new room.
+          </p>
+        }
+        confirmLabel="Revoke Invite"
+        pendingLabel="Revoking…"
+        cancelLabel="Keep Invite"
+        isPending={revokeInviteMutation.isPending}
+        error={actionError}
+        returnFocusRef={revokeInviteBtnRef}
+        onCancel={() => {
+          setConfirmRevokeInvite(false);
+          setActionError(null);
+        }}
+        onConfirm={() => revokeInviteMutation.mutate()}
+      />
+
+      <ConfirmDialog
+        isOpen={Boolean(confirmEndRoom && room && room.status !== 'ended')}
+        title="End Together Booth room?"
+        description={
+          <p>
+            {room?.status === 'active' && room?.guest
+              ? `Ending this room disconnects ${room.guest.displayName} and discards any unapproved shots.`
+              : 'Ending this room closes the session and disables the invite link.'}
+          </p>
+        }
+        confirmLabel="End Room"
+        pendingLabel="Ending…"
+        cancelLabel="Keep Room Open"
+        isPending={endRoomMutation.isPending}
+        error={actionError}
+        returnFocusRef={endRoomBtnRef}
+        onCancel={() => {
+          setConfirmEndRoom(false);
+          setActionError(null);
+        }}
+        onConfirm={() => endRoomMutation.mutate()}
+      />
     </section>
   );
 }

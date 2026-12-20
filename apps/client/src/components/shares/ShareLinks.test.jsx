@@ -399,9 +399,12 @@ describe('Phase 7D Share Links UI (PublicShareView, ShareLinkModal & entry point
       );
     });
 
-    // Revoke link
+    // Revoke link requires confirmation
     const revokeButtons = within(dialog).getAllByRole('button', { name: /^revoke$/i });
     fireEvent.click(revokeButtons[0]);
+    const confirmDialog = screen.getByRole('alertdialog', { name: /Revoke this share link/i });
+    expect(within(confirmDialog).getByRole('button', { name: 'Keep Link' })).toHaveFocus();
+    fireEvent.click(within(confirmDialog).getByRole('button', { name: 'Revoke Link' }));
     await waitFor(() => {
       expect(fakeApi.shares.revoke).toHaveBeenCalledWith('shr_new');
     });

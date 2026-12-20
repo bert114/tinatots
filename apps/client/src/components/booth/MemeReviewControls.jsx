@@ -242,7 +242,7 @@ export function MemeReviewPanelActions({ onCancel, onDone, disabled = false }) {
   return (
     <div
       data-review-panel-actions="true"
-      className="flex items-center justify-end gap-2 border-t border-[#C43670]/15 bg-[#FBF4EB]/65 px-3.5 py-2"
+      className="flex w-full items-center gap-2"
     >
       <button
         type="button"
@@ -256,7 +256,7 @@ export function MemeReviewPanelActions({ onCancel, onDone, disabled = false }) {
         type="button"
         disabled={disabled}
         onClick={onDone}
-        className={`inline-flex min-h-11 items-center justify-center gap-1.5 rounded-[14px] border-2 border-[#C43670] bg-[#C43670] px-4 py-1.5 text-xs font-bold text-[#FBF4EB] shadow-[0_2px_0_#6B1B3D] hover:bg-[#F283AF] hover:text-[#6B1B3D] disabled:hover:bg-[#C43670] disabled:hover:text-[#FBF4EB] ${PRESS_FX}`}
+        className={`inline-flex min-h-11 flex-1 items-center justify-center gap-1.5 rounded-[14px] border-2 border-[#C43670] bg-[#C43670] px-4 py-1.5 text-sm font-bold text-[#FBF4EB] shadow-[0_2px_0_#6B1B3D] hover:bg-[#F283AF] hover:text-[#6B1B3D] disabled:hover:bg-[#C43670] disabled:hover:text-[#FBF4EB] ${PRESS_FX}`}
       >
         <Check className="h-3.5 w-3.5" aria-hidden="true" />
         <span>Done</span>

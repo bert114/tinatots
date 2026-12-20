@@ -1061,12 +1061,13 @@ describe('HomePage Upload, Quota & Photo Gallery flow (Axios)', () => {
 
       // Unsaved tab-switch guard blocks accidental exit and transfers focus to Stay in Photo Booth
       fireEvent.click(screen.getByRole('tab', { name: 'Library' }));
+      expect(screen.getByRole('alertdialog', { name: 'Leave Photo Booth?' })).toBeInTheDocument();
       expect(screen.getByText(/unsaved Photo Booth capture/i)).toBeInTheDocument();
       const stayInBoothBtn = screen.getByRole('button', { name: 'Stay in Photo Booth' });
       expect(document.activeElement).toBe(stayInBoothBtn);
-      expect(screen.getByRole('tab', { name: 'Photo Booth' })).toHaveAttribute('aria-selected', 'true');
       fireEvent.click(stayInBoothBtn);
       expect(screen.queryByText(/unsaved Photo Booth capture/i)).not.toBeInTheDocument();
+      expect(screen.getByRole('tab', { name: 'Photo Booth' })).toHaveAttribute('aria-selected', 'true');
       expect(document.activeElement).toBe(screen.getByRole('tab', { name: 'Photo Booth' }));
 
       // Trigger post-capture Share fallback in jsdom

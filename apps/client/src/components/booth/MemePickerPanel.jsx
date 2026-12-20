@@ -14,6 +14,7 @@ import {
 } from 'lucide-react';
 import { useEffect, useId, useMemo, useRef, useState } from 'react';
 import { useApiClient } from '../../lib/api';
+import { ConfirmDialog } from '../common/ConfirmDialog';
 import {
   createLibraryMemeEntry,
   createUploadedMemeEntries,
@@ -74,12 +75,9 @@ export function MemePickerPanel({
   const fileInputRef = useRef(null);
   const uploadTriggerBtnRef = useRef(null);
   const clearAllBtnRef = useRef(null);
-  const clearAllDialogRef = useRef(null);
-  const keepUploadsBtnRef = useRef(null);
   const customTitleId = useId();
   const saveAlbumTitleId = useId();
   const saveAlbumNoteId = useId();
-  const clearAllDescId = useId();
   const albumSelectId = useId();
   const searchInputId = useId();
   const tabsBaseId = useId();
@@ -122,57 +120,6 @@ export function MemePickerPanel({
       setConfirmingClearAll(false);
     }
   }, [customMemes.length, confirmingClearAll]);
-
-  // Focus trap + Escape + outside click dismissal strictly confined to inline alertdialog
-  useEffect(() => {
-    if (!confirmingClearAll) {
-      return undefined;
-    }
-    keepUploadsBtnRef.current?.focus?.();
-    function handleKeyDown(event) {
-      if (event.key === 'Escape') {
-        event.preventDefault();
-        event.stopPropagation();
-        setConfirmingClearAll(false);
-        window.requestAnimationFrame(() => {
-          clearAllBtnRef.current?.focus?.();
-        });
-        return;
-      }
-      if (event.key === 'Tab' && clearAllDialogRef.current) {
-        const focusables = Array.from(
-          clearAllDialogRef.current.querySelectorAll('button:not([disabled])')
-        );
-        if (focusables.length === 0) return;
-        const first = focusables[0];
-        const last = focusables[focusables.length - 1];
-        if (event.shiftKey) {
-          if (document.activeElement === first || !clearAllDialogRef.current.contains(document.activeElement)) {
-            event.preventDefault();
-            event.stopPropagation();
-            last.focus();
-          }
-        } else if (document.activeElement === last || !clearAllDialogRef.current.contains(document.activeElement)) {
-          event.preventDefault();
-          event.stopPropagation();
-          first.focus();
-        }
-      }
-    }
-    function handlePointerDown(event) {
-      const dialogEl = clearAllDialogRef.current;
-      const drawerEl = dialogEl?.closest('#meme-deck-drawer');
-      if (dialogEl && drawerEl?.contains(event.target) && !dialogEl.contains(event.target)) {
-        setConfirmingClearAll(false);
-      }
-    }
-    window.addEventListener('keydown', handleKeyDown, true);
-    document.addEventListener('pointerdown', handlePointerDown);
-    return () => {
-      window.removeEventListener('keydown', handleKeyDown, true);
-      document.removeEventListener('pointerdown', handlePointerDown);
-    };
-  }, [confirmingClearAll]);
 
   const packs = getMemePacksForPlayers(playersMode);
   const packLabelById = useMemo(
@@ -709,64 +656,40 @@ export function MemePickerPanel({
                   <p className="text-xs font-extrabold text-[#6B1B3D]">
                     Your uploads <span className="tabular-nums">({customMemes.length})</span>
                   </p>
-                  {!confirmingClearAll ? (
-                    <button
-                      ref={clearAllBtnRef}
-                      type="button"
-                      disabled={controlsLocked}
-                      onClick={() => setConfirmingClearAll(true)}
-                      className={`inline-flex min-h-11 items-center rounded-[14px] px-2 text-xs font-bold text-[#6B1B3D] underline decoration-2 underline-offset-2 hover:bg-[#FBC2D6] ${PRESS_FX}`}
-                    >
-                      Clear All
-                    </button>
-                  ) : null}
+                  <button
+                    ref={clearAllBtnRef}
+                    type="button"
+                    disabled={controlsLocked}
+                    onClick={() => setConfirmingClearAll(true)}
+                    className={`inline-flex min-h-11 items-center rounded-[14px] px-2 text-xs font-bold text-[#6B1B3D] underline decoration-2 underline-offset-2 hover:bg-[#FBC2D6] ${PRESS_FX}`}
+                  >
+                    Clear All
+                  </button>
                 </div>
 
-                {confirmingClearAll ? (
-                  <div
-                    ref={clearAllDialogRef}
-                    role="alertdialog"
-                    aria-modal="true"
-                    aria-label="Confirm clear all uploads"
-                    aria-describedby={clearAllDescId}
-                    data-clear-all-confirm="true"
-                    className="space-y-2 rounded-[16px] border-2 border-[#C43670] bg-[#FBC2D6] p-3 text-xs font-semibold text-[#6B1B3D]"
-                  >
-                    <p id={clearAllDescId}>
-                      Delete all {customMemes.length} uploaded photos from this browser? You
+                <ConfirmDialog
+                  isOpen={confirmingClearAll && customMemes.length > 0}
+                  title="Clear all uploads?"
+                  description={
+                    <p>
+                      Delete all {customMemes.length} uploaded{' '}
+                      {customMemes.length === 1 ? 'photo' : 'photos'} from this browser? You
                       can&rsquo;t undo this.
                     </p>
-                    <div className="flex flex-wrap justify-end gap-1.5">
-                      <button
-                        ref={keepUploadsBtnRef}
-                        type="button"
-                        onClick={() => {
-                          setConfirmingClearAll(false);
-                          window.requestAnimationFrame(() => {
-                            clearAllBtnRef.current?.focus?.();
-                          });
-                        }}
-                        className={`inline-flex min-h-11 items-center rounded-[14px] border-2 border-[#C43670] bg-[#FBF4EB] px-3 text-xs font-bold text-[#6B1B3D] hover:bg-[#FBD9E5] ${PRESS_FX}`}
-                      >
-                        Keep them
-                      </button>
-                      <button
-                        type="button"
-                        disabled={controlsLocked}
-                        onClick={() => {
-                          setConfirmingClearAll(false);
-                          onClearCustomMemes?.();
-                          window.requestAnimationFrame(() => {
-                            uploadTriggerBtnRef.current?.focus?.();
-                          });
-                        }}
-                        className={`inline-flex min-h-11 items-center rounded-[14px] border-2 border-[#C43670] bg-[#FBC2D6] px-3 text-xs font-extrabold text-[#6B1B3D] shadow-[0_2px_0_#C43670] hover:bg-[#F283AF] ${PRESS_FX}`}
-                      >
-                        Delete all
-                      </button>
-                    </div>
-                  </div>
-                ) : null}
+                  }
+                  confirmLabel="Clear uploads"
+                  cancelLabel="Keep them"
+                  isPending={controlsLocked}
+                  returnFocusRef={clearAllBtnRef}
+                  onCancel={() => setConfirmingClearAll(false)}
+                  onConfirm={() => {
+                    setConfirmingClearAll(false);
+                    onClearCustomMemes?.();
+                    window.requestAnimationFrame(() => {
+                      uploadTriggerBtnRef.current?.focus?.();
+                    });
+                  }}
+                />
 
                 {filteredPool.length === 0 ? (
                   <div className="space-y-2 rounded-[16px] bg-[#FBF4EB] p-4 text-center">

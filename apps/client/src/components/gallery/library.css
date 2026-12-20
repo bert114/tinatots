@@ -419,12 +419,10 @@
       calc(var(--bs-mobile-rail-offset) + var(--setup-footer-height, 5rem) + 1rem);
   }
 
-  @media (min-height: 541px) {
-    .bs-setup-steps {
-      position: sticky;
-      top: var(--app-header-height, 56px);
-      z-index: 20;
-    }
+  .bs-setup-steps {
+    position: sticky;
+    top: var(--app-header-height, 56px);
+    z-index: 20;
   }
 
   .bs-booth-setup-footer--sticky {
@@ -1611,11 +1609,26 @@
   }
 
   @media (max-height: 540px) {
+    .bs-setup-steps {
+      padding-block: 0;
+    }
+
+    .bs-setup-steps li > * {
+      min-height: 44px;
+      justify-content: center;
+    }
+
+    .bs-setup-steps .bs-setup-marker,
+    .bs-setup-steps li:not(:last-child)::after {
+      display: none;
+    }
+
+    .bs-setup-steps [aria-current='step'] {
+      box-shadow: inset 0 -3px var(--color-border-ink);
+    }
+
     .bs-booth-setup-footer--sticky {
-      position: static;
-      bottom: auto;
-      z-index: auto;
-      padding-bottom: 0.875rem;
+      padding-block: 6px;
     }
 
     .bs-booth-undo-toast {

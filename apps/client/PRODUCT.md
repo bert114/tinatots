@@ -33,18 +33,19 @@ The approved MVP plan targets a beta of 50–100 users within a 4–8-week launc
   - **Photo Booth Workflow.** The camera stays off when the user enters Booth. The user chooses when to start capture and can review the result before saving or sharing.
   - **Classic Booth:** Front, rear, or webcam capture with a countdown (Off, 3, 5, or 10 seconds), mirror toggle, and 10 live filter presets. Users can choose Sunglasses, Cowboy Hat, or Off. Optional on-device tracking places one accessory on the most prominent face. Face landmarks stay in memory, and comparison shows the clean original.
   - **Meme Challenge:** Solo or Duo reference poses and 1-, 3-, or 4-shot strips with three frame themes. Reference decks can use built-in images, uploads, Library photos, Albums, or My Mix. Booth captures can be retaken, downloaded, shared, saved to an album, or opened in Studio Editor.
+  - **Together Booth (PhotoStudio 2.0):** A host and one guest use an invite link to join a private, temporary room from separate devices. The live stage combines on-device background cutouts in a shared scene, with coordinated capture, retakes, and mutual approval before either person keeps the result. Voice chat needs separate permission. Each person can download an approved image; signed-in participants can save their own Library copy. Physical-device and separate-network peer checks remain open.
   - **Studio Editor:** Color and tone adjustments, crop/rotate/flip, Undo/Redo, Before/After comparison, photo overlays, shapes, frames, text, searchable emoji, pixel/percentage/aspect resizing, and a target file-size preview.
-  - **Export & Sharing:** Single and streaming ZIP downloads, native file sharing with clipboard or download fallback, and EXIF GPS removal on downloads by default.
+  - **Export & Sharing:** Single and streaming ZIP downloads, native file sharing with clipboard or download fallback, and EXIF GPS removal on downloads by default. Owners can create and revoke expiring public photo or album links, optionally require a PIN, and control downloading and metadata stripping. Recipients open `/s/:token` and can unlock a PIN-protected link.
 
 ## Capabilities and Constraints
 
 - **Quotas & File Limits:** `20 MB` max per image upload, `25` files max per batch, and `5 GB` (`5,368,709,120` bytes) storage quota per user (covering originals, edited outputs, active 15-minute pending uploads, and 30-day Trash; system thumbnails excluded).
-- **Planned Public Sharing:** Phase 7D covers revocable, expiring public links with optional PIN protection. The database table exists. The share API and public viewer remain planned.
+- **Public Sharing:** Phase 7D's share API, owner controls, and public `/s/:token` viewer are implemented. Links can expire or be revoked; PIN unlock is rate limited. The owner can choose whether recipients may download and whether shared media has EXIF removed.
 - **Performance & Media Constraints:**
   - The browser renders the editing preview and estimates compressed size. Saving a version encodes the JPEG or WebP on the server. To approach the size target, encoding may reduce pixel dimensions and can return a larger file if no attempt fits. The approved performance target is 1–3 seconds for images up to 15 MB. JPEG fills transparent areas with white, and WebP can preserve transparency.
   - Server-side `heic-convert` + `sharp` fallback for `HEIC/HEIF` decoding, `400px` WebP thumbnails, and EXIF GPS metadata stripping; sequential streaming `archiver` `.zip` exports to stay within Render starter RAM limits.
 - **Processing Scope:** Optional local tracking for Classic Booth accessories is the approved machine-learning use in v1. Editing, sizing, compression, and export use deterministic image processing.
-- **Out of Scope (MVP):** Native iOS/Android App Store builds, AI image generation/auto-tagging/background removal, video capture/storage/editing, enterprise SSO/SAML, and integrated paid billing.
+- **Out of Scope (v1 MVP):** Native iOS/Android App Store builds, AI image generation/auto-tagging/background removal, video capture/storage/editing, enterprise SSO/SAML, and integrated paid billing. Together Booth is a separate PhotoStudio 2.0 extension with on-device background removal; its cross-device behavior still needs physical-device verification.
 - **Explicitly Undecided Open Decisions:**
   - Exact monthly dollar ceiling for Render, Clerk SMS MFA, and Cloudinary during beta (`TBD`).
   - Exact target beta launch date within the 4–8 week MVP window (`TBD`).
@@ -60,6 +61,7 @@ The approved MVP plan targets a beta of 50–100 users within a 4–8-week launc
 
 - Mechanically verified Knowledge Base in [knowledge-base/INDEX.md](../../knowledge-base/INDEX.md), plus approved baseline [docs/PRD-PhotoStudio-MVP.md](../../docs/PRD-PhotoStudio-MVP.md), [DESIGN.md](../../DESIGN.md), and [MEMORY.md](../../MEMORY.md).
 - The [verified feature matrix](../../knowledge-base/01-project-overview.md) lists implemented capabilities and points to their source. The [Classic Booth accessory test record](../../context/classic-booth-accessories/CRITIQUE.md) distinguishes simulated camera coverage from pending physical camera and Safari checks.
+- The [Together Booth local verification report](../../TOGETHER-BOOTH-REPORT.md) covers a simulated two-browser invite flow; it does not establish production or physical-device performance.
 - **Evidence gaps:** The project has no approved customer testimonials, user quotes, case studies, press coverage, pricing plans, or measured beta results to cite.
 
 ## Product Principles
