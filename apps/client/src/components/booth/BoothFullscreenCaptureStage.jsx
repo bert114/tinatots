@@ -122,6 +122,8 @@ export function BoothFullscreenCaptureStage({
   activeMemeDeck = [],
   activeReferenceMeme = null,
   isSpinningMeme = false,
+  shuffleMix = null,
+  isShuffleSettling = false,
   memeStripSession = null,
   retakingShotIndex = null,
   liveQueuePreview = [],
@@ -763,6 +765,8 @@ export function BoothFullscreenCaptureStage({
               deckCount={activeMemeDeck.length}
               isDeckLoading={isDeckLoading}
               isSpinning={isSpinningMeme}
+              shuffleMix={shuffleMix}
+              isShuffleSettling={isShuffleSettling}
               retakingShotIndex={retakingShotIndex}
               controlsLocked={areMemeSetupControlsLocked}
               isDeckOpen={activeCaptureDrawer === 'deck'}
@@ -850,7 +854,7 @@ export function BoothFullscreenCaptureStage({
                           ? idx === stripCurrentIndex
                           : idx === focusedQueueSlot;
                         const pillTone = isCurrent
-                          ? 'bg-[#C43670] text-[#FBF4EB]'
+                          ? `bg-[#C43670] text-[#FBF4EB]${isSpinningMeme ? ' ring-2 ring-[#F3CC97]' : ''}`
                           : isDone
                             ? 'bg-[#F283AF] text-[#6B1B3D]'
                             : 'bg-transparent text-[#6B1B3D] hover:bg-[#FBD9E5]';
@@ -907,7 +911,7 @@ export function BoothFullscreenCaptureStage({
                         >
                           <Shuffle
                             className={`h-3.5 w-3.5 text-[#C43670] ${
-                              isSpinningMeme ? 'animate-spin motion-reduce:animate-none' : ''
+                              isSpinningMeme ? 'meme-shuffle-icon-active' : ''
                             }`}
                             aria-hidden="true"
                           />
@@ -956,7 +960,7 @@ export function BoothFullscreenCaptureStage({
                       >
                         <Shuffle
                           className={`h-3.5 w-3.5 text-[#C43670] ${
-                            isSpinningMeme ? 'animate-spin motion-reduce:animate-none' : ''
+                            isSpinningMeme ? 'meme-shuffle-icon-active' : ''
                           }`}
                           aria-hidden="true"
                         />
@@ -1015,7 +1019,7 @@ export function BoothFullscreenCaptureStage({
                       >
                         <Shuffle
                           className={`h-3.5 w-3.5 text-[#C43670] ${
-                            isSpinningMeme ? 'animate-spin motion-reduce:animate-none' : ''
+                            isSpinningMeme ? 'meme-shuffle-icon-active' : ''
                           }`}
                           aria-hidden="true"
                         />
@@ -1254,7 +1258,12 @@ export function BoothFullscreenCaptureStage({
                     onClick={onRandomMeme}
                     className={`flex min-h-11 w-full items-center justify-center gap-1.5 rounded-full border-2 border-[#C43670] bg-[#F3CC97] px-3 py-1.5 text-xs font-extrabold text-[#6B1B3D] shadow-[0_2px_0_#C43670] hover:bg-[#FBC2D6] ${PRESS_FX}`}
                   >
-                    <Shuffle className="h-3.5 w-3.5 text-[#C43670]" aria-hidden="true" />
+                    <Shuffle
+                      className={`h-3.5 w-3.5 text-[#C43670] ${
+                        isSpinningMeme ? 'meme-shuffle-icon-active' : ''
+                      }`}
+                      aria-hidden="true"
+                    />
                     <span>{isSpinningMeme ? 'Shuffling…' : 'Shuffle pose'}</span>
                   </button>
                 </div>

@@ -319,8 +319,8 @@ function HostSession({ userId, initialRoomId, onBack, api: injectedApi = null, p
             <span>Private room for two</span>
           </div>
           <p className="mt-1 text-xs leading-relaxed sm:text-sm">
-            A guest has 15 minutes to request entry and get your approval. Opening the link keeps
-            your Library private and leaves both cameras and microphones off.
+            Invite one friend and accept their request within 15 minutes. Your Library stays private,
+            and cameras and microphones start off.
           </p>
         </div>
 
@@ -405,7 +405,7 @@ function HostSession({ userId, initialRoomId, onBack, api: injectedApi = null, p
               {room.inviteStatus === 'open' && room.status !== 'ended' && inviteUrl ? (
                 <div className="mt-4 space-y-2.5">
                   <p className="text-xs font-bold text-[#6B1B3D] sm:text-sm">
-                    Send this link to one person, then accept their request here.
+                    Send this link to your friend.
                   </p>
                   {['localhost', '127.0.0.1', '[::1]'].includes(window.location.hostname) ? (
                     <p className="text-xs font-bold text-[#6B1B3D]">
@@ -455,14 +455,13 @@ function HostSession({ userId, initialRoomId, onBack, api: injectedApi = null, p
 
               {room.inviteStatus === 'revoked' && room.status !== 'ended' ? (
                 <p className="mt-3 text-xs font-bold text-[#6B1B3D] sm:text-sm">
-                  This invitation was revoked. Create a new room when you are ready to invite
-                  someone else.
+                  This link is off. Create a new room to invite someone else.
                 </p>
               ) : null}
 
               {room.inviteStatus === 'expired' && room.status !== 'ended' ? (
                 <p className="mt-3 text-xs font-bold text-[#6B1B3D] sm:text-sm">
-                  This invitation expired after 15 minutes without an approved guest.
+                  This invite expired. Create a new room to send another link.
                 </p>
               ) : null}
             </div>
@@ -479,7 +478,7 @@ function HostSession({ userId, initialRoomId, onBack, api: injectedApi = null, p
                   is asking to join your Together Booth
                 </p>
                 <p className="mt-1 text-xs font-semibold text-[#6B1B3D]">
-                  Approving consumes the invite link and locks the room to just you two.
+                  Once you let them in, the link stops working.
                 </p>
                 <div className="mt-3 flex flex-wrap gap-2.5">
                   <button
@@ -570,7 +569,7 @@ function HostSession({ userId, initialRoomId, onBack, api: injectedApi = null, p
                 data-together-post-exit-keepsake="true"
                 className="space-y-2 rounded-[18px] border-2 border-[#C43670] bg-white p-4 text-xs font-bold text-[#6B1B3D]"
               >
-                <p>Your mutually approved photo is still available to download on this device.</p>
+                <p>You can still download the photo you both kept.</p>
                 <button
                   type="button"
                   data-together-post-exit-download="true"

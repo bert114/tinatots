@@ -35,7 +35,7 @@
 }
 
 .album-search-inline:not([hidden]) {
-  animation: album-search-left-wipe 240ms cubic-bezier(0.16, 1, 0.3, 1);
+  animation: album-search-left-wipe 240ms cubic-bezier(0.22, 1, 0.36, 1);
 }
 
 @keyframes album-search-left-wipe {

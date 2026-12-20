@@ -51,6 +51,8 @@ export function MemeReferenceStage({
   deckCount = 0,
   isDeckLoading = false,
   isSpinning = false,
+  shuffleMix = null,
+  isShuffleSettling = false,
   retakingShotIndex = null,
   controlsLocked = false,
   isDeckOpen = false,
@@ -68,7 +70,16 @@ export function MemeReferenceStage({
   }, [meme?.imageUrl]);
 
   const isDeckEmpty = !isDeckLoading && deckCount === 0 && !meme;
-  const isImageBroken = Boolean(meme?.imageUrl && failedImageUrl === meme.imageUrl);
+  const isImageBroken =
+    !isSpinning && Boolean(meme?.imageUrl && failedImageUrl === meme.imageUrl);
+  const shuffleStep = shuffleMix?.step ?? 0;
+  const isEvenStep = shuffleStep % 2 === 0;
+  const beatMs = Math.min(280, Math.max(125, shuffleMix?.stepDurationMs ?? 160));
+  const shuffleStageState = isSpinning
+    ? 'mixing'
+    : isShuffleSettling
+      ? 'settled'
+      : 'idle';
   const poseTitle = meme?.title || (isDeckLoading ? 'Loading…' : 'Choose Pose');
   const showDuoHints =
     !isDeckLoading &&
@@ -150,9 +161,12 @@ export function MemeReferenceStage({
             <span
               data-roulette-spinning="true"
               role="status"
-              className="inline-flex items-center gap-1 rounded-full border-2 border-[#C43670] bg-[#F3CC97] px-3 py-1 text-xs font-extrabold text-[#6B1B3D]"
+              className="inline-flex min-h-7 items-center gap-1 rounded-full border-2 border-[#C43670] bg-[#F3CC97] px-3 py-0.5 text-xs font-extrabold text-[#6B1B3D]"
             >
-              <Sparkles className="h-3.5 w-3.5 text-[#C43670]" aria-hidden="true" />
+              <Sparkles
+                className="meme-shuffle-sparkle h-3.5 w-3.5 text-[#C43670]"
+                aria-hidden="true"
+              />
               <span>Shuffling…</span>
             </span>
           </div>
@@ -160,7 +174,7 @@ export function MemeReferenceStage({
           <div className="flex justify-center">
             <p
               data-pose-tip="true"
-              className="max-w-full rounded-full border border-[#C43670]/45 bg-[#FBF4EB]/92 px-3 py-0.5 text-center text-xs leading-snug font-semibold text-[#6B1B3D] line-clamp-2"
+              className="min-h-7 max-w-full rounded-full border border-[#C43670]/45 bg-[#FBF4EB]/92 px-3 py-0.5 text-center text-xs leading-snug font-semibold text-[#6B1B3D] line-clamp-2"
             >
               {showDuoHints ? (
                 <>
@@ -233,15 +247,72 @@ export function MemeReferenceStage({
             </div>
           </div>
         ) : meme?.imageUrl && !isDeckEmpty ? (
-          <img
-            src={meme.imageUrl}
-            alt={`Reference meme: ${meme.title}`}
-            crossOrigin={meme.requiresCors ? 'anonymous' : undefined}
-            onError={() => setFailedImageUrl(meme.imageUrl)}
-            className={`max-h-full max-w-full rounded-[14px] object-contain transition-transform duration-100 motion-reduce:transition-none ${
-              isSpinning ? 'scale-[0.97] ring-4 ring-[#F3CC97]' : ''
-            }`}
-          />
+          <div
+            data-meme-shuffle-stage={shuffleStageState}
+            className="relative flex h-full w-full items-center justify-center"
+          >
+            {/* Primary accessible image stays first in DOM order */}
+            <img
+              key={isSpinning ? `shuffle-active-${shuffleStep}` : 'reference-active'}
+              src={meme.imageUrl}
+              alt={`Reference meme: ${meme.title}`}
+              crossOrigin={meme.requiresCors ? 'anonymous' : undefined}
+              onError={() => {
+                if (!isSpinning) {
+                  setFailedImageUrl(meme.imageUrl);
+                }
+              }}
+              data-reference-meme-image="true"
+              data-shuffle-card={isSpinning ? 'active' : undefined}
+              style={isSpinning ? { '--shuffle-beat-ms': `${beatMs}ms` } : undefined}
+              className={`relative z-20 max-h-full max-w-full rounded-[14px] object-contain ${
+                isSpinning
+                  ? `ring-[3px] ring-[#F3CC97] ${
+                      isEvenStep ? 'meme-shuffle-card-in-right' : 'meme-shuffle-card-in-left'
+                    }`
+                  : isShuffleSettling
+                    ? 'meme-shuffle-card-settle ring-[3px] ring-[#F3CC97]/80'
+                    : ''
+              }`}
+            />
+
+            {isSpinning && shuffleMix?.previous?.imageUrl ? (
+              <div
+                key={`shuffle-out-${shuffleStep}`}
+                aria-hidden="true"
+                style={{ '--shuffle-beat-ms': `${beatMs}ms` }}
+                className={`pointer-events-none absolute inset-0 z-10 flex items-center justify-center ${
+                  isEvenStep ? 'meme-shuffle-card-out-left' : 'meme-shuffle-card-out-right'
+                }`}
+              >
+                <img
+                  src={shuffleMix.previous.imageUrl}
+                  alt=""
+                  aria-hidden="true"
+                  data-shuffle-card="outgoing"
+                  crossOrigin={shuffleMix.previous.requiresCors ? 'anonymous' : undefined}
+                  className="max-h-[92%] max-w-[92%] rounded-[14px] border-2 border-[#C43670]/75 bg-[#2A2628] object-contain"
+                />
+              </div>
+            ) : null}
+
+            {isSpinning && shuffleMix?.underlay?.imageUrl ? (
+              <div
+                aria-hidden="true"
+                data-shuffle-fan={isEvenStep ? 'left' : 'right'}
+                className="meme-shuffle-card-underlay pointer-events-none absolute inset-0 z-0 flex items-center justify-center"
+              >
+                <img
+                  src={shuffleMix.underlay.imageUrl}
+                  alt=""
+                  aria-hidden="true"
+                  data-shuffle-card="underlay"
+                  crossOrigin={shuffleMix.underlay.requiresCors ? 'anonymous' : undefined}
+                  className="max-h-[86%] max-w-[86%] rounded-[14px] border-2 border-[#FBD9E5]/45 bg-[#2A2628] object-contain"
+                />
+              </div>
+            ) : null}
+          </div>
         ) : (
           <div className="flex max-w-xs flex-col items-center gap-2.5 rounded-[20px] border-2 border-[#C43670] bg-[#FBF4EB] p-5 text-center">
             <StationeryEmptySparkle />

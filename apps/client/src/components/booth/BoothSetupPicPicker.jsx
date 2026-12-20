@@ -1273,10 +1273,10 @@ export function BoothSetupPicPicker({
               </p>
               <p className="mx-auto max-w-sm text-xs font-semibold text-[#6B1B3D]">
                 {picSource === 'custom'
-                  ? 'Tap the heart on any pose or photo across Built-in, Library, or Uploads to save favorites here.'
+                  ? 'Tap a heart to save a pose or photo here.'
                   : picSource === 'uploads'
-                    ? 'Tap Upload photos above, or switch to Built-in poses.'
-                    : 'Try Built-in poses or upload photos from your device.'}
+                    ? 'Upload a photo or try a built-in pose.'
+                    : 'Try a built-in pose or upload a photo.'}
               </p>
             </div>
             {picSource !== 'builtin' ? (

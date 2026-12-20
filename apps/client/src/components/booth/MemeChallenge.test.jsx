@@ -3,7 +3,12 @@ import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import { act, fireEvent, render, screen, waitFor } from '@testing-library/react';
 import axios from 'axios';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
-import { MEME_INTERMISSION_MS, PhotoBoothView } from './PhotoBoothView';
+import {
+  MEME_INTERMISSION_MS,
+  PhotoBoothView,
+  ROULETTE_SPIN_DELAYS_MS,
+  ROULETTE_SPIN_TOTAL_MS,
+} from './PhotoBoothView';
 
 const originalAdapter = axios.defaults.adapter;
 const originalImage = globalThis.Image;
@@ -2048,6 +2053,155 @@ describe('Photo Booth Meme Challenge', () => {
       anchorClickSpy.mockRestore();
       URL.createObjectURL = originalCreateObjectUrl;
       URL.revokeObjectURL = originalRevokeObjectUrl;
+    }
+  });
+
+  it('animates Shuffle as a 2-second decelerating card-deck mix in both single-shot and pinned multi-shot queues and cancels cleanly mid-mix', async () => {
+    // Non-linear convex deceleration schedule totaling exactly 2000ms
+    const firstBeatMs = ROULETTE_SPIN_DELAYS_MS[0];
+    expect(ROULETTE_SPIN_TOTAL_MS).toBe(2000);
+    expect(ROULETTE_SPIN_DELAYS_MS.length).toBeGreaterThanOrEqual(10);
+    expect(ROULETTE_SPIN_DELAYS_MS[ROULETTE_SPIN_DELAYS_MS.length - 1]).toBeGreaterThan(
+      firstBeatMs
+    );
+    for (let i = 1; i < ROULETTE_SPIN_DELAYS_MS.length; i += 1) {
+      expect(ROULETTE_SPIN_DELAYS_MS[i]).toBeGreaterThanOrEqual(ROULETTE_SPIN_DELAYS_MS[i - 1]);
+    }
+
+    const originalMatchMedia = window.matchMedia;
+    window.matchMedia = vi.fn().mockReturnValue({ matches: false });
+    mockCameraCanvasAndImages();
+    vi.useFakeTimers();
+
+    try {
+      const { container } = renderBooth({ initialMode: 'meme' });
+      await act(async () => {
+        await vi.advanceTimersByTimeAsync(0);
+      });
+
+      // Single-shot Shuffle: layered mixing cards, distinct image cycle, zero linear animate-spin
+      const shuffleBtn = screen.getAllByRole('button', { name: 'Shuffle pose' })[0];
+      const initialAlt = container
+        .querySelector('[data-meme-reference-stage="true"] img')
+        ?.getAttribute('alt');
+
+      fireEvent.click(shuffleBtn);
+
+      expect(container.querySelector('[data-roulette-spinning="true"]')).toHaveTextContent(
+        'Shuffling…'
+      );
+      expect(container.querySelector('[data-meme-shuffle-stage="mixing"]')).not.toBeNull();
+      expect(container.querySelector('[data-shuffle-card="active"]')).not.toBeNull();
+      expect(container.querySelector('[data-shuffle-card="outgoing"]')).not.toBeNull();
+      expect(container.querySelector('[data-shuffle-card="underlay"]')).not.toBeNull();
+      // First <img> in DOM stays the primary accessible reference image
+      expect(container.querySelector('[data-meme-reference-stage="true"] img')).toBe(
+        container.querySelector('[data-shuffle-card="active"]')
+      );
+      expect(shuffleBtn.querySelector('svg')?.className?.baseVal || '').not.toContain(
+        'animate-spin'
+      );
+      expect(shuffleBtn.querySelector('svg')?.getAttribute('class') || '').toContain(
+        'meme-shuffle-icon-active'
+      );
+
+      const seenAlts = new Set();
+      const recordActiveAlt = () => {
+        const alt = container
+          .querySelector('[data-meme-reference-stage="true"] img')
+          ?.getAttribute('alt');
+        if (alt) {
+          seenAlts.add(alt);
+        }
+      };
+
+      recordActiveAlt();
+      // Compare consecutive cards before checking that the mix lasts the full two seconds.
+      for (const delta of [firstBeatMs, 1999 - firstBeatMs]) {
+        await act(async () => {
+          await vi.advanceTimersByTimeAsync(delta);
+        });
+        expect(container.querySelector('[data-roulette-spinning="true"]')).not.toBeNull();
+        expect(container.querySelector('[data-meme-shuffle-stage="mixing"]')).not.toBeNull();
+        recordActiveAlt();
+      }
+      expect(seenAlts.size).toBeGreaterThanOrEqual(2);
+
+      // At exactly 2000ms, mixing ends and enters settle phase
+      await act(async () => {
+        await vi.advanceTimersByTimeAsync(1);
+      });
+      expect(container.querySelector('[data-roulette-spinning="true"]')).toBeNull();
+      expect(container.querySelector('[data-meme-shuffle-stage="settled"]')).not.toBeNull();
+      expect(screen.getAllByRole('button', { name: 'Shuffle pose' })[0]).not.toBeDisabled();
+      const settledAlt = container
+        .querySelector('[data-meme-reference-stage="true"] img')
+        ?.getAttribute('alt');
+      expect(settledAlt).not.toBe(initialAlt);
+
+      // Settle pop finishes cleanly back to idle
+      await act(async () => {
+        await vi.advanceTimersByTimeAsync(280);
+      });
+      expect(container.querySelector('[data-meme-shuffle-stage="idle"]')).not.toBeNull();
+
+      // Switch to a pinned 3-Shot queue via Setup Wizard and verify Shuffle animates the active slot
+      fireEvent.click(screen.getByRole('button', { name: 'Edit Setup' }));
+      fireEvent.click(screen.getByRole('button', { name: 'Return to Shots' }));
+      fireEvent.click(screen.getByRole('button', { name: '3-Strip' }));
+      fireEvent.click(screen.getByRole('button', { name: 'Choose poses' }));
+      fireEvent.click(screen.getByRole('button', { name: /Shuffle(?: \d+)? & Continue/ }));
+      fireEvent.click(screen.getByRole('button', { name: 'Open Camera' }));
+      await act(async () => {
+        await vi.advanceTimersByTimeAsync(0);
+      });
+
+      const queueStrip = container.querySelector('[data-chosen-queue-strip="true"]');
+      expect(queueStrip).not.toBeNull();
+      const slot2Btn = queueStrip.querySelector('[data-queue-slot="2"]');
+      fireEvent.click(slot2Btn);
+      const slot2BeforeAlt = container
+        .querySelector('[data-meme-reference-stage="true"] img')
+        ?.getAttribute('alt');
+
+      fireEvent.click(screen.getByRole('button', { name: 'Shuffle pose' }));
+      expect(container.querySelector('[data-meme-shuffle-stage="mixing"]')).not.toBeNull();
+      expect(slot2Btn.className).toContain('ring-2');
+
+      const slot2SeenAlts = new Set();
+      slot2SeenAlts.add(
+        container.querySelector('[data-meme-reference-stage="true"] img')?.getAttribute('alt')
+      );
+      await act(async () => {
+        await vi.advanceTimersByTimeAsync(firstBeatMs);
+      });
+      slot2SeenAlts.add(
+        container.querySelector('[data-meme-reference-stage="true"] img')?.getAttribute('alt')
+      );
+      expect(slot2SeenAlts.size).toBeGreaterThanOrEqual(2);
+
+      // Finish 2000ms mix on slot #2 and verify queue slot commits the new distinct pose
+      await act(async () => {
+        await vi.advanceTimersByTimeAsync(2000 - firstBeatMs);
+      });
+      expect(container.querySelector('[data-roulette-spinning="true"]')).toBeNull();
+      const slot2AfterAlt = container
+        .querySelector('[data-meme-reference-stage="true"] img')
+        ?.getAttribute('alt');
+      expect(slot2AfterAlt).not.toBe(slot2BeforeAlt);
+      expect(queueStrip.querySelector('[data-queue-slot="2"]')?.getAttribute('aria-label')).toContain(
+        slot2AfterAlt.replace(/^Reference meme:\s*/, '')
+      );
+
+      // Switching queue slot mid-shuffle cancels timers cleanly without stuck Shuffling state
+      fireEvent.click(screen.getByRole('button', { name: 'Shuffle pose' }));
+      expect(container.querySelector('[data-roulette-spinning="true"]')).not.toBeNull();
+      fireEvent.click(queueStrip.querySelector('[data-queue-slot="1"]'));
+      expect(container.querySelector('[data-roulette-spinning="true"]')).toBeNull();
+      expect(container.querySelector('[data-meme-shuffle-stage="idle"]')).not.toBeNull();
+    } finally {
+      vi.useRealTimers();
+      window.matchMedia = originalMatchMedia;
     }
   });
 });

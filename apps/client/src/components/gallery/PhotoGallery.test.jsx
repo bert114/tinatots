@@ -72,7 +72,7 @@ describe('HomePage Upload, Quota & Photo Gallery flow (Axios)', () => {
     renderAuthenticatedApp();
 
     await waitFor(() => {
-      expect(screen.getByText('Your gallery is empty')).toBeInTheDocument();
+      expect(screen.getByRole('heading', { name: 'No photos yet' })).toBeInTheDocument();
       expect(screen.getByText('0 B / 5.00 GB')).toBeInTheDocument();
     });
 
@@ -211,7 +211,7 @@ describe('HomePage Upload, Quota & Photo Gallery flow (Axios)', () => {
     renderAuthenticatedApp();
 
     await waitFor(() => {
-      expect(screen.getByText('Your gallery is empty')).toBeInTheDocument();
+      expect(screen.getByRole('heading', { name: 'No photos yet' })).toBeInTheDocument();
     });
 
     fireEvent.click(screen.getByRole('button', { name: 'Upload Photos' }));
@@ -250,7 +250,7 @@ describe('HomePage Upload, Quota & Photo Gallery flow (Axios)', () => {
 
     await waitFor(() => {
       expect(screen.queryByRole('dialog')).not.toBeInTheDocument();
-      expect(screen.getByText('Your gallery is empty')).toBeInTheDocument();
+      expect(screen.getByRole('heading', { name: 'No photos yet' })).toBeInTheDocument();
     });
   });
 
@@ -351,7 +351,7 @@ describe('HomePage Upload, Quota & Photo Gallery flow (Axios)', () => {
     fireEvent.click(screen.getByRole('button', { name: 'Move to Trash' }));
 
     await waitFor(() => {
-      expect(screen.getByText('Your gallery is empty')).toBeInTheDocument();
+      expect(screen.getByRole('heading', { name: 'No photos yet' })).toBeInTheDocument();
     });
 
     // 2. Switch to Trash tab -> verify 30-day retention badge & image CORS
@@ -382,7 +382,7 @@ describe('HomePage Upload, Quota & Photo Gallery flow (Axios)', () => {
     fireEvent.click(screen.getByRole('button', { name: /beach\.jpg/i }));
     fireEvent.click(screen.getByRole('button', { name: 'Move to Trash' }));
     await waitFor(() => {
-      expect(screen.getByText('Your gallery is empty')).toBeInTheDocument();
+      expect(screen.getByRole('heading', { name: 'No photos yet' })).toBeInTheDocument();
     });
 
     fireEvent.click(screen.getByRole('tab', { name: 'Trash' }));
@@ -1244,7 +1244,7 @@ describe('HomePage Upload, Quota & Photo Gallery flow (Axios)', () => {
     fireEvent.click(screen.getByRole('button', { name: 'Save Project' }));
 
     await waitFor(() => {
-      expect(screen.getByText('Project saved non-destructively')).toBeInTheDocument();
+      expect(screen.getByText('Edits saved.')).toBeInTheDocument();
     });
     expect(savedProject.adjustments.brightness).toBe(20);
     expect(savedProject.adjustments.rotation).toBe(90);
@@ -1365,10 +1365,10 @@ describe('HomePage Upload, Quota & Photo Gallery flow (Axios)', () => {
     fireEvent.click(screen.getByRole('button', { name: 'Open in Studio' }));
 
     await waitFor(() => {
-      expect(screen.getByRole('button', { name: /Resize & Target-KB/i })).toBeInTheDocument();
+      expect(screen.getByRole('button', { name: /Resize & compress/i })).toBeInTheDocument();
     });
 
-    fireEvent.click(screen.getByRole('button', { name: /Resize & Target-KB/i }));
+    fireEvent.click(screen.getByRole('button', { name: /Resize & compress/i }));
 
     // Resize width with aspect lock -> height updates proportionally (800 x 600)
     fireEvent.change(screen.getByLabelText('Resize width'), { target: { value: '800' } });
@@ -1377,9 +1377,9 @@ describe('HomePage Upload, Quota & Photo Gallery flow (Axios)', () => {
     // Choose 50 KB preset + JPEG (shows PNG transparency notice) and run optimizer
     fireEvent.click(screen.getByRole('button', { name: '50 KB' }));
     fireEvent.change(screen.getByLabelText('Output format'), { target: { value: 'image/jpeg' } });
-    expect(screen.getByText(/JPEG fills PNG transparency with white/i)).toBeInTheDocument();
+    expect(screen.getByText(/JPEG fills transparent areas with white/i)).toBeInTheDocument();
 
-    fireEvent.click(screen.getByRole('button', { name: 'Optimize to Target KB' }));
+    fireEvent.click(screen.getByRole('button', { name: 'Compress to target size' }));
     await waitFor(() => {
       expect(screen.getByText(/saved\)/i)).toBeInTheDocument();
     });
@@ -1479,7 +1479,7 @@ describe('HomePage Upload, Quota & Photo Gallery flow (Axios)', () => {
 
       fireEvent.click(screen.getByRole('button', { name: /vacation-beach\.jpg/i }));
 
-      const stripCheckbox = await screen.findByLabelText('Remove location (GPS) & camera info');
+      const stripCheckbox = await screen.findByLabelText('Remove location and camera details');
       expect(stripCheckbox).toBeChecked();
       expect(screen.getByLabelText('Download version')).toHaveValue('edited');
 
@@ -1632,7 +1632,7 @@ describe('HomePage Upload, Quota & Photo Gallery flow (Axios)', () => {
       fireEvent.click(screen.getByRole('button', { name: /one\.jpg/i }));
       fireEvent.click(screen.getByRole('button', { name: /two\.jpg/i }));
 
-      const libStripCheckbox = screen.getByLabelText('Remove location (GPS) & camera info');
+      const libStripCheckbox = screen.getByLabelText('Remove location and camera details');
       expect(libStripCheckbox).toBeChecked();
       fireEvent.click(screen.getByRole('button', { name: 'Download ZIP' }));
 
@@ -1657,7 +1657,7 @@ describe('HomePage Upload, Quota & Photo Gallery flow (Axios)', () => {
 
       const albumMenuBtn = await screen.findByRole('button', { name: 'Album menu' });
       fireEvent.click(albumMenuBtn);
-      const albumStripCheckbox = await screen.findByLabelText('Remove location (GPS) & camera info');
+      const albumStripCheckbox = await screen.findByLabelText('Remove location and camera details');
       expect(albumStripCheckbox).toBeChecked();
       fireEvent.click(albumStripCheckbox);
       expect(albumStripCheckbox).not.toBeChecked();
@@ -1992,7 +1992,7 @@ describe('HomePage Upload, Quota & Photo Gallery flow (Axios)', () => {
     renderAuthenticatedApp();
 
     await waitFor(() => {
-      expect(screen.getByText('Your gallery is empty')).toBeInTheDocument();
+      expect(screen.getByRole('heading', { name: 'No photos yet' })).toBeInTheDocument();
     });
 
     // Full-viewport file drag opens the drop overlay, and dropping opens Upload shelf & queues validation
@@ -2157,7 +2157,7 @@ describe('HomePage Upload, Quota & Photo Gallery flow (Axios)', () => {
     fireEvent.click(screen.getByRole('button', { name: 'Move to Trash' }));
     await waitFor(() => {
       expect(screen.getByText('Moved 2 photos to Trash.')).toBeInTheDocument();
-      expect(screen.getByText('Your gallery is empty')).toBeInTheDocument();
+      expect(screen.getByRole('heading', { name: 'No photos yet' })).toBeInTheDocument();
     });
   });
 
@@ -2363,7 +2363,7 @@ describe('HomePage Upload, Quota & Photo Gallery flow (Axios)', () => {
     const { container } = renderAuthenticatedApp();
 
     await waitFor(() => {
-      expect(screen.getByText('Your gallery is empty')).toBeInTheDocument();
+      expect(screen.getByRole('heading', { name: 'No photos yet' })).toBeInTheDocument();
     });
 
     const filterTrigger = screen.getByRole('button', { name: /Search & Filter/i });

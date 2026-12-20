@@ -4,7 +4,8 @@
 
 ## Current handoff — December 19, 2026
 
-- **Contained surface motion & hard-cut fix** — Refactored `apps/client/src/lib/surface-motion.js` (`changeSurface`, `isSurfaceTransitionManaged`) and `apps/client/src/motion.css` so in-flow transitions (`workspace`, `album-page`, `setup`, `tools`, `review-drawer`, `review-tab`, `photo-swap`, `info`, `album-form`) run as contained in-DOM WAAPI animations inside `overflow-x: clip` / `overflow: clip` containers (zero top-layer escape over sticky `.bs-header`/`.bs-rail` and no height squashing). Removed the `:root:not([data-surface-change]) [data-review-panel-card]` double-animation replay, wrapped `<main>` + `<footer>` in `[data-workspace-stage]` (moving `.bs-toast-fixed` outside it), switched `PhotoLightbox` scroll lock to `useLayoutEffect`, removed `backdrop-blur-xs` from `ShareLinkModal`, and kept View Transitions strictly for viewport-locked `public-page` (`:root` crossfade + scroll reset) and `curtain`/`sheet` overlays with clamped `--sheet-from-x`/`--sheet-from-y` origin nudges. Covered by expanded `apps/client/src/lib/surface-motion.test.js`.
+- **Origin-based FLIP surface motion** — Rebuilt `apps/client/src/lib/surface-motion.js` and updated `motion.css`, `index.css`, and `albums.css` around four rules: never linear (`cubic-bezier(0.22, 1, 0.36, 1)` enter, `cubic-bezier(0.32, 0, 0.67, 0)` exit), `200–280ms` arrivals, true button-origin launch via measured DOM FLIP vectors / anchored `transform-origin`, and faster `145–180ms` exact-reverse exits before unmount (across overlays, menus, `.album-form`, `.album-search-inline`, Lightbox info drawer, Booth review drawer, capture drawers, and mobile disclosures). Only `public-page` uses `document.startViewTransition` (`:root` crossfade + scroll reset). Covered by `apps/client/src/lib/surface-motion.test.js`.
+- **Meme Challenge 2-second Shuffle mix** — Replaced the old `520ms` roulette spin and linear `animate-spin` icon with a `2000ms` 14-step decelerating card-deck mix (`65ms → 280ms`) in `PhotoBoothView.jsx`, `BoothFullscreenCaptureStage.jsx`, `MemeReferenceStage.jsx`, and `motion.css`, including preloaded reel images, layered incoming/outgoing/underlay cards, a `280ms` settle pop, and a fix so pinned multi-shot queues visibly mix before committing to the focused slot (with immediate reduced-motion resolution).
 
 - Library opens **Edit booth print** for Booth-generated filenames. Users can preview Strip, Film or Instant frames on Cream, Blush or Midnight paper and save a separate Library copy. Standard Meme Challenge exports support photos alone or paired references from the flattened original. Studio tools remain available.
 
@@ -79,3 +80,7 @@ Video tracking, capture mode isolation, capability fallback, accessory-only comp
 ## December 14, 2026 accessory fit
 
 Sunglasses and Cowboy Hat use placement anchors calibrated to the existing Blender GLBs. The same full-frame landmarks drive live and captured fitting, with crop and mirroring applied at composition. Synthetic pose tests cover turns, tilt and distance changes. See the [accessory test record](context/classic-booth-accessories/CRITIQUE.md) for browser coverage and remaining physical camera checks.
+
+## December 20, 2026 interface copy
+
+Applied the Stop Slop copy review across the welcome page, account screens, Library, Trash, Albums, Booth, Together Booth, public shares, and editing surfaces. The UI guide records the audience and where to put limits, permissions, and recovery steps.

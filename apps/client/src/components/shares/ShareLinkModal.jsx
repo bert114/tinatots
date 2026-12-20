@@ -162,7 +162,7 @@ function ShareLinkModalDialog({
   return (
     <div
       data-motion-dialog=""
-      className="fixed inset-0 z-50 flex items-center justify-center bg-[#2A1620]/75 p-3 sm:p-6"
+      className="fixed inset-0 z-50 flex items-center justify-center overflow-hidden bg-[#2A1620]/75 p-3 sm:p-6"
       onClick={(event) => {
         if (event.target === event.currentTarget && !isMutating) {
           onClose?.();
@@ -236,7 +236,7 @@ function ShareLinkModalDialog({
             onSubmit={handleCreateSubmit}
             className="space-y-3.5 rounded-[20px] border-2 border-[#C43670] bg-[#FBD9E5]/55 p-4"
           >
-            <h3 className="text-sm font-extrabold text-[#6B1B3D]">Create a new share link</h3>
+            <h3 className="text-sm font-extrabold text-[#6B1B3D]">Create a link</h3>
 
             <div className="grid gap-3 sm:grid-cols-2">
               <div>
@@ -254,7 +254,7 @@ function ShareLinkModalDialog({
                       setFormError(null);
                     }
                   }}
-                  placeholder={`Optional PIN (${SHARE_PIN_MIN_LENGTH}–${SHARE_PIN_MAX_LENGTH} chars)`}
+                  placeholder={`Optional PIN (${SHARE_PIN_MIN_LENGTH}–${SHARE_PIN_MAX_LENGTH} characters)`}
                   disabled={createMutation.isPending}
                   className={`mt-1 min-h-11 w-full rounded-[14px] border-2 border-[#C43670] bg-[#FBF4EB] px-3 py-2 text-sm font-semibold text-[#6B1B3D] placeholder:text-[#9B2656] ${FOCUS_RING}`}
                 />
@@ -300,7 +300,7 @@ function ShareLinkModalDialog({
                   disabled={createMutation.isPending}
                   className={`h-4 w-4 accent-[#C43670] ${FOCUS_RING}`}
                 />
-                <span>Strip GPS &amp; camera info (EXIF)</span>
+                <span>Remove location and camera details</span>
               </label>
             </div>
 
@@ -334,7 +334,7 @@ function ShareLinkModalDialog({
           </form>
 
           <section aria-label="Existing share links" className="space-y-2.5">
-            <h3 className="text-sm font-extrabold text-[#6B1B3D]">Existing links</h3>
+            <h3 className="text-sm font-extrabold text-[#6B1B3D]">Your links</h3>
 
             {listQuery.isLoading ? (
               <p role="status" className="text-xs font-bold text-[#9B2656]">
@@ -383,7 +383,7 @@ function ShareLinkModalDialog({
                           {link.stripExif ? (
                             <span className="inline-flex items-center gap-1 rounded-full border border-[#C43670]/50 bg-[#FBF4EB] px-2.5 py-0.5 text-[#6B1B3D]">
                               <ShieldCheck className="h-3 w-3" aria-hidden="true" />
-                              EXIF stripped
+                              Photo metadata removed
                             </span>
                           ) : null}
                           <span className="inline-flex items-center gap-1 text-[#9B2656]">

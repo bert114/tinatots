@@ -101,7 +101,105 @@ import { TogetherHostLobby } from './TogetherHostLobby';
 
 const SHUTTER_FLASH_MS = 150;
 const POST_CAPTURE_RENDER_DEBOUNCE_MS = 100;
-const ROULETTE_SPIN_DELAYS_MS = [55, 75, 100, 130, 160];
+export const ROULETTE_SPIN_DELAYS_MS = [
+  65, 70, 75, 85, 95, 105, 120, 135, 150, 170, 190, 215, 245, 280,
+];
+export const ROULETTE_SPIN_TOTAL_MS = ROULETTE_SPIN_DELAYS_MS.reduce(
+  (total, delay) => total + delay,
+  0
+);
+const SHUFFLE_SETTLE_MS = 280;
+
+function shuffleArrayCopy(items) {
+  const copy = [...items];
+  for (let i = copy.length - 1; i > 0; i -= 1) {
+    const j = Math.floor(Math.random() * (i + 1));
+    [copy[i], copy[j]] = [copy[j], copy[i]];
+  }
+  return copy;
+}
+
+function buildShuffleMixReel(pool, startingMeme, targetMeme, stepCount) {
+  const validPool = Array.isArray(pool) ? pool.filter(Boolean) : [];
+  if (validPool.length === 0 || stepCount <= 0) {
+    return [];
+  }
+
+  let bag = [];
+  const drawNext = (excludedIds) => {
+    const refillBag = () => {
+      bag = shuffleArrayCopy(validPool);
+    };
+    if (bag.length === 0) {
+      refillBag();
+    }
+    let idx = bag.findIndex((item) => !excludedIds.has(item.id));
+    if (idx === -1) {
+      refillBag();
+      idx = bag.findIndex((item) => !excludedIds.has(item.id));
+    }
+    if (idx !== -1) {
+      const [picked] = bag.splice(idx, 1);
+      return picked;
+    }
+    const fallback = validPool.find((item) => !excludedIds.has(item.id));
+    return fallback ?? validPool[0];
+  };
+
+  const reel = [];
+  let prev = startingMeme ?? null;
+
+  for (let i = 0; i < stepCount; i += 1) {
+    const isFinalPreview = i === stepCount - 1;
+    const excluded = new Set();
+    if (prev?.id) {
+      excluded.add(prev.id);
+    }
+    if (isFinalPreview && targetMeme?.id) {
+      excluded.add(targetMeme.id);
+    }
+
+    let current = drawNext(excluded);
+    if (isFinalPreview && targetMeme?.id && current?.id === targetMeme.id && validPool.length >= 2) {
+      current = validPool.find((item) => item.id !== targetMeme.id) ?? current;
+    }
+
+    const underlay =
+      validPool.find((item) => item.id !== current?.id && item.id !== prev?.id) ??
+      prev ??
+      targetMeme ??
+      current;
+
+    reel.push({ current, previous: prev, underlay });
+    prev = current;
+  }
+
+  return reel;
+}
+
+function preloadShuffleReelImages(reel, targetMeme) {
+  if (typeof window === 'undefined' || typeof window.Image !== 'function') {
+    return;
+  }
+  const seenUrls = new Set();
+  const enqueue = (item) => {
+    if (!item?.imageUrl || seenUrls.has(item.imageUrl)) {
+      return;
+    }
+    seenUrls.add(item.imageUrl);
+    const img = new window.Image();
+    if (item.requiresCors) {
+      img.crossOrigin = 'anonymous';
+    }
+    img.src = item.imageUrl;
+  };
+  for (const beat of reel) {
+    enqueue(beat.current);
+    enqueue(beat.previous);
+    enqueue(beat.underlay);
+  }
+  enqueue(targetMeme);
+}
 export const REVIEW_WARM_STREAM_TIMEOUT_MS = 15_000;
 export const MEME_INTERMISSION_MS = 1_200;
 const FILTER_GROUP_SPECS = [
@@ -506,6 +604,7 @@ export function PhotoBoothView({
   const countdownTimerRef = useRef(null);
   const memeIntermissionTimerRef = useRef(null);
   const rouletteSpinTimerRef = useRef(null);
+  const shuffleSettleTimerRef = useRef(null);
   const pendingSpinTargetRef = useRef(null);
   const shutterFlashTimerRef = useRef(null);
   const reviewStreamTimerRef = useRef(null);
@@ -603,6 +702,8 @@ export function PhotoBoothView({
   const focusedQueueSlotRef = useRef(0);
   focusedQueueSlotRef.current = focusedQueueSlot;
   const [isSpinningMeme, setIsSpinningMeme] = useState(false);
+  const [shuffleMixState, setShuffleMixState] = useState(null);
+  const [isShuffleSettling, setIsShuffleSettling] = useState(false);
   const [activeCaptureDrawer, setActiveCaptureDrawer] = useState(null);
   const [isTimerPopoverOpen, setIsTimerPopoverOpen] = useState(false);
   const [isSessionSetupOpen, setIsSessionSetupOpen] = useState(false);
@@ -744,11 +845,27 @@ export function PhotoBoothView({
       clearTimeout(rouletteSpinTimerRef.current);
       rouletteSpinTimerRef.current = null;
     }
-    const target = pendingSpinTargetRef.current;
+    if (shuffleSettleTimerRef.current) {
+      clearTimeout(shuffleSettleTimerRef.current);
+      shuffleSettleTimerRef.current = null;
+    }
+    const pending = pendingSpinTargetRef.current;
     pendingSpinTargetRef.current = null;
     setIsSpinningMeme(false);
-    if (commitTarget && target) {
+    setShuffleMixState(null);
+    setIsShuffleSettling(false);
+    if (commitTarget && pending?.target) {
+      const { target, slotIndex } = pending;
       setSelectedMeme(target);
+      setPlannedMemeQueue((prev) => {
+        if (prev.length === 0) {
+          return prev;
+        }
+        const next = [...prev];
+        const idx = Math.min(Math.max(0, slotIndex ?? focusedQueueSlotRef.current), next.length - 1);
+        next[idx] = target;
+        return next;
+      });
       return target;
     }
     return null;
@@ -906,6 +1023,10 @@ export function PhotoBoothView({
       if (rouletteSpinTimerRef.current) {
         clearTimeout(rouletteSpinTimerRef.current);
         rouletteSpinTimerRef.current = null;
+      }
+      if (shuffleSettleTimerRef.current) {
+        clearTimeout(shuffleSettleTimerRef.current);
+        shuffleSettleTimerRef.current = null;
       }
       pendingSpinTargetRef.current = null;
       clearShutterFlashTimer();
@@ -1312,14 +1433,14 @@ export function PhotoBoothView({
           ? document.activeElement
           : fallbackTrigger;
     drawerReturnFocusRef.current = activeEl;
-    setActiveCaptureDrawer(drawerKind);
+    changeSurface('capture-drawer', () => setActiveCaptureDrawer(drawerKind), { source: activeEl });
   }, []);
 
   const closeCaptureDrawer = useCallback(({ restoreFocus = true } = {}) => {
     if (!restoreFocus) {
       drawerReturnFocusRef.current = null;
     }
-    setActiveCaptureDrawer(null);
+    changeSurface('capture-drawer', () => setActiveCaptureDrawer(null), { backwards: true });
   }, []);
 
   const attachVideoRef = useCallback((node) => {
@@ -2031,6 +2152,7 @@ export function PhotoBoothView({
     if (areMemeSetupControlsLocked || plannedMemeQueue.length === 0) {
       return;
     }
+    clearRouletteSpinTimer();
     const clamped = Math.min(Math.max(0, slotIndex), plannedMemeQueue.length - 1);
     setFocusedQueueSlot(clamped);
     if (plannedMemeQueue[clamped]) {
@@ -2242,7 +2364,9 @@ export function PhotoBoothView({
       return;
     }
     clearRouletteSpinTimer();
-    const rolled = pickRandomMeme(activeMemeDeck, selectedMeme?.id);
+    const currentVisibleMeme = activeReferenceMeme ?? selectedMeme;
+    const targetSlotIndex = focusedQueueSlotRef.current;
+    const rolled = pickRandomMeme(activeMemeDeck, currentVisibleMeme?.id);
     if (!rolled) {
       return;
     }
@@ -2259,7 +2383,7 @@ export function PhotoBoothView({
           return prev;
         }
         const next = [...prev];
-        const idx = Math.min(Math.max(0, focusedQueueSlotRef.current), next.length - 1);
+        const idx = Math.min(Math.max(0, targetSlotIndex), next.length - 1);
         next[idx] = rolled;
         return next;
       });
@@ -2267,10 +2391,17 @@ export function PhotoBoothView({
       return;
     }
 
-    pendingSpinTargetRef.current = rolled;
+    const mixReel = buildShuffleMixReel(
+      activeMemeDeck,
+      currentVisibleMeme,
+      rolled,
+      ROULETTE_SPIN_DELAYS_MS.length
+    );
+    preloadShuffleReelImages(mixReel, rolled);
+
+    pendingSpinTargetRef.current = { target: rolled, slotIndex: targetSlotIndex };
     setIsSpinningMeme(true);
     let stepIndex = 0;
-    let lastPreviewId = selectedMeme?.id ?? null;
 
     function runSpinStep() {
       if (!isMountedRef.current) {
@@ -2280,25 +2411,37 @@ export function PhotoBoothView({
         rouletteSpinTimerRef.current = null;
         pendingSpinTargetRef.current = null;
         setIsSpinningMeme(false);
+        setShuffleMixState(null);
         setSelectedMeme(rolled);
         setPlannedMemeQueue((prev) => {
           if (prev.length === 0) {
             return prev;
           }
           const next = [...prev];
-          const idx = Math.min(Math.max(0, focusedQueueSlotRef.current), next.length - 1);
+          const idx = Math.min(Math.max(0, targetSlotIndex), next.length - 1);
           next[idx] = rolled;
           return next;
         });
+        setIsShuffleSettling(true);
+        shuffleSettleTimerRef.current = setTimeout(() => {
+          shuffleSettleTimerRef.current = null;
+          if (isMountedRef.current) {
+            setIsShuffleSettling(false);
+          }
+        }, SHUFFLE_SETTLE_MS);
         setCountdownAnnouncement(`Shuffled pose: ${rolled.title}`);
         return;
       }
-      const previewPick = pickRandomMeme(activeMemeDeck, lastPreviewId);
-      if (previewPick) {
-        lastPreviewId = previewPick.id;
-        setSelectedMeme(previewPick);
-      }
+      const beat = mixReel[stepIndex];
       const delay = ROULETTE_SPIN_DELAYS_MS[stepIndex];
+      setShuffleMixState({
+        step: stepIndex,
+        stepDurationMs: delay,
+        totalSteps: ROULETTE_SPIN_DELAYS_MS.length,
+        current: beat.current,
+        previous: beat.previous,
+        underlay: beat.underlay,
+      });
       stepIndex += 1;
       rouletteSpinTimerRef.current = setTimeout(runSpinStep, delay);
     }
@@ -2616,7 +2759,7 @@ export function PhotoBoothView({
       if (prepared.length === 0) {
         setSaveUploadsAlbumState({
           status: 'error',
-          message: warnings[0] || 'No uploaded meme files available to save.',
+          message: warnings[0] || 'Upload photos before saving them as an album.',
           progressText: '',
         });
         return false;
@@ -2695,7 +2838,7 @@ export function PhotoBoothView({
             : '';
         setSaveUploadsAlbumState({
           status: 'error',
-          message: `${partialNote}${formatFriendlyBoothError(err, 'Unable to save meme set as album.')}`,
+          message: `${partialNote}${formatFriendlyBoothError(err, 'We couldn’t save these photos as an album.')}`,
           progressText: '',
         });
       }
@@ -3513,18 +3656,29 @@ export function PhotoBoothView({
     setBoothNotice(null);
     setCountdownAnnouncement('');
 
+    const committedSlotIndex =
+      pendingSpinTargetRef.current?.slotIndex ?? focusedQueueSlotRef.current;
     const committedSpinTarget = isMemeMode
       ? clearRouletteSpinTimer({ commitTarget: true })
       : null;
 
     if (isMemeMode && memeShotCount > 1 && retakingShotIndex === null) {
       const effectiveSelected = committedSpinTarget ?? selectedMeme;
+      let effectivePinnedQueue = plannedMemeQueue;
+      if (committedSpinTarget && plannedMemeQueue.length > 0) {
+        effectivePinnedQueue = [...plannedMemeQueue];
+        const idx = Math.min(
+          Math.max(0, committedSlotIndex),
+          effectivePinnedQueue.length - 1
+        );
+        effectivePinnedQueue[idx] = committedSpinTarget;
+      }
       const queue = buildMemeChallengeQueue({
         pool: activeMemeDeck,
         shotCount: memeShotCount,
         stripMode: memeStripMode,
         selectedMeme: effectiveSelected,
-        pinnedQueue: plannedMemeQueue,
+        pinnedQueue: effectivePinnedQueue,
       });
       if (queue.length === 0) {
         setBoothNotice({
@@ -4365,15 +4519,17 @@ export function PhotoBoothView({
         : [];
 
   const activeReferenceMeme =
-    retakingShotIndex !== null && capturedMemeShots?.[retakingShotIndex]?.meme
-      ? capturedMemeShots[retakingShotIndex].meme
-      : memeStripSession?.queue?.[memeStripSession.currentIndex] ??
-      (liveQueuePreview.length > 0
-        ? liveQueuePreview[Math.min(focusedQueueSlot, liveQueuePreview.length - 1)]
-        : null) ??
-      selectedMeme ??
-      activeMemeDeck[0] ??
-      null;
+    isSpinningMeme && shuffleMixState?.current
+      ? shuffleMixState.current
+      : retakingShotIndex !== null && capturedMemeShots?.[retakingShotIndex]?.meme
+        ? capturedMemeShots[retakingShotIndex].meme
+        : memeStripSession?.queue?.[memeStripSession.currentIndex] ??
+        (liveQueuePreview.length > 0
+          ? liveQueuePreview[Math.min(focusedQueueSlot, liveQueuePreview.length - 1)]
+          : null) ??
+        selectedMeme ??
+        activeMemeDeck[0] ??
+        null;
 
   const showMemeSplitStage = isMemeMode && !isReviewing && cameraStatus !== 'error';
   const showDuoOverlayGuide =
@@ -4526,9 +4682,24 @@ export function PhotoBoothView({
   }
 
   function toggleMobileReviewSection(sectionId) {
+    const isClosing = mobileReviewSection === sectionId;
+    if (isClosing) {
+      changeSurface(
+        'disclosure',
+        () => {
+          setMobileReviewSection((prev) => {
+            if (prev === 'customize' || prev === 'filters') {
+              setReviewStyleSnapshot(null);
+            }
+            return prev === sectionId ? null : prev;
+          });
+        },
+        { backwards: true, selector: `#${sidebarTabsBaseId}-mobile-${sectionId}` }
+      );
+      return;
+    }
     setMobileReviewSection((prev) => {
-      const next = prev === sectionId ? null : sectionId;
-      if (next === 'customize' || next === 'filters') {
+      if (sectionId === 'customize' || sectionId === 'filters') {
         if (!reviewStyleSnapshot) {
           setReviewStyleSnapshot(snapshotReviewStyle());
         }
@@ -4536,7 +4707,7 @@ export function PhotoBoothView({
       } else if (prev === 'customize' || prev === 'filters') {
         setReviewStyleSnapshot(null);
       }
-      return next;
+      return sectionId;
     });
   }
 
@@ -5794,6 +5965,8 @@ export function PhotoBoothView({
           activeMemeDeck={activeMemeDeck}
           activeReferenceMeme={activeReferenceMeme}
           isSpinningMeme={isSpinningMeme}
+          shuffleMix={shuffleMixState}
+          isShuffleSettling={isShuffleSettling}
           memeStripSession={memeStripSession}
           retakingShotIndex={retakingShotIndex}
           liveQueuePreview={liveQueuePreview}
@@ -6093,9 +6266,15 @@ export function PhotoBoothView({
                             aria-controls={`${sidebarTabsBaseId}-mobile-album`}
                             onClick={() => {
                               if (isCreatingAlbum) {
-                                setIsCreatingAlbum(false);
-                                setCreateAlbumError('');
-                                setMobileReviewSection(null);
+                                changeSurface(
+                                  'disclosure',
+                                  () => {
+                                    setIsCreatingAlbum(false);
+                                    setCreateAlbumError('');
+                                    setMobileReviewSection(null);
+                                  },
+                                  { backwards: true, selector: `#${sidebarTabsBaseId}-mobile-album` }
+                                );
                               } else {
                                 toggleMobileReviewSection('album');
                               }

@@ -326,10 +326,6 @@
   font-variant-numeric: tabular-nums;
 }
 
-.bl-hero-body-desktop {
-  display: none;
-}
-
 .bl-hero-ctas {
   display: grid;
   grid-template-columns: repeat(2, minmax(0, 1fr));
@@ -341,15 +337,6 @@
 .bl-hero-ctas .bl-btn {
   width: 100%;
   padding-inline: 16px;
-}
-
-.bl-hero-meta {
-  margin: 10px 0 0;
-  font-size: 0.875rem;
-  font-weight: 700;
-  line-height: 1.4;
-  color: var(--color-ink-muted);
-  text-wrap: balance;
 }
 
 /* Hero Desk Spread — Mobile compact Blush squircle (<=240px tall) */
@@ -534,41 +521,6 @@
   line-height: 1.55;
   color: var(--color-ink-body);
   font-variant-numeric: tabular-nums;
-}
-
-.bl-chips {
-  display: flex;
-  flex-wrap: wrap;
-  gap: 8px;
-  margin-top: auto;
-  padding-top: 4px;
-}
-
-.bl-chip {
-  display: inline-flex;
-  align-items: center;
-  gap: 6px;
-  padding: 6px 12px;
-  border-radius: var(--primitive-radius-pill);
-  font-size: 0.875rem;
-  font-weight: 800;
-  line-height: 1.2;
-  color: var(--color-ink-body);
-  font-variant-numeric: tabular-nums;
-}
-
-.bl-card-champagne .bl-chip {
-  background: var(--color-surface-blush);
-}
-
-.bl-card-blush .bl-chip {
-  background: var(--color-bg-canvas);
-}
-
-.bl-chip-icon {
-  width: 18px;
-  height: 18px;
-  flex-shrink: 0;
 }
 
 /* Vault 3x2 contact sheet */
@@ -1029,16 +981,6 @@
   color: var(--color-ink-primary);
 }
 
-.bl-closing-body {
-  margin: 0;
-  max-width: 52ch;
-  font-size: 1rem;
-  font-weight: 500;
-  line-height: 1.5;
-  color: var(--color-ink-body);
-  font-variant-numeric: tabular-nums;
-}
-
 .bl-closing-actions {
   display: flex;
   flex-wrap: wrap;
@@ -1227,14 +1169,6 @@
   .bl-hero-body {
     font-size: 1.0625rem;
     line-height: 1.55;
-  }
-
-  .bl-hero-body-desktop {
-    display: block;
-  }
-
-  .bl-hero-body-mobile {
-    display: none;
   }
 
   .bl-hero-ctas {

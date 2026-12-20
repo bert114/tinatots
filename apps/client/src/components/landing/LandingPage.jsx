@@ -10,23 +10,20 @@ import {
   FooterCapybaraCameraScene,
   FooterTreesLeft,
   LiveFilterSunIcon,
-  MemeStripIcon,
   MeterCapybaraCamera,
   NotebookSpreadSvg,
   PeekingCapybaraCritters,
   PuffyCloud,
   SizeStampSvg,
   SpiralSun,
-  TargetKbIcon,
   TwinBudsSticker,
   VaultFrameIcon,
   WashiTapeSvg,
-  ZipBoxIcon,
 } from './StorybookIllustrations';
 
 // All copy reflects ONLY built features documented in knowledge-base/01-project-overview.md.
 const NAV_ANCHORS = [
-  { href: '#vault', label: 'vault' },
+  { href: '#vault', label: 'library' },
   { href: '#albums', label: 'albums' },
   { href: '#booth', label: 'booth' },
   { href: '#editor', label: 'editor' },
@@ -57,16 +54,14 @@ const BOOTH_STRIP_SHOTS = [
 const QUOTA_SEGMENTS = [
   { id: 'originals', label: 'originals', tone: 'rose', x: 0, width: 224 },
   { id: 'edited', label: 'edited copies', tone: 'pink', x: 224, width: 132 },
-  { id: 'pending', label: 'uploads in progress · 15 min', tone: 'sunset', x: 356, width: 92 },
+  { id: 'pending', label: 'uploads in progress', tone: 'sunset', x: 356, width: 92 },
   { id: 'trash', label: 'Trash · 30 days', tone: 'hatched', x: 448, width: 112 },
 ];
 
 const PRIVACY_ITEMS = [
-  'Clerk sign-in with SMS 2-step verification',
-  'EXIF & GPS stripped on download by default',
-  'Batch .zip of up to 25 photos',
-  "Send with your device's share menu",
-  'Trash empties itself after 30 days',
+  'Protect your account with two-step verification by text.',
+  'Downloads remove photo metadata, including location, by default.',
+  'You have 30 days to restore photos from Trash.'
 ];
 
 function BoothStrip({ shots, className = '', loading = 'lazy' }) {
@@ -203,16 +198,10 @@ export function LandingPage() {
               <h1 id="bl-hero-title" className="bl-hero-title">
                 PhotoStudio
               </h1>
-              <p className="bl-hero-tagline">your private photo vault, booth &amp; editor</p>
-
-              <p className="bl-hero-body bl-hero-body-desktop">
-                Upload up to 25 photos at a time, sort them into albums, shoot meme booth strips,
-                and edit to the exact pixel size or file size you need. 5 GB free, with EXIF and
-                GPS stripped on download.
-              </p>
-              <p className="bl-hero-body bl-hero-body-mobile">
-                Upload, organize, shoot booth strips and edit to exact sizes. 5 GB free and
-                private.
+              <p className="bl-hero-tagline">A home for your photos</p>
+              <p className="bl-hero-body">
+                Keep your event photos in albums, take booth photos with a friend, or resize an
+                image for a form. You get 5 GB of free storage.
               </p>
 
               <div className="bl-hero-ctas">
@@ -223,8 +212,6 @@ export function LandingPage() {
                   sign in
                 </Link>
               </div>
-
-              <p className="bl-hero-meta">JPEG, PNG, WebP &amp; HEIC · installs as an app</p>
             </div>
 
             <div className="bl-hero-spread" aria-hidden="true">
@@ -266,7 +253,7 @@ export function LandingPage() {
         <section className="bl-section bl-features" aria-labelledby="bl-features-title">
           <div className="bl-container">
             <h2 id="bl-features-title" className="bl-section-title">
-              one cozy desk for every photo
+              PhotoStudio features
             </h2>
 
             <div className="bl-bento">
@@ -274,7 +261,7 @@ export function LandingPage() {
               <article id="vault" className="bl-card bl-card-champagne bl-bento-vault">
                 <header className="bl-card-head">
                   <VaultFrameIcon className="bl-card-icon" />
-                  <h3 className="bl-card-title">private vault</h3>
+                  <h3 className="bl-card-title">photo library</h3>
                 </header>
 
                 <div className="bl-preview-stage bl-matte bl-vault-preview" aria-hidden="true">
@@ -293,14 +280,9 @@ export function LandingPage() {
                 </div>
 
                 <p className="bl-card-body">
-                  Batch upload up to 25 photos, 20 MB each, HEIC included. Search by capture or
-                  upload date, EXIF, keyword, format and orientation.
+                  Upload up to 25 photos at a time, including HEIC. Find them later by date,
+                  filename, caption or tag.
                 </p>
-
-                <div className="bl-chips">
-                  <span className="bl-chip">25 per batch</span>
-                  <span className="bl-chip">20 MB each</span>
-                </div>
               </article>
 
               {/* Card 2: Albums (5 cols, Blush) */}
@@ -330,17 +312,9 @@ export function LandingPage() {
                 </div>
 
                 <p className="bl-card-body">
-                  Give each album an event date and a custom cover, sort it your way, and download
-                  the whole album as a .zip.
+                  Make an album for a trip or event. Pick a cover and download the whole album
+                  as a ZIP file.
                 </p>
-
-                <div className="bl-chips">
-                  <span className="bl-chip">custom cover</span>
-                  <span className="bl-chip">
-                    <ZipBoxIcon className="bl-chip-icon" />
-                    album .zip
-                  </span>
-                </div>
               </article>
 
               {/* Card 3: Photo Booth & Meme Challenge (5 cols, Blush) */}
@@ -401,21 +375,9 @@ export function LandingPage() {
                 </div>
 
                 <p className="bl-card-body">
-                  Live camera with 10 filters, countdown, mirror and camera switch, saved straight
-                  to an album. Play Solo or Duo meme challenges as 1-, 3- or 4-shot strips in 3
-                  frame themes.
+                  Take a portrait with a filter or copy meme poses for a photo strip. Play solo
+                  or share the camera with a friend.
                 </p>
-
-                <div className="bl-chips">
-                  <span className="bl-chip">
-                    <LiveFilterSunIcon className="bl-chip-icon" />
-                    10 live filters
-                  </span>
-                  <span className="bl-chip">solo · duo</span>
-                  <span className="bl-chip">
-                    <MemeStripIcon className="bl-chip-icon" />1 · 3 · 4 shots
-                  </span>
-                </div>
               </article>
 
               {/* Card 4: Studio Editor (7 cols, Champagne) */}
@@ -483,17 +445,9 @@ export function LandingPage() {
                 </div>
 
                 <p className="bl-card-body">
-                  Adjust, transform, and add text, shape, photo and emoji layers with undo and
-                  redo. Resize to exact pixels, or compress to 50, 100, 200 or 500 KB or a custom
-                  target. Save a copy, overwrite or revert.
+                  Crop a photo, add text or an emoji, or set a pixel size and file-size target
+                  for an upload. Your original stays in your Library.
                 </p>
-
-                <div className="bl-chips">
-                  <span className="bl-chip">
-                    <TargetKbIcon className="bl-chip-icon" />
-                    50 · 100 · 200 · 500 KB
-                  </span>
-                </div>
               </article>
             </div>
           </div>
@@ -503,13 +457,13 @@ export function LandingPage() {
         <section id="privacy" className="bl-section bl-trust" aria-labelledby="bl-trust-title">
           <div className="bl-container">
             <h2 id="bl-trust-title" className="bl-section-title">
-              your 5 GB, counted plainly
+              Storage &amp; privacy
             </h2>
 
             <div className="bl-trust-grid">
               {/* Meter Card (7 cols, Champagne) */}
               <article className="bl-card bl-card-champagne bl-meter-card">
-                <h3 className="bl-card-title">how your 5 GB is counted</h3>
+                <h3 className="bl-card-title">What counts toward your 5 GB</h3>
 
                 <div className="bl-meter-visual">
                   <MeterCapybaraCamera className="bl-meter-capybara" />
@@ -517,9 +471,9 @@ export function LandingPage() {
                 </div>
 
                 <div className="bl-meter-extra">
-                  <span className="bl-thumb-chip">400px thumbnails · never counted</span>
+                  <span className="bl-thumb-chip">Thumbnails take up none of your 5 GB.</span>
                   <p className="bl-quota-footnote">
-                    Overwriting an edit only adds the size difference.
+                    Replacing an edit changes your storage by the difference in file size.
                   </p>
                 </div>
               </article>
@@ -527,7 +481,7 @@ export function LandingPage() {
               {/* Privacy Card (5 cols, Blush) */}
               <article className="bl-card bl-card-blush bl-privacy-card">
                 <PeekingCapybaraCritters className="bl-privacy-critters" />
-                <h3 className="bl-card-title">private by default</h3>
+                <h3 className="bl-card-title">Your photos and account</h3>
 
                 <ul className="bl-stamped-list">
                   {PRIVACY_ITEMS.map((item) => (
@@ -550,12 +504,8 @@ export function LandingPage() {
             <div className="bl-closing-card">
               <div className="bl-closing-copy">
                 <h2 id="bl-closing-title" className="bl-closing-title">
-                  ready to set up your photo desk?
+                  Start your photo library
                 </h2>
-                <p className="bl-closing-body">
-                  5 GB of private storage, free to start — upload from desktop or install on your
-                  home screen.
-                </p>
               </div>
 
               <div className="bl-closing-actions">
@@ -587,7 +537,7 @@ export function LandingPage() {
         <div className="bl-ground">
           <div className="bl-container bl-ground-inner">
             <p className="bl-ground-meta">
-              PhotoStudio · 5 GB free · Clerk SMS 2-step verification · installable PWA
+              PhotoStudio
             </p>
           </div>
         </div>

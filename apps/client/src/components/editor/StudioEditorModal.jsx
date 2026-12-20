@@ -342,9 +342,9 @@ function StudioWorkspace({ photo, initialProject, onClose, onPhotoUpdated }) {
     <div className="studio-workspace flex w-full max-w-6xl flex-col overflow-hidden border-ink bg-paper text-berry">
       <div className="studio-toolbar flex flex-wrap items-center justify-between gap-3 border-b border-ink px-4 py-3">
         <div>
-          <h2 className="break-all font-display text-xl font-semibold text-berry">Studio Editor — {photo.filename}</h2>
+          <h2 className="break-all font-display text-xl font-semibold text-berry">Edit {photo.filename}</h2>
           <p className="text-xs text-berry">
-            Non-destructive edits saved separately from your original image
+            Edits keep your original photo intact.
           </p>
         </div>
 
@@ -418,7 +418,7 @@ function StudioWorkspace({ photo, initialProject, onClose, onPhotoUpdated }) {
           role="status"
           className="border-b border-ink bg-sunset px-4 py-2 text-xs text-berry"
         >
-          Project saved non-destructively
+          Edits saved.
         </div>
       ) : saveMutation.error ? (
         <div
@@ -594,7 +594,7 @@ function StudioWorkspace({ photo, initialProject, onClose, onPhotoUpdated }) {
               }`}
             >
               <Gauge className="h-3.5 w-3.5" aria-hidden="true" />
-              <span>Resize &amp; Target-KB</span>
+              <span>Resize &amp; compress</span>
             </button>
           </div>
 
@@ -725,7 +725,7 @@ function StudioWorkspace({ photo, initialProject, onClose, onPhotoUpdated }) {
 
                 <div className="space-y-2 border-t border-ink pt-3">
                   <span className="block text-xs font-semibold tracking-wide text-berry uppercase">
-                    Target-KB Compressor
+                    File size
                   </span>
 
                   <div className="flex flex-wrap gap-1.5">
@@ -748,7 +748,7 @@ function StudioWorkspace({ photo, initialProject, onClose, onPhotoUpdated }) {
                   <div className="grid grid-cols-2 gap-2">
                     <div className="space-y-1">
                       <label htmlFor={targetKbId} className="block text-xs text-berry">
-                        Target KB
+                        Target size (KB)
                       </label>
                       <input
                         id={targetKbId}
@@ -783,7 +783,7 @@ function StudioWorkspace({ photo, initialProject, onClose, onPhotoUpdated }) {
 
                   {photo.mimeType === 'image/png' && outputFormat === 'image/jpeg' ? (
                     <p className="rounded-lg border border-ink bg-sunset px-2.5 py-1.5 text-xs text-berry">
-                      JPEG fills PNG transparency with white. Choose WebP to preserve alpha.
+                      JPEG fills transparent areas with white. Choose WebP to keep them transparent.
                     </p>
                   ) : null}
 
@@ -792,7 +792,7 @@ function StudioWorkspace({ photo, initialProject, onClose, onPhotoUpdated }) {
                     onClick={() => void handleRunCompressionPreview()}
                     className="w-full rounded-lg border border-ink bg-sunset px-3 py-2 text-xs font-medium text-berry hover:bg-sunset"
                   >
-                    Optimize to Target KB
+                    Compress to target size
                   </button>
 
                   {compressionPreview ? (
@@ -1210,7 +1210,7 @@ function StudioWorkspace({ photo, initialProject, onClose, onPhotoUpdated }) {
                     aria-label="Search emojis"
                     type="search"
                     value={emojiSearch}
-                    placeholder="Search emojis (e.g. party, heart)..."
+                    placeholder="Search emoji, such as party or heart"
                     onChange={(event) => setEmojiSearch(event.target.value)}
                     className="w-full rounded-lg border border-ink bg-paper px-2.5 py-1.5 text-xs text-berry"
                   />
@@ -1362,7 +1362,7 @@ export function StudioEditorModal({ photo, onClose, onPhotoUpdated }) {
       aria-modal="true"
       data-studio-dialog=""
       aria-label={`Studio Editor: ${photo.filename}`}
-      className="fixed inset-0 z-50 flex items-center justify-center bg-matte/85 sm:p-3"
+      className="fixed inset-0 z-50 flex items-center justify-center overflow-hidden bg-matte/85 sm:p-3"
     >
       {printMode ? (
         <BoothPrintEditor key={photo.id} photo={photo} onClose={onClose} onOpenStudio={() => setStudioPhotoId(photo.id)} />

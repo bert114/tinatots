@@ -70,7 +70,7 @@ describe('Phase 7D Share Links UI (PublicShareView, ShareLinkModal & entry point
     vi.restoreAllMocks();
   });
 
-  it('renders an unlocked public photo via server-proxied mediaPath with download link and EXIF badge', async () => {
+  it('renders an unlocked public photo via server-proxied mediaPath with download link and metadata badge', async () => {
     const publicPhoto = makePublicPhoto('photo_sunny', true);
     const fakeApi = {
       shares: {
@@ -95,7 +95,7 @@ describe('Phase 7D Share Links UI (PublicShareView, ShareLinkModal & entry point
 
     const img = await screen.findByRole('img', { name: /capitol sunset booth strip/i });
     expect(img.getAttribute('src')).toBe(publicPhoto.mediaPath);
-    expect(screen.getByText(/location & exif removed/i)).toBeTruthy();
+    expect(screen.getByText(/photo metadata removed/i)).toBeTruthy();
 
     const downloadLink = screen.getByRole('link', { name: /download/i });
     expect(downloadLink.getAttribute('href')).toBe(publicPhoto.downloadPath);

@@ -28,7 +28,7 @@ export function AppProviders({ children }) {
               and restart the dev server.
             </p>
           ) : (
-            <p className="mt-2 text-berry">Please try again later.</p>
+            <p className="mt-2 text-berry">Try again later.</p>
           )}
         </div>
       </div>

@@ -18,7 +18,6 @@ function ClerkAuthFrame({ children }) {
           PhotoStudio
         </Link>
         <MeterCapybaraCamera className="auth-illustration" />
-        <p className="font-bold">Your private photo vault</p>
       </div>
       <section aria-label="Account access" className="auth-form">
         {children}

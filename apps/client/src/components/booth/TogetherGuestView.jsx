@@ -209,7 +209,7 @@ function TogetherGuestSession({
       data-together-post-exit-keepsake="true"
       className="space-y-2 rounded-[16px] border-2 border-[#C43670] bg-white p-3.5 text-xs font-bold text-[#6B1B3D]"
     >
-      <p>Your mutually approved photo is still available to download on this device.</p>
+      <p>You can still download the photo you both kept.</p>
       {keepsakeError ? (
         <p role="alert" className="text-[#C43670]">
           {keepsakeError}
@@ -256,8 +256,7 @@ function TogetherGuestSession({
             <span>You control your camera and microphone</span>
           </div>
           <p className="mt-1">
-            Opening this invite never turns on your camera or microphone, and gives no access to
-            anyone&apos;s PhotoStudio Library.
+            Your camera and microphone stay off until you turn them on. Your Library stays private.
           </p>
         </div>
 
@@ -359,7 +358,7 @@ function TogetherGuestSession({
             <p className="text-xs font-semibold sm:text-sm">
               We sent your request as{' '}
               <strong>{guestStatus?.guestName || submittedRequest?.guestName}</strong>. Stay on
-              this page while the host accepts.
+              this page until the host responds.
             </p>
             {activeRoomId ? (
               <button
@@ -380,7 +379,7 @@ function TogetherGuestSession({
           >
             <p className="text-base font-extrabold">{closedTitle}</p>
             <p className="text-sm font-semibold">
-              {guestStatus?.reason || 'This Together Booth invitation can no longer be used.'}
+              {guestStatus?.reason || 'Ask your friend for a new invite.'}
             </p>
             {effectiveStatus === 'ended' ? postExitKeepsakeCard : null}
             <Link
@@ -396,8 +395,8 @@ function TogetherGuestSession({
           </p>
         ) : !guestStatus ? null : submittedRequest ? (
           <p role="alert" className="mt-5 text-sm font-bold">
-            Your browser didn’t keep the guest session. Allow cookies for PhotoStudio and ask
-            the host to decline the pending request before you reopen this link.
+            Allow cookies for PhotoStudio and ask your friend to decline your first request.
+            Then open the link again.
           </p>
         ) : (
           <form onSubmit={handleSubmitRequest} className="mt-5 space-y-4">

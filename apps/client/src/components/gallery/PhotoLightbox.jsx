@@ -248,7 +248,7 @@ function MetadataEditForm({
           rows={2}
           maxLength={500}
           value={caption}
-          placeholder="Add a note or story..."
+          placeholder="Add a caption"
           onChange={(event) => handleFieldUpdate({ caption: event.target.value })}
           className={`${INPUT_CLASS} resize-none`}
         />
@@ -677,7 +677,7 @@ export function PhotoLightbox({
           setIsPlaying(false);
         }
       }}
-      className="fixed inset-0 z-50 flex items-center justify-center bg-[#2A1620]/85 p-2.5 sm:p-4"
+      className="fixed inset-0 z-50 flex items-center justify-center overflow-hidden bg-[#2A1620]/85 p-2.5 sm:p-4"
     >
       <div
         onClick={(event) => event.stopPropagation()}
@@ -966,7 +966,7 @@ export function PhotoLightbox({
               ) : (
                 <div className="flex flex-col items-center gap-2.5 rounded-[16px] border-[2.5px] border-[#C43670] bg-[#FBF4EB] px-6 py-5 text-center text-[#6B1B3D]">
                   <ImageOff className="h-6 w-6 text-[#C43670]" aria-hidden="true" />
-                  <p className="text-sm font-bold">Preview unavailable</p>
+                  <p className="text-sm font-bold">We couldn’t load this preview</p>
                   {photo.viewUrl || photo.thumbnailUrl ? (
                     <button
                       type="button"
@@ -1164,12 +1164,12 @@ export function PhotoLightbox({
               ) : null}
 
               <label
-                title="Strips GPS and camera info from exported copies only; vault originals stay unchanged."
+                title="Removes these details from the downloaded copy. Your original keeps them."
                 className="inline-flex min-h-11 cursor-pointer items-center gap-2 rounded-[16px] border-[2.5px] border-[#C43670] bg-[#FBF4EB] px-3 py-1.5 text-xs font-bold text-[#6B1B3D]"
               >
                 <input
                   type="checkbox"
-                  aria-label="Remove location (GPS) & camera info"
+                  aria-label="Remove location and camera details"
                   checked={stripExif}
                   onChange={(event) => setStripExif(event.target.checked)}
                   disabled={isDownloading || isSharing}
@@ -1186,7 +1186,7 @@ export function PhotoLightbox({
                   ) : null}
                 </span>
                 <span>
-                  Remove location (GPS) &amp; camera info{' '}
+                  Remove location and camera details{' '}
                   <span className="font-semibold text-[#9B2656]">(export only)</span>
                 </span>
               </label>

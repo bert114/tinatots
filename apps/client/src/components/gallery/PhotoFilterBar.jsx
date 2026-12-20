@@ -41,7 +41,7 @@ export function PhotoFilterBar({ filters, onChange, onClear }) {
             type="search"
             aria-label="Search photos"
             value={filters.q}
-            placeholder="Search filename, caption, or tag..."
+            placeholder="Search filenames, captions or tags"
             onChange={(event) => updateField('q', event.target.value)}
             className="bs-input w-full py-2 pr-3 pl-10 text-base sm:text-xs"
           />

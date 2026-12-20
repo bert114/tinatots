@@ -144,12 +144,12 @@ export function HomePage({
     const tabList = tabRefs.current[activeView]?.parentElement;
     const vertical = previous.view !== activeView && tabList && getComputedStyle(tabList).flexDirection === 'column';
     const reduced = window.matchMedia?.('(prefers-reduced-motion: reduce)').matches;
-    const offset = direction * (vertical ? 10 : 12);
+    const offset = direction * (vertical ? 14 : 16);
     const from = reduced ? { opacity: 0.35 } : {
       opacity: 0, translate: vertical ? `0 ${offset}px` : `${offset}px 0`,
     };
     const animation = workspaceRef.current?.animate?.([from, { opacity: 1, translate: 'none' }], {
-      duration: reduced ? 90 : 180, easing: 'cubic-bezier(0.16, 1, 0.3, 1)',
+      duration: reduced ? 150 : 240, easing: 'cubic-bezier(0.22, 1, 0.36, 1)',
     });
     return () => animation?.cancel();
   }, [activeView, activeAlbumId]);
@@ -833,7 +833,7 @@ export function HomePage({
         panelCloseTimerRef.current = null;
         setIsPanelClosing(false);
         setRenderedPanel(null);
-      }, 150);
+      }, 165);
     },
     [openPanel, renderedPanel]
   );
@@ -1693,7 +1693,7 @@ export function HomePage({
                   role="note"
                   className="rounded-[16px] border-[2.5px] border-[#C43670] bg-[#F3CC97] px-4 py-2.5 text-xs font-bold text-[#6B1B3D]"
                 >
-                  Trash keeps photos for {TRASH_RETENTION_DAYS} days and counts toward your 5 GB quota.
+                  Restore photos within {TRASH_RETENTION_DAYS} days. Photos in Trash still use storage.
                 </p>
               ) : null}
 
@@ -1904,12 +1904,12 @@ export function HomePage({
                         </div>
 
                         <label
-                          title="Strips GPS and camera info from exported ZIP copies only; vault originals stay unchanged."
+                          title="Removes these details from photos in the ZIP. Your originals keep them."
                           className="inline-flex min-h-11 cursor-pointer items-center gap-2 rounded-[10px] px-1 py-1 font-bold text-[#6B1B3D] md:order-2 md:px-2"
                         >
                           <input
                             type="checkbox"
-                            aria-label="Remove location (GPS) & camera info"
+                            aria-label="Remove location and camera details"
                             checked={batchStripExif}
                             onChange={(event) => setBatchStripExif(event.target.checked)}
                             disabled={isBatchBusy}
@@ -1926,7 +1926,7 @@ export function HomePage({
                             ) : null}
                           </span>
                           <span className="leading-tight">
-                            Remove location (GPS) &amp; camera info{' '}
+                            Remove location and camera details{' '}
                             <span className="font-semibold text-[#6B1B3D]">(ZIP only)</span>
                           </span>
                         </label>
@@ -2179,8 +2179,7 @@ export function HomePage({
               </div>
               <div className="bs-footer-ground">
                 <div className="bs-planner-inner flex flex-wrap items-center justify-between gap-2 px-2 text-xs font-semibold text-[#6B1B3D] sm:px-5">
-                  <span>PhotoStudio · private 5 GB vault</span>
-                  <span>GPS stripped on export · 30-day trash</span>
+                  <span>PhotoStudio</span>
                 </div>
               </div>
             </footer>
@@ -2212,7 +2211,7 @@ export function HomePage({
             </span>
             <p className="bs-font-display text-base font-bold text-[#6B1B3D]">
               {uploadTargetAlbum
-                ? `Drop photos to upload into "${uploadTargetAlbum.title}"`
+                ? `Drop photos to add them to "${uploadTargetAlbum.title}"`
                 : 'Drop photos anywhere to upload'}
             </p>
             <p className="text-xs font-semibold text-[#6B1B3D]">

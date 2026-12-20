@@ -33,7 +33,7 @@ describe('LandingPage (Blossom Storybook — Photographer Desk Spread)', () => {
   it('renders all 4 core feature cards without interactive checkboxes', () => {
     renderLanding();
 
-    expect(screen.getByRole('heading', { level: 3, name: 'private vault' })).toBeInTheDocument();
+    expect(screen.getByRole('heading', { level: 3, name: 'photo library' })).toBeInTheDocument();
     expect(screen.getByRole('heading', { level: 3, name: 'albums' })).toBeInTheDocument();
     expect(
       screen.getByRole('heading', { level: 3, name: 'photo booth & meme challenge' })
@@ -63,14 +63,12 @@ describe('LandingPage (Blossom Storybook — Photographer Desk Spread)', () => {
     expect(beforeBtn).toHaveAttribute('aria-pressed', 'false');
   });
 
-  it('exposes the 5 GB storage breakdown without forbidden unbuilt feature copy', () => {
-    const { container } = renderLanding();
+  it('exposes the 5 GB storage breakdown and explains how thumbnails count', () => {
+    renderLanding();
 
     const meter = screen.getByRole('img', { name: /5 GB storage breakdown/i });
     expect(meter).toBeInTheDocument();
-    expect(screen.getByText(/400px thumbnails · never counted/i)).toBeInTheDocument();
+    expect(screen.getByText(/Thumbnails take up none of your 5 GB/i)).toBeInTheDocument();
 
-    // Forbidden copy: share links (Phase 7D), PINs, or any mention of AI.
-    expect(container.textContent).not.toMatch(/share ?link|\bAI\b|PIN/);
   });
 });

@@ -254,10 +254,10 @@ export function BoothSetupWizard({
   }[resolvedStepId];
   const guidance = {
     mode: 'Your camera stays off until you open it.',
-    props: 'Keep your portrait simple or try a face-tracking accessory.',
+    props: 'Props follow your face in the camera preview.',
     players: 'Match poses alone or with a friend.',
     shots: shotCount === 1
-      ? 'One photo, one pose. Choose a strip for more.'
+      ? 'Choose a strip to take more than one photo.'
       : `Choose ${shotCount} poses next. Each shot has a countdown.`,
     poses: shotCount === 1
       ? 'Choose a reference photo or let Shuffle pick one.'
@@ -265,8 +265,8 @@ export function BoothSetupWizard({
     timer: isTimerOffBlocked
       ? 'Choose a countdown for each shot in your strip.'
       : effectiveCountdownSec
-        ? `The photo will be taken ${effectiveCountdownSec} seconds after you press the shutter.`
-        : 'With the timer off, the shutter takes the photo immediately.',
+        ? `Press the shutter to start a ${effectiveCountdownSec}-second countdown.`
+        : 'Press the shutter to take the photo.',
   }[resolvedStepId];
 
   // Keep the same starting point even after scrolling through a long pose list.
@@ -640,7 +640,7 @@ export function BoothSetupWizard({
                       </span>
                     </div>
                     <p className="text-xs leading-snug font-semibold text-[#6B1B3D] sm:text-sm">
-                      Invite one partner or friend with a private 15-minute link.
+                      Take a photo with a friend on another device.
                     </p>
                   </div>
                   <ArrowRight className="h-5 w-5 shrink-0 text-[#C43670]" aria-hidden="true" />
@@ -715,8 +715,8 @@ export function BoothSetupWizard({
             <BoothPropOptions setup accessory={accessory} onChange={onAccessoryChange} />
             <p className="text-sm font-semibold" role="status">
               {accessory === 'off'
-                ? 'No prop selected. You can add one later in Filters & Props.'
-                : `${propLabel} will follow your face. You can change it in the camera under Filters & Props.`}
+                ? 'You can add a prop later under Filters & Props.'
+                : `You can change your prop later under Filters & Props.`}
             </p>
           </div>
         ) : resolvedStepId === 'shots' ? (

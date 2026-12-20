@@ -486,8 +486,7 @@ export function MemePickerPanel({
                 <div>
                   <p className="text-sm font-extrabold text-[#6B1B3D]">My Mix is empty</p>
                   <p className="mt-1 text-xs leading-relaxed font-semibold text-[#6B1B3D]">
-                    Tap the heart on any pose or photo across Built-in, Library, or Uploads to save
-                    favorites here.
+                    Tap a heart to save a pose or photo here.
                   </p>
                 </div>
                 <button
@@ -994,7 +993,7 @@ export function MemePickerPanel({
               ) : (
                 <>
                   <p className="text-xs font-semibold text-[#6B1B3D]">
-                    Latest {libraryEntries.length} photos. Tap one to use it.
+                    {libraryEntries.length} most recent photos
                   </p>
                   <div className="grid grid-cols-2 gap-2.5">
                     {pagedPool.map((entry) => (

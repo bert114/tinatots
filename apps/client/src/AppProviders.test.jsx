@@ -26,7 +26,7 @@ describe('missing Clerk configuration', () => {
     render(<AppProviders>PhotoStudio</AppProviders>);
 
     expect(screen.getByRole('alert')).toHaveTextContent('PhotoStudio is unavailable');
-    expect(screen.getByRole('alert')).toHaveTextContent('Please try again later.');
+    expect(screen.getByRole('alert')).toHaveTextContent('Try again later.');
     expect(screen.getByRole('alert')).not.toHaveTextContent('VITE_CLERK_PUBLISHABLE_KEY');
   });
 });

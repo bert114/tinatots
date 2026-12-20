@@ -50,7 +50,7 @@ export function PhotoGrid({
         style={{ boxShadow: '0 2px 0 #C43670' }}
       >
         <p className="min-w-0 flex-1">
-          {error.message || 'Unable to load photos right now.'}
+          {error.message || 'We couldn’t load your photos.'}
         </p>
         {onRetry ? (
           <button
@@ -99,15 +99,13 @@ export function PhotoGrid({
               ? 'No photos match your filters'
               : isTrash
                 ? 'Trash is empty'
-                : 'Your gallery is empty'}
+                : 'No photos yet'}
           </h3>
-          <p className="mt-2 max-w-sm text-sm font-semibold leading-relaxed text-[#6B1B3D]">
-            {hasActiveFilters
-              ? 'Try adjusting or clearing your search and filter criteria.'
-              : isTrash
-                ? 'Photos moved to Trash stay here for 30 days before permanent deletion.'
-                : 'Upload your first photo or take a live shot in Photo Booth to start your contact sheet.'}
-          </p>
+          {hasActiveFilters ? (
+            <p className="mt-2 max-w-sm text-sm font-semibold leading-relaxed text-[#6B1B3D]">
+              Try a different search or clear your filters.
+            </p>
+          ) : null}
           {hasActiveFilters && onClearFilters ? (
             <button
               type="button"

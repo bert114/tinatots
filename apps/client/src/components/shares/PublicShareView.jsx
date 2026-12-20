@@ -45,8 +45,8 @@ function resolveUnavailableCopy(error) {
     return {
       title: isRevoked ? 'This share link was revoked' : 'This share link has expired',
       detail: isRevoked
-        ? 'The owner turned off access to this shared link.'
-        : 'This shared link is past its expiration time and is no longer active.',
+        ? 'Ask the owner for a new link.'
+        : 'Ask the sender for a new link.',
       canRetry: false,
     };
   }
@@ -57,13 +57,13 @@ function resolveUnavailableCopy(error) {
   ) {
     return {
       title: 'Share link not found',
-      detail: 'This link may be misspelled, removed, or no longer available.',
+      detail: 'Check the link or ask the sender for a new one.',
       canRetry: false,
     };
   }
   return {
-    title: 'Unable to load shared view',
-    detail: error?.message || 'Something went wrong while loading this shared link.',
+    title: 'We couldn’t open this link',
+    detail: error?.message || 'Try opening it again.',
     canRetry: true,
   };
 }
@@ -154,7 +154,7 @@ export function PublicShareView({ token: propToken = null, api: injectedApi = nu
             {share?.stripExif ? (
               <span className="inline-flex items-center gap-1.5 rounded-full border-2 border-[#C43670] bg-[#FBF4EB] px-3 py-1 text-[#6B1B3D]">
                 <ShieldCheck className="h-3.5 w-3.5 text-[#C43670]" aria-hidden="true" />
-                Location &amp; EXIF removed
+                Photo metadata removed
               </span>
             ) : null}
             {share?.expiresAt ? (
@@ -175,7 +175,7 @@ export function PublicShareView({ token: propToken = null, api: injectedApi = nu
               Share link not found
             </h1>
             <p className="mt-2 text-sm font-semibold text-[#9B2656]">
-              The share link token is missing or incomplete.
+              Ask the sender for the full link.
             </p>
           </section>
         ) : shareQuery.isLoading ? (
@@ -185,7 +185,7 @@ export function PublicShareView({ token: propToken = null, api: injectedApi = nu
             className="mx-auto max-w-lg rounded-[24px] border-[2.5px] border-[#C43670] bg-[#FBD9E5] p-6 text-center shadow-[0_4px_0_#C43670]"
           >
             <p id={headingId} className="font-display text-lg font-extrabold text-[#6B1B3D]">
-              Opening shared link…
+              Opening link…
             </p>
           </div>
         ) : unavailable ? (
@@ -220,7 +220,7 @@ export function PublicShareView({ token: propToken = null, api: injectedApi = nu
                   PIN protected {share.targetType === 'album' ? 'album' : 'photo'}
                 </h1>
                 <p className="text-xs font-semibold text-[#9B2656]">
-                  Enter the share PIN to view this {share.targetType}.
+                  Enter the PIN from the sender to view this {share.targetType}.
                 </p>
               </div>
             </div>
@@ -355,7 +355,7 @@ export function PublicShareView({ token: propToken = null, api: injectedApi = nu
               <div className="rounded-[24px] border-[2.5px] border-[#C43670] bg-[#FBF4EB] p-8 text-center">
                 <FolderOpen className="mx-auto h-9 w-9 text-[#C43670]" aria-hidden="true" />
                 <p className="mt-3 text-sm font-bold text-[#6B1B3D]">
-                  This album has no available photos.
+                  No photos to show.
                 </p>
               </div>
             ) : (

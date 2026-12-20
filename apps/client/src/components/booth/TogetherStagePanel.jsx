@@ -1301,7 +1301,7 @@ export function TogetherStagePanel({
                 Review together (Result v{capture.resultVersion})
               </h3>
               <p className="text-xs font-semibold text-[#9B5672]">
-                Both participants must select Keep before downloading or saving.
+                You both need to choose Keep before either of you can save or download.
               </p>
             </div>
             <div className="flex flex-wrap gap-1.5 text-xs font-extrabold">
@@ -1776,7 +1776,7 @@ export function TogetherStagePanel({
               Pose prompt (optional)
             </span>
             <p className="text-[11px] font-semibold text-[#9B5672]">
-              Guidance is shared with both people and stays out of the finished photo.
+              You both see the guides. They stay out of the photo.
             </p>
           </div>
           {activePosePrompt ? (
@@ -1954,11 +1954,11 @@ export function TogetherStagePanel({
           </button>
           {!bothSharing ? (
             <p className="text-[11px] font-bold text-[#9B5672]">
-              Both cutouts must be sharing before marking Ready.
+              Both of you need to share your camera before choosing Ready.
             </p>
           ) : isCountdown ? (
             <p className="text-[11px] font-extrabold text-[#C43670]">
-              Countdown running for shot {(capture.activeShotIndex ?? 0) + 1} of {stage.shotCount}.
+              Counting down for shot {(capture.activeShotIndex ?? 0) + 1} of {stage.shotCount}.
             </p>
           ) : partnerSlot?.ready && ownSlot.ready ? (
             <p className="text-[11px] font-extrabold text-[#C43670]">

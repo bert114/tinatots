@@ -272,7 +272,7 @@ describe('Together Booth Slice 1 UI (TOG-01 & TOG-02)', () => {
 
     fireEvent.click(screen.getByRole('button', { name: /Revoke unused invite/i }));
     await waitFor(() => {
-      expect(screen.getByText(/This invitation was revoked/i)).toBeInTheDocument();
+      expect(screen.getByText(/This link is off/i)).toBeInTheDocument();
     });
   });
 

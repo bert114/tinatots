@@ -2,8 +2,9 @@ html {
   scrollbar-gutter: stable;
 }
 
-/* Keep View Transitions strictly viewport-locked: public routes crossfade :root,
-   while overlays animate curtain + sheet above a live, un-snapshotted workspace. */
+/* Only public route swaps use View Transitions (:root crossfade).
+   Overlays, menus, drawers, and in-flow surfaces animate live via WAAPI FLIP
+   so every arrival launches from its button and leaves faster the way it came in. */
 :root[data-surface-change]:not([data-surface-change="public-page"]) {
   view-transition-name: none;
 }
@@ -13,103 +14,16 @@ html[data-surface-change]::view-transition {
 }
 
 html[data-surface-change="public-page"]::view-transition-group(root) {
-  animation-duration: 160ms;
+  animation-duration: 240ms;
+  animation-timing-function: cubic-bezier(0.22, 1, 0.36, 1);
 }
 
 html[data-surface-change="public-page"]::view-transition-old(root) {
-  animation: surface-fade 110ms ease-out reverse both;
+  animation: surface-fade-out 160ms cubic-bezier(0.32, 0, 0.67, 0) both;
 }
 
 html[data-surface-change="public-page"]::view-transition-new(root) {
-  animation: surface-fade 160ms ease-out both;
-}
-
-/* Overlay backdrops fade independently from the framed sheet card. */
-[data-surface-change="print"] [data-print-viewer],
-[data-surface-change="help"] [data-booth-help-backdrop],
-[data-surface-change="dialog"] [data-motion-dialog],
-[data-surface-change="studio"] [data-print-viewer],
-[data-surface-change="studio"] [data-studio-dialog] {
-  view-transition-name: curtain;
-}
-
-::view-transition-group(curtain) {
-  z-index: 1;
-}
-
-::view-transition-old(curtain) {
-  animation: surface-fade 120ms ease-out reverse both;
-}
-
-::view-transition-new(curtain) {
-  animation: surface-fade 150ms ease-out both;
-}
-
-[data-surface-change="dialog"] [data-motion-dialog] > :first-child,
-[data-surface-change="help"] #booth-help-dialog,
-[data-surface-change="zoom"] #booth-review-zoom-dialog,
-[data-surface-change="print"] [data-print-viewer] > :first-child,
-[data-surface-change="studio"] [data-studio-dialog] > :first-child {
-  view-transition-name: sheet;
-}
-
-::view-transition-group(sheet) {
-  z-index: 2;
-}
-
-@media (prefers-reduced-motion: no-preference) {
-  ::view-transition-group(sheet) {
-    animation-duration: 190ms;
-    animation-timing-function: cubic-bezier(0.16, 1, 0.3, 1);
-  }
-
-  ::view-transition-new(sheet) {
-    animation: sheet-enter 190ms cubic-bezier(0.16, 1, 0.3, 1) both;
-  }
-
-  ::view-transition-old(sheet) {
-    animation: sheet-exit 140ms cubic-bezier(0.4, 0, 1, 1) both;
-  }
-
-  html[data-surface-change="zoom"]::view-transition-new(sheet) {
-    animation: zoom-sheet-enter 190ms cubic-bezier(0.16, 1, 0.3, 1) both;
-  }
-
-  html[data-surface-change="zoom"]::view-transition-old(sheet) {
-    animation: zoom-sheet-exit 140ms cubic-bezier(0.4, 0, 1, 1) both;
-  }
-}
-
-@keyframes sheet-enter {
-  from {
-    opacity: 0;
-    translate: var(--sheet-from-x, 0px) var(--sheet-from-y, 8px);
-    scale: 0.965;
-  }
-}
-
-@keyframes sheet-exit {
-  to {
-    opacity: 0;
-    translate: var(--sheet-from-x, 0px) var(--sheet-from-y, 6px);
-    scale: 0.975;
-  }
-}
-
-@keyframes zoom-sheet-enter {
-  from {
-    opacity: 0;
-    translate: var(--sheet-from-x, 0px) var(--sheet-from-y, 8px);
-    scale: 0.985;
-  }
-}
-
-@keyframes zoom-sheet-exit {
-  to {
-    opacity: 0;
-    translate: var(--sheet-from-x, 0px) var(--sheet-from-y, 6px);
-    scale: 0.985;
-  }
+  animation: surface-fade-in 240ms cubic-bezier(0.22, 1, 0.36, 1) both;
 }
 
 /* These surfaces can also arrive from a deep link or an asynchronous response. */
@@ -118,7 +32,7 @@ html[data-surface-change="public-page"]::view-transition-new(root) {
 [data-together-host-lobby],
 [data-review-layout],
 [data-fullscreen-capture-stage] {
-  animation: surface-appear 160ms ease-out;
+  animation: surface-appear 220ms cubic-bezier(0.22, 1, 0.36, 1);
 }
 
 @keyframes surface-appear {
@@ -126,24 +40,11 @@ html[data-surface-change="public-page"]::view-transition-new(root) {
 }
 
 @media (prefers-reduced-motion: no-preference) {
-  [role="menu"] {
-    transform-origin: top right;
-    transition: opacity 140ms ease-out, scale 160ms cubic-bezier(0.16, 1, 0.3, 1);
-    @starting-style { opacity: 0; scale: 0.94; }
-  }
-
-  @media (max-width: 639px) {
-    [role="menu"].left-0,
-    [role="menu"].max-sm\:left-0 {
-      transform-origin: top left;
-    }
-  }
-
   [id$="-mobile-album"] {
     interpolate-size: allow-keywords;
     overflow: clip;
     overflow-clip-margin: 4px;
-    transition: height 200ms cubic-bezier(0.16, 1, 0.3, 1), opacity 160ms ease-out;
+    transition: height 240ms cubic-bezier(0.22, 1, 0.36, 1), opacity 210ms cubic-bezier(0.22, 1, 0.36, 1);
     @starting-style { height: 0; opacity: 0; }
   }
 
@@ -154,7 +55,7 @@ html[data-surface-change="public-page"]::view-transition-new(root) {
       interpolate-size: allow-keywords;
       overflow: clip;
       overflow-clip-margin: 4px;
-      transition: height 200ms cubic-bezier(0.16, 1, 0.3, 1), opacity 160ms ease-out;
+      transition: height 240ms cubic-bezier(0.22, 1, 0.36, 1), opacity 210ms cubic-bezier(0.22, 1, 0.36, 1);
       @starting-style { height: 0; opacity: 0; }
     }
   }
@@ -164,21 +65,148 @@ html[data-surface-change="public-page"]::view-transition-new(root) {
   [data-booth-notice],
   [data-review-saved-cue] {
     transform-origin: top left;
-    animation: review-reveal 200ms cubic-bezier(0.16, 1, 0.3, 1) both;
+    animation: review-reveal 220ms cubic-bezier(0.22, 1, 0.36, 1) both;
   }
 
   [data-booth-notice] { transform-origin: top center; }
   [data-review-preview-frame] img[data-comparing="true"] {
-    animation: compare-swap 160ms cubic-bezier(0.16, 1, 0.3, 1);
+    animation: compare-swap 200ms cubic-bezier(0.22, 1, 0.36, 1);
   }
 
   @keyframes compare-swap { from { opacity: 0.72; } }
   @keyframes review-reveal { from { opacity: 0; scale: 0.97; translate: 0 -4px; } }
 
-  .bl-hero-print { animation: place-print 320ms cubic-bezier(0.16, 1, 0.3, 1); }
-  .bl-hero-strip { animation: place-strip 340ms cubic-bezier(0.16, 1, 0.3, 1); }
+  .bl-hero-print { animation: place-print 260ms cubic-bezier(0.22, 1, 0.36, 1); }
+  .bl-hero-strip { animation: place-strip 280ms cubic-bezier(0.22, 1, 0.36, 1); }
   @keyframes place-print { from { translate: -10px 4px; rotate: -2deg; } }
   @keyframes place-strip { from { translate: 10px 6px; rotate: 2deg; } }
+
+  /* Meme Challenge 2-second decelerating card-deck shuffle (zero linear easing). */
+  .meme-shuffle-card-in-right {
+    animation: meme-shuffle-card-in-right var(--shuffle-beat-ms, 160ms) cubic-bezier(0.22, 1, 0.36, 1) both;
+    will-change: transform, opacity;
+  }
+
+  .meme-shuffle-card-in-left {
+    animation: meme-shuffle-card-in-left var(--shuffle-beat-ms, 160ms) cubic-bezier(0.22, 1, 0.36, 1) both;
+    will-change: transform, opacity;
+  }
+
+  .meme-shuffle-card-out-left {
+    animation: meme-shuffle-card-out-left calc(var(--shuffle-beat-ms, 160ms) * 0.78) cubic-bezier(0.32, 0, 0.67, 0) both;
+    will-change: transform, opacity;
+  }
+
+  .meme-shuffle-card-out-right {
+    animation: meme-shuffle-card-out-right calc(var(--shuffle-beat-ms, 160ms) * 0.78) cubic-bezier(0.32, 0, 0.67, 0) both;
+    will-change: transform, opacity;
+  }
+
+  .meme-shuffle-card-underlay {
+    transition: transform 200ms cubic-bezier(0.22, 1, 0.36, 1), opacity 200ms cubic-bezier(0.22, 1, 0.36, 1);
+    will-change: transform, opacity;
+  }
+
+  .meme-shuffle-card-underlay[data-shuffle-fan="left"] {
+    opacity: 0.54;
+    transform: translate3d(-24px, 10px, 0) rotate(-5.5deg) scale(0.88);
+  }
+
+  .meme-shuffle-card-underlay[data-shuffle-fan="right"] {
+    opacity: 0.54;
+    transform: translate3d(24px, 10px, 0) rotate(5.5deg) scale(0.88);
+  }
+
+  .meme-shuffle-card-settle {
+    animation: meme-shuffle-card-settle 280ms cubic-bezier(0.22, 1, 0.36, 1) both;
+  }
+
+  .meme-shuffle-icon-active {
+    animation: meme-shuffle-icon-wiggle 480ms cubic-bezier(0.22, 1, 0.36, 1) infinite;
+  }
+
+  .meme-shuffle-sparkle {
+    animation: meme-shuffle-sparkle-pulse 520ms cubic-bezier(0.22, 1, 0.36, 1) infinite;
+  }
+
+  @keyframes meme-shuffle-card-in-right {
+    0% {
+      opacity: 0.72;
+      transform: translate3d(28px, 10px, 0) rotate(5.5deg) scale(0.9);
+    }
+    100% {
+      opacity: 1;
+      transform: translate3d(0, 0, 0) rotate(-1.2deg) scale(0.955);
+    }
+  }
+
+  @keyframes meme-shuffle-card-in-left {
+    0% {
+      opacity: 0.72;
+      transform: translate3d(-28px, 10px, 0) rotate(-5.5deg) scale(0.9);
+    }
+    100% {
+      opacity: 1;
+      transform: translate3d(0, 0, 0) rotate(1.2deg) scale(0.955);
+    }
+  }
+
+  @keyframes meme-shuffle-card-out-left {
+    0% {
+      opacity: 0.92;
+      transform: translate3d(0, 0, 0) rotate(1deg) scale(0.95);
+    }
+    100% {
+      opacity: 0.16;
+      transform: translate3d(-38px, -8px, 0) rotate(-7.5deg) scale(0.86);
+    }
+  }
+
+  @keyframes meme-shuffle-card-out-right {
+    0% {
+      opacity: 0.92;
+      transform: translate3d(0, 0, 0) rotate(-1deg) scale(0.95);
+    }
+    100% {
+      opacity: 0.16;
+      transform: translate3d(38px, -8px, 0) rotate(7.5deg) scale(0.86);
+    }
+  }
+
+  @keyframes meme-shuffle-card-settle {
+    0% {
+      transform: translate3d(0, 6px, 0) rotate(-1.4deg) scale(0.955);
+    }
+    55% {
+      transform: translate3d(0, -1px, 0) rotate(0.35deg) scale(1.012);
+    }
+    100% {
+      transform: translate3d(0, 0, 0) rotate(0deg) scale(1);
+    }
+  }
+
+  @keyframes meme-shuffle-icon-wiggle {
+    0%, 100% {
+      transform: rotate(0deg) scale(1);
+    }
+    30% {
+      transform: rotate(-16deg) scale(1.08);
+    }
+    65% {
+      transform: rotate(14deg) scale(1.06);
+    }
+  }
+
+  @keyframes meme-shuffle-sparkle-pulse {
+    0%, 100% {
+      opacity: 1;
+      transform: scale(1) rotate(0deg);
+    }
+    50% {
+      opacity: 0.72;
+      transform: scale(1.16) rotate(12deg);
+    }
+  }
 }
 
 @media (prefers-reduced-motion: reduce) {
@@ -187,17 +215,22 @@ html[data-surface-change="public-page"]::view-transition-new(root) {
   }
 
   html[data-surface-change]::view-transition-old(*) {
-    animation: surface-fade 90ms linear reverse both;
+    animation: surface-fade-out 110ms cubic-bezier(0.32, 0, 0.67, 0) both;
   }
 
   html[data-surface-change]::view-transition-new(*) {
-    animation: surface-fade 90ms linear both;
+    animation: surface-fade-in 160ms cubic-bezier(0.22, 1, 0.36, 1) both;
   }
 }
 
-@keyframes surface-fade {
+@keyframes surface-fade-in {
   from { opacity: 0; }
   to { opacity: 1; }
+}
+
+@keyframes surface-fade-out {
+  from { opacity: 1; }
+  to { opacity: 0; }
 }
 
 .bs-skeleton {
@@ -212,7 +245,7 @@ html[data-surface-change="public-page"]::view-transition-new(root) {
   }
 
   .bs-stagger > * {
-    animation: card-arrive 150ms cubic-bezier(0.16, 1, 0.3, 1) backwards;
+    animation: card-arrive 220ms cubic-bezier(0.22, 1, 0.36, 1) backwards;
   }
 
   .bs-stagger > :nth-child(2) { animation-delay: 20ms; }

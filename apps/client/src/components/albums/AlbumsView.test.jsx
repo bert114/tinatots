@@ -566,7 +566,7 @@ describe('AlbumsView (Colorize, Distill, Shape, Harden, Adapt)', () => {
     fireEvent.click(screen.getByRole('menuitem', { name: 'Remove from Album' }));
     await waitFor(() => {
       expect(
-        screen.getByText('Removed from album — original stays in Library')
+        screen.getByText('Removed from the album. The photo is still in your Library.')
       ).toBeInTheDocument();
       expect(screen.getByText('This album has no photos yet')).toBeInTheDocument();
     });
@@ -682,7 +682,7 @@ describe('AlbumsView (Colorize, Distill, Shape, Harden, Adapt)', () => {
 
       // Uncheck co-located GPS strip inside batch bar and download selected ZIP
       const batchBar = screen.getByRole('region', { name: 'Album batch selection actions' });
-      fireEvent.click(within(batchBar).getByLabelText('Remove location (GPS) & camera info'));
+      fireEvent.click(within(batchBar).getByLabelText('Remove location and camera details'));
       fireEvent.click(within(batchBar).getByRole('button', { name: 'Download Selected (.zip)' }));
 
       await waitFor(() => {
@@ -699,7 +699,7 @@ describe('AlbumsView (Colorize, Distill, Shape, Harden, Adapt)', () => {
       await waitFor(() => {
         expect(removedIds).toEqual(['p1']);
         expect(
-          screen.getByText('Removed from album — original stays in Library')
+          screen.getByText('Removed from the album. The photo is still in your Library.')
         ).toBeInTheDocument();
       });
     } finally {

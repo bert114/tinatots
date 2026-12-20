@@ -80,7 +80,7 @@ export function BoothPrintEditor({ photo, onClose, onOpenStudio }) {
             {save.isPending ? 'Saving…' : 'Save print as copy'}
           </button>
           <button className={control} onClick={onOpenStudio}>Open Studio tools</button>
-          <p role="status">{save.isSuccess ? 'Print saved to Library.' : save.error?.message}</p>
+          <p role="status">{save.isSuccess ? 'Saved to your Library.' : save.error?.message}</p>
         </div>
       </div>
     </section>
