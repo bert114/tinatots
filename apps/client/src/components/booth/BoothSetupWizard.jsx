@@ -144,9 +144,9 @@ function SetupProgress({ steps, current, onReturn }) {
         const content = (
           <>
             <span className="bs-setup-marker" aria-hidden="true">
-              {complete ? <Check size={16} strokeWidth={3} /> : index + 1}
+              {complete ? <Check size={17} strokeWidth={3} /> : index + 1}
             </span>
-            {STEP_LABELS[id]}
+            <span>{STEP_LABELS[id]}</span>
           </>
         );
         return (

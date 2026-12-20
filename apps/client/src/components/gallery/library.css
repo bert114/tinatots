@@ -327,8 +327,10 @@
     display: grid;
     grid-auto-flow: column;
     grid-auto-columns: minmax(0, 1fr);
-    padding: 8px 0;
-    border-bottom: 1px solid var(--color-border-ink);
+    list-style: none;
+    margin: 0;
+    padding: 0.75rem 0.75rem 0.625rem;
+    border-bottom: 2px solid var(--color-border-ink);
     background: var(--color-surface-card);
   }
 
@@ -354,69 +356,275 @@
     position: relative;
     display: flex;
     justify-content: center;
+    min-width: 0;
   }
 
-  .bs-setup-steps li:not(:last-child)::after {
+  .bs-setup-steps li:not(:last-child)::before,
+  .bs-setup-steps li[data-complete='true']:not(:last-child)::after {
     content: '';
     position: absolute;
-    top: 14px;
-    left: calc(50% + 1.125rem);
-    right: calc(-50% + 1.125rem);
-    height: 2px;
-    background: #F9C6D8;
+    top: 17px;
+    left: calc(50% + 1.65rem);
+    right: calc(-50% + 1.65rem);
+    height: 4px;
+    border-radius: 9999px;
     pointer-events: none;
   }
 
-  .bs-setup-steps li[data-complete='true']::after {
+  .bs-setup-steps li:not(:last-child)::before {
+    background: #FBD9E5;
+  }
+
+  .bs-setup-steps li[data-complete='true']:not(:last-child)::after {
     background: #C43670;
+    transform-origin: left center;
+    animation: bs-setup-line-fill 320ms cubic-bezier(0.22, 1, 0.36, 1) 140ms both;
   }
 
   .bs-setup-steps li > * {
+    position: relative;
     display: flex;
-    min-width: 44px;
+    min-width: 48px;
     flex-direction: column;
     align-items: center;
-    gap: 3px;
+    gap: 0.35rem;
+    padding: 0 0.25rem 0.375rem;
+    color: #9B5672;
     font-size: 0.8125rem;
     font-weight: 700;
-    line-height: 1.3;
-    border-radius: 8px;
+    line-height: 1.25;
+    border-radius: 12px;
+    transition: transform 150ms cubic-bezier(0.22, 1, 0.36, 1), color 150ms ease;
   }
 
-  .bs-setup-steps button:hover {
+  .bs-setup-steps li[data-complete='true'] > button {
+    color: #6B1B3D;
+    cursor: pointer;
+  }
+
+  .bs-setup-steps li[data-complete='true'] > button:hover {
+    transform: translateY(-2px);
     text-decoration: underline;
     text-underline-offset: 3px;
   }
 
   .bs-setup-marker {
+    position: relative;
     display: grid;
     place-items: center;
-    width: 30px;
-    height: 30px;
-    border: 2px solid #9B5672;
-    border-radius: 50%;
-    font-size: 0.875rem;
-    font-weight: 800;
+    width: 36px;
+    height: 36px;
+    border: 2.5px solid #F9C6D8;
+    border-radius: 12px;
+    background: #FBF4EB;
+    color: #9B5672;
+    font-family: var(--primitive-font-display);
+    font-size: 0.9375rem;
+    font-weight: 600;
+    font-variant-numeric: tabular-nums;
+    transition:
+      background-color 180ms ease,
+      border-color 180ms ease,
+      box-shadow 180ms ease,
+      transform 180ms cubic-bezier(0.22, 1, 0.36, 1);
   }
 
   .bs-setup-steps [data-complete='true'] .bs-setup-marker {
     border-color: #C43670;
-    background: #FBD9E5;
+    background: #F3CC97;
+    color: #6B1B3D;
+    box-shadow: 0 2px 0 #C43670;
+    animation: bs-setup-complete-pop 280ms cubic-bezier(0.22, 1, 0.36, 1) both;
+  }
+
+  .bs-setup-steps [data-complete='true'] .bs-setup-marker::before {
+    content: '';
+    position: absolute;
+    inset: -4px;
+    border-radius: 15px;
+    border: 3px solid #C43670;
+    pointer-events: none;
+    animation: bs-setup-complete-ring 460ms cubic-bezier(0.16, 1, 0.3, 1) both;
+  }
+
+  @keyframes bs-setup-complete-ring {
+    0% {
+      opacity: 0.9;
+      transform: scale(0.88);
+    }
+    100% {
+      opacity: 0;
+      transform: scale(1.68);
+    }
+  }
+
+  @keyframes bs-setup-complete-pop {
+    0% {
+      transform: scale(0.76);
+    }
+    55% {
+      transform: scale(1.1);
+    }
+    100% {
+      transform: scale(1);
+    }
+  }
+
+  @keyframes bs-setup-line-fill {
+    0% {
+      transform: scaleX(0);
+    }
+    100% {
+      transform: scaleX(1);
+    }
+  }
+
+  @keyframes bs-setup-bar-in {
+    0% {
+      opacity: 0;
+      transform: scaleX(0);
+    }
+    100% {
+      opacity: 1;
+      transform: scaleX(1);
+    }
+  }
+
+  @keyframes bs-setup-handoff-in {
+    0% {
+      opacity: 0.45;
+      transform: translateY(4px) scale(0.88);
+      background-color: #FBF4EB;
+      border-color: #F9C6D8;
+      color: #9B5672;
+      box-shadow: none;
+    }
+    68% {
+      opacity: 1;
+      transform: translateY(-2px) scale(1.06);
+      background-color: #C43670;
+      border-color: #C43670;
+      color: #FBF4EB;
+      box-shadow: 0 3px 0 #6B1B3D;
+    }
+    100% {
+      opacity: 1;
+      transform: translateY(-1px) scale(1);
+      background-color: #C43670;
+      border-color: #C43670;
+      color: #FBF4EB;
+      box-shadow: 0 3px 0 #6B1B3D;
+    }
   }
 
   .bs-setup-steps [aria-current='step'] .bs-setup-marker {
+    border-color: #C43670;
     background: #C43670;
     color: #FBF4EB;
-    border-color: #C43670;
+    box-shadow: 0 3px 0 #6B1B3D;
+    transform: translateY(-1px);
+  }
+
+  .bs-setup-steps li[data-complete='true'] + li[aria-current='step'] .bs-setup-marker {
+    animation: bs-setup-handoff-in 280ms cubic-bezier(0.22, 1, 0.36, 1) 420ms both;
   }
 
   .bs-setup-steps [aria-current='step'] > span {
-    font-weight: 800;
+    color: #6B1B3D;
+    font-family: var(--primitive-font-display);
+    font-size: 0.875rem;
+    font-weight: 600;
+  }
+
+  .bs-setup-steps [aria-current='step'] > span::after {
+    content: '';
+    width: 1.25rem;
+    height: 3px;
+    margin-top: 1px;
+    border-radius: 9999px;
+    background: #C43670;
+  }
+
+  .bs-setup-steps li[data-complete='true'] + li[aria-current='step'] > span::after {
+    animation: bs-setup-bar-in 240ms cubic-bezier(0.22, 1, 0.36, 1) 420ms both;
+  }
+
+  @media (prefers-reduced-motion: reduce) {
+    .bs-setup-steps li:not(:last-child)::before,
+    .bs-setup-steps li:not(:last-child)::after,
+    .bs-setup-steps li > *,
+    .bs-setup-marker {
+      transition: none;
+    }
+
+    .bs-setup-steps li[data-complete='true']:not(:last-child)::after,
+    .bs-setup-steps [data-complete='true'] .bs-setup-marker,
+    .bs-setup-steps [data-complete='true'] .bs-setup-marker::before,
+    .bs-setup-steps li[data-complete='true'] + li[aria-current='step'] .bs-setup-marker,
+    .bs-setup-steps li[data-complete='true'] + li[aria-current='step'] > span::after {
+      animation: none;
+    }
+
+    .bs-setup-steps [data-complete='true'] .bs-setup-marker::before {
+      opacity: 0;
+    }
+
+    .bs-setup-steps li[data-complete='true'] > button:hover,
+    .bs-setup-steps [aria-current='step'] .bs-setup-marker {
+      transform: none;
+    }
   }
 
   .bs-setup-body :is(button, input, select, textarea) {
     scroll-margin-block: calc(var(--app-header-height, 56px) + 5rem)
       calc(var(--bs-mobile-rail-offset) + var(--setup-footer-height, 5rem) + 1rem);
+  }
+
+  .bs-setup-body [role='tablist'][aria-label='Pose source'] {
+    display: grid;
+    grid-template-columns: repeat(4, minmax(0, 1fr));
+    gap: 0.25rem;
+    padding: 0.25rem;
+    border-radius: 14px;
+    background: #F7E8D8;
+    border: 1.5px solid #F3CC97;
+  }
+
+  .bs-setup-body [role='tablist'][aria-label='Pose source'] [role='tab'] {
+    min-height: 44px;
+    padding: 0.35rem 0.5rem;
+    border: 1.5px solid transparent;
+    border-radius: 10px;
+    background: transparent;
+    box-shadow: none;
+    color: #9B5672;
+    font-weight: 700;
+  }
+
+  .bs-setup-body [role='tablist'][aria-label='Pose source'] [role='tab']:hover {
+    color: #6B1B3D;
+    background: rgb(251 244 235 / 0.65);
+  }
+
+  .bs-setup-body [role='tablist'][aria-label='Pose source'] [role='tab'][aria-selected='true'] {
+    border-color: #C43670;
+    background: #FBF4EB;
+    box-shadow: none;
+    color: #6B1B3D;
+    font-weight: 800;
+  }
+
+  .bs-setup-body [role='tablist'][aria-label='Pose source'] svg {
+    display: none;
+  }
+
+  .bs-setup-body [data-setup-surprise-me='true'] {
+    border-width: 1.5px;
+    box-shadow: none;
+  }
+
+  .bs-setup-body h2 {
+    font-weight: 700;
   }
 
   .bs-setup-steps {
@@ -1619,12 +1827,17 @@
     }
 
     .bs-setup-steps .bs-setup-marker,
+    .bs-setup-steps li:not(:last-child)::before,
     .bs-setup-steps li:not(:last-child)::after {
       display: none;
     }
 
     .bs-setup-steps [aria-current='step'] {
       box-shadow: inset 0 -3px var(--color-border-ink);
+    }
+
+    .bs-setup-steps [aria-current='step'] > span::after {
+      display: none;
     }
 
     .bs-booth-setup-footer--sticky {
