@@ -45,17 +45,17 @@ function ClassicBoothStudioPreview() {
   return (
     <div
       data-mode-preview="classic"
-      className="bs-booth-studio-mat grid grid-cols-2 gap-1.5 overflow-hidden rounded-[14px] border-2 border-[#C43670] bg-[#1E1E20] p-1.5"
+      className="bs-booth-studio-mat grid grid-cols-2 gap-1.5 overflow-hidden rounded-[16px] border-[2.5px] border-[#C43670] bg-[#1E1E20] p-1.5"
     >
       <img
         src="/memes/solo-cat-midnight-scream.png"
         alt="Black cat with a surprised expression"
-        className="h-full min-h-0 w-full rounded-[9px] object-cover"
+        className="h-full min-h-0 w-full rounded-[6px] object-cover"
       />
       <img
         src="/memes/solo-cat-awkward-smile.png"
         alt="White cat with a tiny smile"
-        className="h-full min-h-0 w-full rounded-[9px] object-cover"
+        className="h-full min-h-0 w-full rounded-[6px] object-cover"
       />
     </div>
   );
@@ -65,7 +65,7 @@ function MemeChallengeStudioPreview() {
   return (
     <div
       data-mode-preview="meme"
-      className="bs-booth-studio-mat grid grid-cols-[1.55fr_1fr] gap-1.5 overflow-hidden rounded-[14px] border-2 border-[#C43670] bg-[#1E1E20] p-1.5"
+      className="bs-booth-studio-mat grid grid-cols-[1.55fr_1fr] gap-1.5 overflow-hidden rounded-[16px] border-[2.5px] border-[#C43670] bg-[#1E1E20] p-1.5"
     >
       <div className="min-h-0 overflow-hidden rounded-[9px] bg-[#1E1E20]">
         <img
@@ -466,7 +466,7 @@ export function BoothSetupWizard({
       </div>
 
       <header className="bs-booth-board-header flex flex-wrap items-center justify-between gap-1 px-3 py-2 sm:px-6">
-        <h1 className="bs-deck-heading">Photo Booth</h1>
+        <h1 className="bs-deck-heading booth-setup-title">Photo Booth</h1>
         <div className="flex items-center gap-1 sm:gap-2">
           <span
             data-setup-progress-pill="true"
@@ -476,7 +476,7 @@ export function BoothSetupWizard({
             aria-valuemin={0}
             aria-valuemax={100}
             aria-valuetext={`Step ${stepNumber} of ${totalSteps}. ${STEP_LABELS[resolvedStepId]}`}
-            className="shrink-0 text-xs font-bold whitespace-nowrap tabular-nums sm:text-sm"
+            className="sr-only"
           >
             <span data-setup-step-counter="true">Step {stepNumber} of {totalSteps}</span>
           </span>
@@ -517,7 +517,7 @@ export function BoothSetupWizard({
             id={headingId}
             ref={stepHeadingRef}
             tabIndex={-1}
-            className="w-fit rounded text-xl font-extrabold tracking-tight sm:text-2xl"
+            className="bs-font-display w-fit rounded text-xl font-bold sm:text-2xl"
           >
             {stepTitle}
           </h2>
@@ -564,10 +564,10 @@ export function BoothSetupWizard({
                 data-setup-option="mode:classic"
                 aria-pressed={mode === 'classic'}
                 onClick={() => handleSelectModeInPlace('classic')}
-                className={`group flex min-w-0 items-center gap-3 rounded-[16px] border-2 p-2.5 md:flex-col md:items-stretch sm:p-3 text-left text-[#6B1B3D] ${PRESS_FX} ${
+                className={`booth-mode-choice group relative flex min-w-0 items-center gap-3 rounded-[22px] border-[2.5px] p-3 md:flex-col md:items-stretch sm:p-3 text-left text-[#6B1B3D] ${PRESS_FX} ${
                   mode === 'classic'
-                    ? 'border-[#C43670] bg-[#F3CC97] shadow-[0_2px_0_#C43670]'
-                    : 'border-[#9B5672] bg-[#FBF4EB] hover:border-[#C43670] hover:bg-[#FBD9E5]/55'
+                    ? 'border-[#C43670] bg-[#FBD9E5] shadow-[0_2px_0_#C43670]'
+                    : 'border-[#C43670] bg-[#FBF4EB] hover:bg-[#FBD9E5]/55'
                 }`}
               >
                 <ClassicBoothStudioPreview />
@@ -579,7 +579,7 @@ export function BoothSetupWizard({
                     </span>
                     {mode === 'classic' ? (
                       <Check
-                        className="h-5 w-5 shrink-0 stroke-[3] text-[#C43670]"
+                        className="h-6 w-7 shrink-0 rounded-t-md bg-[#F3CC97] p-1 stroke-[3] text-[#6B1B3D]"
                         aria-hidden="true"
                       />
                     ) : null}
@@ -595,10 +595,10 @@ export function BoothSetupWizard({
                 data-setup-option="mode:meme"
                 aria-pressed={mode === 'meme'}
                 onClick={() => handleSelectModeInPlace('meme')}
-                className={`group flex min-w-0 items-center gap-3 rounded-[16px] border-2 p-2.5 md:flex-col md:items-stretch sm:p-3 text-left text-[#6B1B3D] ${PRESS_FX} ${
+                className={`booth-mode-choice group relative flex min-w-0 items-center gap-3 rounded-[22px] border-[2.5px] p-3 md:flex-col md:items-stretch sm:p-3 text-left text-[#6B1B3D] ${PRESS_FX} ${
                   mode === 'meme'
-                    ? 'border-[#C43670] bg-[#F3CC97] shadow-[0_2px_0_#C43670]'
-                    : 'border-[#9B5672] bg-[#FBF4EB] hover:border-[#C43670] hover:bg-[#FBD9E5]/55'
+                    ? 'border-[#C43670] bg-[#FBD9E5] shadow-[0_2px_0_#C43670]'
+                    : 'border-[#C43670] bg-[#FBF4EB] hover:bg-[#FBD9E5]/55'
                 }`}
               >
                 <MemeChallengeStudioPreview />
@@ -610,7 +610,7 @@ export function BoothSetupWizard({
                     </span>
                     {mode === 'meme' ? (
                       <Check
-                        className="h-5 w-5 shrink-0 stroke-[3] text-[#C43670]"
+                        className="h-6 w-7 shrink-0 rounded-t-md bg-[#F3CC97] p-1 stroke-[3] text-[#6B1B3D]"
                         aria-hidden="true"
                       />
                     ) : null}
@@ -628,7 +628,7 @@ export function BoothSetupWizard({
                   type="button"
                   data-setup-option="mode:together"
                   onClick={onOpenTogetherBooth}
-                  className={`flex min-h-14 w-full items-center justify-between gap-3 rounded-[16px] border-2 border-[#9B5672] bg-[#FBD9E5]/65 px-4 py-3 text-left text-[#6B1B3D] hover:border-[#C43670] hover:bg-[#F3CC97] ${PRESS_FX}`}
+                  className={`flex min-h-14 w-full items-center justify-between gap-3 rounded-[22px] border-[2.5px] border-[#C43670] bg-[#FBF4EB] px-4 py-3 text-left text-[#6B1B3D] hover:border-[#C43670] hover:bg-[#F3CC97] ${PRESS_FX}`}
                 >
                   <div className="min-w-0 space-y-0.5">
                     <div className="flex flex-wrap items-center gap-2">
@@ -680,7 +680,7 @@ export function BoothSetupWizard({
                 onClick={handleToggleDuoGuideInPlace}
                 className={`flex min-h-14 w-full items-center justify-between gap-3 rounded-[16px] border-2 px-3.5 py-2.5 text-left text-[#6B1B3D] ${PRESS_FX} ${
                   showDuoGuide
-                    ? 'border-[#C43670] bg-[#F3CC97] shadow-[0_2px_0_#C43670]'
+                    ? 'border-[#C43670] bg-[#FBD9E5] shadow-[0_2px_0_#C43670]'
                     : 'border-[#9B5672] bg-[#FBF4EB] hover:border-[#C43670] hover:bg-[#FBD9E5]/60'
                 }`}
               >
@@ -799,7 +799,7 @@ export function BoothSetupWizard({
                     onClick={() => handleSelectTimerInPlace(sec)}
                     className={`inline-flex min-h-12 items-center justify-center gap-1 rounded-[14px] border-2 text-sm font-extrabold tabular-nums text-[#6B1B3D] ${PRESS_FX} ${
                       isSelected
-                        ? 'border-[#C43670] bg-[#F3CC97] shadow-[0_2px_0_#C43670]'
+                        ? 'border-[#C43670] bg-[#FBD9E5] shadow-[0_2px_0_#C43670]'
                         : 'border-[#9B5672] bg-[#FBF4EB] hover:border-[#C43670] hover:bg-[#FBD9E5]/60'
                     }`}
                   >
@@ -985,7 +985,7 @@ export function BoothSetupWizard({
       <div
         ref={setupFooterRef}
         data-setup-poses-footer={resolvedStepId === 'poses' ? 'true' : undefined}
-        className="bs-booth-setup-footer--sticky border-t-2 border-[#C43670] bg-[#FBF4EB] px-3 py-2.5 sm:px-6 sm:py-3.5"
+        className="bs-booth-setup-footer--sticky bg-[#FBF4EB] px-3 py-2.5 sm:px-6 sm:py-3.5"
       >
         {resolvedStepId === 'poses' && slotFullFooterNotice ? (
           <p
@@ -1036,7 +1036,7 @@ export function BoothSetupWizard({
               type="button"
               data-setup-quick-start="true"
               onClick={() => onQuickStart?.()}
-              className={`inline-flex min-h-11 min-w-0 items-center gap-1.5 rounded-lg px-1 text-xs sm:text-sm font-semibold text-[#6B1B3D] underline-offset-4 hover:underline ${PRESS_FX}`}
+              className={`inline-flex min-h-11 min-w-0 items-center gap-1.5 rounded-full border-2 border-[#C43670] px-2.5 text-xs sm:px-4 sm:text-sm font-bold text-[#6B1B3D] shadow-[0_2px_0_#C43670] hover:bg-[#FBD9E5] ${PRESS_FX}`}
             >
               <FastForward className="hidden h-3.5 w-3.5 shrink-0 min-[360px]:block text-[#C43670]" aria-hidden="true" />
               <span className="leading-snug">{quickStartLabel}</span>

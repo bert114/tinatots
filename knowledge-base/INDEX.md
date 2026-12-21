@@ -42,6 +42,7 @@ When sources disagree, follow this strict precedence order:
 ## 3. Universal AI Discovery Map
 
 Codex starts at [AGENTS.md](../AGENTS.md). For the current handoff, read [MEMORY.md](../MEMORY.md).
+Personal context compression and model routing apply through the user's global Codex and Antigravity rules; project rules here retain priority.
 The [project brief](../agent_docs/project_brief.md), [tech stack](../agent_docs/tech_stack.md),
 [testing guide](../agent_docs/testing.md) and [review checklist](../REVIEW-CHECKLIST.md)
 summarize common tasks. Keep detailed contracts and feature status in the numbered chapters above.

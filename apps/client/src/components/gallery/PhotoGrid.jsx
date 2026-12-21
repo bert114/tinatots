@@ -36,6 +36,7 @@ export function PhotoGrid({
         {Array.from({ length: 8 }, (_, index) => (
           <div key={index} aria-hidden="true" className="bs-photo-skeleton">
             <div className="bs-photo-skeleton-inner bs-skeleton" />
+            {mode === 'library' ? <div className="bs-photo-skeleton-caption bs-skeleton" /> : null}
           </div>
         ))}
       </div>
@@ -144,7 +145,7 @@ export function PhotoGrid({
   }
 
   return (
-    <div className="bs-photo-grid bs-stagger">
+    <div className={`bs-photo-grid bs-stagger ${mode === 'library' ? 'bs-photo-grid--library' : ''}`}>
       {photos.map((photo) => {
         const previewSrc = photo.thumbnailUrl ?? photo.viewUrl;
         const isSelected = selectionMode && selectedPhotoIds.includes(photo.id);
@@ -178,8 +179,10 @@ export function PhotoGrid({
               {selectionMode ? (
                 <span
                   aria-hidden="true"
-                  className={`absolute top-2 right-2 z-[3] flex h-[26px] w-[26px] items-center justify-center rounded-[8px] border-2 border-[#C43670] transition-colors ${
-                    isSelected ? 'bg-[#F3CC97]' : 'bg-[#FBF4EB]'
+                  className={`absolute top-2 right-2 z-[3] flex h-[26px] w-[26px] items-center justify-center border-2 border-[#C43670] transition-colors ${
+                    mode === 'library' ? 'rounded-full' : 'rounded-[8px]'
+                  } ${
+                    isSelected ? mode === 'library' ? 'bg-[#C43670] text-[#FBF4EB]' : 'bg-[#F3CC97]' : 'bg-[#FBF4EB]'
                   }`}
                 >
                   {isSelected ? (
@@ -213,15 +216,21 @@ export function PhotoGrid({
                 </div>
               ) : null}
 
-              <div className="bs-photo-meta">
+              {mode !== 'library' ? <div className="bs-photo-meta">
                 <span title={photo.filename} className="min-w-0 flex-1 truncate font-bold text-[#6B1B3D]">
                   {photo.filename}
                 </span>
                 <span className="shrink-0 font-semibold tabular-nums text-[#9B5672]">
                   {formatBytes(photo.sizeBytes)}
                 </span>
-              </div>
+              </div> : null}
             </div>
+            {mode === 'library' ? (
+              <span className="bs-photo-caption" title={photo.caption || photo.filename}>
+                {photo.caption || photo.filename}
+                {photo.caption ? <span className="sr-only">{photo.filename}</span> : null}
+              </span>
+            ) : null}
           </button>
         );
       })}

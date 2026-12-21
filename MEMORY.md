@@ -2,6 +2,16 @@
 
 > Thin live-state pointer synced with [knowledge-base/08-current-state-and-roadmap.md](knowledge-base/08-current-state-and-roadmap.md) and [knowledge-base/decisions/ADR-LOG.md](knowledge-base/decisions/ADR-LOG.md). Start at [knowledge-base/INDEX.md](knowledge-base/INDEX.md) for full verified ground truth.
 
+## Workflow update — December 21, 2026
+
+Library now follows the approved Welcome-derived photo contact sheet direction. The heading and joined actions lead, storage sits below, and Library photo cards show persistent caption-or-filename strips. Fixture screenshots are at `context/library/screenshots/implementation-{1280,390}.png`. Welcome remains the visual reference.
+
+The user uses Codex in VS Code and Antigravity IDE. Global context compression and model routing rules favor the cheapest capable model, with expensive models reserved for high-value decisions or a documented failed cheaper attempt. The design loop remains paused; no separate model handoff is required. Existing project guidance and current source remain the task context.
+
+Albums now surface personal covers first, with matching event tabs and paper colors on detail. The capybara notebook appears when the collection is empty. The visual direction and reference captures live in `context/albums/`.
+
+Photo Booth follows the approved Welcome-inspired setup, capture and print review direction in `context/booth/DIRECTION.md`. Setup uses an open Champagne page and review pairs a matte print with grouped edit tools.
+
 ## Current handoff — December 19, 2026
 
 - **Origin-based FLIP surface motion** — Rebuilt `apps/client/src/lib/surface-motion.js` and updated `motion.css`, `index.css`, and `albums.css` around four rules: never linear (`cubic-bezier(0.22, 1, 0.36, 1)` enter, `cubic-bezier(0.32, 0, 0.67, 0)` exit), `200–280ms` arrivals, true button-origin launch via measured DOM FLIP vectors / anchored `transform-origin`, and faster `145–180ms` exact-reverse exits before unmount (across overlays, menus, `.album-form`, `.album-search-inline`, Lightbox info drawer, Booth review drawer, capture drawers, and mobile disclosures). Only `public-page` uses `document.startViewTransition` (`:root` crossfade + scroll reset). Covered by `apps/client/src/lib/surface-motion.test.js`.

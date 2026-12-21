@@ -187,3 +187,183 @@
     max-height: none;
   }
 }
+
+/* Booth setup shares the open paper surface used on Welcome. */
+.booth-page .bs-booth-board {
+  min-height: 0;
+  border: 0;
+  border-radius: 0;
+  box-shadow: none;
+  overflow: visible;
+}
+
+.booth-page .bs-booth-board-header,
+.booth-page .bs-setup-steps {
+  border: 0;
+  background: var(--color-bg-canvas);
+}
+
+.booth-page :is(.bs-booth-board-header, .bs-setup-body, .bs-booth-setup-footer--sticky) {
+  padding-inline: 0;
+}
+
+.booth-page .bs-booth-board-header .booth-setup-title {
+  font-size: 2rem;
+  line-height: 1.1;
+  color: var(--color-ink-primary);
+}
+
+.booth-page .bs-setup-steps {
+  padding: 8px 0;
+}
+
+.booth-page .bs-setup-steps li > button {
+  min-height: 44px;
+  min-width: 44px;
+}
+
+.booth-page .bs-booth-board [data-setup-option] {
+  overflow-wrap: anywhere;
+}
+
+.booth-mode-choice[aria-pressed='true']::before {
+  position: absolute;
+  top: -6px;
+  left: calc(50% - 23px);
+  width: 46px;
+  height: 10px;
+  border: 1px solid var(--color-border-ink);
+  border-radius: 2px;
+  background: var(--color-surface-warm);
+  content: '';
+  pointer-events: none;
+}
+
+.booth-review .booth-print-caption {
+  margin-top: 0;
+  padding: 4px 12px;
+  border: var(--card-border);
+  border-top: 0;
+  border-radius: 0 0 16px 16px;
+  background: var(--color-bg-canvas);
+  min-height: 44px;
+}
+
+.booth-review-preview [data-review-preview-frame] {
+  border-radius: 16px 16px 0 0;
+}
+
+.booth-review-classic .booth-review-preview {
+  overflow-y: visible;
+}
+
+.booth-review-classic .booth-review-tools {
+  border: var(--card-border);
+  border-radius: 22px;
+  background: var(--color-surface-blush);
+}
+
+.booth-review-classic .booth-review-tools [data-booth-controls-deck] > div,
+.booth-review-classic .booth-review-tools aside {
+  border: 0;
+  border-radius: 0;
+  background: transparent;
+}
+
+.booth-review-classic [data-review-compare-bar] {
+  margin: 0;
+  padding: 0;
+}
+
+.booth-review-actions button {
+  min-height: 44px;
+  border-radius: 9999px;
+}
+
+.booth-review-actions button[data-primary='true'],
+.booth-review-actions button:last-child {
+  min-height: 48px;
+}
+
+@media (max-width: 1023px) {
+  .booth-review-classic .booth-review-tools aside {
+    margin: 0;
+  }
+
+  .booth-review-classic .booth-review-preview {
+    max-height: none;
+  }
+}
+
+@media (max-width: 767px) {
+  .booth-page .booth-mode-choice .bs-booth-studio-mat {
+    width: min(33%, 96px);
+  }
+}
+
+@media (min-width: 640px) {
+  .booth-page .bs-booth-board-header .booth-setup-title {
+    font-size: 2.5rem;
+  }
+
+  .booth-page .bs-booth-board :is(.bs-booth-board-header, .bs-setup-body, .bs-booth-setup-footer--sticky) {
+    padding-inline: 24px;
+  }
+
+  .booth-page .bs-setup-steps {
+    padding-inline: 24px;
+  }
+
+  .booth-review-classic {
+    column-gap: 24px;
+  }
+}
+
+.booth-review-classic .booth-review-tools [data-privacy-cue] {
+  padding: 4px 14px 12px;
+}
+
+.booth-page .bs-setup-choice[aria-pressed='true'] {
+  background: var(--color-surface-blush);
+}
+
+.booth-page :is([data-setup-next], [data-setup-open-camera]) {
+  min-height: 48px;
+}
+
+.booth-review:not(.booth-review-classic) {
+  border: 0;
+  border-radius: 0;
+  background: transparent;
+  box-shadow: none;
+}
+
+.booth-review:not(.booth-review-classic) .booth-review-stage,
+.booth-review:not(.booth-review-classic) .booth-review-preview {
+  padding: 0;
+  border: 0;
+  background: transparent;
+}
+
+.booth-review:not(.booth-review-classic) [data-review-preview-frame] {
+  border: var(--card-border);
+  background: var(--color-photo-matte);
+}
+
+.booth-review:not(.booth-review-classic) .booth-review-tools {
+  border: var(--card-border);
+  border-radius: 22px;
+  background: var(--color-surface-blush);
+}
+
+.booth-review:not(.booth-review-classic) :is([data-review-primary-card], [data-review-recessed-panel]) {
+  border-radius: 0;
+  background: transparent;
+  box-shadow: none;
+}
+
+@media (min-width: 1024px), (min-width: 600px) and (max-height: 540px) {
+  .booth-review:not(.booth-review-classic) {
+    column-gap: 24px;
+  }
+}

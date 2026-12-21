@@ -4,10 +4,10 @@
 
 ## Execution Modes (Read First)
 
-**Current preference until the user explicitly opts back in** — Use Codex in Standard
+**Current preference until the user explicitly opts back in** — Use the active IDE agent in Standard
 Execution Mode for all tasks, including UI design and refinement. The design loop is paused.
 Skip Isolated Creative Direction Mode and the sections from Design Workflow through
-Workflow Resumption below. Do not require context packages, model handoffs or scheduled
+Workflow Resumption below. Do not require context packages, separate model handoffs or scheduled
 refinement cycles. Follow DESIGN.md and verify the affected behavior directly.
 
 ### Standard Execution Mode (Default)

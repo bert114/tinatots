@@ -76,7 +76,7 @@ export function QuotaBadge({ user, isLoading, isError, onRetry, variant = 'inlin
             </span>
           </div>
           <span
-            className={`shrink-0 rounded-full border-[1.5px] border-[#C43670] px-1.5 py-0.5 text-[11px] font-extrabold leading-none tabular-nums ${
+            className={`bs-meter-percent shrink-0 rounded-full border-[1.5px] border-[#C43670] px-1.5 py-0.5 text-[11px] font-extrabold leading-none tabular-nums ${
               isCritical ? 'bg-[#C43670] text-[#FBF4EB]' : 'bg-[#FBF4EB] text-[#6B1B3D]'
             }`}
           >

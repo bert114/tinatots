@@ -39,7 +39,6 @@ import { ConfirmDialog } from '../common/ConfirmDialog';
 import {
   AlbumFolderIcon,
   BoothCameraIcon,
-  CapybaraMascot,
   MeterCapybaraCamera,
   CheckmarkSvg,
   FooterCapybaraCameraScene,
@@ -168,7 +167,6 @@ export function HomePage({
     });
   }
   const [activeAlbumMeta, setActiveAlbumMeta] = useState(null);
-  const [albumIndexSummary, setAlbumIndexSummary] = useState(null);
   const [openPanel, setOpenPanel] = useState(null);
   const [renderedPanel, setRenderedPanel] = useState(null);
   const [isPanelClosing, setIsPanelClosing] = useState(false);
@@ -1103,11 +1101,6 @@ export function HomePage({
       ? activeAlbumMeta
       : albumsList.find((item) => item.id === activeAlbumId) ?? null
     : null;
-  const isActiveAlbumError =
-    Boolean(activeAlbumId) &&
-    !activeAlbumSummary &&
-    activeAlbumMeta?.id === activeAlbumId &&
-    activeAlbumMeta?.status === 'error';
   const uploadTargetAlbum =
     isAlbumsView && activeAlbumSummary?.id && activeAlbumSummary?.title
       ? { id: activeAlbumSummary.id, title: activeAlbumSummary.title }
@@ -1129,31 +1122,7 @@ export function HomePage({
   );
 
   let toolbarCountLabel;
-  if (isAlbumsView) {
-    if (activeAlbumId) {
-      if (activeAlbumSummary) {
-        toolbarCountLabel = `${activeAlbumSummary.photoCount} ${activeAlbumSummary.photoCount === 1 ? 'photo' : 'photos'
-          }`;
-      } else if (isActiveAlbumError) {
-        toolbarCountLabel = 'Album unavailable';
-      } else {
-        toolbarCountLabel = 'Loading…';
-      }
-    } else if (
-      (albumsQuery.isLoading && albumsList.length === 0) ||
-      (albumIndexSummary?.isLoading && albumsList.length === 0)
-    ) {
-      toolbarCountLabel = 'Loading…';
-    } else if ((albumsQuery.error || albumIndexSummary?.isError) && albumsList.length === 0) {
-      toolbarCountLabel = 'Albums unavailable';
-    } else if (albumIndexSummary?.isFiltered) {
-      toolbarCountLabel = `${albumIndexSummary.visibleCount} of ${albumIndexSummary.totalCount} ${albumIndexSummary.totalCount === 1 ? 'album' : 'albums'
-        }`;
-    } else {
-      const totalAlbums = albumIndexSummary?.totalCount ?? albumsList.length;
-      toolbarCountLabel = `${totalAlbums} ${totalAlbums === 1 ? 'album' : 'albums'}`;
-    }
-  } else if (photosQuery.isLoading && !photosQuery.data) {
+  if (photosQuery.isLoading && !photosQuery.data) {
     toolbarCountLabel = 'Loading…';
   } else if (photosQuery.error && !photosQuery.data) {
     toolbarCountLabel = isTrashView ? 'Trash unavailable' : 'Library unavailable';
@@ -1167,7 +1136,6 @@ export function HomePage({
   const effectiveBatchAlbumId = batchAlbumId || albumsList[0]?.id || '';
 
   const ribbonTitle = isTrashView ? 'Trash' : isAlbumsView ? 'Albums' : 'Library';
-  const ribbonWave = isTrashView ? 'blush' : isAlbumsView ? 'blossom' : 'sunset';
   const isPlannerDeckView = !isBoothView && !isAlbumsView;
   const containerWidthClass = isBoothView ? 'mx-auto max-w-7xl' : 'bs-planner-inner';
   const totalPages = Math.max(1, Math.ceil(totalPhotos / PHOTO_PAGE_SIZE));
@@ -1300,17 +1268,24 @@ export function HomePage({
         >
           <div ref={workspaceRef} data-workspace-stage="" className="bs-workspace-stage">
             <main
-              className={`${containerWidthClass} bs-main ${isBoothView ? 'bs-main-booth' : ''} ${
+              className={`${containerWidthClass} bs-main ${isBoothView ? 'bs-main-booth' : ''} ${view === 'library' ? 'bs-main-library' : ''} ${isAlbumsView ? 'bs-main-albums' : ''} ${
                 isSelectionBarOpen ? 'bs-main-with-batch' : ''
               }`}
             >
-              {!isBoothView ? (
+              {!isBoothView && (!isAlbumsView || visibleShelfPanel) ? (
                 <div
                   ref={toolbarShellRef}
                   className={`relative ${visibleShelfPanel ? 'z-[35]' : 'z-10'}`}
                 >
                   {isPlannerDeckView ? (
-                    <div className="bs-command-deck">
+                    <div
+                      className={`bs-command-deck ${isTrashView ? '' : 'bs-command-deck--library'}`}
+                      data-library-empty={
+                        !isTrashView && totalPhotos === 0 && !isFiltered && !photosQuery.isLoading && !photosQuery.error
+                          ? 'true'
+                          : undefined
+                      }
+                    >
                       <div className="bs-deck-title-group">
                         <h2
                           ref={ribbonHeadingRef}
@@ -1446,36 +1421,7 @@ export function HomePage({
                         ) : null}
                       </div>
                     </div>
-                  ) : (
-                    <div
-                      className="bs-ribbon"
-                      data-wave={ribbonWave}
-                      data-compact="true"
-                    >
-                      <span className="bs-ribbon-wave" aria-hidden="true" />
-
-                      <div className="flex min-w-0 flex-wrap items-center gap-2">
-                        {isAlbumsView && !activeAlbumId ? (
-                          <span aria-hidden="true" className="pointer-events-none hidden w-9 shrink-0 min-[360px]:block sm:w-12">
-                            <CapybaraMascot className="block h-auto w-full" />
-                          </span>
-                        ) : null}
-                        <span className="bs-font-display truncate text-lg font-bold text-[#6B1B3D] sm:text-xl">
-                          {ribbonTitle}
-                        </span>
-                        <span
-                          className="bs-count-pill"
-                          aria-live="polite"
-                          title={toolbarCountLabel}
-                        >
-                          <span aria-hidden="true" className="sm:hidden">
-                            {formatCompactCountBadge(toolbarCountLabel)}
-                          </span>
-                          <span className="sr-only sm:not-sr-only">{toolbarCountLabel}</span>
-                        </span>
-                      </div>
-                    </div>
-                  )}
+                  ) : null}
 
                   {visibleShelfPanel ? (
                     <div
@@ -1986,7 +1932,6 @@ export function HomePage({
                     onUploadToAlbum={() => openShelfPanel('upload')}
                     onViewTrash={() => handleSelectView('trash')}
                     onActiveAlbumChange={setActiveAlbumMeta}
-                    onIndexSummaryChange={setAlbumIndexSummary}
                   />
                 ) : (
                   <div className="space-y-4">

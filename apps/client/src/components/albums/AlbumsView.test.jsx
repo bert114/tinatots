@@ -192,9 +192,9 @@ describe('AlbumsView (Colorize, Distill, Shape, Harden, Adapt)', () => {
     expect(html).not.toMatch(/\b(bg|text|border)-(zinc|sky|emerald|rose|amber)-/);
     expect(html).not.toContain('text-white');
     expect(html).not.toContain('backdrop-blur');
-    // Cover thumbnails stay framed in #1E1E20 and thumbnails disable transform on reduced motion
+    // Folio covers keep a neutral matte and stay still on hover.
     expect(html).toContain('bg-[#1E1E20]');
-    expect(html).toContain('motion-reduce:transform-none');
+    expect(screen.getByRole('img', { name: 'Zebra Safari' }).className).not.toContain('group-hover:scale');
 
     // Heading hierarchy h2 -> h3
     expect(screen.getByRole('heading', { level: 2, name: 'Albums' })).toBeInTheDocument();
@@ -205,9 +205,9 @@ describe('AlbumsView (Colorize, Distill, Shape, Harden, Adapt)', () => {
     expect(newAlbumBtn.className).toContain('min-h-11');
     expect(newAlbumBtn.className).toContain('focus-visible:outline-[#C43670]');
 
-    // Album cards distinguish Event: vs Created:, show 2-line clamped description, and use AA+ Deep Berry Ink (#6B1B3D) on Blush/Cherry surfaces
+    // Album cards display event dates when available, show 2-line clamped description, and use AA+ Deep Berry Ink (#6B1B3D) on Blush/Cherry surfaces
     expect(screen.getByText(/Event:/i)).toBeInTheDocument();
-    expect(screen.getByText(/Created:/i)).toBeInTheDocument();
+    expect(screen.queryByText(/Created:/i)).not.toBeInTheDocument();
     const descEl = screen.getByText('Morning drive through the savanna plains');
     expect(descEl.className).toContain('line-clamp-2');
     expect(descEl.className).toContain('text-[#6B1B3D]');
@@ -744,7 +744,7 @@ describe('AlbumsView (Colorize, Distill, Shape, Harden, Adapt)', () => {
     }
   });
 
-  it('preserves /albums/:albumId route, returns to /albums when clicking active Albums tab, updates toolbar count pill, and targets open album on upload', async () => {
+  it('preserves /albums/:albumId route, returns to /albums when clicking active Albums tab, updates album count, and targets open album on upload', async () => {
     const p1 = makePhoto('p1', { filename: 'existing.jpg' });
     const uploadedPhoto = makePhoto('p_up_1', { filename: 'fresh.jpg' });
     let album = makeAlbum('alb_route_1', { title: 'Palawan Trip', photoCount: 1 });
@@ -819,12 +819,12 @@ describe('AlbumsView (Colorize, Distill, Shape, Harden, Adapt)', () => {
 
     renderRoutedApp(['/albums/alb_route_1']);
 
-    // Deep-linked /albums/:albumId opens detail directly & toolbar count pill reflects album photo count
+    // Deep-linked /albums/:albumId opens detail directly & album count reflects album photo count
     await waitFor(() => {
       expect(screen.getByRole('heading', { level: 2, name: 'Palawan Trip' })).toBeInTheDocument();
       expect(screen.getByText('existing.jpg')).toBeInTheDocument();
     });
-    expect(screen.getAllByText('1 photo').length).toBeGreaterThanOrEqual(2);
+    expect(screen.getByText('1 photo')).toBeInTheDocument();
 
     // Open Upload popover via Add Photos -> Upload from Device -> shows explicit "Uploading into \"Palawan Trip\"" banner and attaches completed upload
     fireEvent.click(screen.getByRole('button', { name: 'Add Photos' }));
@@ -841,7 +841,7 @@ describe('AlbumsView (Colorize, Distill, Shape, Harden, Adapt)', () => {
       expect(screen.getAllByText('fresh.jpg').length).toBeGreaterThanOrEqual(1);
     });
 
-    // Clicking active Albums tab returns to /albums index root and switches toolbar pill back to album count
+    // Clicking active Albums tab returns to /albums index root and switches index count back to album count
     fireEvent.click(screen.getByRole('tab', { name: 'Albums' }));
     await waitFor(() => {
       expect(screen.getByRole('heading', { level: 2, name: 'Albums' })).toBeInTheDocument();
@@ -1060,7 +1060,7 @@ describe('AlbumsView (Colorize, Distill, Shape, Harden, Adapt)', () => {
     expect(onUploadToAlbum).toHaveBeenCalledTimes(1);
   });
 
-  it('enforces 14px body/control typography, 24px break-words detail heading, tactile press physics, title tooltips, stationery sort select, and zero variant scaffolding', async () => {
+  it('enforces 14px body/control typography, responsive break-words detail heading, tactile press physics, title tooltips, stationery sort select, and zero variant scaffolding', async () => {
     const longTitle = 'SuperLongUnbrokenAlbumTitleForOverflowProtection2026';
     const longFilename = '2026-passport-id-600x600-185kb-compressed-final.jpg';
     const p1 = makePhoto('p_pol_1', { filename: longFilename, sizeBytes: 189440 });
@@ -1121,7 +1121,8 @@ describe('AlbumsView (Colorize, Distill, Shape, Harden, Adapt)', () => {
     // Open album detail
     fireEvent.click(albumCardBtn);
     const detailHeading = await screen.findByRole('heading', { level: 2, name: longTitle });
-    expect(detailHeading.className).toContain('text-[26px]');
+    expect(detailHeading.className).toContain('text-[28px]');
+    expect(detailHeading.className).toContain('sm:text-4xl');
     expect(detailHeading.className).toContain('break-words');
 
     // Detail photo filename uses text-sm and exposes hover title tooltip
@@ -1152,7 +1153,7 @@ describe('AlbumsView (Colorize, Distill, Shape, Harden, Adapt)', () => {
     expect(within(deleteDialog).getByText(/This album contains/i).className).toContain('text-sm');
   });
 
-  it('prevents cold deep-link 0 photos flicker and updates HomePage toolbar pill while filtering albums', async () => {
+  it('prevents cold deep-link 0 photos flicker and updates HomePage index count while filtering albums', async () => {
     const p1 = makePhoto('p_deep_1', { filename: 'coast.jpg' });
     const p2 = makePhoto('p_deep_2', { filename: 'reef.jpg' });
     const palawan = makeAlbum('alb_deep', {
@@ -1204,17 +1205,17 @@ describe('AlbumsView (Colorize, Distill, Shape, Harden, Adapt)', () => {
 
     // Cold deep-link must NOT flash "0 photos" while loading
     expect(screen.queryByText('0 photos')).not.toBeInTheDocument();
-    expect(screen.getByText('Loading…')).toBeInTheDocument();
+    expect(screen.getByRole('status', { name: 'Loading album details' })).toBeInTheDocument();
 
     resolveDetail();
     resolveAlbums();
 
     await waitFor(() => {
       expect(screen.getByRole('heading', { level: 2, name: 'Palawan Coast' })).toBeInTheDocument();
-      expect(screen.getAllByText('2 photos').length).toBeGreaterThanOrEqual(2);
+      expect(screen.getByText('2 photos')).toBeInTheDocument();
     });
 
-    // Return to /albums index and verify toolbar pill reflects filtered search counts
+    // Return to /albums index and verify index count reflects filtered search counts
     fireEvent.click(screen.getByRole('button', { name: 'Back to Albums' }));
     await waitFor(() => {
       expect(screen.getByText('2 albums')).toBeInTheDocument();

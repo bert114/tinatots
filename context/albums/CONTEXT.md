@@ -1,57 +1,42 @@
-# PhotoStudio Albums design context
+# Astra context: Welcome identity → Albums
 
-## Target and scope
+**Task:** Give design direction for the authenticated Albums index (`/albums`) and detail (`/albums/:albumId`), using Welcome as the visual reference. Include only a brief comparison with Library. This is context only. Keep Welcome read-only and the project design loop paused. Current source takes priority over older direction files.
 
-The authenticated Albums experience has two routes. `/albums` shows the index, search, sort, creation form, and album covers. `/albums/:albumId` shows album detail, photo actions, sorting, selection, editing, and export. Both routes render through `ProtectedHome` in `App.jsx`, `HomePage.jsx`, and `AlbumsView.jsx`.
+## Screenshots and evidence
 
-Implementation may edit `apps/client/src/components/albums/AlbumsView.jsx` and `apps/client/src/components/albums/AlbumsView.test.jsx` for intentional contract changes. Album-specific rules may be added to `apps/client/src/components/gallery/library.css` only when required by the shared shell. Shell markup in `HomePage.jsx` is a dependency and may change only for a demonstrated Albums-specific defect that cannot be corrected inside `AlbumsView.jsx`. Keep such edits conditional on Albums.
+Captured on December 21, 2026 from the current Vite client at matching desktop (1280×800) and mobile (390×844) viewports. The existing `test-results/welcome-albums-check.mjs` fixture supplied a local signed-in user, mocked API data, and local landing photos. These show rendered components and CSS, but do not establish live Clerk, production data, or upload behavior. The Welcome capture shows its signed-in CTA state. Library captures use a separate fixture with eight sample photos and sample storage. Older `source-preview` images in this folder predate the current Albums layout.
 
-The public landing files are frozen. Keep `LandingPage.jsx`, `landing.css`, `LandingPage.test.jsx`, and `StorybookIllustrations.jsx` read-only. `App.jsx`, `PhotoGrid.jsx`, `PhotoLightbox.jsx`, `QuotaBadge.jsx`, `UploadDropzone.jsx`, `StudioEditorModal.jsx`, backend, and shared contracts are read-only dependencies during this design pass. Preserve existing unrelated working-tree changes, including the completed Library toolbar.
+| Surface | Desktop | Mobile |
+| --- | --- | --- |
+| Welcome reference | [1280](screenshots/reference-welcome-1280.png) | [390](screenshots/reference-welcome-390.png) |
+| Albums index | [1280](screenshots/current-albums-1280.png) | [390](screenshots/current-albums-390.png) |
+| Album detail | [1280](screenshots/current-detail-1280.png) | [390](screenshots/current-detail-390.png) |
+| Library comparison | [1280](screenshots/current-library-1280.png) | [390](screenshots/current-library-390.png) |
 
-## Product and visual system
+## Welcome visual identity
 
-Reuse the global `DESIGN.md` and existing `storybook.css` tokens. The shared workspace uses Champagne `#FBF4EB`, Blush `#FBD9E5`, Sunset `#F3CC97`, Raspberry Rose `#C43670`, Deep Berry `#6B1B3D`, Fredoka headings, and Nunito body text. Photo stages use the neutral `#1E1E20` matte. Keep existing photos color accurate, focus visible, controls at least 44×44px, and motion safe under reduced-motion preferences.
+- **Color and type:** Champagne `#FBF4EB` canvas, Sunset `#F3CC97` header, Blush `#FBD9E5` cards, Raspberry Rose `#C43670` headings, borders, and primary controls, Deep Berry `#6B1B3D` body copy, and `#1E1E20` matte behind photos. Rounded Fredoka display type contrasts with readable Nunito body and control text. The large Raspberry title and short Berry subheading establish hierarchy.
+- **Layout and spacing:** A centered content column capped at `1120px`; a roomy copy/illustration hero, then feature cards and privacy sections with generous vertical space. Mobile stacks heading and CTA before the photo notebook. Card interiors have comfortable padding, while photos occupy most of each demonstration card.
+- **Borders, shadows, and shapes:** Crisp `2.5px` Raspberry outlines, large rounded paper cards (`22–24px`), `16px` preview frames, smaller photo corners, and pill CTAs. Hard `0 2px 0` offset shadows supply depth without blur. Overlapping prints, tape, tabs, and stamps form the paper metaphor.
+- **Buttons and components:** Raspberry filled primary pills with Champagne text; outlined Champagne secondary pills. Welcome buttons are `52px` high. Feature cards pair an icon, concise heading, photo example, and useful copy. The quota display is a segmented horizontal ruler.
+- **Illustration and mood:** Camera capybara, notebook spiral, washi tape, petals, clouds, trees, and a target-size stamp create a warm photo-planner personality. Illustration frames the photos without tinting or covering them.
 
-The Albums index already uses `grid-cols-1 sm:grid-cols-2 lg:grid-cols-3` with 16:9 cover previews. Album detail uses `grid-cols-1 sm:grid-cols-2 lg:grid-cols-3` with 4:3 photos. The shared shell provides the header, navigation tabs, Albums ribbon, upload shelf, and lightbox/editor hosting.
+## Current Albums and Library observations
 
-## Existing behavior and contracts
+Albums already carries Welcome's Raspberry Fredoka titles, Sunset shell, notebook/capybara intro, Blush folio cards, event tabs, and matte `4:3` covers. Its mobile index has two columns and a compact New Album / sort / search toolbar. Detail uses a paper title panel and a two-column mobile photo grid. These are current behavior to evaluate, not instructions to replace.
 
-- Index supports New Album, title and description search, sort, cover cards, loading, retry, no matches, and empty creation.
-- Album detail supports Back to Albums, Add Photos from Library or device, Select, album menu, Edit Details, ZIP export with GPS/camera-info stripping, deletion with explicit keep-photos versus move-photos-to-Trash choice, photo overflow actions, cover selection, sort, undo removal, batch actions, and empty album recovery.
-- `AlbumsView` uses TanStack Query, `useApiClient`, and the existing Albums REST facade. Its props connect route selection, lightbox, upload, Trash navigation, active album metadata, and index summary to `HomePage`.
-- Preserve `role="tablist"`, `tab-albums`, `aria-controls="panel-albums"`, `panel-albums`, accessible action names, menu semantics, dialog focus handling, keyboard Escape behavior, selection limits, and existing test assertions.
-- The API exposes album list, create, detail, update, add/remove photos, and delete operations. Keep these workflows and their error states intact.
+The design questions for Astra concern emphasis and continuity. At desktop size, the Albums intro occupies substantial room before the first folio row. On mobile, the first two covers begin around `y=300`; the Library grid starts around `y=216`. Welcome spends more space on storytelling and separates sections more clearly. Consider whether Albums' illustration earns its area and whether index-to-detail retains enough folio identity when the notebook disappears. Keep album names, dates, photo counts, and actions scannable.
 
-## Screenshot set and evidence limits
+Library's earlier inconsistency with Welcome was sparse visible photo context: captions appeared only on desktop hover/focus. **The current Library captures show that this is addressed** with persistent caption/filename strips. Its remaining visual difference is a dense contact sheet and rectangular joined Select/Filter/Upload control, while Welcome uses spacious feature cards and individual pills. The Library control grouping was previously accepted for a daily workspace; treat it as context, not an Albums requirement. Mobile fixed navigation is functional workspace chrome.
 
-The direct `/albums` captures are `screenshots/auth-loading-1280x800.png` and `screenshots/auth-loading-390x844.png`. They show the Clerk loader because the screenshot browser has no authenticated session. They do not show Albums and must never be treated as an Albums visual baseline.
+## Source map and existing tokens
 
-The source-derived index previews are `screenshots/source-preview/1280x800.png`, `768x1024.png`, `390x844.png`, and `320x640.png`. The detail previews are `screenshots/detail-preview/1280x800.png` and `390x844.png`. They use current CSS and representative markup copied from the current components. Their photos come from existing landing assets. They show layout proportions and styling, while interactive behavior and actual user data remain unverified. The temporary preview pages were removed after capture.
+- **Read-only Welcome:** `apps/client/src/components/landing/LandingPage.jsx`, `landing/landing.css`, `landing/StorybookIllustrations.jsx`, and `apps/client/public/landing/`.
+- **Albums target:** `apps/client/src/components/albums/AlbumsView.jsx` and `albums.css`. `apps/client/src/components/home/HomePage.jsx` supplies navigation, header, shell, and Albums data; `apps/client/src/components/gallery/library.css` styles the shell. `apps/client/src/App.jsx` maps `/welcome`, `/albums`, and `/albums/:albumId`.
+- **Library comparison:** the Library branch of `HomePage.jsx`, `apps/client/src/components/gallery/PhotoGrid.jsx`, `QuotaBadge.jsx`, and `library.css`.
+- **Tokens:** `apps/client/src/storybook.css` defines `--color-bg-canvas`, `--color-bg-rail`, `--color-surface-blush`, `--color-ink-primary`, `--color-ink-body`, `--color-border-ink`, `--color-photo-matte`, `--primitive-stroke-ink: 2.5px`, radii `6/16/22px` plus pill, and spacing `4/8/12/16/20/24/32/48px`. `apps/client/src/index.css` loads Fredoka and Nunito. Welcome component rules live in `landing.css`; Albums rules live in `albums.css`.
+- **Guidance:** `DESIGN.md` and `knowledge-base/06-design-system-and-ui.md` define palette, contrast, photo neutrality, focus, and responsive contracts. Use `knowledge-base/INDEX.md` for source precedence. `context/albums/DIRECTION.md` and `PLAN.md` record earlier decisions; verify claims against current screenshots.
 
-Before design approval, obtain authenticated captures of both routes at desktop and mobile widths. Add empty, creation, menu, selection, and photo picker states if the intended changes touch those surfaces. A direction can use the source-derived images as provisional evidence while marking screenshot-dependent observations accordingly.
+## Constraints for later work
 
-## Observed issues and design opportunities
-
-- The index repeats “Albums” in the shared ribbon and the index toolbar. This is visible in the source-derived desktop and mobile previews.
-- On mobile, index search and sort occupy separate rows. The first album cover begins around the lower half of a 390×844 viewport. The 320×640 view reveals only part of the first cover.
-- Index cards render one per row below 640px. Covers dominate mobile vertical space, while descriptions and count chips compete for a narrow caption area.
-- Album detail places Back, Add Photos, Select, and the album menu in a wrapping action band before a second large album header. In the mobile source-derived preview, the first photo starts near the bottom edge.
-- The detail header repeats the cover image above the photo grid. This is a measurable space cost in the source-derived preview.
-- The Album actions menu uses a 320px fixed width. Check its fit within a 320px viewport and safe margins during implementation.
-- `AlbumsView.jsx` uses many direct Tailwind classes. Use existing tokens and avoid styling drift when improving the page.
-
-These observations describe rendered source-derived previews and source code. Authenticated browser verification remains pending.
-
-## External visual references
-
-- Apple Photos documents album-cover and list presentation as ways to scan collections. Use this for cover versus metadata hierarchy, while keeping PhotoStudio's existing actions and design identity. [Apple Photos guide](https://support.apple.com/en-gb/guide/iphone/iphc0fc668ab/27/ios/27)
-- Adobe Lightroom documents Albums and photo grid views, including cover selection. Use it for index-to-detail continuity and photo prominence. [Lightroom workspace](https://helpx.adobe.com/lightroom/web/get-set-up/learn-the-basics/tour-the-workspace.html)
-- Google Photos documents title and cover changes within an album. Use it to check that editing and cover actions remain discoverable. [Google Photos Help](https://support.google.com/photos/answer/6128849?hl=en-en)
-
-## Three-cycle acceptance
-
-Cycle 1 addresses index/detail structure and responsive geometry. Cycle 2 addresses card craft, tool grouping, forms, menus, empty/error states, and visual continuity. Cycle 3 checks screenshots, focus, reduced motion, 320px fit, long text, and test regressions. Stop once acceptance criteria pass or after three cycles. Record every actual check and every remaining limitation.
-
-Use Codex GPT for the Albums implementation and all three refinement cycles. This Albums-specific model choice supersedes the preferred implementation and refinement models in `workflow/design-loop.md`. Keep the separate creative direction in `context/albums/DIRECTION.md` as the input to the implementation plan.
-
-Use `npm test`, `npm run lint`, and `npm run build` for affected code. Run `npm run kb:verify` if a major UI contract or documented behavior changes.
+Keep Welcome untouched. Preserve Clerk protection, search/sort/create, album detail, photo actions, selection, upload/add, export, deletion choices, empty/loading/error states, and keyboard focus behavior. Keep photos color accurate on neutral matte, controls at least `44×44px`, visible focus, readable Berry text on pastels, reduced-motion support, and no horizontal overflow. Do not infer backend or data changes from this visual brief. Stop with direction for review; implementation requires a later request.

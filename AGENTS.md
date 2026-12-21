@@ -1,8 +1,9 @@
 # PhotoStudio instructions for Codex
 
-Use Codex directly for planning, implementation, UI work and verification.
+Use the active IDE agent directly for planning, implementation, UI work and verification.
 The design loop is paused until the user explicitly requests it. Do not start or resume
-the loop, prepare mandatory handoff packages, or route work to Gemini or Claude.
+the loop or prepare mandatory handoff packages. Model selection within the active IDE
+follows the user's global context and routing rules; do not start a separate model handoff.
 Keep normal tests, UI checks and fixes in scope.
 
 Read the [full project instructions](workflow/agent-instructions.md) for guardrails,

@@ -41,7 +41,7 @@ import {
 } from '../../lib/format';
 import { useDialogFocusTrap } from '../../lib/use-dialog-focus-trap';
 import { Thumbnail } from '../gallery/Thumbnail';
-import { AlbumFolderIcon } from '../landing/StorybookIllustrations';
+import { AlbumFolderIcon, CapybaraMascot, NotebookSpreadSvg } from '../landing/StorybookIllustrations';
 import { ConfirmDialog } from '../common/ConfirmDialog';
 import { ShareLinkModal } from '../shares/ShareLinkModal';
 import './albums.css';
@@ -1031,6 +1031,16 @@ function DeleteAlbumDialog({
 
 
 
+function AlbumEmptyNotebook() {
+  return (
+    <div className="album-empty-notebook" aria-hidden="true">
+      <CapybaraMascot className="album-empty-mascot" />
+      <NotebookSpreadSvg className="block h-auto w-full" />
+      <AlbumFolderIcon className="album-empty-folder" />
+    </div>
+  );
+}
+
 function AlbumIndexControls({
   hasAlbums,
   indexSearch,
@@ -1051,7 +1061,19 @@ function AlbumIndexControls({
 
   return (
     <div className="album-index-controls" data-search-open={searchOpen}>
-      <h2 className="sr-only">Albums</h2>
+      <button
+        type="button"
+        aria-expanded={isNewAlbumOpen}
+        onClick={onToggleNew}
+        className={`album-index-create album-pill inline-flex min-h-11 items-center gap-1.5 rounded-[16px] border-2 border-[#C43670] px-3 text-sm font-bold shadow-[0_2px_0_#6B1B3D] ${TACTILE_PRESS} ${FOCUS_RING} ${
+          isNewAlbumOpen
+            ? 'bg-[#F283AF] text-[#6B1B3D]'
+            : 'bg-[#C43670] text-[#FBF4EB] hover:bg-[#F283AF] hover:text-[#6B1B3D]'
+        }`}
+      >
+        <Plus className="h-4 w-4" aria-hidden="true" />
+        New Album
+      </button>
       {hasAlbums ? (
         <div className="album-index-sort">
           <StationerySortSelect
@@ -1063,21 +1085,26 @@ function AlbumIndexControls({
           />
         </div>
       ) : null}
-      <button
-        type="button"
-        aria-expanded={isNewAlbumOpen}
-        onClick={onToggleNew}
-        className={`album-index-create inline-flex min-h-11 items-center gap-1.5 rounded-[16px] border-2 border-[#C43670] px-3 text-sm font-bold shadow-[0_2px_0_#6B1B3D] ${TACTILE_PRESS} ${FOCUS_RING} ${
-          isNewAlbumOpen
-            ? 'bg-[#F283AF] text-[#6B1B3D]'
-            : 'bg-[#C43670] text-[#FBF4EB] hover:bg-[#F283AF] hover:text-[#6B1B3D]'
-        }`}
-      >
-        <Plus className="h-4 w-4" aria-hidden="true" />
-        New Album
-      </button>
       {hasAlbums ? (
         <>
+          <button
+            ref={toggleRef}
+            type="button"
+            aria-label={searchOpen ? 'Close album search' : 'Search albums'}
+            title={searchOpen ? 'Close album search' : 'Search albums'}
+            aria-expanded={searchOpen}
+            aria-controls={searchId}
+            onClick={() => {
+              if (searchOpen) {
+                changeSurface('album-search', () => setSearchOpen(false), { backwards: true });
+              } else {
+                setSearchOpen(true);
+              }
+            }}
+            className={`album-search-toggle album-pill inline-flex min-h-11 min-w-11 shrink-0 items-center justify-center rounded-[12px] border-2 border-[#C43670] text-[#6B1B3D] ${searchOpen || indexSearch ? 'bg-[#F9C6D8]' : 'bg-[#FBF4EB]'} ${FOCUS_RING}`}
+          >
+            {searchOpen ? <X className="h-5 w-5" aria-hidden="true" /> : <Search className="h-5 w-5" aria-hidden="true" />}
+          </button>
           <div id={searchId} hidden={!searchOpen} className="album-search-inline min-w-0">
             {searchOpen ? (
               <input
@@ -1105,24 +1132,6 @@ function AlbumIndexControls({
               />
             ) : null}
           </div>
-          <button
-            ref={toggleRef}
-            type="button"
-            aria-label="Search albums"
-            title="Search albums"
-            aria-expanded={searchOpen}
-            aria-controls={searchId}
-            onClick={() => {
-              if (searchOpen) {
-                changeSurface('album-search', () => setSearchOpen(false), { backwards: true });
-              } else {
-                setSearchOpen(true);
-              }
-            }}
-            className={`inline-flex min-h-11 min-w-11 shrink-0 items-center justify-center rounded-[12px] border-2 border-[#C43670] text-[#6B1B3D] ${searchOpen || indexSearch ? 'bg-[#F9C6D8]' : 'bg-[#FBF4EB]'} ${FOCUS_RING}`}
-          >
-            <Search className="h-5 w-5" aria-hidden="true" />
-          </button>
         </>
       ) : null}
     </div>
@@ -1136,7 +1145,6 @@ export function AlbumsView({
   onUploadToAlbum,
   onViewTrash,
   onActiveAlbumChange,
-  onIndexSummaryChange,
 }) {
   const { userId } = useAuth();
   const api = useApiClient();
@@ -1197,6 +1205,7 @@ export function AlbumsView({
   const [isSelecting, setIsSelecting] = useState(false);
   const [selectedPhotoIds, setSelectedPhotoIds] = useState([]);
   const [openMenu, setOpenMenu] = useState(null);
+  const [photoMenuPlacement, setPhotoMenuPlacement] = useState(null);
   const [shareLinkAlbum, setShareLinkAlbum] = useState(null);
   const [draggedPhotoId, setDraggedPhotoId] = useState(null);
   const [dragOverPhotoId, setDragOverPhotoId] = useState(null);
@@ -1554,9 +1563,8 @@ export function AlbumsView({
   useEffect(() => {
     return () => {
       onActiveAlbumChange?.(null);
-      onIndexSummaryChange?.(null);
     };
-  }, [onActiveAlbumChange, onIndexSummaryChange]);
+  }, [onActiveAlbumChange]);
 
   function handleCreateAlbum(event) {
     event.preventDefault();
@@ -1635,30 +1643,6 @@ export function AlbumsView({
     });
   }, [albums, indexSearch, indexSort]);
 
-  useEffect(() => {
-    if (!onIndexSummaryChange) {
-      return;
-    }
-    if (selectedAlbumId) {
-      onIndexSummaryChange(null);
-      return;
-    }
-    onIndexSummaryChange({
-      visibleCount: filteredAndSortedAlbums.length,
-      totalCount: albums.length,
-      isFiltered: Boolean(indexSearch.trim()),
-      isLoading: albumsQuery.isLoading,
-      isError: Boolean(albumsQuery.error),
-    });
-  }, [
-    onIndexSummaryChange,
-    selectedAlbumId,
-    filteredAndSortedAlbums.length,
-    albums.length,
-    indexSearch,
-    albumsQuery.isLoading,
-    albumsQuery.error,
-  ]);
 
   if (selectedAlbumId) {
     const album = loadedAlbum;
@@ -1682,11 +1666,8 @@ export function AlbumsView({
         ? updateMutation.error
         : null;
     const isBatchBusy = downloadAlbumZipMutation.isPending || batchRemoveMutation.isPending;
-    const dateStampLabel = album?.customDate
-      ? `Event: ${formatCalendarDate(album.customDate)}`
-      : album
-        ? `Created: ${formatShortDate(album.createdAt)}`
-        : '';
+    const albumPosition = filteredAndSortedAlbums.findIndex((item) => item.id === album?.id);
+    const paper = albumPosition % 2 === 1 ? 'champagne' : 'blush';
     const totalAlbumBytes = photos.reduce((sum, photo) => sum + (Number(photo.sizeBytes) || 0), 0);
     const selectedIdSet = new Set(selectedPhotoIds);
     const selectedBytes = photos.reduce(
@@ -1762,9 +1743,9 @@ export function AlbumsView({
       commitPhotoReorder(nextIds);
     };
 
-    const renderThreeActionControls = (compact = false) =>
+    const renderPhotoControls = () =>
       album ? (
-        <div className="flex w-full flex-wrap items-center gap-2 sm:w-auto">
+        <div className="album-photo-controls flex flex-wrap items-center gap-2">
           {/* 1. Unified Add Photos menu (From Library + Upload from Device) */}
           <div className="relative" data-album-menu-root="add">
             <button
@@ -1773,9 +1754,7 @@ export function AlbumsView({
               aria-haspopup="menu"
               aria-expanded={openMenu === 'add'}
               onClick={() => toggleMenuAnimated('add')}
-              className={`inline-flex min-h-11 items-center gap-1.5 rounded-[16px] border-2 border-[#C43670] bg-[#C43670] max-sm:w-[104px] max-sm:justify-center max-sm:gap-0 max-sm:px-2 max-sm:text-[13px] ${
-                compact ? 'px-3 py-2' : 'px-3.5 py-2'
-              } text-sm font-bold text-[#FBF4EB] shadow-[0_2px_0_#6B1B3D] hover:bg-[#F283AF] hover:text-[#6B1B3D] ${TACTILE_PRESS} ${FOCUS_RING}`}
+              className={`inline-flex min-h-11 items-center gap-1.5 rounded-[16px] border-2 border-[#C43670] bg-[#C43670] max-sm:w-[104px] max-sm:justify-center max-sm:gap-0 max-sm:px-2 max-sm:text-[13px] px-3.5 py-2 text-sm font-bold text-[#FBF4EB] shadow-[0_2px_0_#6B1B3D] hover:bg-[#F283AF] hover:text-[#6B1B3D] ${TACTILE_PRESS} ${FOCUS_RING}`}
             >
               <ImagePlus className="h-4 w-4 max-sm:hidden" aria-hidden="true" />
               <span>Add Photos</span>
@@ -1843,9 +1822,7 @@ export function AlbumsView({
                   setIsSelecting(true);
                 }
               }}
-              className={`inline-flex min-h-11 items-center gap-1.5 rounded-[16px] border-2 border-[#C43670] max-sm:w-[64px] max-sm:justify-center max-sm:gap-0 max-sm:px-2 max-sm:text-[13px] ${
-                compact ? 'px-3 py-2' : 'px-3.5 py-2'
-              } text-sm font-bold text-[#6B1B3D] shadow-[0_2px_0_#C43670] ${TACTILE_PRESS} ${FOCUS_RING} ${
+              className={`inline-flex min-h-11 items-center gap-1.5 rounded-[16px] border-2 border-[#C43670] max-sm:w-[64px] max-sm:justify-center max-sm:gap-0 max-sm:px-2 max-sm:text-[13px] px-3.5 py-2 text-sm font-bold text-[#6B1B3D] shadow-[0_2px_0_#C43670] ${TACTILE_PRESS} ${FOCUS_RING} ${
                 isSelecting ? 'bg-[#F3CC97]' : 'bg-[#FBF4EB] hover:bg-[#FBC2D6]'
               }`}
             >
@@ -1867,119 +1844,122 @@ export function AlbumsView({
             </div>
           ) : null}
 
-          {/* 3. Album overflow menu (Edit Details, Download All + EXIF toggle, Delete Album) */}
-          <div className="relative max-sm:absolute max-sm:top-0 max-sm:right-0" data-album-menu-root="album">
-            <button
-              ref={deleteTriggerRef}
-              type="button"
-              aria-label="Album menu"
-              aria-haspopup="menu"
-              aria-expanded={openMenu === 'album'}
-              onClick={() => toggleMenuAnimated('album')}
-              className={`inline-flex min-h-11 min-w-11 items-center justify-center rounded-[16px] border-2 border-[#C43670] px-2.5 py-2 text-sm font-bold text-[#6B1B3D] shadow-[0_2px_0_#C43670] ${TACTILE_PRESS} ${FOCUS_RING} ${
-                openMenu === 'album' ? 'bg-[#F283AF]' : 'bg-[#FBF4EB] hover:bg-[#FBC2D6]'
-              }`}
+        </div>
+      ) : null;
+
+    const renderAlbumMenu = () =>
+      album ? (
+        <div className="relative" data-album-menu-root="album">
+          <button
+            ref={deleteTriggerRef}
+            type="button"
+            aria-label="Album menu"
+            aria-haspopup="menu"
+            aria-expanded={openMenu === 'album'}
+            onClick={() => toggleMenuAnimated('album')}
+            className={`inline-flex min-h-11 min-w-11 items-center justify-center rounded-[16px] border-2 border-[#C43670] px-2.5 py-2 text-sm font-bold text-[#6B1B3D] shadow-[0_2px_0_#C43670] ${TACTILE_PRESS} ${FOCUS_RING} ${
+              openMenu === 'album' ? 'bg-[#F283AF]' : 'bg-[#FBF4EB] hover:bg-[#FBC2D6]'
+            }`}
+          >
+            <MoreHorizontal className="h-4 w-4" aria-hidden="true" />
+          </button>
+
+          {openMenu === 'album' ? (
+            <div
+              role="menu"
+              aria-label="Album actions"
+              className="absolute right-0 z-30 mt-2 max-h-[70dvh] w-[min(18rem,calc(100vw-2rem))] space-y-1.5 overflow-y-auto rounded-[16px] border-2 border-[#C43670] bg-[#FBF4EB] p-2 shadow-[0_3px_0_#6B1B3D]"
             >
-              <MoreHorizontal className="h-4 w-4" aria-hidden="true" />
-            </button>
-
-            {openMenu === 'album' ? (
-              <div
-                role="menu"
-                aria-label="Album actions"
-                className="absolute right-0 z-30 mt-2 max-h-[70dvh] w-[min(18rem,calc(100vw-2rem))] space-y-1.5 overflow-y-auto rounded-[16px] border-2 border-[#C43670] bg-[#FBF4EB] p-2 shadow-[0_3px_0_#6B1B3D]"
+              <button
+                type="button"
+                role="menuitem"
+                onClick={() => {
+                  changeSurface('album-form', () => {
+                    setOpenMenu(null);
+                    setIsEditDetailsOpen((prev) => !prev);
+                  });
+                }}
+                className={`flex min-h-11 w-full items-center gap-2.5 rounded-[16px] px-3 py-2 text-left text-sm font-bold text-[#6B1B3D] transition-colors hover:bg-[#FBD9E5] ${FOCUS_RING}`}
               >
-                <button
-                  type="button"
-                  role="menuitem"
-                  onClick={() => {
-                    changeSurface('album-form', () => {
-                      setOpenMenu(null);
-                      setIsEditDetailsOpen((prev) => !prev);
-                    });
-                  }}
-                  className={`flex min-h-11 w-full items-center gap-2.5 rounded-[16px] px-3 py-2 text-left text-sm font-bold text-[#6B1B3D] transition-colors hover:bg-[#FBD9E5] ${FOCUS_RING}`}
-                >
-                  <Pencil className="h-4 w-4 text-[#C43670]" aria-hidden="true" />
-                  <span>{isEditDetailsOpen ? 'Hide Edit Details' : 'Edit Details'}</span>
-                </button>
+                <Pencil className="h-4 w-4 text-[#C43670]" aria-hidden="true" />
+                <span>{isEditDetailsOpen ? 'Hide Edit Details' : 'Edit Details'}</span>
+              </button>
 
-                <button
-                  type="button"
-                  role="menuitem"
-                  onClick={() => {
-                    changeSurface('dialog', () => {
-                      setOpenMenu(null);
-                      setShareLinkAlbum(album);
-                    });
-                  }}
-                  className={`flex min-h-11 w-full items-center gap-2.5 rounded-[16px] px-3 py-2 text-left text-sm font-bold text-[#6B1B3D] transition-colors hover:bg-[#FBD9E5] ${FOCUS_RING}`}
-                >
-                  <Link2 className="h-4 w-4 text-[#C43670]" aria-hidden="true" />
-                  <span>Share Link</span>
-                </button>
+              <button
+                type="button"
+                role="menuitem"
+                onClick={() => {
+                  changeSurface('dialog', () => {
+                    setOpenMenu(null);
+                    setShareLinkAlbum(album);
+                  });
+                }}
+                className={`flex min-h-11 w-full items-center gap-2.5 rounded-[16px] px-3 py-2 text-left text-sm font-bold text-[#6B1B3D] transition-colors hover:bg-[#FBD9E5] ${FOCUS_RING}`}
+              >
+                <Link2 className="h-4 w-4 text-[#C43670]" aria-hidden="true" />
+                <span>Share Link</span>
+              </button>
 
-                {photos.length > 0 ? (
-                  <div className="space-y-1.5 bg-[#FBD9E5] p-2.5">
-                    <p className="px-1 text-xs font-bold tabular-nums text-[#6B1B3D]">
-                      {photos.length} {photos.length === 1 ? 'photo' : 'photos'} · {formatBytes(totalAlbumBytes)}
-                    </p>
-                    <label className="flex min-h-11 cursor-pointer items-center gap-2 px-1 text-sm font-semibold text-[#6B1B3D]">
-                      <input
-                        type="checkbox"
-                        aria-label="Remove location and camera details"
-                        checked={stripAlbumZipExif}
-                        onChange={(event) => setStripAlbumZipExif(event.target.checked)}
-                        disabled={downloadAlbumZipMutation.isPending}
-                        className={`h-5 w-5 shrink-0 rounded accent-[#C43670] ${FOCUS_RING}`}
-                      />
-                      <span>Remove location and camera details</span>
-                    </label>
-                    <button
-                      type="button"
-                      role="menuitem"
+              {photos.length > 0 ? (
+                <div className="space-y-1.5 bg-[#FBD9E5] p-2.5">
+                  <p className="px-1 text-xs font-bold tabular-nums text-[#6B1B3D]">
+                    {photos.length} {photos.length === 1 ? 'photo' : 'photos'} · {formatBytes(totalAlbumBytes)}
+                  </p>
+                  <label className="flex min-h-11 cursor-pointer items-center gap-2 px-1 text-sm font-semibold text-[#6B1B3D]">
+                    <input
+                      type="checkbox"
+                      aria-label="Remove location and camera details"
+                      checked={stripAlbumZipExif}
+                      onChange={(event) => setStripAlbumZipExif(event.target.checked)}
                       disabled={downloadAlbumZipMutation.isPending}
-                      onClick={() => {
-                        closeMenuAnimated();
-                        downloadAlbumZipMutation.mutate({
-                          albumId: album.id,
-                          albumTitle: album.title,
-                          stripExif: stripAlbumZipExif,
-                          itemCount: photos.length,
-                          totalBytes: totalAlbumBytes,
-                        });
-                      }}
-                      className={`flex min-h-11 w-full items-center justify-center gap-2 rounded-[16px] border-2 border-[#C43670] bg-[#F3CC97] px-3 py-2 text-sm font-bold text-[#6B1B3D] shadow-[0_2px_0_#C43670] hover:bg-[#F283AF] disabled:opacity-50 ${TACTILE_PRESS} ${FOCUS_RING}`}
-                    >
-                      <Download className="h-4 w-4" aria-hidden="true" />
-                      <span>
-                        {downloadAlbumZipMutation.isPending &&
-                        !downloadAlbumZipMutation.variables?.photoIds
-                          ? 'Zipping…'
-                          : 'Download All (.zip)'}
-                      </span>
-                    </button>
-                  </div>
-                ) : null}
+                      className={`h-5 w-5 shrink-0 rounded accent-[#C43670] ${FOCUS_RING}`}
+                    />
+                    <span>Remove location and camera details</span>
+                  </label>
+                  <button
+                    type="button"
+                    role="menuitem"
+                    disabled={downloadAlbumZipMutation.isPending}
+                    onClick={() => {
+                      closeMenuAnimated();
+                      downloadAlbumZipMutation.mutate({
+                        albumId: album.id,
+                        albumTitle: album.title,
+                        stripExif: stripAlbumZipExif,
+                        itemCount: photos.length,
+                        totalBytes: totalAlbumBytes,
+                      });
+                    }}
+                    className={`flex min-h-11 w-full items-center justify-center gap-2 rounded-[16px] border-2 border-[#C43670] bg-[#F3CC97] px-3 py-2 text-sm font-bold text-[#6B1B3D] shadow-[0_2px_0_#C43670] hover:bg-[#F283AF] disabled:opacity-50 ${TACTILE_PRESS} ${FOCUS_RING}`}
+                  >
+                    <Download className="h-4 w-4" aria-hidden="true" />
+                    <span>
+                      {downloadAlbumZipMutation.isPending &&
+                      !downloadAlbumZipMutation.variables?.photoIds
+                        ? 'Zipping…'
+                        : 'Download All (.zip)'}
+                    </span>
+                  </button>
+                </div>
+              ) : null}
 
-                <button
-                  type="button"
-                  role="menuitem"
-                  onClick={() => {
-                    deleteMutation.reset();
-                    changeSurface('dialog', () => {
-                      setOpenMenu(null);
-                      setConfirmDelete(true);
-                    });
-                  }}
-                  className={`flex min-h-11 w-full items-center gap-2.5 rounded-[16px] px-3 py-2 text-left text-sm font-bold text-[#C43670] transition-colors hover:bg-[#FBC2D6] hover:text-[#6B1B3D] ${FOCUS_RING}`}
-                >
-                  <Trash2 className="h-4 w-4" aria-hidden="true" />
-                  <span>Delete Album</span>
-                </button>
-              </div>
-            ) : null}
-          </div>
+              <button
+                type="button"
+                role="menuitem"
+                onClick={() => {
+                  deleteMutation.reset();
+                  changeSurface('dialog', () => {
+                    setOpenMenu(null);
+                    setConfirmDelete(true);
+                  });
+                }}
+                className={`flex min-h-11 w-full items-center gap-2.5 rounded-[16px] px-3 py-2 text-left text-sm font-bold text-[#C43670] transition-colors hover:bg-[#FBC2D6] hover:text-[#6B1B3D] ${FOCUS_RING}`}
+              >
+                <Trash2 className="h-4 w-4" aria-hidden="true" />
+                <span>Delete Album</span>
+              </button>
+            </div>
+          ) : null}
         </div>
       ) : null;
 
@@ -2007,6 +1987,13 @@ export function AlbumsView({
             aria-expanded={isMenuOpen}
             onClick={(event) => {
               event.stopPropagation();
+              if (!isMenuOpen) {
+                const trigger = event.currentTarget.getBoundingClientRect();
+                const above = trigger.top - 8;
+                const below = window.innerHeight - trigger.bottom - 8;
+                const opensUp = below < 256 && above > below;
+                setPhotoMenuPlacement({ opensUp, maxHeight: opensUp ? above : below });
+              }
               toggleMenuAnimated(menuKey);
             }}
             className={`inline-flex min-h-11 min-w-11 items-center justify-center rounded-full border-2 border-[#C43670] text-[#6B1B3D] disabled:opacity-50 ${TACTILE_PRESS} ${FOCUS_RING} ${
@@ -2026,7 +2013,8 @@ export function AlbumsView({
             <div
               role="menu"
               aria-label={`Actions for ${photo.filename}`}
-              className={`absolute right-0 z-30 mt-1.5 w-52 space-y-1 rounded-[16px] border-2 border-[#C43670] bg-[#FBF4EB] p-1.5 shadow-[0_3px_0_#6B1B3D] ${alignLeftOnMobile ? 'max-sm:left-0 max-sm:right-auto' : ''}`}
+              style={{ maxHeight: photoMenuPlacement?.maxHeight }}
+              className={`absolute right-0 z-30 w-52 space-y-1 overflow-y-auto rounded-[16px] border-2 border-[#C43670] bg-[#FBF4EB] p-1.5 shadow-[0_3px_0_#6B1B3D] ${photoMenuPlacement?.opensUp ? 'bottom-full mb-1.5' : 'top-full mt-1.5'} ${alignLeftOnMobile ? 'max-sm:left-0 max-sm:right-auto' : ''}`}
             >
               {!isCover ? (
                 <button
@@ -2480,7 +2468,7 @@ export function AlbumsView({
             <div className="bs-skeleton h-7 w-48 max-w-full rounded-lg" />
             <div className="bs-skeleton h-4 w-32 rounded" />
           </div>
-          <div className="grid grid-cols-2 gap-3 sm:gap-4 lg:grid-cols-3">
+          <div className="album-grid grid grid-cols-2 gap-3 lg:grid-cols-3">
             {Array.from({ length: 4 }, (_, idx) => (
               <div
                 key={idx}
@@ -2516,7 +2504,7 @@ export function AlbumsView({
 
     return (
       <div className="space-y-3 sm:space-y-4">
-        <div className="relative flex flex-wrap items-center justify-between gap-2.5">
+        <div className="album-detail-navigation relative flex items-center justify-between gap-2.5">
           <button
             type="button"
             onClick={handleBackToAlbums}
@@ -2526,7 +2514,7 @@ export function AlbumsView({
             <span>Back to Albums</span>
           </button>
 
-          {renderThreeActionControls()}
+          {renderAlbumMenu()}
         </div>
 
         {renderFeedbackBanners()}
@@ -2535,32 +2523,39 @@ export function AlbumsView({
           renderLoadingOrError()
         ) : album ? (
           <>
-            <header className="album-detail-heading min-w-0 space-y-1.5">
-              <h2 className="bs-font-display text-[26px] leading-8 font-semibold break-words text-[#6B1B3D] sm:text-[28px] sm:leading-[34px]">
-                {album.title}
-              </h2>
-              <p className="flex flex-wrap items-center gap-x-2 text-[13px] leading-[18px] font-semibold tabular-nums text-[#6B1B3D]">
-                <span>{photos.length} {photos.length === 1 ? 'photo' : 'photos'}</span>
-                <span className="album-date-stamp">{dateStampLabel}</span>
-              </p>
-              {album.description ? (
-                <div>
-                  <p className={`max-w-[70ch] text-sm leading-5 font-semibold break-words text-[#6B1B3D] ${album.description.length > 80 && expandedDescriptionAlbumId !== album.id ? 'max-sm:line-clamp-2' : ''}`}>
-                    {album.description}
-                  </p>
-                  {album.description.length > 80 ? (
-                    <button
-                      type="button"
-                      aria-expanded={expandedDescriptionAlbumId === album.id}
-                      onClick={() => setExpandedDescriptionAlbumId((current) => current === album.id ? null : album.id)}
-                      className={`min-h-11 text-sm font-bold text-[#6B1B3D] underline underline-offset-2 sm:hidden ${FOCUS_RING}`}
-                    >
-                      {expandedDescriptionAlbumId === album.id ? 'Show less' : 'Show more'}
-                    </button>
-                  ) : null}
-                </div>
+            <header className="album-detail-heading min-w-0" data-paper={paper}>
+              {album.customDate ? (
+                <div className="album-date-tab">Event: {formatCalendarDate(album.customDate)}</div>
               ) : null}
+              <div className="album-detail-paper space-y-1.5">
+
+                <h2 className="bs-font-display text-[28px] leading-tight font-semibold break-words text-[#C43670] sm:text-4xl">
+                  {album.title}
+                </h2>
+                <p className="flex flex-wrap items-center gap-x-2 text-[13px] leading-[18px] font-semibold tabular-nums text-[#6B1B3D]">
+                  <span>{photos.length} {photos.length === 1 ? 'photo' : 'photos'}</span>
+                </p>
+                {album.description ? (
+                  <div>
+                    <p className={`max-w-[70ch] text-sm leading-5 font-semibold break-words text-[#6B1B3D] ${album.description.length > 80 && expandedDescriptionAlbumId !== album.id ? 'max-sm:line-clamp-2' : ''}`}>
+                      {album.description}
+                    </p>
+                    {album.description.length > 80 ? (
+                      <button
+                        type="button"
+                        aria-expanded={expandedDescriptionAlbumId === album.id}
+                        onClick={() => setExpandedDescriptionAlbumId((current) => current === album.id ? null : album.id)}
+                        className={`min-h-11 text-sm font-bold text-[#6B1B3D] underline underline-offset-2 sm:hidden ${FOCUS_RING}`}
+                      >
+                        {expandedDescriptionAlbumId === album.id ? 'Show less' : 'Show more'}
+                      </button>
+                    ) : null}
+                  </div>
+                ) : null}
+              </div>
             </header>
+
+            {renderPhotoControls()}
 
             {renderEditAndModals()}
 
@@ -2570,7 +2565,7 @@ export function AlbumsView({
               <>
                 {renderPinnedBatchBar()}
 
-                <div className="bs-stagger grid grid-cols-2 gap-3 sm:gap-4 lg:grid-cols-3">
+                <div className="bs-stagger album-grid grid grid-cols-2 gap-3 lg:grid-cols-3">
                   {photos.map((photo, photoIndex) => {
                     const previewSrc = photo.thumbnailUrl ?? photo.viewUrl;
                     const isCover = photo.id === effectiveCoverPhotoId;
@@ -2639,11 +2634,11 @@ export function AlbumsView({
                             : ''
                         } ${
                           isSelecting && isSelected
-                            ? 'bg-[#F3CC97] shadow-[0_2px_0_#6B1B3D]'
-                            : 'bg-[#FBD9E5]'
+                            ? 'bg-[#F3CC97] ring-2 ring-[#6B1B3D]'
+                            : 'bg-[#FBF4EB]'
                         }`}
                       >
-                        <div className="relative aspect-[4/3] w-full overflow-hidden rounded-[10px] bg-[#1E1E20] p-1.5">
+                        <div className="album-photo-frame relative aspect-[4/3] w-full overflow-hidden bg-[#1E1E20] p-1.5">
                           <button
                             type="button"
                             disabled={isRemoving}
@@ -2663,7 +2658,7 @@ export function AlbumsView({
                               src={previewSrc}
                               alt={photo.filename}
                               crossOrigin="anonymous"
-                              className="h-full w-full object-cover transition duration-200 group-hover:scale-[1.03] motion-reduce:transform-none"
+                              className="h-full w-full object-cover"
                             />
                           </button>
 
@@ -2739,9 +2734,20 @@ export function AlbumsView({
 
   const isEmptyIndex = !albumsQuery.isLoading && !albumsQuery.error && albums.length === 0;
   const isNewAlbumOpen = newAlbumManualOpen ?? isEmptyIndex;
+  const albumCount = albums.length;
+  const countLabel = albumCount === 1 ? 'album' : 'albums';
+  const visibleCountLabel = indexSearch.trim()
+    ? `${filteredAndSortedAlbums.length} of ${albumCount} ${countLabel}`
+    : `${albumCount} ${countLabel}`;
 
   return (
-    <div className="space-y-4">
+    <div className="album-index space-y-4">
+      <div className="album-index-heading">
+        <h2 className="bs-font-display">Albums</h2>
+        <span aria-live="polite">
+          {albumsQuery.isLoading ? 'Loading…' : albumsQuery.error ? 'Albums unavailable' : visibleCountLabel}
+        </span>
+      </div>
       <AlbumIndexControls
         hasAlbums={albums.length > 0}
         indexSearch={indexSearch}
@@ -2773,7 +2779,7 @@ export function AlbumsView({
         >
           {isEmptyIndex ? (
             <div className="flex flex-col items-center gap-2 border-b-2 border-[#C43670]/25 pb-4 text-center sm:flex-row sm:text-left">
-              <StationeryAlbumIllustration variant="index" />
+              <AlbumEmptyNotebook />
               <div className="space-y-1">
                 <h3 className="bs-font-display text-xl font-semibold text-[#6B1B3D]">No albums yet</h3>
                 <p className="max-w-md text-sm font-semibold text-[#6B1B3D]">
@@ -2896,13 +2902,13 @@ export function AlbumsView({
           key="albums-loading"
           role="status"
           aria-label="Loading albums"
-          className="grid grid-cols-2 gap-3 sm:gap-4 lg:grid-cols-3"
+          className="album-grid grid grid-cols-2 gap-3 lg:grid-cols-3"
         >
           {Array.from({ length: 3 }, (_, idx) => (
             <div key={idx} aria-hidden="true" className="album-folder flex flex-col">
-              <span className="album-date-tab h-6 w-24" />
+              <span className="album-date-tab album-date-tab--reserved w-24" />
               <div className="album-folder-paper">
-                <div className="bs-skeleton aspect-[4/3] rounded-[10px] border-2 border-paper" />
+                <div className="album-photo-frame bs-skeleton aspect-[4/3] border-2 border-paper" />
                 <div className="m-2 h-4 w-3/4 rounded bg-paper" />
                 <div className="m-2 h-3 w-1/2 rounded bg-paper" />
               </div>
@@ -2935,8 +2941,8 @@ export function AlbumsView({
             key="albums-empty"
             className="flex flex-col items-center justify-center rounded-[24px] border-2 border-[#C43670] bg-[#FBD9E5] px-6 py-10 text-center"
           >
-            <StationeryAlbumIllustration variant="index" />
-            <h3 className="mt-2 text-lg font-extrabold text-[#6B1B3D]">No albums yet</h3>
+            <AlbumEmptyNotebook />
+            <h3 className="mt-2 bs-font-display text-lg font-semibold text-[#6B1B3D]">No albums yet</h3>
             <p className="mt-1 max-w-sm text-sm font-semibold text-[#6B1B3D]">
               Group photos from a trip or event.
             </p>
@@ -2970,29 +2976,30 @@ export function AlbumsView({
       ) : (
         <div
           key="albums-grid"
-          className="bs-stagger grid grid-cols-2 gap-3 sm:gap-4 lg:grid-cols-3"
+          className="bs-stagger album-grid grid grid-cols-2 gap-3 lg:grid-cols-3"
         >
-          {filteredAndSortedAlbums.map((album) => (
+          {filteredAndSortedAlbums.map((album, index) => (
             <button
               key={album.id}
               type="button"
               onClick={() => setSelectedAlbumId(album.id)}
+              data-paper={index % 2 === 1 ? 'champagne' : 'blush'}
               className={`album-folder group flex min-w-0 flex-col text-left ${TACTILE_PRESS} ${FOCUS_RING}`}
             >
-              <span className="album-date-tab">
-                {album.customDate
-                  ? `Event: ${formatCalendarDate(album.customDate)}`
-                  : `Created: ${formatShortDate(album.createdAt)}`}
-              </span>
+              {album.customDate ? (
+                <span className="album-date-tab">Event: {formatCalendarDate(album.customDate)}</span>
+              ) : (
+                <span className="album-date-tab--reserved" aria-hidden="true" />
+              )}
               <div className="album-folder-paper flex w-full flex-1 flex-col">
-                <div className={`relative aspect-[4/3] w-full overflow-hidden rounded-[10px] p-1.5 ${album.coverThumbnailUrl ? 'bg-[#1E1E20]' : 'album-cover-placeholder'}`}>
+                <div className={`album-photo-frame relative aspect-[4/3] w-full overflow-hidden p-1.5 ${album.coverThumbnailUrl ? 'bg-[#1E1E20]' : 'album-cover-placeholder'}`}>
                   {album.coverThumbnailUrl ? (
                     <Thumbnail
                       key={album.coverThumbnailUrl}
                       src={album.coverThumbnailUrl}
                       alt={album.title}
                       crossOrigin="anonymous"
-                      className="h-full w-full rounded-[6px] object-cover transition duration-200 group-hover:scale-[1.03] motion-reduce:transform-none"
+                      className="h-full w-full rounded-[6px] object-cover"
                     />
                   ) : (
                     <div className="flex h-full w-full flex-col items-center justify-center gap-1">

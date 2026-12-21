@@ -528,7 +528,7 @@ export function BoothFullscreenCaptureStage({
       {cameraStatus !== 'error' ? (
         <div
           data-camera-action-tray="true"
-          className={`pointer-events-auto flex max-w-full items-center gap-0.5 rounded-2xl border border-[#C43670]/60 bg-[#FBF4EB]/95 p-0.5 ${
+          className={`pointer-events-auto flex max-w-full flex-wrap justify-center items-center gap-0.5 rounded-2xl border-2 border-[#C43670] bg-[#FBF4EB] p-0.5 ${
             showMemeSplitStage
               ? !stageStatusPill
                 ? 'mx-auto flex-wrap justify-center md:mr-0 md:justify-end'

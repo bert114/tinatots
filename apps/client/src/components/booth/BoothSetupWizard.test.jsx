@@ -1063,19 +1063,19 @@ describe('PhotoBoothView guided pre-capture setup wizard', () => {
     expect(onModeChange).not.toHaveBeenCalledWith('classic');
   });
 
-  it('shows mode-specific progress, visible My Mix heart guidance, and mode-aware Setup Help without Capture shortcuts', () => {
+  it('announces mode-specific progress, shows My Mix heart guidance, and mode-aware Setup Help without Capture shortcuts', () => {
     mockWorkingCameraAndCanvas();
     const { container } = renderBooth({ initialMode: 'meme' });
 
     // Step 1 of 5 progress pill is visibly rendered (not sr-only) in Meme Challenge
     const progressPill = container.querySelector('[data-setup-progress-pill="true"]');
     expect(progressPill).not.toBeNull();
-    expect(progressPill.className).not.toContain('sr-only');
+    expect(progressPill).toHaveAttribute('aria-valuetext', 'Step 1 of 5. Mode');
     expect(progressPill).toHaveTextContent('Step 1 of 5');
 
     // Both modes share the same visible stepper.
     fireEvent.click(container.querySelector('[data-setup-option="mode:classic"]'));
-    expect(progressPill.className).not.toContain('sr-only');
+    expect(progressPill).toHaveAttribute('aria-valuetext', 'Step 1 of 3. Mode');
     expect(progressPill).toHaveTextContent('Step 1 of 3');
 
     // Classic Setup Help shows Classic instructions and omits Capture shortcuts
@@ -1088,7 +1088,7 @@ describe('PhotoBoothView guided pre-capture setup wizard', () => {
 
     // Switch back to Meme Challenge -> Setup Help shows Meme Challenge guidance (not Classic props) and omits Capture shortcuts
     fireEvent.click(container.querySelector('[data-setup-option="mode:meme"]'));
-    expect(progressPill.className).not.toContain('sr-only');
+    expect(progressPill).toHaveAttribute('aria-valuetext', 'Step 1 of 5. Mode');
     expect(progressPill).toHaveTextContent('Step 1 of 5');
 
     fireEvent.click(screen.getByRole('button', { name: /Help/i }));

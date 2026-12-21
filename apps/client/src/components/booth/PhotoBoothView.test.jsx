@@ -511,18 +511,27 @@ describe('PhotoBoothView hardening', () => {
     expect(flashEl.className).toContain('motion-reduce:hidden');
     expect(flashEl).toHaveAttribute('data-shutter-flash', 'idle');
 
-    fireEvent.keyDown(document.body, { key: ' ', code: 'Space' });
+    vi.useFakeTimers();
+    try {
+      await act(async () => {
+        fireEvent.keyDown(document.body, { key: ' ', code: 'Space' });
+        await vi.advanceTimersByTimeAsync(0);
+      });
 
-    const previewImg = await screen.findByAltText('Photo Booth capture preview');
-    expect(previewImg.className).toContain('object-contain');
-    expect(previewImg.className).not.toContain('object-cover');
-    expect(previewImg.parentElement.className).not.toContain('aspect-[4/3]');
-    expect(previewImg.parentElement.className).not.toContain('aspect-video');
-    expect(flashEl).toHaveAttribute('data-shutter-flash', 'active');
+      const previewImg = screen.getByAltText('Photo Booth capture preview');
+      expect(previewImg.className).toContain('object-contain');
+      expect(previewImg.className).not.toContain('object-cover');
+      expect(previewImg.parentElement.className).not.toContain('aspect-[4/3]');
+      expect(previewImg.parentElement.className).not.toContain('aspect-video');
+      expect(flashEl).toHaveAttribute('data-shutter-flash', 'active');
 
-    await waitFor(() => {
+      await act(async () => {
+        await vi.advanceTimersByTimeAsync(150);
+      });
       expect(flashEl).toHaveAttribute('data-shutter-flash', 'idle');
-    });
+    } finally {
+      vi.useRealTimers();
+    }
   });
 
   it('collapses filters on camera error, resets 0% intensity when switching presets, and supports non-destructive post-capture filtering with capture specs', async () => {
